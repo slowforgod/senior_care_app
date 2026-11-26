@@ -1,0 +1,21 @@
+{
+  "kind": "primary-source read notes; empirical runtime diagnostics are separate",
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.23.2/onnxruntime/contrib_ops/cpu/layer_norm.cc",
+      "observed": "contrib LayerNormalization kernel delegates to LayerNorm implementation"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.23.2/onnxruntime/contrib_ops/cpu/layer_norm.h",
+      "observed": "includes core/providers/cpu/nn/layer_norm_impl.h"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.23.2/onnxruntime/core/providers/cpu/nn/layer_norm_impl.h",
+      "observed": "web fetch returned404; no exact accumulator/variance implementation inferred"
+    },
+    {
+      "url": "https://pypi.org/project/onnxruntime/1.23.2/",
+      "observed": "official package metadata links v1.23.2 release"
+    }
+  ]
+}

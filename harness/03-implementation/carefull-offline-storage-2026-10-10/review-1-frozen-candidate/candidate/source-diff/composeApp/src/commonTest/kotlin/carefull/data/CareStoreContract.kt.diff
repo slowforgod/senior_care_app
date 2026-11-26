@@ -1,0 +1,77 @@
+--- a/composeApp/src/commonTest/kotlin/carefull/data/CareStoreContract.kt
++++ b/composeApp/src/commonTest/kotlin/carefull/data/CareStoreContract.kt
+@@ -288,5 +288,74 @@
+         assertEquals(ApplySyncResult.DuplicateEvent, s.applyRemote(tomb))
+         assertNotEquals(ApplySyncResult.Applied, s.applyRemote(mealEvent(51, base, 3)))
+         assertTrue(s.pending(100).none { it.recordId == base.recordId })
++    }
++
++    // ---- reopen: every decision is the same after the store is closed and opened again (AC-06) -----------------
++
++    @Test
++    fun sameCommandRetryAfterReopenReturnsTheSameReceiptWithoutNewEvents() = runTest {
++        var s = create()
++        val cmd = save(1, 0)
++        val first = s.saveSchedule(cmd)
++        val pending = s.pending(100)
++        s = reopen(s)
++        assertEquals(first, s.saveSchedule(cmd))
++        assertEquals(pending, s.pending(100))
++        assertEquals(MutationResult.Rejected(RejectionReason.CommandConflict, "command_conflict"), s.saveSchedule(save(1, 0, alarms = listOf(AlarmSetting.Relative(AlarmType.AfterMeal, MealSlot.Breakfast, 45)))))
++    }
++
++    @Test
++    fun answeredOccurrenceHistoryAndOutboxOrderSurviveReopen() = runTest {
++        var s = create()
++        s.saveSchedule(save(1, 0)).ok()
++        val occ = s.snap().occurrences.single()
++        s.recordResult(RecordResultCommand(uuid(2), s.snap().generation, t0, occ.recordId, UserResult.Taken)).ok()
++        s.recordResult(RecordResultCommand(uuid(3), s.snap().generation, t0, occ.recordId, UserResult.Skipped)).ok()
++        val snapshot = s.snap()
++        val pending = s.pending(1000)
++        s = reopen(s)
++        assertEquals(snapshot, s.snap())
++        assertEquals(pending, s.pending(1000))
++        assertEquals(listOf(1L, 2L, 3L), s.pending(1000).filter { it.recordId == occ.recordId }.map { it.revision })
++        assertEquals(UserResult.Skipped, s.snap().occurrences.single().userResult)
+     }
++
++    @Test
++    fun everyRemoteDecisionRepeatsIdenticallyAfterReopen() = runTest {
++        var s = create()
++        val base = seededMeal(s)
++        assertEquals(ApplySyncResult.Applied, s.applyRemote(mealEvent(10, base, 2)))
++        s = reopen(s)
++        val state = s.snap()
++        assertEquals(ApplySyncResult.DuplicateEvent, s.applyRemote(mealEvent(10, base, 2)))
++        assertEquals(ApplySyncResult.ConflictEventBody, s.applyRemote(mealEvent(10, base, 2, "09:30")))
++        assertEquals(ApplySyncResult.RejectedStaleRevision, s.applyRemote(mealEvent(12, base, 2, "10:00")))
++        assertEquals(ApplySyncResult.RejectedRevisionGap, s.applyRemote(mealEvent(11, base, 4)))
++        s = reopen(s)
++        assertEquals(ApplySyncResult.DuplicateEvent, s.applyRemote(mealEvent(10, base, 2)))
++        assertEquals(ApplySyncResult.ConflictEventBody, s.applyRemote(mealEvent(10, base, 2, "09:30")))
++        assertEquals(state, s.snap())
++        // fence: permanent across reopen, including the next-revision and duplicate-looking events
++        s.deleteAll(DeleteAllCommand(uuid(20), s.snap().generation, t0)).ok()
++        for (round in 0 until 2) {
++            s = reopen(s)
++            assertEquals(ApplySyncResult.RejectedByTombstone, s.applyRemote(mealEvent(30 + round, base, 3)))
++            assertEquals(ApplySyncResult.RejectedByTombstone, s.applyRemote(mealEvent(10, base, 2))) // receipt-looking duplicate loses to the fence
++            assertEquals(ApplySyncResult.RejectedByTombstone, s.applyRemote(mealEvent(40 + round, base, 1)))
++            assertTrue(s.snap().meals.isEmpty())
++        }
++    }
++
++    @Test
++    fun deleteReceiptAndStaleCommandsStayFencedAfterReopen() = runTest {
++        var s = create()
++        s.saveSchedule(save(1, 0)).ok()
++        val stale = save(2, s.snap().generation)
++        val del = DeleteAllCommand(uuid(3), s.snap().generation, t0)
++        val first = s.deleteAll(del)
++        s = reopen(s)
++        assertEquals(first, s.deleteAll(del))
++        assertEquals(MutationResult.Rejected(RejectionReason.GenerationMismatch, "generation_mismatch"), s.saveSchedule(stale))
++        assertTrue(s.snap().meals.isEmpty() && s.snap().occurrences.isEmpty())
++    }
+ }

@@ -1,0 +1,2 @@
+app sources: no network client symbol (URLSession|NSURLSession|NSURLConnection|CFNetwork|NWConnection|NWPathMonitor|Alamofire|HttpURLConnection|OkHttp|okhttp3|java\.net\.(URL|Socket)|java\.net\.http|ktor|Retrofit|WebSocket|InetAddress|NSStream)
+Android runtime classpath: no network library

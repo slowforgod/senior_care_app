@@ -1,0 +1,72 @@
+[
+  {
+    "label": "coreml-compile-verified",
+    "command": [
+      "xcrun",
+      "coremlcompiler",
+      "compile",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/e5-saturated-graph.mlpackage",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/compiled-verified",
+      "--platform",
+      "iOS",
+      "--deployment-target",
+      "16.0"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "swift-simulator",
+    "command": [
+      "xcrun",
+      "swiftc",
+      "-parse-as-library",
+      "-sdk",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk",
+      "-target",
+      "x86_64-apple-ios16.0-simulator",
+      "-module-cache-path",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/module-cache-simulator",
+      "-framework",
+      "UIKit",
+      "-framework",
+      "CoreML",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/Probe.swift",
+      "-o",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/CoreMLProbe.app/CoreMLProbe"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "swift-device",
+    "command": [
+      "xcrun",
+      "swiftc",
+      "-parse-as-library",
+      "-sdk",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.5.sdk",
+      "-target",
+      "arm64-apple-ios16.0",
+      "-module-cache-path",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/module-cache-device",
+      "-framework",
+      "UIKit",
+      "-framework",
+      "CoreML",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/Probe.swift",
+      "-o",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/CoreMLProbe-arm64"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "binary-targets",
+    "command": [
+      "xcrun",
+      "vtool",
+      "-show-build",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/CoreMLProbe.app/CoreMLProbe",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/CoreMLProbe-arm64"
+    ],
+    "exit": 1
+  }
+]

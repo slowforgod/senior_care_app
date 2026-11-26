@@ -1,0 +1,16 @@
+{
+ "exit": 0,
+ "fail": [],
+ "incomplete": [],
+ "notes": [
+  "capture records=22 continuation=0 unattributed=0",
+  "control 1 udp4: pid=65298 port=55907 observed_records=1",
+  "control 1 udp6: pid=65298 port=54305 observed_records=1",
+  "control 1 tcp4: pid=65298 port=53861 observed_records=4",
+  "control 2 udp4: pid=65519 port=55907 observed_records=1",
+  "control 2 udp6: pid=65519 port=54305 observed_records=1",
+  "control 2 tcp4: pid=65519 port=53861 observed_records=4",
+  "target-attributed records outside the verifier's own control endpoints: 0",
+  "clean window app PIDs observed: [65877, 66429, 66751]"
+ ]
+}

@@ -1,0 +1,83 @@
+{
+  "AvailableLibraries": [
+    {
+      "BinaryPath": "whisper.framework/whisper",
+      "DebugSymbolsPath": "dSYMs",
+      "LibraryIdentifier": "ios-arm64",
+      "LibraryPath": "whisper.framework",
+      "SupportedArchitectures": [
+        "arm64"
+      ],
+      "SupportedPlatform": "ios"
+    },
+    {
+      "BinaryPath": "whisper.framework/Versions/A/whisper",
+      "DebugSymbolsPath": "dSYMs",
+      "LibraryIdentifier": "macos-arm64_x86_64",
+      "LibraryPath": "whisper.framework",
+      "SupportedArchitectures": [
+        "arm64",
+        "x86_64"
+      ],
+      "SupportedPlatform": "macos"
+    },
+    {
+      "BinaryPath": "whisper.framework/whisper",
+      "DebugSymbolsPath": "dSYMs",
+      "LibraryIdentifier": "xros-arm64",
+      "LibraryPath": "whisper.framework",
+      "SupportedArchitectures": [
+        "arm64"
+      ],
+      "SupportedPlatform": "xros"
+    },
+    {
+      "BinaryPath": "whisper.framework/whisper",
+      "DebugSymbolsPath": "dSYMs",
+      "LibraryIdentifier": "tvos-arm64",
+      "LibraryPath": "whisper.framework",
+      "SupportedArchitectures": [
+        "arm64"
+      ],
+      "SupportedPlatform": "tvos"
+    },
+    {
+      "BinaryPath": "whisper.framework/whisper",
+      "DebugSymbolsPath": "dSYMs",
+      "LibraryIdentifier": "ios-arm64_x86_64-simulator",
+      "LibraryPath": "whisper.framework",
+      "SupportedArchitectures": [
+        "arm64",
+        "x86_64"
+      ],
+      "SupportedPlatform": "ios",
+      "SupportedPlatformVariant": "simulator"
+    },
+    {
+      "BinaryPath": "whisper.framework/whisper",
+      "DebugSymbolsPath": "dSYMs",
+      "LibraryIdentifier": "xros-arm64_x86_64-simulator",
+      "LibraryPath": "whisper.framework",
+      "SupportedArchitectures": [
+        "arm64",
+        "x86_64"
+      ],
+      "SupportedPlatform": "xros",
+      "SupportedPlatformVariant": "simulator"
+    },
+    {
+      "BinaryPath": "whisper.framework/whisper",
+      "DebugSymbolsPath": "dSYMs",
+      "LibraryIdentifier": "tvos-arm64_x86_64-simulator",
+      "LibraryPath": "whisper.framework",
+      "SupportedArchitectures": [
+        "arm64",
+        "x86_64"
+      ],
+      "SupportedPlatform": "tvos",
+      "SupportedPlatformVariant": "simulator"
+    }
+  ],
+  "CFBundlePackageType": "XFWK",
+  "XCFrameworkFormatVersion": "1.0"
+}

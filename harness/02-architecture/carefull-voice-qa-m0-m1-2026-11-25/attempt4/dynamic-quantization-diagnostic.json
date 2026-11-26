@@ -1,0 +1,204 @@
+{
+  "kind": "actual installed ORT dynamic quantizer arithmetic differential",
+  "cases": 24,
+  "elements": 147456,
+  "rows": [
+    {
+      "seed": 0,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 1,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 2,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 3,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 4,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 5,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 6,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 7,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 8,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 9,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 10,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 11,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 12,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 13,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 14,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 15,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 16,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 17,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 18,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 19,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 20,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 21,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 22,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    },
+    {
+      "seed": 23,
+      "scale_equal": true,
+      "zero_equal": true,
+      "division_different": 0,
+      "reciprocal_different": 0,
+      "reciprocal_pre_add_zero_different": 0
+    }
+  ],
+  "totals": {
+    "division_different": 0,
+    "reciprocal_different": 0,
+    "reciprocal_pre_add_zero_different": 0
+  }
+}

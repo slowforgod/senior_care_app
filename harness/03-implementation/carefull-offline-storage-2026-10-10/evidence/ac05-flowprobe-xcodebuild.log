@@ -1,0 +1,250 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test-without-building -xctestrun /Users/user/Desktop/harness/carefull/build/ios-derived/Build/Products/iosApp_iphonesimulator26.5-x86_64.xctestrun -destination "platform=iOS Simulator,id=CEB78CCC-1804-44BB-83EB-3436F44A5E8A" "-only-testing:iosAppUITests/CarefullFlowUITests/testRestartKeepsMealTimesAlarmTodayAndTheChosenResult"
+
+2026-10-12 11:04:51.249 xcodebuild[12797:305257] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+2026-10-12 11:04:51.261 xcodebuild[12797:305257] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+2026-10-12 11:04:51.801 xcodebuild[12797:305257] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+2026-10-12 11:04:57.409912+0900 iosAppUITests-Runner[12951:306178] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-10-12 11:04:59.231.
+Test Suite 'iosAppUITests.xctest' started at 2026-10-12 11:04:59.233.
+Test Suite 'CarefullFlowUITests' started at 2026-10-12 11:04:59.233.
+Test Case '-[iosAppUITests.CarefullFlowUITests testRestartKeepsMealTimesAlarmTodayAndTheChosenResult]' started.
+    t =     0.00s Start Test at 2026-10-12 11:04:59.237
+    t =     0.12s Set Up
+    t =     0.13s Open carefull.foundation.dev
+    t =     0.13s     Launch carefull.foundation.dev
+2026-10-12 11:04:59.456 xcodebuild[12797:305257] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-12 11:04:59.456 xcodebuild[12797:305257] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     3.48s         Setting up automation session
+    t =     5.85s         Wait for carefull.foundation.dev to idle
+    t =     7.74s Waiting 120.0s for Any (First Match) to exist
+    t =     8.76s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     8.76s         Checking existence of `Any (First Match)`
+    t =     8.84s Waiting 20.0s for "meal_breakfast" Any to exist
+    t =     9.87s     Checking `Expect predicate `existsNoRetry == 1` for object "meal_breakfast" Any`
+    t =     9.88s         Checking existence of `"meal_breakfast" Any`
+    t =     9.95s Tap "meal_breakfast" Any
+    t =     9.95s     Wait for carefull.foundation.dev to idle
+    t =     9.95s     Find the "meal_breakfast" Any
+    t =    10.02s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    10.11s     Synthesize event
+    t =    10.43s     Wait for carefull.foundation.dev to idle
+    t =    10.98s Type '08:00' into "meal_breakfast" TextView
+    t =    10.98s     Wait for carefull.foundation.dev to idle
+    t =    11.30s     Find the "meal_breakfast" TextView
+    t =    11.65s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    11.80s     Synthesize event
+    t =    12.10s     Wait for carefull.foundation.dev to idle
+    t =    12.10s Waiting 20.0s for "meal_lunch" Any to exist
+    t =    13.14s     Checking `Expect predicate `existsNoRetry == 1` for object "meal_lunch" Any`
+    t =    13.14s         Checking existence of `"meal_lunch" Any`
+    t =    13.48s Tap "meal_lunch" Any
+    t =    13.48s     Wait for carefull.foundation.dev to idle
+    t =    13.49s     Find the "meal_lunch" Any
+    t =    13.81s     Check for interrupting elements affecting "meal_lunch" TextView
+    t =    13.93s     Synthesize event
+    t =    14.25s     Wait for carefull.foundation.dev to idle
+    t =    14.28s Type '12:00' into "meal_lunch" TextView
+    t =    14.29s     Wait for carefull.foundation.dev to idle
+    t =    14.31s     Find the "meal_lunch" TextView
+    t =    14.66s     Check for interrupting elements affecting "meal_lunch" TextView
+    t =    14.79s     Synthesize event
+    t =    15.08s     Wait for carefull.foundation.dev to idle
+    t =    15.09s Waiting 20.0s for "meal_dinner" Any to exist
+    t =    16.15s     Checking `Expect predicate `existsNoRetry == 1` for object "meal_dinner" Any`
+    t =    16.15s         Checking existence of `"meal_dinner" Any`
+    t =    16.50s Tap "meal_dinner" Any
+    t =    16.50s     Wait for carefull.foundation.dev to idle
+    t =    16.51s     Find the "meal_dinner" Any
+    t =    16.89s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    17.02s     Synthesize event
+    t =    17.33s     Wait for carefull.foundation.dev to idle
+    t =    17.34s Type '18:00' into "meal_dinner" TextView
+    t =    17.34s     Wait for carefull.foundation.dev to idle
+    t =    17.38s     Find the "meal_dinner" TextView
+    t =    17.74s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    17.86s     Synthesize event
+    t =    18.16s     Wait for carefull.foundation.dev to idle
+    t =    18.16s Type '
+' into "meal_dinner" Any
+    t =    18.16s     Wait for carefull.foundation.dev to idle
+    t =    18.17s     Find the "meal_dinner" Any
+    t =    18.51s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    18.64s     Synthesize event
+    t =    18.87s     Wait for carefull.foundation.dev to idle
+    t =    19.18s Tap "mode_After" Any
+    t =    19.18s     Wait for carefull.foundation.dev to idle
+    t =    19.20s     Find the "mode_After" Any
+    t =    19.33s     Check for interrupting elements affecting "mode_After" Button
+    t =    19.41s     Synthesize event
+    t =    19.73s     Wait for carefull.foundation.dev to idle
+    t =    19.74s Checking existence of `"save" Any`
+    t =    19.86s Find the "save" Any
+    t =    20.00s Waiting 10.0s for "save" Button to exist
+    t =    21.06s     Checking `Expect predicate `existsNoRetry == 1` for object "save" Button`
+    t =    21.06s         Checking existence of `"save" Button`
+    t =    21.18s Find the "save" Button
+    t =    21.70s Find the "save" Button
+    t =    21.83s Tap "save" Button
+    t =    21.83s     Wait for carefull.foundation.dev to idle
+    t =    21.83s     Find the "save" Button
+    t =    21.94s     Check for interrupting elements affecting "save" Button
+    t =    22.03s     Synthesize event
+    t =    22.35s     Wait for carefull.foundation.dev to idle
+    t =    22.36s Waiting 20.0s for Any (First Match) to exist
+    t =    23.43s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    23.43s         Checking existence of `Any (First Match)`
+    t =    23.49s Checking existence of `Any (First Match)`
+    t =    23.52s Find the Any (First Match)
+    t =    23.60s Swipe up Target Application 'carefull.foundation.dev'
+    t =    23.60s     Wait for carefull.foundation.dev to idle
+    t =    23.60s     Find the Target Application 'carefull.foundation.dev'
+    t =    23.64s     Check for interrupting elements affecting "Carefull" Application
+    t =    23.69s     Synthesize event
+    t =    24.13s     Wait for carefull.foundation.dev to idle
+    t =    24.15s Checking existence of `"open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button`
+    t =    24.20s Find the "open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button
+    t =    24.31s Waiting 10.0s for "open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button to exist
+    t =    25.38s     Checking `Expect predicate `existsNoRetry == 1` for object "open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button`
+    t =    25.38s         Checking existence of `"open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button`
+    t =    25.44s Find the "open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button
+    t =    25.91s Find the "open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button
+    t =    25.99s Tap "open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button
+    t =    25.99s     Wait for carefull.foundation.dev to idle
+    t =    26.00s     Find the "open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button
+    t =    26.06s     Check for interrupting elements affecting "open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button
+    t =    26.15s     Synthesize event
+    t =    26.47s     Wait for carefull.foundation.dev to idle
+    t =    26.48s Waiting 10.0s for "result_taken" Any to exist
+    t =    27.54s     Checking `Expect predicate `existsNoRetry == 1` for object "result_taken" Any`
+    t =    27.54s         Checking existence of `"result_taken" Any`
+    t =    27.75s Checking existence of `"result_taken" Any`
+    t =    27.91s Find the "result_taken" Any
+    t =    28.09s Waiting 10.0s for "result_taken" Button to exist
+    t =    29.14s     Checking `Expect predicate `existsNoRetry == 1` for object "result_taken" Button`
+    t =    29.14s         Checking existence of `"result_taken" Button`
+    t =    29.30s Find the "result_taken" Button
+    t =    29.87s Find the "result_taken" Button
+    t =    30.03s Tap "result_taken" Button
+    t =    30.03s     Wait for carefull.foundation.dev to idle
+    t =    30.03s     Find the "result_taken" Button
+    t =    30.19s     Check for interrupting elements affecting "result_taken" Button
+    t =    30.28s     Synthesize event
+    t =    30.60s     Wait for carefull.foundation.dev to idle
+    t =    30.61s Waiting 20.0s for Any (First Match) to exist
+    t =    31.64s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    31.64s         Checking existence of `Any (First Match)`
+    t =    31.71s Checking existence of `Any (First Match)`
+    t =    31.77s Find the Target Application 'carefull.foundation.dev'
+    t =    32.04s Added attachment named '10-before-restart'
+    t =    32.04s Terminate carefull.foundation.dev:13087
+    t =    33.13s Open carefull.foundation.dev
+    t =    33.13s     Launch carefull.foundation.dev
+2026-10-12 11:05:32.367 xcodebuild[12797:305257] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-12 11:05:32.367 xcodebuild[12797:305257] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    33.55s         Setting up automation session
+    t =    35.89s         Wait for carefull.foundation.dev to idle
+    t =    37.50s Waiting 120.0s for Any (First Match) to exist
+    t =    38.54s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    38.54s         Checking existence of `Any (First Match)`
+    t =    38.63s Checking existence of `"meal_breakfast" Any`
+    t =    38.70s Find the "meal_breakfast" Any
+    t =    38.79s Find the "meal_breakfast" TextView
+    t =    38.86s Checking existence of `"meal_lunch" Any`
+    t =    38.93s Find the "meal_lunch" Any
+    t =    39.04s Find the "meal_lunch" TextView
+    t =    39.11s Checking existence of `"meal_dinner" Any`
+    t =    39.19s Find the "meal_dinner" Any
+    t =    39.30s Find the "meal_dinner" TextView
+    t =    39.37s Checking existence of `"offset" Any`
+    t =    39.48s Find the "offset" Any
+    t =    39.60s Find the "offset" TextView
+    t =    39.70s Checking existence of `Any (First Match)`
+    t =    39.75s Find the Any (First Match)
+    t =    39.84s Waiting 20.0s for "08:30 응답함: 복용함" StaticText to exist
+    t =    40.87s     Checking `Expect predicate `existsNoRetry == 1` for object "08:30 응답함: 복용함" StaticText`
+    t =    40.87s         Checking existence of `"08:30 응답함: 복용함" StaticText`
+    t =    40.92s Checking existence of `Any (First Match)`
+    t =    40.97s Checking existence of `Any (First Match)`
+    t =    41.02s Checking existence of `Any (First Match)`
+    t =    41.10s Find the Target Application 'carefull.foundation.dev'
+    t =    41.38s Added attachment named '11-after-restart'
+    t =    41.38s Checking existence of `Any (First Match)`
+    t =    41.43s Find the Any (First Match)
+    t =    41.52s Waiting 10.0s for "open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button to exist
+    t =    42.54s     Checking `Expect predicate `existsNoRetry == 1` for object "open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button`
+    t =    42.54s         Checking existence of `"open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button`
+    t =    42.59s Find the "open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button
+    t =    43.07s Find the "open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button
+    t =    43.15s Tap "open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button
+    t =    43.15s     Wait for carefull.foundation.dev to idle
+    t =    43.16s     Find the "open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button
+    t =    43.22s     Check for interrupting elements affecting "open_c37f7f2a-9664-5821-bbfe-d5d61a67c129" Button
+    t =    43.30s     Synthesize event
+    t =    43.62s     Wait for carefull.foundation.dev to idle
+    t =    43.63s Checking existence of `"result_skipped" Any`
+    t =    43.77s Find the "result_skipped" Any
+    t =    43.94s Swipe up Target Application 'carefull.foundation.dev'
+    t =    43.94s     Wait for carefull.foundation.dev to idle
+    t =    43.95s     Find the Target Application 'carefull.foundation.dev'
+    t =    43.99s     Check for interrupting elements affecting "Carefull" Application
+    t =    44.04s     Synthesize event
+    t =    44.47s     Wait for carefull.foundation.dev to idle
+    t =    44.49s Checking existence of `"result_skipped" Button`
+    t =    44.66s Find the "result_skipped" Button
+    t =    44.81s Swipe up Target Application 'carefull.foundation.dev'
+    t =    44.81s     Wait for carefull.foundation.dev to idle
+    t =    44.82s     Find the Target Application 'carefull.foundation.dev'
+    t =    44.87s     Check for interrupting elements affecting "Carefull" Application
+    t =    44.93s     Synthesize event
+    t =    45.37s     Wait for carefull.foundation.dev to idle
+    t =    45.39s Checking existence of `"result_skipped" Button`
+    t =    45.63s Find the "result_skipped" Button
+    t =    45.85s Waiting 10.0s for "result_skipped" Button to exist
+    t =    46.89s     Checking `Expect predicate `existsNoRetry == 1` for object "result_skipped" Button`
+    t =    46.89s         Checking existence of `"result_skipped" Button`
+    t =    47.03s Find the "result_skipped" Button
+    t =    47.59s Find the "result_skipped" Button
+    t =    47.75s Tap "result_skipped" Button
+    t =    47.75s     Wait for carefull.foundation.dev to idle
+    t =    47.75s     Find the "result_skipped" Button
+    t =    47.89s     Check for interrupting elements affecting "result_skipped" Button
+    t =    47.98s     Synthesize event
+    t =    48.30s     Wait for carefull.foundation.dev to idle
+    t =    48.31s Waiting 20.0s for Any (First Match) to exist
+    t =    49.33s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    49.33s         Checking existence of `Any (First Match)`
+    t =    49.38s Terminate carefull.foundation.dev:13766
+    t =    50.43s Open carefull.foundation.dev
+    t =    50.43s     Launch carefull.foundation.dev
+2026-10-12 11:05:49.667 xcodebuild[12797:305257] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-12 11:05:49.667 xcodebuild[12797:305257] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    50.86s         Setting up automation session
+    t =    53.03s         Wait for carefull.foundation.dev to idle
+    t =    54.68s Waiting 120.0s for Any (First Match) to exist
+    t =    55.73s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    55.73s         Checking existence of `Any (First Match)`
+    t =    55.81s Checking existence of `Any (First Match)`
+    t =    55.86s Find the Any (First Match)
+    t =    55.96s Waiting 20.0s for "08:30 응답함: 건너뜀" StaticText to exist
+    t =    56.98s     Checking `Expect predicate `existsNoRetry == 1` for object "08:30 응답함: 건너뜀" StaticText`
+    t =    56.98s         Checking existence of `"08:30 응답함: 건너뜀" StaticText`
+    t =    57.04s Tear Down
+Test Case '-[iosAppUITests.CarefullFlowUITests testRestartKeepsMealTimesAlarmTodayAndTheChosenResult]' passed (57.379 seconds).
+Test Suite 'CarefullFlowUITests' passed at 2026-10-12 11:05:56.615.
+	 Executed 1 test, with 0 failures (0 unexpected) in 57.379 (57.382) seconds
+Test Suite 'iosAppUITests.xctest' passed at 2026-10-12 11:05:56.616.
+	 Executed 1 test, with 0 failures (0 unexpected) in 57.379 (57.384) seconds
+Test Suite 'Selected tests' passed at 2026-10-12 11:05:56.618.
+	 Executed 1 test, with 0 failures (0 unexpected) in 57.379 (57.386) seconds
+2026-10-12 11:05:57.051 xcodebuild[12797:305257] [MT] IDETestOperationsObserverDebug: 65.241 elapsed -- Testing started completed.
+2026-10-12 11:05:57.051 xcodebuild[12797:305257] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-10-12 11:05:57.051 xcodebuild[12797:305257] [MT] IDETestOperationsObserverDebug: 65.241 sec, +65.241 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/user/Library/Developer/Xcode/DerivedData/iosApp-cbaypdqyfnhlyogywmpkquomdhuq/Logs/Test/Test-iosApp-2026.10.12_11-04-51-+0900.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started

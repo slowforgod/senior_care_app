@@ -1,0 +1,2383 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -destination "platform=iOS Simulator,id=A032E1EF-522D-4432-8437-45D7A5C804D9" -derivedDataPath /private/tmp/claude-501/-Users-user-Desktop-harness-carefull/6aba8334-9bd2-47f5-9a7b-e2a916b3f71f/scratchpad/qa-derived -resultBundlePath /private/tmp/claude-501/-Users-user-Desktop-harness-carefull/6aba8334-9bd2-47f5-9a7b-e2a916b3f71f/scratchpad/rse.xcresult test-without-building "-only-testing:iosAppUITests/CarefullFlowUITests" "-only-testing:iosAppUITests/CarefullQARerunUITests" "-only-testing:iosAppUITests/CarefullQAProbeUITests/testQA11_AccessibilityTreeAndAudit" "-only-testing:iosAppUITests/CarefullQAProbeUITests/testQA12_VisualSnapshot" "-only-testing:iosAppUITests/CarefullQAProbeUITests/testQA13_InputAccessibilityNames"
+
+Writing result bundle at path:
+	/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/6aba8334-9bd2-47f5-9a7b-e2a916b3f71f/scratchpad/rse.xcresult
+
+2026-10-09 23:01:06.770456+0900 iosAppUITests-Runner[3240:1344443] [Default] Running tests...
+2026-10-09 23:01:06.907541+0900 iosAppUITests-Runner[3240:1344715] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-10-09 23:01:06.946577+0900 iosAppUITests-Runner[3240:1344715] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-10-09 23:01:19.818.
+Test Suite 'iosAppUITests.xctest' started at 2026-10-09 23:01:19.820.
+Test Suite 'CarefullFlowUITests' started at 2026-10-09 23:01:19.821.
+Test Case '-[iosAppUITests.CarefullFlowUITests testAfterMealFlowSavesScheduleAndRecordsResult]' started.
+    t =     0.00s Start Test at 2026-10-09 23:01:19.824
+    t =     0.60s Set Up
+    t =     0.61s Open carefull.foundation.dev
+    t =     0.62s     Launch carefull.foundation.dev
+2026-10-09 23:01:21.210 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-09 23:01:21.210 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     3.63s         Setting up automation session
+    t =     7.91s         Wait for carefull.foundation.dev to idle
+    t =    12.64s Waiting 120.0s for Any (First Match) to exist
+    t =    13.69s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    13.69s         Checking existence of `Any (First Match)`
+    t =    13.81s Waiting 20.0s for "meal_breakfast" Any to exist
+    t =    14.85s     Checking `Expect predicate `existsNoRetry == 1` for object "meal_breakfast" Any`
+    t =    14.85s         Checking existence of `"meal_breakfast" Any`
+    t =    14.96s Tap "meal_breakfast" Any
+    t =    14.96s     Wait for carefull.foundation.dev to idle
+    t =    14.98s     Find the "meal_breakfast" Any
+    t =    15.08s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    15.23s     Synthesize event
+    t =    15.69s     Wait for carefull.foundation.dev to idle
+    t =    16.58s Type '08:00' into "meal_breakfast" TextView
+    t =    16.58s     Wait for carefull.foundation.dev to idle
+    t =    16.85s     Find the "meal_breakfast" TextView
+    t =    17.56s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    17.78s     Synthesize event
+    t =    18.09s     Wait for carefull.foundation.dev to idle
+    t =    18.10s Waiting 20.0s for "meal_lunch" Any to exist
+    t =    19.11s     Checking `Expect predicate `existsNoRetry == 1` for object "meal_lunch" Any`
+    t =    19.11s         Checking existence of `"meal_lunch" Any`
+    t =    19.70s Tap "meal_lunch" Any
+    t =    19.70s     Wait for carefull.foundation.dev to idle
+    t =    19.71s     Find the "meal_lunch" Any
+    t =    20.30s     Check for interrupting elements affecting "meal_lunch" TextView
+    t =    20.49s     Synthesize event
+    t =    20.82s     Wait for carefull.foundation.dev to idle
+    t =    20.91s Type '12:00' into "meal_lunch" TextView
+    t =    20.91s     Wait for carefull.foundation.dev to idle
+    t =    20.93s     Find the "meal_lunch" TextView
+    t =    21.49s     Check for interrupting elements affecting "meal_lunch" TextView
+    t =    21.67s     Synthesize event
+    t =    21.97s     Wait for carefull.foundation.dev to idle
+    t =    21.99s Waiting 20.0s for "meal_dinner" Any to exist
+    t =    23.06s     Checking `Expect predicate `existsNoRetry == 1` for object "meal_dinner" Any`
+    t =    23.07s         Checking existence of `"meal_dinner" Any`
+    t =    23.58s Tap "meal_dinner" Any
+    t =    23.58s     Wait for carefull.foundation.dev to idle
+    t =    23.60s     Find the "meal_dinner" Any
+    t =    24.08s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    24.29s     Synthesize event
+    t =    24.63s     Wait for carefull.foundation.dev to idle
+    t =    24.83s Type '18:00' into "meal_dinner" TextView
+    t =    24.84s     Wait for carefull.foundation.dev to idle
+    t =    24.88s     Find the "meal_dinner" TextView
+    t =    25.52s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    25.71s     Synthesize event
+    t =    26.02s     Wait for carefull.foundation.dev to idle
+    t =    27.28s Get number of matches for: Descendants matching type Keyboard
+    t =    28.21s Get number of matches for: Descendants matching type Keyboard
+    t =    28.31s Type '
+' into "meal_dinner" Any
+    t =    28.31s     Wait for carefull.foundation.dev to idle
+    t =    28.32s     Find the "meal_dinner" Any
+    t =    28.92s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    29.12s     Synthesize event
+    t =    29.37s     Wait for carefull.foundation.dev to idle
+    t =    30.79s Get number of matches for: Descendants matching type Keyboard
+    t =    30.85s Tap "mode_After" Any
+    t =    30.85s     Wait for carefull.foundation.dev to idle
+    t =    30.86s     Find the "mode_After" Any
+    t =    31.02s     Check for interrupting elements affecting "mode_After" Button
+    t =    31.15s     Synthesize event
+    t =    31.48s     Wait for carefull.foundation.dev to idle
+    t =    31.51s Find the "offset" Any
+    t =    31.67s Find the Target Application 'carefull.foundation.dev'
+    t =    31.89s Added attachment named '02-inputs'
+    t =    31.89s Tap "offset" TextView
+    t =    31.89s     Wait for carefull.foundation.dev to idle
+    t =    31.90s     Find the "offset" TextView
+    t =    32.07s     Check for interrupting elements affecting "offset" TextView
+    t =    32.20s     Synthesize event
+    t =    32.54s     Wait for carefull.foundation.dev to idle
+    t =    33.79s Get number of matches for: Descendants matching type Keyboard
+    t =    34.71s Get number of matches for: Descendants matching type Keyboard
+    t =    34.78s Checking existence of `"save" Any`
+    t =    35.04s Find the "save" Any
+    t =    35.36s Swipe up Target Application 'carefull.foundation.dev'
+    t =    35.36s     Wait for carefull.foundation.dev to idle
+    t =    35.37s     Find the Target Application 'carefull.foundation.dev'
+    t =    35.43s     Check for interrupting elements affecting "Carefull" Application
+    t =    35.51s     Synthesize event
+    t =    35.97s     Wait for carefull.foundation.dev to idle
+    t =    35.98s Checking existence of `"save" Button`
+    t =    36.29s Find the "save" Button
+    t =    36.61s Swipe up Target Application 'carefull.foundation.dev'
+    t =    36.61s     Wait for carefull.foundation.dev to idle
+    t =    36.62s     Find the Target Application 'carefull.foundation.dev'
+    t =    36.68s     Check for interrupting elements affecting "Carefull" Application
+    t =    36.76s     Synthesize event
+    t =    37.23s     Wait for carefull.foundation.dev to idle
+    t =    37.24s Checking existence of `"save" Button`
+    t =    37.49s Find the "save" Button
+    t =    37.81s Swipe up Target Application 'carefull.foundation.dev'
+    t =    37.81s     Wait for carefull.foundation.dev to idle
+    t =    37.82s     Find the Target Application 'carefull.foundation.dev'
+    t =    37.89s     Check for interrupting elements affecting "Carefull" Application
+    t =    37.97s     Synthesize event
+    t =    38.44s     Wait for carefull.foundation.dev to idle
+    t =    38.45s Checking existence of `"save" Button`
+    t =    38.72s Find the "save" Button
+    t =    39.06s Swipe up Target Application 'carefull.foundation.dev'
+    t =    39.06s     Wait for carefull.foundation.dev to idle
+    t =    39.08s     Find the Target Application 'carefull.foundation.dev'
+    t =    39.16s     Check for interrupting elements affecting "Carefull" Application
+    t =    39.27s     Synthesize event
+    t =    39.73s     Wait for carefull.foundation.dev to idle
+    t =    39.74s Checking existence of `"save" Button`
+    t =    40.00s Find the "save" Button
+    t =    40.38s Swipe up Target Application 'carefull.foundation.dev'
+    t =    40.39s     Wait for carefull.foundation.dev to idle
+    t =    40.40s     Find the Target Application 'carefull.foundation.dev'
+    t =    40.47s     Check for interrupting elements affecting "Carefull" Application
+    t =    40.57s     Synthesize event
+    t =    41.02s     Wait for carefull.foundation.dev to idle
+    t =    41.03s Checking existence of `"save" Button`
+    t =    41.33s Find the "save" Button
+    t =    41.84s Swipe up Target Application 'carefull.foundation.dev'
+    t =    41.84s     Wait for carefull.foundation.dev to idle
+    t =    41.85s     Find the Target Application 'carefull.foundation.dev'
+    t =    41.92s     Check for interrupting elements affecting "Carefull" Application
+    t =    42.01s     Synthesize event
+    t =    42.47s     Wait for carefull.foundation.dev to idle
+    t =    42.48s Checking existence of `"save" Button`
+    t =    42.74s Find the "save" Button
+    t =    43.18s Swipe up Target Application 'carefull.foundation.dev'
+    t =    43.18s     Wait for carefull.foundation.dev to idle
+    t =    43.19s     Find the Target Application 'carefull.foundation.dev'
+    t =    43.26s     Check for interrupting elements affecting "Carefull" Application
+    t =    43.35s     Synthesize event
+    t =    43.82s     Wait for carefull.foundation.dev to idle
+    t =    43.83s Checking existence of `"save" Button`
+    t =    44.10s Find the "save" Button
+    t =    44.43s Swipe up Target Application 'carefull.foundation.dev'
+    t =    44.43s     Wait for carefull.foundation.dev to idle
+    t =    44.44s     Find the Target Application 'carefull.foundation.dev'
+    t =    44.52s     Check for interrupting elements affecting "Carefull" Application
+    t =    44.60s     Synthesize event
+    t =    45.06s     Wait for carefull.foundation.dev to idle
+    t =    45.08s Checking existence of `"save" Button`
+    t =    45.39s Find the "save" Button
+    t =    45.75s Find the "save" Button
+TOUCH_TARGET save x=16.0 y=442.0 w=343.0 h=12.0 pt
+/tmp/claude-501/-Users-user-Desktop-harness-carefull/6aba8334-9bd2-47f5-9a7b-e2a916b3f71f/scratchpad/qa-copy/iosApp/iosAppUITests/CarefullFlowUITests.swift:35: error: -[iosAppUITests.CarefullFlowUITests testAfterMealFlowSavesScheduleAndRecordsResult] : XCTAssertGreaterThanOrEqual failed: ("12.0") is less than ("44.0") - save height 12.0pt < 44pt
+    t =    47.51s Tear Down
+Test Case '-[iosAppUITests.CarefullFlowUITests testAfterMealFlowSavesScheduleAndRecordsResult]' failed (47.961 seconds).
+Test Case '-[iosAppUITests.CarefullFlowUITests testLargestAccessibilityTextSizeKeepsTargetsUsable]' started.
+    t =     0.00s Start Test at 2026-10-09 23:02:07.787
+    t =     0.18s Set Up
+    t =     0.19s Open carefull.foundation.dev
+    t =     0.19s     Launch carefull.foundation.dev
+    t =     0.19s         Terminate carefull.foundation.dev:3491
+2026-10-09 23:02:09.047 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-09 23:02:09.048 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.91s         Setting up automation session
+    t =     5.00s         Wait for carefull.foundation.dev to idle
+    t =     7.13s Waiting 120.0s for Any (First Match) to exist
+    t =     8.17s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     8.17s         Checking existence of `Any (First Match)`
+    t =     8.28s Find the Any (First Match)
+    t =     8.38s Find the "복약 시간 관리" StaticText
+LARGE_TEXT title h=67.5 w=290.0 pt
+    t =     8.47s Find the Target Application 'carefull.foundation.dev'
+    t =     8.61s Added attachment named '06-large-text-top'
+    t =     8.61s Checking existence of `"save" Any`
+    t =     8.77s Find the "save" Any
+    t =     8.98s Swipe up Target Application 'carefull.foundation.dev'
+    t =     8.98s     Wait for carefull.foundation.dev to idle
+    t =     8.99s     Find the Target Application 'carefull.foundation.dev'
+    t =     9.03s     Check for interrupting elements affecting "Carefull" Application
+    t =     9.09s     Synthesize event
+    t =     9.57s     Wait for carefull.foundation.dev to idle
+    t =     9.58s Checking existence of `"save" Button`
+    t =     9.72s Find the "save" Button
+    t =     9.91s Swipe up Target Application 'carefull.foundation.dev'
+    t =     9.91s     Wait for carefull.foundation.dev to idle
+    t =     9.93s     Find the Target Application 'carefull.foundation.dev'
+    t =     9.98s     Check for interrupting elements affecting "Carefull" Application
+    t =    10.03s     Synthesize event
+    t =    10.48s     Wait for carefull.foundation.dev to idle
+    t =    10.49s Checking existence of `"save" Button`
+    t =    10.65s Find the "save" Button
+    t =    10.91s Checking existence of `"save" Button`
+    t =    11.09s Find the "save" Button
+TOUCH_TARGET save_large_text x=16.0 y=355.5 w=343.0 h=61.0 pt
+    t =    11.27s Find the Target Application 'carefull.foundation.dev'
+    t =    11.42s Added attachment named '07-large-text-save'
+    t =    11.42s Checking existence of `"offset" Any`
+    t =    11.64s Find the "offset" Any
+    t =    11.87s Waiting 10.0s for "offset_label" Any to exist
+    t =    12.94s     Checking `Expect predicate `existsNoRetry == 1` for object "offset_label" Any`
+    t =    12.94s         Checking existence of `"offset_label" Any`
+    t =    13.07s Find the "mode_After" Any
+    t =    13.20s Find the "offset_label" Any
+    t =    13.36s Find the "offset" TextView
+LARGE_TEXT_LAYOUT chip=(112.5, 86.5, 88.5, 56.0) label=(16.0, 174.5, 343.0, 90.0) field=(16.0, 268.5, 343.0, 75.0)
+    t =    13.52s Find the "offset_label" StaticText
+    t =    13.70s Find the "offset" TextView
+    t =    13.87s Checking existence of `"mode_After" Button`
+    t =    14.00s Find the "mode_After" Button
+    t =    14.14s Find the "offset_label" StaticText
+    t =    14.28s Find the "mode_After" Button
+    t =    14.45s Find the "offset_label" StaticText
+    t =    14.62s Find the Target Application 'carefull.foundation.dev'
+    t =    14.78s Added attachment named '08-large-text-offset-label'
+    t =    14.79s Tear Down
+Test Case '-[iosAppUITests.CarefullFlowUITests testLargestAccessibilityTextSizeKeepsTargetsUsable]' passed (15.087 seconds).
+Test Case '-[iosAppUITests.CarefullFlowUITests testLargestTextNextFieldFocusesOnFirstTapAfterReturn]' started.
+    t =     0.00s Start Test at 2026-10-09 23:02:22.875
+    t =     0.11s Set Up
+    t =     0.12s Open carefull.foundation.dev
+    t =     0.12s     Launch carefull.foundation.dev
+    t =     0.12s         Terminate carefull.foundation.dev:4162
+2026-10-09 23:02:24.093 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-09 23:02:24.093 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.65s         Setting up automation session
+    t =     4.13s         Wait for carefull.foundation.dev to idle
+    t =     5.81s Waiting 120.0s for Any (First Match) to exist
+    t =     6.84s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     6.84s         Checking existence of `Any (First Match)`
+    t =     6.92s Checking existence of `"meal_breakfast" Any`
+    t =     7.00s Find the "meal_breakfast" Any
+    t =     7.10s Tap "meal_breakfast" TextView
+    t =     7.10s     Wait for carefull.foundation.dev to idle
+    t =     7.11s     Find the "meal_breakfast" TextView
+    t =     7.18s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =     7.28s     Synthesize event
+    t =     7.60s     Wait for carefull.foundation.dev to idle
+    t =     8.10s Type '21:00' into "meal_breakfast" TextView
+    t =     8.10s     Wait for carefull.foundation.dev to idle
+    t =     8.43s     Find the "meal_breakfast" TextView
+    t =     8.82s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =     8.97s     Synthesize event
+    t =     9.25s     Wait for carefull.foundation.dev to idle
+    t =    10.29s Get number of matches for: Descendants matching type Keyboard
+    t =    11.27s Get number of matches for: Descendants matching type Keyboard
+    t =    11.33s Type '
+' into "meal_breakfast" TextView
+    t =    11.33s     Wait for carefull.foundation.dev to idle
+    t =    11.34s     Find the "meal_breakfast" TextView
+    t =    11.73s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    11.87s     Synthesize event
+    t =    12.11s     Wait for carefull.foundation.dev to idle
+    t =    13.45s Get number of matches for: Descendants matching type Keyboard
+    t =    15.49s Checking existence of `"offset" Any`
+    t =    15.60s Find the "offset" Any
+    t =    15.77s Swipe up Target Application 'carefull.foundation.dev'
+    t =    15.77s     Wait for carefull.foundation.dev to idle
+    t =    15.78s     Find the Target Application 'carefull.foundation.dev'
+    t =    15.82s     Check for interrupting elements affecting "Carefull" Application
+    t =    15.86s     Synthesize event
+    t =    16.30s     Wait for carefull.foundation.dev to idle
+    t =    16.31s Checking existence of `"offset" TextView`
+    t =    16.43s Find the "offset" TextView
+    t =    16.60s Find the "offset" TextView
+    t =    17.15s Find the "offset" TextView
+    t =    17.69s Find the "offset" TextView
+    t =    18.25s Find the "offset" TextView
+    t =    18.79s Find the "offset" TextView
+    t =    19.35s Find the "offset" TextView
+    t =    19.87s Find the "offset" TextView
+    t =    20.42s Find the "offset" TextView
+    t =    20.55s Find the "offset" TextView
+    t =    20.68s Find the "offset" TextView
+D02_BEFORE_TAP offset frame=(16.0, 336.0, 343.0, 75.0) hittable=true
+    t =    20.83s Tap "offset" TextView
+    t =    20.83s     Wait for carefull.foundation.dev to idle
+    t =    20.84s     Find the "offset" TextView
+    t =    20.96s     Check for interrupting elements affecting "offset" TextView
+    t =    21.05s     Synthesize event
+    t =    21.37s     Wait for carefull.foundation.dev to idle
+    t =    23.46s Find the "offset" TextView
+    t =    23.67s Find the "offset" TextView
+    t =    23.90s Get number of matches for: Descendants matching type Keyboard
+D02_AFTER_TAP offset frame=(16.0, 336.0, 343.0, 75.0) keyboards=1 hasKeyboardFocus=true
+    t =    24.96s Get number of matches for: Descendants matching type Keyboard
+    t =    26.04s Get number of matches for: Descendants matching type Keyboard
+    t =    26.99s Get number of matches for: Descendants matching type Keyboard
+    t =    27.96s Get number of matches for: Descendants matching type Keyboard
+    t =    28.95s Get number of matches for: Descendants matching type Keyboard
+    t =    29.00s Tear Down
+Test Case '-[iosAppUITests.CarefullFlowUITests testLargestTextNextFieldFocusesOnFirstTapAfterReturn]' passed (29.295 seconds).
+Test Case '-[iosAppUITests.CarefullFlowUITests testLaunchRendersMedicationScreen]' started.
+    t =     0.00s Start Test at 2026-10-09 23:02:52.171
+    t =     0.11s Set Up
+    t =     0.11s Open carefull.foundation.dev
+    t =     0.11s     Launch carefull.foundation.dev
+    t =     0.11s         Terminate carefull.foundation.dev:4360
+2026-10-09 23:02:53.354 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-09 23:02:53.354 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.61s         Setting up automation session
+    t =     3.92s         Wait for carefull.foundation.dev to idle
+    t =     5.57s Waiting 120.0s for Any (First Match) to exist
+    t =     6.60s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     6.60s         Checking existence of `Any (First Match)`
+    t =     6.68s Requesting snapshot of accessibility hierarchy for app with pid 4774
+    t =     6.96s Requesting snapshot of accessibility hierarchy for app with pid 4774
+APP_TREE_BEGIN
+Attributes: Application, 0x105912bd0, pid: 4774, label: 'Carefull'
+Element subtree:
+ →Application, 0x105912bd0, pid: 4774, label: 'Carefull'
+    Window (Main), 0x105911150, {{0.0, 0.0}, {375.0, 667.0}}
+      Other, 0x1059177f0, {{0.0, 0.0}, {375.0, 667.0}}
+        Other, 0x105917910, {{0.0, 0.0}, {375.0, 667.0}}
+          Other, 0x10592b890, {{0.0, 0.0}, {375.0, 667.0}}
+            Other, 0x105917330, {{0.0, 0.0}, {375.0, 667.0}}
+              Other, 0x105917a30, {{0.0, 0.0}, {375.0, 667.0}}
+                Other, 0x105917b50, {{0.0, 0.0}, {375.0, 667.0}}
+                Other, 0x105918330, {{0.0, 0.0}, {375.0, 667.0}}
+                ScrollView, 0x105918450, {{0.0, 0.0}, {375.0, 667.0}}
+                  Other, 0x105918570, {{0.0, 0.0}, {375.0, 667.0}}
+                    Other, 0x105918690, {{0.0, 0.0}, {375.0, 667.0}}
+                      Other, 0x1059187b0, {{0.0, 0.0}, {375.0, 667.0}}
+                      Other, 0x1059188d0, {{0.0, 20.0}, {375.0, 647.0}}
+                        Other, 0x1059189f0, {{0.0, 20.0}, {375.0, 647.0}}
+                        StaticText, 0x105918b10, {{16.0, 36.0}, {161.5, 37.5}}, label: '복약 시간 관리'
+                        StaticText, 0x105918c30, {{16.0, 85.5}, {82.5, 29.0}}, label: '식사 시간'
+                        StaticText, 0x105918d50, {{16.0, 126.5}, {209.0, 25.0}}, identifier: 'meal_breakfast_label', label: '아침 식사 시간 (예: 08:00)'
+                        TextView, 0x105918e70, {{16.0, 155.5}, {343.0, 57.5}}, identifier: 'meal_breakfast', label: '아침 식사 시간 (예: 08:00)'
+                          Other, 0x105918f90, {{16.0, 155.5}, {343.0, 57.5}}
+                          Other, 0x1059190b0, {{32.0, 160.5}, {311.0, 48.0}}
+                        StaticText, 0x1059191d0, {{16.0, 225.0}, {209.0, 25.0}}, identifier: 'meal_lunch_label', label: '점심 식사 시간 (예: 08:00)'
+                        TextView, 0x1059192f0, {{16.0, 254.0}, {343.0, 57.5}}, identifier: 'meal_lunch', label: '점심 식사 시간 (예: 08:00)'
+                          Other, 0x105919410, {{16.0, 254.0}, {343.0, 57.5}}
+                          Other, 0x105919530, {{32.0, 259.0}, {311.0, 48.0}}
+                        StaticText, 0x105919650, {{16.0, 323.5}, {209.0, 25.0}}, identifier: 'meal_dinner_label', label: '저녁 식사 시간 (예: 08:00)'
+                        TextView, 0x105919770, {{16.0, 352.5}, {343.0, 57.5}}, identifier: 'meal_dinner', label: '저녁 식사 시간 (예: 08:00)'
+                          Other, 0x105919890, {{16.0, 352.5}, {343.0, 57.5}}
+                          Other, 0x1059199b0, {{32.0, 357.5}, {311.0, 48.0}}
+                        StaticText, 0x105919ad0, {{16.0, 422.0}, {82.5, 29.0}}, label: '알람 방식'
+                        Button, 0x105919bf0, {{16.0, 463.0}, {63.5, 56.0}}, identifier: 'mode_Before', label: '식전'
+                          StaticText, 0x105919d10, {{32.0, 480.5}, {31.5, 21.0}}, label: '식전'
+                        Button, 0x105919e30, {{87.5, 463.0}, {63.5, 56.0}}, identifier: 'mode_After', label: '식후', Selected
+                          StaticText, 0x105919f50, {{103.5, 480.5}, {31.5, 21.0}}, label: '식후'
+                        Button, 0x10591a070, {{159.0, 463.0}, {100.0, 56.0}}, identifier: 'mode_Fixed', label: '시각 지정'
+                          StaticText, 0x10591a190, {{175.0, 480.5}, {68.0, 21.0}}, label: '시각 지정'
+                        StaticText, 0x105911750, {{16.0, 531.0}, {195.0, 25.0}}, identifier: 'offset_label', label: '식사 몇 분 후 (기본 30분)'
+                        TextView, 0x105911870, {{16.0, 560.0}, {343.0, 56.0}}, identifier: 'offset', label: '식사 몇 분 후 (기본 30분)', value: 30
+                          Other, 0x105911990, {{16.0, 560.0}, {343.0, 56.0}}
+                          Other, 0x105911ab0, {{32.0, 564.0}, {311.0, 48.0}}
+                        Button, 0x105911bd0, {{16.0, 628.0}, {343.0, 39.0}}, identifier: 'save', label: '저장'
+                          StaticText, 0x105911cf0, {{170.0, 643.5}, {35.0, 23.5}}, label: '저장'
+                        StaticText, 0x105911e10, {{16.0, 696.0}, {82.5, 29.0}}, label: '오늘 일정'
+                        StaticText, 0x105911f30, {{16.0, 737.0}, {215.5, 25.0}}, identifier: 'empty_today', label: '오늘 예정된 알람이 없습니다.'
+                        Button, 0x105912050, {{16.0, 774.0}, {343.0, 56.0}}, identifier: 'delete_all'
+Path to element:
+ →Application, 0x105912bd0, pid: 4774, label: 'Carefull'
+Query chain:
+ →Find: Target Application 'carefull.foundation.dev'
+  Output: {
+    Application, 0x105c0ed50, pid: 4774, label: 'Carefull'
+  }
+
+APP_TREE_END
+    t =     7.02s Checking existence of `StatusBar (First Match)`
+    t =     7.09s Find the Any (First Match)
+    t =     7.16s Find the "복약 시간 관리" StaticText
+TITLE_FRAME y=36.0 h=37.5 statusBarMaxY=0.0
+    t =     7.21s Find the "복약 시간 관리" StaticText
+/tmp/claude-501/-Users-user-Desktop-harness-carefull/6aba8334-9bd2-47f5-9a7b-e2a916b3f71f/scratchpad/qa-copy/iosApp/iosAppUITests/CarefullFlowUITests.swift:85: error: -[iosAppUITests.CarefullFlowUITests testLaunchRendersMedicationScreen] : XCTAssertGreaterThanOrEqual failed: ("36.0") is less than ("44.0") - title overlaps the status bar area
+    t =     7.27s Tear Down
+Test Case '-[iosAppUITests.CarefullFlowUITests testLaunchRendersMedicationScreen]' failed (7.553 seconds).
+Test Case '-[iosAppUITests.CarefullFlowUITests testTextInputsExposeAccessibleNames]' started.
+    t =     0.00s Start Test at 2026-10-09 23:02:59.725
+    t =     0.11s Set Up
+    t =     0.11s Open carefull.foundation.dev
+    t =     0.11s     Launch carefull.foundation.dev
+    t =     0.11s         Terminate carefull.foundation.dev:4774
+2026-10-09 23:03:00.874 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-09 23:03:00.874 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.57s         Setting up automation session
+    t =     3.85s         Wait for carefull.foundation.dev to idle
+    t =     5.51s Waiting 120.0s for Any (First Match) to exist
+    t =     6.54s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     6.55s         Checking existence of `Any (First Match)`
+    t =     6.63s Checking existence of `"meal_breakfast" Any`
+    t =     6.71s Find the "meal_breakfast" Any
+    t =     6.81s Waiting 20.0s for "meal_breakfast" TextView to exist
+    t =     7.85s     Checking `Expect predicate `existsNoRetry == 1` for object "meal_breakfast" TextView`
+    t =     7.85s         Checking existence of `"meal_breakfast" TextView`
+    t =     7.93s Find the "meal_breakfast" TextView
+    t =     8.00s Find the "meal_breakfast" TextView
+A11Y_NAME meal_breakfast label='아침 식사 시간 (예: 08:00)' value=''
+    t =     8.08s Find the "meal_breakfast" TextView
+    t =     8.16s Checking existence of `Any (First Match)`
+    t =     8.19s Checking existence of `"meal_lunch" Any`
+    t =     8.28s Find the "meal_lunch" Any
+    t =     8.41s Waiting 20.0s for "meal_lunch" TextView to exist
+    t =     9.42s     Checking `Expect predicate `existsNoRetry == 1` for object "meal_lunch" TextView`
+    t =     9.42s         Checking existence of `"meal_lunch" TextView`
+    t =     9.51s Find the "meal_lunch" TextView
+    t =     9.60s Find the "meal_lunch" TextView
+A11Y_NAME meal_lunch label='점심 식사 시간 (예: 08:00)' value=''
+    t =     9.69s Find the "meal_lunch" TextView
+    t =     9.78s Checking existence of `Any (First Match)`
+    t =     9.82s Checking existence of `"meal_dinner" Any`
+    t =     9.92s Find the "meal_dinner" Any
+    t =    10.04s Waiting 20.0s for "meal_dinner" TextView to exist
+    t =    11.07s     Checking `Expect predicate `existsNoRetry == 1` for object "meal_dinner" TextView`
+    t =    11.07s         Checking existence of `"meal_dinner" TextView`
+    t =    11.16s Find the "meal_dinner" TextView
+    t =    11.26s Find the "meal_dinner" TextView
+A11Y_NAME meal_dinner label='저녁 식사 시간 (예: 08:00)' value=''
+    t =    11.35s Find the "meal_dinner" TextView
+    t =    11.43s Checking existence of `Any (First Match)`
+    t =    11.47s Checking existence of `"offset" Any`
+    t =    11.58s Find the "offset" Any
+    t =    11.72s Waiting 20.0s for "offset" TextView to exist
+    t =    12.75s     Checking `Expect predicate `existsNoRetry == 1` for object "offset" TextView`
+    t =    12.75s         Checking existence of `"offset" TextView`
+    t =    12.86s Find the "offset" TextView
+    t =    12.97s Find the "offset" TextView
+A11Y_NAME offset label='식사 몇 분 후 (기본 30분)' value='30'
+    t =    13.08s Find the "offset" TextView
+    t =    13.19s Checking existence of `Any (First Match)`
+    t =    13.23s Tap "mode_Fixed" Any
+    t =    13.23s     Wait for carefull.foundation.dev to idle
+    t =    13.24s     Find the "mode_Fixed" Any
+    t =    13.35s     Check for interrupting elements affecting "mode_Fixed" Button
+    t =    13.45s     Synthesize event
+    t =    13.76s     Wait for carefull.foundation.dev to idle
+    t =    13.77s Checking existence of `"fixed_time" Any`
+    t =    13.88s Find the "fixed_time" Any
+    t =    14.01s Waiting 10.0s for "fixed_time" TextView to exist
+    t =    15.04s     Checking `Expect predicate `existsNoRetry == 1` for object "fixed_time" TextView`
+    t =    15.04s         Checking existence of `"fixed_time" TextView`
+    t =    15.17s Find the "fixed_time" TextView
+A11Y_NAME fixed_time label='알람 시각 (예: 21:00)'
+    t =    15.28s Find the "fixed_time" TextView
+    t =    15.83s Tear Down
+Test Case '-[iosAppUITests.CarefullFlowUITests testTextInputsExposeAccessibleNames]' passed (16.100 seconds).
+Test Suite 'CarefullFlowUITests' failed at 2026-10-09 23:03:15.825.
+	 Executed 5 tests, with 2 failures (0 unexpected) in 115.996 (116.004) seconds
+Test Suite 'CarefullQAProbeUITests' started at 2026-10-09 23:03:15.826.
+Test Case '-[iosAppUITests.CarefullQAProbeUITests testQA11_AccessibilityTreeAndAudit]' started.
+    t =     0.00s Start Test at 2026-10-09 23:03:15.827
+    t =     0.10s Set Up
+    t =     0.11s Open carefull.foundation.dev
+    t =     0.11s     Launch carefull.foundation.dev
+    t =     0.11s         Terminate carefull.foundation.dev:4871
+2026-10-09 23:03:17.016 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-09 23:03:17.016 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.61s         Setting up automation session
+    t =     3.78s         Wait for carefull.foundation.dev to idle
+    t =     5.47s Waiting 120.0s for Any (First Match) to exist
+    t =     6.49s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     6.49s         Checking existence of `Any (First Match)`
+    t =     6.56s Checking existence of `"meal_breakfast" Any`
+    t =     6.63s Find the "meal_breakfast" Any
+    t =     6.72s Waiting 20.0s for "meal_breakfast" TextView to exist
+    t =     7.75s     Checking `Expect predicate `existsNoRetry == 1` for object "meal_breakfast" TextView`
+    t =     7.75s         Checking existence of `"meal_breakfast" TextView`
+    t =     7.81s Checking existence of `"meal_breakfast" TextView`
+    t =     7.88s Tap "meal_breakfast" TextView
+    t =     7.88s     Wait for carefull.foundation.dev to idle
+    t =     7.88s     Find the "meal_breakfast" TextView
+    t =     7.95s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =     8.03s     Synthesize event
+    t =     8.34s     Wait for carefull.foundation.dev to idle
+    t =     8.75s Find the "meal_breakfast" TextView
+    t =     9.07s Type '21:00' into "meal_breakfast" TextView
+    t =     9.07s     Wait for carefull.foundation.dev to idle
+    t =     9.13s     Find the "meal_breakfast" TextView
+    t =     9.43s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =     9.56s     Synthesize event
+    t =     9.85s     Wait for carefull.foundation.dev to idle
+    t =     9.86s Type '
+' into "meal_breakfast" TextView
+    t =     9.86s     Wait for carefull.foundation.dev to idle
+    t =     9.87s     Find the "meal_breakfast" TextView
+    t =    10.15s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    10.27s     Synthesize event
+    t =    10.51s     Wait for carefull.foundation.dev to idle
+    t =    11.50s Find the "meal_breakfast" TextView
+    t =    11.57s Checking existence of `"save" Any`
+    t =    11.68s Find the "save" Any
+    t =    11.81s Checking existence of `"save" Button`
+    t =    11.91s Checking existence of `"save" Button`
+    t =    12.02s Tap "save" Button
+    t =    12.02s     Wait for carefull.foundation.dev to idle
+    t =    12.02s     Find the "save" Button
+    t =    12.13s     Check for interrupting elements affecting "save" Button
+    t =    12.21s     Synthesize event
+    t =    12.52s     Wait for carefull.foundation.dev to idle
+    t =    13.23s Checking existence of `"success" Any`
+    t =    13.34s Checking existence of `"success" Any`
+    t =    13.45s Find the "success" Any
+QA_PROBE -[CarefullQAProbeUITests testQA11_AccessibilityTreeAndAudit] save -> OK:저장했습니다.
+    t =    13.56s Swipe down Target Application 'carefull.foundation.dev'
+    t =    13.56s     Wait for carefull.foundation.dev to idle
+    t =    13.57s     Find the Target Application 'carefull.foundation.dev'
+    t =    13.60s     Check for interrupting elements affecting "Carefull" Application
+    t =    13.64s     Synthesize event
+    t =    14.05s     Wait for carefull.foundation.dev to idle
+    t =    14.07s Swipe down Target Application 'carefull.foundation.dev'
+    t =    14.07s     Wait for carefull.foundation.dev to idle
+    t =    14.08s     Find the Target Application 'carefull.foundation.dev'
+    t =    14.12s     Check for interrupting elements affecting "Carefull" Application
+    t =    14.16s     Synthesize event
+    t =    14.58s     Wait for carefull.foundation.dev to idle
+    t =    14.59s Swipe down Target Application 'carefull.foundation.dev'
+    t =    14.59s     Wait for carefull.foundation.dev to idle
+    t =    14.59s     Find the Target Application 'carefull.foundation.dev'
+    t =    14.63s     Check for interrupting elements affecting "Carefull" Application
+    t =    14.68s     Synthesize event
+    t =    15.08s     Wait for carefull.foundation.dev to idle
+    t =    15.09s Swipe down Target Application 'carefull.foundation.dev'
+    t =    15.09s     Wait for carefull.foundation.dev to idle
+    t =    15.10s     Find the Target Application 'carefull.foundation.dev'
+    t =    15.14s     Check for interrupting elements affecting "Carefull" Application
+    t =    15.19s     Synthesize event
+    t =    15.59s     Wait for carefull.foundation.dev to idle
+    t =    15.60s Swipe down Target Application 'carefull.foundation.dev'
+    t =    15.60s     Wait for carefull.foundation.dev to idle
+    t =    15.60s     Find the Target Application 'carefull.foundation.dev'
+    t =    15.64s     Check for interrupting elements affecting "Carefull" Application
+    t =    15.68s     Synthesize event
+    t =    16.10s     Wait for carefull.foundation.dev to idle
+    t =    16.11s Swipe down Target Application 'carefull.foundation.dev'
+    t =    16.11s     Wait for carefull.foundation.dev to idle
+    t =    16.12s     Find the Target Application 'carefull.foundation.dev'
+    t =    16.17s     Check for interrupting elements affecting "Carefull" Application
+    t =    16.21s     Synthesize event
+    t =    16.62s     Wait for carefull.foundation.dev to idle
+    t =    16.64s Swipe down Target Application 'carefull.foundation.dev'
+    t =    16.64s     Wait for carefull.foundation.dev to idle
+    t =    16.64s     Find the Target Application 'carefull.foundation.dev'
+    t =    16.68s     Check for interrupting elements affecting "Carefull" Application
+    t =    16.72s     Synthesize event
+    t =    17.14s     Wait for carefull.foundation.dev to idle
+    t =    17.15s Swipe down Target Application 'carefull.foundation.dev'
+    t =    17.15s     Wait for carefull.foundation.dev to idle
+    t =    17.16s     Find the Target Application 'carefull.foundation.dev'
+    t =    17.19s     Check for interrupting elements affecting "Carefull" Application
+    t =    17.24s     Synthesize event
+    t =    17.65s     Wait for carefull.foundation.dev to idle
+    t =    18.36s Get number of matches for: Elements matching predicate 'identifier BEGINSWITH "occurrence_"'
+    t =    18.41s Swipe up Target Application 'carefull.foundation.dev'
+    t =    18.41s     Wait for carefull.foundation.dev to idle
+    t =    18.42s     Find the Target Application 'carefull.foundation.dev'
+    t =    18.45s     Check for interrupting elements affecting "Carefull" Application
+    t =    18.49s     Synthesize event
+    t =    19.00s     Wait for carefull.foundation.dev to idle
+    t =    19.71s Get number of matches for: Elements matching predicate 'identifier BEGINSWITH "occurrence_"'
+    t =    19.74s Get number of matches for: Elements matching predicate 'label MATCHES "^[0-9]{2}:[0-9]{2} .*"'
+    t =    19.78s Find the StaticText (Element at index 0)
+    t =    19.82s Find the Any (Element at index 0)
+    t =    19.87s Find the "21:30 예정" StaticText
+    t =    19.95s Find the "occurrence_418a1444-b5fd-57a0-b6db-09a00f7e194c" Other
+    t =    19.99s Checking existence of `"open_418a1444-b5fd-57a0-b6db-09a00f7e194c" Any`
+    t =    20.11s Find the "open_418a1444-b5fd-57a0-b6db-09a00f7e194c" Any
+    t =    20.25s Tap "open_418a1444-b5fd-57a0-b6db-09a00f7e194c" Button
+    t =    20.26s     Wait for carefull.foundation.dev to idle
+    t =    20.26s     Find the "open_418a1444-b5fd-57a0-b6db-09a00f7e194c" Button
+    t =    20.38s     Check for interrupting elements affecting "open_418a1444-b5fd-57a0-b6db-09a00f7e194c" Button
+    t =    20.46s     Synthesize event
+    t =    20.78s     Wait for carefull.foundation.dev to idle
+    t =    21.49s Checking existence of `"meal_breakfast" Any`
+    t =    21.57s Find the "meal_breakfast" Any
+    t =    21.65s Swipe up Target Application 'carefull.foundation.dev'
+    t =    21.65s     Wait for carefull.foundation.dev to idle
+    t =    21.66s     Find the Target Application 'carefull.foundation.dev'
+    t =    21.70s     Check for interrupting elements affecting "Carefull" Application
+    t =    21.74s     Synthesize event
+    t =    22.24s     Wait for carefull.foundation.dev to idle
+    t =    23.39s Checking existence of `"meal_breakfast" TextView`
+    t =    23.46s Find the "meal_breakfast" TextView
+    t =    23.55s Swipe up Target Application 'carefull.foundation.dev'
+    t =    23.55s     Wait for carefull.foundation.dev to idle
+    t =    23.56s     Find the Target Application 'carefull.foundation.dev'
+    t =    23.59s     Check for interrupting elements affecting "Carefull" Application
+    t =    23.64s     Synthesize event
+    t =    24.14s     Wait for carefull.foundation.dev to idle
+    t =    24.85s Checking existence of `"meal_breakfast" TextView`
+    t =    24.93s Find the "meal_breakfast" TextView
+    t =    25.02s Swipe up Target Application 'carefull.foundation.dev'
+    t =    25.02s     Wait for carefull.foundation.dev to idle
+    t =    25.02s     Find the Target Application 'carefull.foundation.dev'
+    t =    25.06s     Check for interrupting elements affecting "Carefull" Application
+    t =    25.10s     Synthesize event
+    t =    25.60s     Wait for carefull.foundation.dev to idle
+    t =    26.32s Checking existence of `"meal_breakfast" TextView`
+    t =    26.39s Find the "meal_breakfast" TextView
+    t =    26.47s Swipe up Target Application 'carefull.foundation.dev'
+    t =    26.47s     Wait for carefull.foundation.dev to idle
+    t =    26.48s     Find the Target Application 'carefull.foundation.dev'
+    t =    26.51s     Check for interrupting elements affecting "Carefull" Application
+    t =    26.56s     Synthesize event
+    t =    27.05s     Wait for carefull.foundation.dev to idle
+    t =    27.77s Checking existence of `"meal_breakfast" TextView`
+    t =    27.84s Find the "meal_breakfast" TextView
+    t =    27.92s Swipe up Target Application 'carefull.foundation.dev'
+    t =    27.92s     Wait for carefull.foundation.dev to idle
+    t =    27.93s     Find the Target Application 'carefull.foundation.dev'
+    t =    27.96s     Check for interrupting elements affecting "Carefull" Application
+    t =    28.00s     Synthesize event
+    t =    28.50s     Wait for carefull.foundation.dev to idle
+    t =    29.21s Checking existence of `"meal_breakfast" TextView`
+    t =    29.28s Find the "meal_breakfast" TextView
+    t =    29.37s Swipe up Target Application 'carefull.foundation.dev'
+    t =    29.37s     Wait for carefull.foundation.dev to idle
+    t =    29.38s     Find the Target Application 'carefull.foundation.dev'
+    t =    29.41s     Check for interrupting elements affecting "Carefull" Application
+    t =    29.45s     Synthesize event
+    t =    29.95s     Wait for carefull.foundation.dev to idle
+    t =    30.66s Checking existence of `"meal_breakfast" TextView`
+    t =    30.73s Find the "meal_breakfast" TextView
+    t =    30.82s Swipe up Target Application 'carefull.foundation.dev'
+    t =    30.82s     Wait for carefull.foundation.dev to idle
+    t =    30.83s     Find the Target Application 'carefull.foundation.dev'
+    t =    30.86s     Check for interrupting elements affecting "Carefull" Application
+    t =    30.90s     Synthesize event
+    t =    31.40s     Wait for carefull.foundation.dev to idle
+    t =    32.11s Checking existence of `"meal_breakfast" TextView`
+    t =    32.19s Find the "meal_breakfast" TextView
+    t =    32.28s Swipe up Target Application 'carefull.foundation.dev'
+    t =    32.28s     Wait for carefull.foundation.dev to idle
+    t =    32.29s     Find the Target Application 'carefull.foundation.dev'
+    t =    32.32s     Check for interrupting elements affecting "Carefull" Application
+    t =    32.36s     Synthesize event
+    t =    32.87s     Wait for carefull.foundation.dev to idle
+    t =    33.59s Checking existence of `"meal_breakfast" TextView`
+    t =    33.66s Find the "meal_breakfast" TextView
+    t =    33.75s Swipe up Target Application 'carefull.foundation.dev'
+    t =    33.75s     Wait for carefull.foundation.dev to idle
+    t =    33.75s     Find the Target Application 'carefull.foundation.dev'
+    t =    33.79s     Check for interrupting elements affecting "Carefull" Application
+    t =    33.83s     Synthesize event
+    t =    34.33s     Wait for carefull.foundation.dev to idle
+    t =    35.04s Checking existence of `"meal_breakfast" TextView`
+    t =    35.11s Find the "meal_breakfast" TextView
+    t =    35.19s Swipe up Target Application 'carefull.foundation.dev'
+    t =    35.19s     Wait for carefull.foundation.dev to idle
+    t =    35.20s     Find the Target Application 'carefull.foundation.dev'
+    t =    35.24s     Check for interrupting elements affecting "Carefull" Application
+    t =    35.28s     Synthesize event
+    t =    35.78s     Wait for carefull.foundation.dev to idle
+    t =    36.50s Checking existence of `"meal_breakfast" TextView`
+    t =    36.57s Find the "meal_breakfast" TextView
+    t =    36.65s Swipe up Target Application 'carefull.foundation.dev'
+    t =    36.65s     Wait for carefull.foundation.dev to idle
+    t =    36.66s     Find the Target Application 'carefull.foundation.dev'
+    t =    36.69s     Check for interrupting elements affecting "Carefull" Application
+    t =    36.74s     Synthesize event
+    t =    37.24s     Wait for carefull.foundation.dev to idle
+    t =    37.95s Checking existence of `"meal_breakfast" TextView`
+    t =    38.02s Find the "meal_breakfast" TextView
+    t =    38.12s Swipe up Target Application 'carefull.foundation.dev'
+    t =    38.12s     Wait for carefull.foundation.dev to idle
+    t =    38.13s     Find the Target Application 'carefull.foundation.dev'
+    t =    38.17s     Check for interrupting elements affecting "Carefull" Application
+    t =    38.21s     Synthesize event
+    t =    38.73s     Wait for carefull.foundation.dev to idle
+    t =    39.44s Checking existence of `"meal_breakfast" TextView`
+    t =    39.51s Find the "meal_breakfast" TextView
+    t =    39.60s Checking existence of `"meal_breakfast" TextView`
+    t =    39.67s Find the "meal_breakfast" TextView
+    t =    39.74s Checking existence of `"meal_breakfast" TextView`
+    t =    39.81s Find the "meal_breakfast" TextView
+    t =    39.88s Checking existence of `"meal_breakfast" TextView`
+    t =    39.95s Find the "meal_breakfast" TextView
+QA_PROBE -[CarefullQAProbeUITests testQA11_AccessibilityTreeAndAudit] A11Y meal_breakfast exists=true type=52 label='아침 식사 시간 (예: 08:00)' frame=(16.0, -331.0, 343.0, 56.0)
+    t =    40.02s Checking existence of `"mode_After" Any`
+    t =    40.12s Find the "mode_After" Any
+    t =    40.24s Checking existence of `"mode_After" Button`
+    t =    40.33s Find the "mode_After" Button
+    t =    40.43s Checking existence of `"mode_After" Button`
+    t =    40.52s Find the "mode_After" Button
+    t =    40.62s Checking existence of `"mode_After" Button`
+    t =    40.72s Find the "mode_After" Button
+QA_PROBE -[CarefullQAProbeUITests testQA11_AccessibilityTreeAndAudit] A11Y mode_After exists=true type=9 label='' frame=(87.5, 0.0, 63.5, 31.0)
+    t =    40.82s Checking existence of `"offset" Any`
+    t =    40.93s Find the "offset" Any
+    t =    41.06s Checking existence of `"offset" TextView`
+    t =    41.16s Find the "offset" TextView
+    t =    41.27s Checking existence of `"offset" TextView`
+    t =    41.38s Find the "offset" TextView
+    t =    41.48s Checking existence of `"offset" TextView`
+    t =    41.59s Find the "offset" TextView
+QA_PROBE -[CarefullQAProbeUITests testQA11_AccessibilityTreeAndAudit] A11Y offset exists=true type=52 label='식사 몇 분 후 (기본 30분)' frame=(16.0, 72.0, 343.0, 56.0)
+    t =    41.70s Checking existence of `"save" Any`
+    t =    41.81s Find the "save" Any
+    t =    41.93s Checking existence of `"save" Button`
+    t =    42.04s Find the "save" Button
+    t =    42.14s Checking existence of `"save" Button`
+    t =    42.24s Find the "save" Button
+    t =    42.35s Checking existence of `"save" Button`
+    t =    42.45s Find the "save" Button
+QA_PROBE -[CarefullQAProbeUITests testQA11_AccessibilityTreeAndAudit] A11Y save exists=true type=9 label='저장' frame=(16.0, 140.0, 343.0, 56.0)
+    t =    42.57s Checking existence of `"result_taken" Any`
+    t =    42.70s Find the "result_taken" Any
+    t =    42.85s Checking existence of `"result_taken" Button`
+    t =    42.97s Find the "result_taken" Button
+    t =    43.09s Checking existence of `"result_taken" Button`
+    t =    43.21s Find the "result_taken" Button
+    t =    43.34s Checking existence of `"result_taken" Button`
+    t =    43.46s Find the "result_taken" Button
+QA_PROBE -[CarefullQAProbeUITests testQA11_AccessibilityTreeAndAudit] A11Y result_taken exists=true type=9 label='복용함' frame=(16.0, 391.0, 343.0, 56.0)
+    t =    43.59s Checking existence of `"result_skipped" Any`
+    t =    43.72s Find the "result_skipped" Any
+    t =    43.87s Checking existence of `"result_skipped" Button`
+    t =    44.00s Find the "result_skipped" Button
+    t =    44.13s Checking existence of `"result_skipped" Button`
+    t =    44.26s Find the "result_skipped" Button
+    t =    44.38s Checking existence of `"result_skipped" Button`
+    t =    44.50s Find the "result_skipped" Button
+QA_PROBE -[CarefullQAProbeUITests testQA11_AccessibilityTreeAndAudit] A11Y result_skipped exists=true type=9 label='건너뜀' frame=(16.0, 459.0, 343.0, 56.0)
+    t =    44.64s Checking existence of `"result_unsure" Any`
+    t =    44.76s Find the "result_unsure" Any
+    t =    44.92s Checking existence of `"result_unsure" Button`
+    t =    45.04s Find the "result_unsure" Button
+    t =    45.18s Checking existence of `"result_unsure" Button`
+    t =    45.31s Find the "result_unsure" Button
+    t =    45.45s Checking existence of `"result_unsure" Button`
+    t =    45.58s Find the "result_unsure" Button
+QA_PROBE -[CarefullQAProbeUITests testQA11_AccessibilityTreeAndAudit] A11Y result_unsure exists=true type=9 label='기억 안 남' frame=(16.0, 527.0, 343.0, 56.0)
+    t =    45.72s Checking existence of `"delete_all" Any`
+    t =    45.85s Find the "delete_all" Any
+    t =    46.01s Checking existence of `"delete_all" Button`
+    t =    46.14s Find the "delete_all" Button
+    t =    46.27s Checking existence of `"delete_all" Button`
+    t =    46.40s Find the "delete_all" Button
+    t =    46.53s Checking existence of `"delete_all" Button`
+    t =    46.66s Find the "delete_all" Button
+QA_PROBE -[CarefullQAProbeUITests testQA11_AccessibilityTreeAndAudit] A11Y delete_all exists=true type=9 label='모든 기록 삭제' frame=(16.0, 595.0, 343.0, 56.0)
+    t =    46.80s Checking existence of `Any (First Match)`
+    t =    46.84s Find the Any (First Match)
+    t =    46.93s Find the "open_418a1444-b5fd-57a0-b6db-09a00f7e194c" Button
+QA_PROBE -[CarefullQAProbeUITests testQA11_AccessibilityTreeAndAudit] A11Y open label='알람 열기'
+    t =    46.98s Swipe down Target Application 'carefull.foundation.dev'
+    t =    46.98s     Wait for carefull.foundation.dev to idle
+    t =    46.99s     Find the Target Application 'carefull.foundation.dev'
+    t =    47.03s     Check for interrupting elements affecting "Carefull" Application
+    t =    47.07s     Synthesize event
+    t =    47.47s     Wait for carefull.foundation.dev to idle
+    t =    47.48s Swipe down Target Application 'carefull.foundation.dev'
+    t =    47.48s     Wait for carefull.foundation.dev to idle
+    t =    47.48s     Find the Target Application 'carefull.foundation.dev'
+    t =    47.54s     Check for interrupting elements affecting "Carefull" Application
+    t =    47.58s     Synthesize event
+    t =    47.98s     Wait for carefull.foundation.dev to idle
+    t =    47.99s Swipe down Target Application 'carefull.foundation.dev'
+    t =    47.99s     Wait for carefull.foundation.dev to idle
+    t =    48.00s     Find the Target Application 'carefull.foundation.dev'
+    t =    48.04s     Check for interrupting elements affecting "Carefull" Application
+    t =    48.09s     Synthesize event
+    t =    48.50s     Wait for carefull.foundation.dev to idle
+    t =    48.51s Swipe down Target Application 'carefull.foundation.dev'
+    t =    48.51s     Wait for carefull.foundation.dev to idle
+    t =    48.52s     Find the Target Application 'carefull.foundation.dev'
+    t =    48.57s     Check for interrupting elements affecting "Carefull" Application
+    t =    48.61s     Synthesize event
+    t =    49.01s     Wait for carefull.foundation.dev to idle
+    t =    49.03s Swipe down Target Application 'carefull.foundation.dev'
+    t =    49.03s     Wait for carefull.foundation.dev to idle
+    t =    49.04s     Find the Target Application 'carefull.foundation.dev'
+    t =    49.07s     Check for interrupting elements affecting "Carefull" Application
+    t =    49.12s     Synthesize event
+    t =    49.54s     Wait for carefull.foundation.dev to idle
+    t =    49.55s Swipe down Target Application 'carefull.foundation.dev'
+    t =    49.55s     Wait for carefull.foundation.dev to idle
+    t =    49.56s     Find the Target Application 'carefull.foundation.dev'
+    t =    49.59s     Check for interrupting elements affecting "Carefull" Application
+    t =    49.65s     Synthesize event
+    t =    50.05s     Wait for carefull.foundation.dev to idle
+    t =    50.06s Swipe down Target Application 'carefull.foundation.dev'
+    t =    50.06s     Wait for carefull.foundation.dev to idle
+    t =    50.08s     Find the Target Application 'carefull.foundation.dev'
+    t =    50.11s     Check for interrupting elements affecting "Carefull" Application
+    t =    50.16s     Synthesize event
+    t =    50.56s     Wait for carefull.foundation.dev to idle
+    t =    50.57s Swipe down Target Application 'carefull.foundation.dev'
+    t =    50.57s     Wait for carefull.foundation.dev to idle
+    t =    50.58s     Find the Target Application 'carefull.foundation.dev'
+    t =    50.62s     Check for interrupting elements affecting "Carefull" Application
+    t =    50.67s     Synthesize event
+    t =    51.08s     Wait for carefull.foundation.dev to idle
+QA_PROBE -[CarefullQAProbeUITests testQA11_AccessibilityTreeAndAudit] audit top issues=0
+    t =    54.38s Swipe up Target Application 'carefull.foundation.dev'
+    t =    54.38s     Wait for carefull.foundation.dev to idle
+    t =    54.38s     Find the Target Application 'carefull.foundation.dev'
+    t =    54.42s     Check for interrupting elements affecting "Carefull" Application
+    t =    54.46s     Synthesize event
+    t =    54.90s     Wait for carefull.foundation.dev to idle
+    t =    54.91s Swipe up Target Application 'carefull.foundation.dev'
+    t =    54.91s     Wait for carefull.foundation.dev to idle
+    t =    54.91s     Find the Target Application 'carefull.foundation.dev'
+    t =    54.95s     Check for interrupting elements affecting "Carefull" Application
+    t =    55.01s     Synthesize event
+    t =    55.45s     Wait for carefull.foundation.dev to idle
+    t =    55.46s Swipe up Target Application 'carefull.foundation.dev'
+    t =    55.46s     Wait for carefull.foundation.dev to idle
+    t =    55.47s     Find the Target Application 'carefull.foundation.dev'
+    t =    55.51s     Check for interrupting elements affecting "Carefull" Application
+    t =    55.55s     Synthesize event
+    t =    55.99s     Wait for carefull.foundation.dev to idle
+    t =    56.00s Swipe up Target Application 'carefull.foundation.dev'
+    t =    56.00s     Wait for carefull.foundation.dev to idle
+    t =    56.01s     Find the Target Application 'carefull.foundation.dev'
+    t =    56.06s     Check for interrupting elements affecting "Carefull" Application
+    t =    56.10s     Synthesize event
+    t =    56.54s     Wait for carefull.foundation.dev to idle
+    t =    56.55s Swipe up Target Application 'carefull.foundation.dev'
+    t =    56.55s     Wait for carefull.foundation.dev to idle
+    t =    56.55s     Find the Target Application 'carefull.foundation.dev'
+    t =    56.59s     Check for interrupting elements affecting "Carefull" Application
+    t =    56.64s     Synthesize event
+    t =    57.07s     Wait for carefull.foundation.dev to idle
+    t =    57.08s Swipe up Target Application 'carefull.foundation.dev'
+    t =    57.08s     Wait for carefull.foundation.dev to idle
+    t =    57.09s     Find the Target Application 'carefull.foundation.dev'
+    t =    57.13s     Check for interrupting elements affecting "Carefull" Application
+    t =    57.18s     Synthesize event
+    t =    57.61s     Wait for carefull.foundation.dev to idle
+    t =    57.62s Swipe up Target Application 'carefull.foundation.dev'
+    t =    57.62s     Wait for carefull.foundation.dev to idle
+    t =    57.63s     Find the Target Application 'carefull.foundation.dev'
+    t =    57.67s     Check for interrupting elements affecting "Carefull" Application
+    t =    57.72s     Synthesize event
+    t =    58.16s     Wait for carefull.foundation.dev to idle
+    t =    58.17s Swipe up Target Application 'carefull.foundation.dev'
+    t =    58.17s     Wait for carefull.foundation.dev to idle
+    t =    58.17s     Find the Target Application 'carefull.foundation.dev'
+    t =    58.21s     Check for interrupting elements affecting "Carefull" Application
+    t =    58.25s     Synthesize event
+    t =    58.70s     Wait for carefull.foundation.dev to idle
+    t =    62.40s Find the Any (Descendant with identity binding to AX element pid: 5096, elementOrHash.elementID: 105553140821760.27)
+    t =    62.44s Find the "mode_Before" Button
+    t =    62.47s Find the Any (Descendant with identity binding to AX element pid: 5096, elementOrHash.elementID: 105553140821760.27)
+    t =    62.51s Find the "mode_Before" Button
+QA_AUDIT_ISSUE pass=bottom type=8 desc='Element has no description' el='mode_Before|'
+    t =    62.55s Find the Any (Descendant with identity binding to AX element pid: 5096, elementOrHash.elementID: 105553140822016.28)
+    t =    62.59s Find the "mode_After" Button
+    t =    62.62s Find the Any (Descendant with identity binding to AX element pid: 5096, elementOrHash.elementID: 105553140822016.28)
+    t =    62.66s Find the "mode_After" Button
+QA_AUDIT_ISSUE pass=bottom type=8 desc='Element has no description' el='mode_After|'
+    t =    62.69s Find the Any (Descendant with identity binding to AX element pid: 5096, elementOrHash.elementID: 105553140822272.29)
+    t =    62.74s Find the "mode_Fixed" Button
+    t =    62.77s Find the Any (Descendant with identity binding to AX element pid: 5096, elementOrHash.elementID: 105553140822272.29)
+    t =    62.81s Find the "mode_Fixed" Button
+QA_AUDIT_ISSUE pass=bottom type=8 desc='Element has no description' el='mode_Fixed|'
+QA_PROBE -[CarefullQAProbeUITests testQA11_AccessibilityTreeAndAudit] audit bottom issues=3
+    t =    62.85s Tear Down
+Test Case '-[iosAppUITests.CarefullQAProbeUITests testQA11_AccessibilityTreeAndAudit]' passed (63.140 seconds).
+Test Case '-[iosAppUITests.CarefullQAProbeUITests testQA12_VisualSnapshot]' started.
+    t =     0.00s Start Test at 2026-10-09 23:04:18.968
+    t =     0.10s Set Up
+    t =     0.10s Open carefull.foundation.dev
+    t =     0.10s     Launch carefull.foundation.dev
+    t =     0.11s         Terminate carefull.foundation.dev:5096
+2026-10-09 23:04:20.162 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-09 23:04:20.162 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.61s         Setting up automation session
+    t =     3.68s         Wait for carefull.foundation.dev to idle
+    t =     5.30s Waiting 120.0s for Any (First Match) to exist
+    t =     6.32s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     6.33s         Checking existence of `Any (First Match)`
+    t =     6.40s Find the Window (First Match)
+QA_PROBE -[CarefullQAProbeUITests testQA12_VisualSnapshot] variant xxxl=false window=(0.0, 0.0, 375.0, 667.0)
+    t =     6.42s Find the Target Application 'carefull.foundation.dev'
+    t =     6.54s Added attachment named 'QA-12-top'
+    t =     6.54s Checking existence of `"meal_breakfast" Any`
+    t =     6.60s Find the "meal_breakfast" Any
+    t =     6.69s Waiting 20.0s for "meal_breakfast" TextView to exist
+    t =     7.70s     Checking `Expect predicate `existsNoRetry == 1` for object "meal_breakfast" TextView`
+    t =     7.70s         Checking existence of `"meal_breakfast" TextView`
+    t =     7.76s Checking existence of `"meal_breakfast" TextView`
+    t =     7.82s Tap "meal_breakfast" TextView
+    t =     7.82s     Wait for carefull.foundation.dev to idle
+    t =     7.83s     Find the "meal_breakfast" TextView
+    t =     7.89s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =     7.97s     Synthesize event
+    t =     8.28s     Wait for carefull.foundation.dev to idle
+    t =     8.67s Find the "meal_breakfast" TextView
+    t =     8.98s Type '21:00' into "meal_breakfast" TextView
+    t =     8.98s     Wait for carefull.foundation.dev to idle
+    t =     9.03s     Find the "meal_breakfast" TextView
+    t =     9.33s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =     9.46s     Synthesize event
+    t =     9.75s     Wait for carefull.foundation.dev to idle
+    t =     9.76s Type '
+' into "meal_breakfast" TextView
+    t =     9.76s     Wait for carefull.foundation.dev to idle
+    t =     9.76s     Find the "meal_breakfast" TextView
+    t =    10.06s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    10.17s     Synthesize event
+    t =    10.40s     Wait for carefull.foundation.dev to idle
+    t =    11.41s Find the "meal_breakfast" TextView
+    t =    11.48s Checking existence of `"offset" Any`
+    t =    11.59s Find the "offset" Any
+    t =    11.71s Tap "offset" TextView
+    t =    11.71s     Wait for carefull.foundation.dev to idle
+    t =    11.72s     Find the "offset" TextView
+    t =    11.82s     Check for interrupting elements affecting "offset" TextView
+    t =    11.90s     Synthesize event
+    t =    12.21s     Wait for carefull.foundation.dev to idle
+    t =    12.59s Get number of matches for: Descendants matching type Keyboard
+    t =    12.64s Checking existence of `"save" Any`
+    t =    12.80s Find the "save" Any
+QA_PROBE -[CarefullQAProbeUITests testQA12_VisualSnapshot] keyboard=1 save hittable while keyboard up=false
+    t =    13.01s Find the Target Application 'carefull.foundation.dev'
+    t =    13.15s Added attachment named 'QA-12-keyboard'
+    t =    13.15s Type '
+' into "offset" TextView
+    t =    13.15s     Wait for carefull.foundation.dev to idle
+    t =    13.15s     Find the "offset" TextView
+    t =    13.34s     Check for interrupting elements affecting "offset" TextView
+    t =    13.43s     Synthesize event
+    t =    13.67s     Wait for carefull.foundation.dev to idle
+    t =    14.73s Get number of matches for: Descendants matching type Keyboard
+    t =    14.76s Checking existence of `"save" Any`
+    t =    14.87s Find the "save" Any
+    t =    14.99s Checking existence of `"save" Button`
+    t =    15.10s Checking existence of `"save" Button`
+    t =    15.20s Tap "save" Button
+    t =    15.20s     Wait for carefull.foundation.dev to idle
+    t =    15.21s     Find the "save" Button
+    t =    15.31s     Check for interrupting elements affecting "save" Button
+    t =    15.39s     Synthesize event
+    t =    15.71s     Wait for carefull.foundation.dev to idle
+    t =    16.42s Checking existence of `"success" Any`
+    t =    16.53s Checking existence of `"success" Any`
+    t =    16.64s Find the "success" Any
+QA_PROBE -[CarefullQAProbeUITests testQA12_VisualSnapshot] save -> OK:저장했습니다.
+    t =    16.75s Swipe down Target Application 'carefull.foundation.dev'
+    t =    16.75s     Wait for carefull.foundation.dev to idle
+    t =    16.75s     Find the Target Application 'carefull.foundation.dev'
+    t =    16.79s     Check for interrupting elements affecting "Carefull" Application
+    t =    16.83s     Synthesize event
+    t =    17.23s     Wait for carefull.foundation.dev to idle
+    t =    17.24s Swipe down Target Application 'carefull.foundation.dev'
+    t =    17.24s     Wait for carefull.foundation.dev to idle
+    t =    17.25s     Find the Target Application 'carefull.foundation.dev'
+    t =    17.29s     Check for interrupting elements affecting "Carefull" Application
+    t =    17.33s     Synthesize event
+    t =    17.73s     Wait for carefull.foundation.dev to idle
+    t =    17.74s Swipe down Target Application 'carefull.foundation.dev'
+    t =    17.74s     Wait for carefull.foundation.dev to idle
+    t =    17.75s     Find the Target Application 'carefull.foundation.dev'
+    t =    17.78s     Check for interrupting elements affecting "Carefull" Application
+    t =    17.83s     Synthesize event
+    t =    18.24s     Wait for carefull.foundation.dev to idle
+    t =    18.25s Swipe down Target Application 'carefull.foundation.dev'
+    t =    18.25s     Wait for carefull.foundation.dev to idle
+    t =    18.26s     Find the Target Application 'carefull.foundation.dev'
+    t =    18.31s     Check for interrupting elements affecting "Carefull" Application
+    t =    18.35s     Synthesize event
+    t =    18.75s     Wait for carefull.foundation.dev to idle
+    t =    18.76s Swipe down Target Application 'carefull.foundation.dev'
+    t =    18.77s     Wait for carefull.foundation.dev to idle
+    t =    18.78s     Find the Target Application 'carefull.foundation.dev'
+    t =    18.81s     Check for interrupting elements affecting "Carefull" Application
+    t =    18.86s     Synthesize event
+    t =    19.26s     Wait for carefull.foundation.dev to idle
+    t =    19.27s Swipe down Target Application 'carefull.foundation.dev'
+    t =    19.27s     Wait for carefull.foundation.dev to idle
+    t =    19.28s     Find the Target Application 'carefull.foundation.dev'
+    t =    19.31s     Check for interrupting elements affecting "Carefull" Application
+    t =    19.37s     Synthesize event
+    t =    19.77s     Wait for carefull.foundation.dev to idle
+    t =    19.78s Swipe down Target Application 'carefull.foundation.dev'
+    t =    19.78s     Wait for carefull.foundation.dev to idle
+    t =    19.79s     Find the Target Application 'carefull.foundation.dev'
+    t =    19.84s     Check for interrupting elements affecting "Carefull" Application
+    t =    19.88s     Synthesize event
+    t =    20.28s     Wait for carefull.foundation.dev to idle
+    t =    20.30s Swipe down Target Application 'carefull.foundation.dev'
+    t =    20.30s     Wait for carefull.foundation.dev to idle
+    t =    20.31s     Find the Target Application 'carefull.foundation.dev'
+    t =    20.34s     Check for interrupting elements affecting "Carefull" Application
+    t =    20.38s     Synthesize event
+    t =    20.80s     Wait for carefull.foundation.dev to idle
+    t =    21.51s Get number of matches for: Elements matching predicate 'identifier BEGINSWITH "occurrence_"'
+    t =    21.54s Swipe up Target Application 'carefull.foundation.dev'
+    t =    21.54s     Wait for carefull.foundation.dev to idle
+    t =    21.55s     Find the Target Application 'carefull.foundation.dev'
+    t =    21.59s     Check for interrupting elements affecting "Carefull" Application
+    t =    21.64s     Synthesize event
+    t =    22.13s     Wait for carefull.foundation.dev to idle
+    t =    22.85s Get number of matches for: Elements matching predicate 'identifier BEGINSWITH "occurrence_"'
+    t =    22.88s Get number of matches for: Elements matching predicate 'label MATCHES "^[0-9]{2}:[0-9]{2} .*"'
+    t =    22.92s Find the StaticText (Element at index 0)
+    t =    22.96s Find the Any (Element at index 0)
+    t =    23.01s Find the "21:30 예정" StaticText
+    t =    23.05s Find the "occurrence_3643b840-fa31-5b5c-9cdf-7c3e881137e3" Other
+    t =    23.09s Checking existence of `"open_3643b840-fa31-5b5c-9cdf-7c3e881137e3" Any`
+    t =    23.20s Find the "open_3643b840-fa31-5b5c-9cdf-7c3e881137e3" Any
+    t =    23.35s Tap "open_3643b840-fa31-5b5c-9cdf-7c3e881137e3" Button
+    t =    23.35s     Wait for carefull.foundation.dev to idle
+    t =    23.35s     Find the "open_3643b840-fa31-5b5c-9cdf-7c3e881137e3" Button
+    t =    23.47s     Check for interrupting elements affecting "open_3643b840-fa31-5b5c-9cdf-7c3e881137e3" Button
+    t =    23.55s     Synthesize event
+    t =    23.87s     Wait for carefull.foundation.dev to idle
+    t =    24.58s Find the Window (First Match)
+    t =    24.60s Checking existence of `"save" Any`
+    t =    24.71s Find the "save" Any
+    t =    24.83s Find the "save" Button
+    t =    24.95s Find the "save" Button
+QA_PROBE -[CarefullQAProbeUITests testQA12_VisualSnapshot] TARGET save frame=(16.0, 348.0, 343.0, 56.0) hittable=true
+    t =    25.08s Find the "save" Button
+    t =    25.19s Find the "save" Button
+    t =    25.32s Find the "save" Button
+    t =    25.43s Checking existence of `"result_taken" Any`
+    t =    25.55s Find the "result_taken" Any
+    t =    25.70s Find the "result_taken" Button
+    t =    25.84s Find the "result_taken" Button
+QA_PROBE -[CarefullQAProbeUITests testQA12_VisualSnapshot] TARGET result_taken frame=(16.0, 599.0, 343.0, 56.0) hittable=true
+    t =    25.98s Find the "result_taken" Button
+    t =    26.11s Find the "result_taken" Button
+    t =    26.26s Find the "result_taken" Button
+    t =    26.39s Checking existence of `"result_skipped" Any`
+    t =    26.51s Find the "result_skipped" Any
+    t =    26.67s Swipe up Target Application 'carefull.foundation.dev'
+    t =    26.67s     Wait for carefull.foundation.dev to idle
+    t =    26.67s     Find the Target Application 'carefull.foundation.dev'
+    t =    26.71s     Check for interrupting elements affecting "Carefull" Application
+    t =    26.75s     Synthesize event
+    t =    27.26s     Wait for carefull.foundation.dev to idle
+    t =    27.97s Checking existence of `"result_skipped" Button`
+    t =    28.14s Find the "result_skipped" Button
+    t =    28.29s Find the "result_skipped" Button
+    t =    28.42s Find the "result_skipped" Button
+QA_PROBE -[CarefullQAProbeUITests testQA12_VisualSnapshot] TARGET result_skipped frame=(16.0, 459.0, 343.0, 56.0) hittable=true
+    t =    28.57s Find the "result_skipped" Button
+    t =    28.70s Find the "result_skipped" Button
+    t =    28.85s Find the "result_skipped" Button
+    t =    28.98s Checking existence of `"result_unsure" Any`
+    t =    29.11s Find the "result_unsure" Any
+    t =    29.27s Find the "result_unsure" Button
+    t =    29.41s Find the "result_unsure" Button
+QA_PROBE -[CarefullQAProbeUITests testQA12_VisualSnapshot] TARGET result_unsure frame=(16.0, 527.0, 343.0, 56.0) hittable=true
+    t =    29.56s Find the "result_unsure" Button
+    t =    29.69s Find the "result_unsure" Button
+    t =    29.84s Find the "result_unsure" Button
+    t =    29.98s Checking existence of `"delete_all" Any`
+    t =    30.11s Find the "delete_all" Any
+    t =    30.26s Find the "delete_all" Button
+    t =    30.40s Find the "delete_all" Button
+QA_PROBE -[CarefullQAProbeUITests testQA12_VisualSnapshot] TARGET delete_all frame=(16.0, 595.0, 343.0, 56.0) hittable=true
+    t =    30.55s Find the "delete_all" Button
+    t =    30.69s Find the "delete_all" Button
+    t =    30.84s Find the "delete_all" Button
+    t =    30.98s Find the Target Application 'carefull.foundation.dev'
+    t =    31.10s Added attachment named 'QA-12-results'
+    t =    31.10s Checking existence of `"result_taken" Any`
+    t =    31.22s Find the "result_taken" Any
+    t =    31.37s Checking existence of `"result_taken" Button`
+    t =    31.49s Checking existence of `"result_taken" Button`
+    t =    31.61s Tap "result_taken" Button
+    t =    31.61s     Wait for carefull.foundation.dev to idle
+    t =    31.61s     Find the "result_taken" Button
+    t =    31.73s     Check for interrupting elements affecting "result_taken" Button
+    t =    31.82s     Synthesize event
+    t =    32.13s     Wait for carefull.foundation.dev to idle
+    t =    32.84s Checking existence of `"success" Any`
+    t =    32.95s Checking existence of `"success" Any`
+    t =    33.06s Find the "success" Any
+QA_PROBE -[CarefullQAProbeUITests testQA12_VisualSnapshot] pick result_taken -> OK:기록했습니다.
+    t =    33.17s Find the Target Application 'carefull.foundation.dev'
+    t =    33.28s Added attachment named 'QA-12-recorded'
+    t =    33.29s Tear Down
+Test Case '-[iosAppUITests.CarefullQAProbeUITests testQA12_VisualSnapshot]' passed (33.559 seconds).
+Test Case '-[iosAppUITests.CarefullQAProbeUITests testQA13_InputAccessibilityNames]' started.
+    t =     0.00s Start Test at 2026-10-09 23:04:52.528
+    t =     0.10s Set Up
+    t =     0.10s Open carefull.foundation.dev
+    t =     0.10s     Launch carefull.foundation.dev
+    t =     0.10s         Terminate carefull.foundation.dev:5979
+2026-10-09 23:04:53.698 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-09 23:04:53.698 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.59s         Setting up automation session
+    t =     3.63s         Wait for carefull.foundation.dev to idle
+    t =     5.23s Waiting 120.0s for Any (First Match) to exist
+    t =     6.25s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     6.25s         Checking existence of `Any (First Match)`
+    t =     6.33s Checking existence of `"meal_breakfast" Any`
+    t =     6.39s Find the "meal_breakfast" Any
+    t =     6.48s Find the "meal_breakfast" TextView
+    t =     6.54s Find the "meal_breakfast" TextView
+    t =     6.61s Find the "meal_breakfast" TextView
+    t =     6.67s Find the "meal_breakfast" TextView
+QA_PROBE -[CarefullQAProbeUITests testQA13_InputAccessibilityNames] FIELD meal_breakfast label='아침 식사 시간 (예: 08:00)' title='' placeholder='' value=''
+    t =     6.73s Checking existence of `"meal_lunch" Any`
+    t =     6.80s Find the "meal_lunch" Any
+    t =     6.89s Find the "meal_lunch" TextView
+    t =     6.96s Find the "meal_lunch" TextView
+    t =     7.03s Find the "meal_lunch" TextView
+    t =     7.11s Find the "meal_lunch" TextView
+QA_PROBE -[CarefullQAProbeUITests testQA13_InputAccessibilityNames] FIELD meal_lunch label='점심 식사 시간 (예: 08:00)' title='' placeholder='' value=''
+    t =     7.17s Checking existence of `"meal_dinner" Any`
+    t =     7.26s Find the "meal_dinner" Any
+    t =     7.35s Find the "meal_dinner" TextView
+    t =     7.43s Find the "meal_dinner" TextView
+    t =     7.50s Find the "meal_dinner" TextView
+    t =     7.58s Find the "meal_dinner" TextView
+QA_PROBE -[CarefullQAProbeUITests testQA13_InputAccessibilityNames] FIELD meal_dinner label='저녁 식사 시간 (예: 08:00)' title='' placeholder='' value=''
+    t =     7.65s Checking existence of `"offset" Any`
+    t =     7.74s Find the "offset" Any
+    t =     7.86s Find the "offset" TextView
+    t =     7.95s Find the "offset" TextView
+    t =     8.04s Find the "offset" TextView
+    t =     8.13s Find the "offset" TextView
+QA_PROBE -[CarefullQAProbeUITests testQA13_InputAccessibilityNames] FIELD offset label='식사 몇 분 후 (기본 30분)' title='' placeholder='' value='30'
+    t =     8.23s Swipe down Target Application 'carefull.foundation.dev'
+    t =     8.23s     Wait for carefull.foundation.dev to idle
+    t =     8.23s     Find the Target Application 'carefull.foundation.dev'
+    t =     8.27s     Check for interrupting elements affecting "Carefull" Application
+    t =     8.31s     Synthesize event
+    t =     8.71s     Wait for carefull.foundation.dev to idle
+    t =     8.72s Swipe down Target Application 'carefull.foundation.dev'
+    t =     8.72s     Wait for carefull.foundation.dev to idle
+    t =     8.74s     Find the Target Application 'carefull.foundation.dev'
+    t =     8.77s     Check for interrupting elements affecting "Carefull" Application
+    t =     8.81s     Synthesize event
+    t =     9.20s     Wait for carefull.foundation.dev to idle
+    t =     9.21s Swipe down Target Application 'carefull.foundation.dev'
+    t =     9.21s     Wait for carefull.foundation.dev to idle
+    t =     9.22s     Find the Target Application 'carefull.foundation.dev'
+    t =     9.25s     Check for interrupting elements affecting "Carefull" Application
+    t =     9.29s     Synthesize event
+    t =     9.71s     Wait for carefull.foundation.dev to idle
+    t =     9.72s Swipe down Target Application 'carefull.foundation.dev'
+    t =     9.72s     Wait for carefull.foundation.dev to idle
+    t =     9.73s     Find the Target Application 'carefull.foundation.dev'
+    t =     9.76s     Check for interrupting elements affecting "Carefull" Application
+    t =     9.81s     Synthesize event
+    t =    10.20s     Wait for carefull.foundation.dev to idle
+    t =    10.21s Swipe down Target Application 'carefull.foundation.dev'
+    t =    10.21s     Wait for carefull.foundation.dev to idle
+    t =    10.22s     Find the Target Application 'carefull.foundation.dev'
+    t =    10.26s     Check for interrupting elements affecting "Carefull" Application
+    t =    10.30s     Synthesize event
+    t =    10.70s     Wait for carefull.foundation.dev to idle
+    t =    10.72s Swipe down Target Application 'carefull.foundation.dev'
+    t =    10.72s     Wait for carefull.foundation.dev to idle
+    t =    10.73s     Find the Target Application 'carefull.foundation.dev'
+    t =    10.76s     Check for interrupting elements affecting "Carefull" Application
+    t =    10.80s     Synthesize event
+    t =    11.20s     Wait for carefull.foundation.dev to idle
+    t =    11.21s Swipe down Target Application 'carefull.foundation.dev'
+    t =    11.21s     Wait for carefull.foundation.dev to idle
+    t =    11.22s     Find the Target Application 'carefull.foundation.dev'
+    t =    11.26s     Check for interrupting elements affecting "Carefull" Application
+    t =    11.31s     Synthesize event
+    t =    11.71s     Wait for carefull.foundation.dev to idle
+    t =    11.72s Swipe down Target Application 'carefull.foundation.dev'
+    t =    11.72s     Wait for carefull.foundation.dev to idle
+    t =    11.73s     Find the Target Application 'carefull.foundation.dev'
+    t =    11.77s     Check for interrupting elements affecting "Carefull" Application
+    t =    11.81s     Synthesize event
+    t =    12.20s     Wait for carefull.foundation.dev to idle
+    t =    12.91s Checking existence of `"mode_Fixed" Any`
+    t =    13.00s Find the "mode_Fixed" Any
+    t =    13.12s Tap "mode_Fixed" Button
+    t =    13.12s     Wait for carefull.foundation.dev to idle
+    t =    13.13s     Find the "mode_Fixed" Button
+    t =    13.21s     Check for interrupting elements affecting "mode_Fixed" Button
+    t =    13.29s     Synthesize event
+    t =    13.61s     Wait for carefull.foundation.dev to idle
+    t =    14.31s Find the "mode_Fixed" Button
+    t =    14.43s Checking existence of `"fixed_time" Any`
+    t =    14.54s Find the "fixed_time" Any
+    t =    14.66s Find the "fixed_time" TextView
+    t =    14.76s Find the "fixed_time" TextView
+QA_PROBE -[CarefullQAProbeUITests testQA13_InputAccessibilityNames] FIELD fixed_time label='알람 시각 (예: 21:00)' placeholder=''
+    t =    14.93s Swipe down Target Application 'carefull.foundation.dev'
+    t =    14.93s     Wait for carefull.foundation.dev to idle
+    t =    14.95s     Find the Target Application 'carefull.foundation.dev'
+    t =    14.99s     Check for interrupting elements affecting "Carefull" Application
+    t =    15.05s     Synthesize event
+    t =    15.47s     Wait for carefull.foundation.dev to idle
+    t =    15.48s Swipe down Target Application 'carefull.foundation.dev'
+    t =    15.48s     Wait for carefull.foundation.dev to idle
+    t =    15.50s     Find the Target Application 'carefull.foundation.dev'
+    t =    15.55s     Check for interrupting elements affecting "Carefull" Application
+    t =    15.64s     Synthesize event
+    t =    16.06s     Wait for carefull.foundation.dev to idle
+    t =    16.09s Swipe down Target Application 'carefull.foundation.dev'
+    t =    16.10s     Wait for carefull.foundation.dev to idle
+    t =    16.11s     Find the Target Application 'carefull.foundation.dev'
+    t =    16.16s     Check for interrupting elements affecting "Carefull" Application
+    t =    16.23s     Synthesize event
+    t =    16.66s     Wait for carefull.foundation.dev to idle
+    t =    16.67s Swipe down Target Application 'carefull.foundation.dev'
+    t =    16.67s     Wait for carefull.foundation.dev to idle
+    t =    16.69s     Find the Target Application 'carefull.foundation.dev'
+    t =    16.73s     Check for interrupting elements affecting "Carefull" Application
+    t =    16.78s     Synthesize event
+    t =    17.21s     Wait for carefull.foundation.dev to idle
+    t =    17.22s Swipe down Target Application 'carefull.foundation.dev'
+    t =    17.22s     Wait for carefull.foundation.dev to idle
+    t =    17.24s     Find the Target Application 'carefull.foundation.dev'
+    t =    17.30s     Check for interrupting elements affecting "Carefull" Application
+    t =    17.36s     Synthesize event
+    t =    17.77s     Wait for carefull.foundation.dev to idle
+    t =    17.78s Swipe down Target Application 'carefull.foundation.dev'
+    t =    17.78s     Wait for carefull.foundation.dev to idle
+    t =    17.79s     Find the Target Application 'carefull.foundation.dev'
+    t =    17.82s     Check for interrupting elements affecting "Carefull" Application
+    t =    17.89s     Synthesize event
+    t =    18.30s     Wait for carefull.foundation.dev to idle
+    t =    18.31s Swipe down Target Application 'carefull.foundation.dev'
+    t =    18.31s     Wait for carefull.foundation.dev to idle
+    t =    18.32s     Find the Target Application 'carefull.foundation.dev'
+    t =    18.36s     Check for interrupting elements affecting "Carefull" Application
+    t =    18.41s     Synthesize event
+    t =    18.82s     Wait for carefull.foundation.dev to idle
+    t =    18.83s Swipe down Target Application 'carefull.foundation.dev'
+    t =    18.83s     Wait for carefull.foundation.dev to idle
+    t =    18.84s     Find the Target Application 'carefull.foundation.dev'
+    t =    18.88s     Check for interrupting elements affecting "Carefull" Application
+    t =    18.92s     Synthesize event
+    t =    19.34s     Wait for carefull.foundation.dev to idle
+    t =    20.05s Checking existence of `"mode_After" Any`
+    t =    20.14s Find the "mode_After" Any
+    t =    20.26s Tap "mode_After" Button
+    t =    20.27s     Wait for carefull.foundation.dev to idle
+    t =    20.27s     Find the "mode_After" Button
+    t =    20.36s     Check for interrupting elements affecting "mode_After" Button
+    t =    20.45s     Synthesize event
+    t =    20.77s     Wait for carefull.foundation.dev to idle
+    t =    21.48s Find the "mode_After" Button
+    t =    21.58s Checking existence of `"save" Any`
+    t =    21.69s Find the "save" Any
+    t =    21.83s Checking existence of `"save" Button`
+    t =    21.94s Checking existence of `"save" Button`
+    t =    22.05s Tap "save" Button
+    t =    22.05s     Wait for carefull.foundation.dev to idle
+    t =    22.06s     Find the "save" Button
+    t =    22.16s     Check for interrupting elements affecting "save" Button
+    t =    22.26s     Synthesize event
+    t =    22.57s     Wait for carefull.foundation.dev to idle
+    t =    23.29s Checking existence of `"error" Any`
+    t =    23.40s Find the "error" Any
+    t =    23.54s Swipe up Target Application 'carefull.foundation.dev'
+    t =    23.54s     Wait for carefull.foundation.dev to idle
+    t =    23.54s     Find the Target Application 'carefull.foundation.dev'
+    t =    23.58s     Check for interrupting elements affecting "Carefull" Application
+    t =    23.62s     Synthesize event
+    t =    24.13s     Wait for carefull.foundation.dev to idle
+    t =    24.84s Checking existence of `"error" StaticText`
+    t =    24.95s Find the "error" StaticText
+    t =    25.08s Checking existence of `"error" StaticText`
+    t =    25.19s Find the "error" StaticText
+    t =    25.30s Checking existence of `"error" StaticText`
+    t =    25.40s Find the "error" StaticText
+QA_PROBE -[CarefullQAProbeUITests testQA13_InputAccessibilityNames] ERROR node exists=true type=48 label='식사 시간을 먼저 입력해 주세요.'
+    t =    25.51s Checking existence of `"mode_After" Any`
+    t =    25.60s Find the "mode_After" Any
+    t =    25.72s Find the "mode_After" Button
+    t =    25.81s Find the "mode_After" Button
+QA_PROBE -[CarefullQAProbeUITests testQA13_InputAccessibilityNames] CHIP mode_After selected=true label='식후'
+    t =    25.90s Tear Down
+Test Case '-[iosAppUITests.CarefullQAProbeUITests testQA13_InputAccessibilityNames]' passed (26.153 seconds).
+Test Suite 'CarefullQAProbeUITests' passed at 2026-10-09 23:05:18.681.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 122.852 (122.856) seconds
+Test Suite 'CarefullQARerunUITests' started at 2026-10-09 23:05:18.682.
+Test Case '-[iosAppUITests.CarefullQARerunUITests testD01_FieldRoleNameAndFocus]' started.
+    t =     0.00s Start Test at 2026-10-09 23:05:18.684
+    t =     0.11s Set Up
+    t =     0.12s Open carefull.foundation.dev
+    t =     0.12s     Launch carefull.foundation.dev
+    t =     0.12s         Terminate carefull.foundation.dev:6448
+2026-10-09 23:05:19.900 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-09 23:05:19.900 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.64s         Setting up automation session
+    t =     4.05s         Wait for carefull.foundation.dev to idle
+    t =     5.79s Waiting 120.0s for Any (First Match) to exist
+    t =     6.86s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     6.86s         Checking existence of `Any (First Match)`
+    t =     6.95s Checking existence of `"meal_breakfast" Any`
+    t =     7.02s Find the "meal_breakfast" Any
+    t =     7.12s Tap "meal_breakfast" TextView
+    t =     7.12s     Wait for carefull.foundation.dev to idle
+    t =     7.13s     Find the "meal_breakfast" TextView
+    t =     7.19s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =     7.29s     Synthesize event
+    t =     7.60s     Wait for carefull.foundation.dev to idle
+    t =     9.20s Get number of matches for: Descendants matching type Keyboard
+    t =     9.27s Find the "meal_breakfast" TextView
+    t =     9.60s Find the "meal_breakfast" TextView
+    t =     9.91s Find the "meal_breakfast" TextView
+    t =    10.22s Find the "meal_breakfast" TextView
+    t =    10.53s Find the "meal_breakfast" TextView
+    t =    10.84s Get number of matches for: Elements matching predicate 'label CONTAINS "아침 식사 시간"'
+QA_RERUN -[CarefullQARerunUITests testD01_FieldRoleNameAndFocus] FIELD meal_breakfast type=52 isTextField=false label='아침 식사 시간 (예: 08:00)' value='' keyboard=true focus=true visibleLabel=1
+    t =    10.92s Find the "meal_breakfast" TextView
+/tmp/claude-501/-Users-user-Desktop-harness-carefull/6aba8334-9bd2-47f5-9a7b-e2a916b3f71f/scratchpad/qa-copy/iosApp/iosAppUITests/CarefullFlowUITests.swift:694: error: -[iosAppUITests.CarefullQARerunUITests testD01_FieldRoleNameAndFocus] : XCTAssertEqual failed: ("XCUIElementType(rawValue: 52)") is not equal to ("XCUIElementType(rawValue: 49)") - meal_breakfast
+    t =    11.25s Find the "meal_breakfast" TextView
+    t =    11.57s Type '
+' into "meal_breakfast" TextView
+    t =    11.57s     Wait for carefull.foundation.dev to idle
+    t =    11.57s     Find the "meal_breakfast" TextView
+    t =    11.89s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    12.02s     Synthesize event
+    t =    12.26s     Wait for carefull.foundation.dev to idle
+    t =    13.68s Get number of matches for: Descendants matching type Keyboard
+    t =    13.72s Checking existence of `"meal_lunch" Any`
+    t =    13.80s Find the "meal_lunch" Any
+    t =    13.91s Tap "meal_lunch" TextView
+    t =    13.91s     Wait for carefull.foundation.dev to idle
+    t =    13.92s     Find the "meal_lunch" TextView
+    t =    14.00s     Check for interrupting elements affecting "meal_lunch" TextView
+    t =    14.09s     Synthesize event
+    t =    14.41s     Wait for carefull.foundation.dev to idle
+    t =    15.49s Get number of matches for: Descendants matching type Keyboard
+    t =    15.55s Find the "meal_lunch" TextView
+    t =    15.87s Find the "meal_lunch" TextView
+    t =    16.19s Find the "meal_lunch" TextView
+    t =    16.52s Find the "meal_lunch" TextView
+    t =    16.85s Find the "meal_lunch" TextView
+    t =    17.18s Get number of matches for: Elements matching predicate 'label CONTAINS "점심 식사 시간"'
+QA_RERUN -[CarefullQARerunUITests testD01_FieldRoleNameAndFocus] FIELD meal_lunch type=52 isTextField=false label='점심 식사 시간 (예: 08:00)' value='' keyboard=true focus=true visibleLabel=1
+    t =    17.26s Find the "meal_lunch" TextView
+/tmp/claude-501/-Users-user-Desktop-harness-carefull/6aba8334-9bd2-47f5-9a7b-e2a916b3f71f/scratchpad/qa-copy/iosApp/iosAppUITests/CarefullFlowUITests.swift:694: error: -[iosAppUITests.CarefullQARerunUITests testD01_FieldRoleNameAndFocus] : XCTAssertEqual failed: ("XCUIElementType(rawValue: 52)") is not equal to ("XCUIElementType(rawValue: 49)") - meal_lunch
+    t =    17.58s Find the "meal_lunch" TextView
+    t =    17.89s Type '
+' into "meal_lunch" TextView
+    t =    17.89s     Wait for carefull.foundation.dev to idle
+    t =    17.90s     Find the "meal_lunch" TextView
+    t =    18.21s     Check for interrupting elements affecting "meal_lunch" TextView
+    t =    18.34s     Synthesize event
+    t =    18.57s     Wait for carefull.foundation.dev to idle
+    t =    19.94s Get number of matches for: Descendants matching type Keyboard
+    t =    19.97s Checking existence of `"meal_dinner" Any`
+    t =    20.07s Find the "meal_dinner" Any
+    t =    20.19s Tap "meal_dinner" TextView
+    t =    20.19s     Wait for carefull.foundation.dev to idle
+    t =    20.20s     Find the "meal_dinner" TextView
+    t =    20.30s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    20.39s     Synthesize event
+    t =    20.70s     Wait for carefull.foundation.dev to idle
+    t =    22.11s Get number of matches for: Descendants matching type Keyboard
+    t =    22.18s Find the "meal_dinner" TextView
+    t =    22.50s Find the "meal_dinner" TextView
+    t =    22.82s Find the "meal_dinner" TextView
+    t =    23.14s Find the "meal_dinner" TextView
+    t =    23.49s Find the "meal_dinner" TextView
+    t =    23.92s Get number of matches for: Elements matching predicate 'label CONTAINS "저녁 식사 시간"'
+QA_RERUN -[CarefullQARerunUITests testD01_FieldRoleNameAndFocus] FIELD meal_dinner type=52 isTextField=false label='저녁 식사 시간 (예: 08:00)' value='' keyboard=true focus=true visibleLabel=1
+    t =    24.00s Find the "meal_dinner" TextView
+/tmp/claude-501/-Users-user-Desktop-harness-carefull/6aba8334-9bd2-47f5-9a7b-e2a916b3f71f/scratchpad/qa-copy/iosApp/iosAppUITests/CarefullFlowUITests.swift:694: error: -[iosAppUITests.CarefullQARerunUITests testD01_FieldRoleNameAndFocus] : XCTAssertEqual failed: ("XCUIElementType(rawValue: 52)") is not equal to ("XCUIElementType(rawValue: 49)") - meal_dinner
+    t =    24.35s Find the "meal_dinner" TextView
+    t =    24.69s Type '
+' into "meal_dinner" TextView
+    t =    24.69s     Wait for carefull.foundation.dev to idle
+    t =    24.70s     Find the "meal_dinner" TextView
+    t =    25.03s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    25.15s     Synthesize event
+    t =    25.39s     Wait for carefull.foundation.dev to idle
+    t =    26.79s Get number of matches for: Descendants matching type Keyboard
+    t =    26.82s Checking existence of `"offset" Any`
+    t =    26.93s Find the "offset" Any
+    t =    27.09s Tap "offset" TextView
+    t =    27.09s     Wait for carefull.foundation.dev to idle
+    t =    27.10s     Find the "offset" TextView
+    t =    27.23s     Check for interrupting elements affecting "offset" TextView
+    t =    27.34s     Synthesize event
+    t =    27.66s     Wait for carefull.foundation.dev to idle
+    t =    28.81s Get number of matches for: Descendants matching type Keyboard
+    t =    28.89s Find the "offset" TextView
+    t =    29.21s Find the "offset" TextView
+    t =    29.53s Find the "offset" TextView
+    t =    29.81s Find the "offset" TextView
+    t =    30.12s Find the "offset" TextView
+    t =    30.43s Get number of matches for: Elements matching predicate 'label CONTAINS "식사 몇 분"'
+QA_RERUN -[CarefullQARerunUITests testD01_FieldRoleNameAndFocus] FIELD offset type=52 isTextField=false label='식사 몇 분 후 (기본 30분)' value='30' keyboard=true focus=true visibleLabel=1
+    t =    30.50s Find the "offset" TextView
+/tmp/claude-501/-Users-user-Desktop-harness-carefull/6aba8334-9bd2-47f5-9a7b-e2a916b3f71f/scratchpad/qa-copy/iosApp/iosAppUITests/CarefullFlowUITests.swift:694: error: -[iosAppUITests.CarefullQARerunUITests testD01_FieldRoleNameAndFocus] : XCTAssertEqual failed: ("XCUIElementType(rawValue: 52)") is not equal to ("XCUIElementType(rawValue: 49)") - offset
+    t =    30.79s Find the "offset" TextView
+    t =    31.11s Type '
+' into "offset" TextView
+    t =    31.11s     Wait for carefull.foundation.dev to idle
+    t =    31.12s     Find the "offset" TextView
+    t =    31.41s     Check for interrupting elements affecting "offset" TextView
+    t =    31.57s     Synthesize event
+    t =    31.80s     Wait for carefull.foundation.dev to idle
+    t =    33.26s Get number of matches for: Descendants matching type Keyboard
+    t =    33.30s Checking existence of `"mode_Fixed" Any`
+    t =    33.52s Find the "mode_Fixed" Any
+    t =    33.69s Tap "mode_Fixed" Button
+    t =    33.69s     Wait for carefull.foundation.dev to idle
+    t =    33.70s     Find the "mode_Fixed" Button
+    t =    33.86s     Check for interrupting elements affecting "mode_Fixed" Button
+    t =    33.96s     Synthesize event
+    t =    34.30s     Wait for carefull.foundation.dev to idle
+    t =    35.31s Checking existence of `"fixed_time" Any`
+    t =    35.47s Find the "fixed_time" Any
+    t =    35.63s Tap "fixed_time" TextView
+    t =    35.63s     Wait for carefull.foundation.dev to idle
+    t =    35.64s     Find the "fixed_time" TextView
+    t =    35.86s     Check for interrupting elements affecting "fixed_time" TextView
+    t =    35.97s     Synthesize event
+    t =    36.29s     Wait for carefull.foundation.dev to idle
+    t =    37.46s Get number of matches for: Descendants matching type Keyboard
+    t =    37.54s Find the "fixed_time" TextView
+    t =    38.14s Find the "fixed_time" TextView
+QA_RERUN -[CarefullQARerunUITests testD01_FieldRoleNameAndFocus] FIELD fixed_time type=52 label='알람 시각 (예: 21:00)' keyboard=true
+    t =    38.73s Find the "fixed_time" TextView
+    t =    39.25s Find the Target Application 'carefull.foundation.dev'
+    t =    39.44s Added attachment named 'D01-fixed-focused'
+    t =    39.44s Tear Down
+Test Case '-[iosAppUITests.CarefullQARerunUITests testD01_FieldRoleNameAndFocus]' failed (39.745 seconds).
+Test Case '-[iosAppUITests.CarefullQARerunUITests testD02a_SettledScrollSingleTap]' started.
+    t =     0.00s Start Test at 2026-10-09 23:05:58.430
+    t =     0.13s Set Up
+    t =     0.13s Open carefull.foundation.dev
+    t =     0.13s     Launch carefull.foundation.dev
+    t =     0.13s         Terminate carefull.foundation.dev:6667
+2026-10-09 23:05:59.602 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-09 23:05:59.602 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.80s         Setting up automation session
+    t =     4.85s         Wait for carefull.foundation.dev to idle
+    t =     6.83s Waiting 120.0s for Any (First Match) to exist
+    t =     7.85s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     7.85s         Checking existence of `Any (First Match)`
+    t =     7.98s Checking existence of `"meal_breakfast" Any`
+    t =     8.10s Find the "meal_breakfast" Any
+    t =     8.26s Tap "meal_breakfast" TextView
+    t =     8.26s     Wait for carefull.foundation.dev to idle
+    t =     8.27s     Find the "meal_breakfast" TextView
+    t =     8.37s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =     8.48s     Synthesize event
+    t =     8.81s     Wait for carefull.foundation.dev to idle
+    t =    10.36s Get number of matches for: Descendants matching type Keyboard
+    t =    10.46s Type '21:00' into "meal_breakfast" TextView
+    t =    10.46s     Wait for carefull.foundation.dev to idle
+    t =    10.48s     Find the "meal_breakfast" TextView
+    t =    10.99s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    11.17s     Synthesize event
+    t =    11.47s     Wait for carefull.foundation.dev to idle
+    t =    11.49s Type '
+' into "meal_breakfast" TextView
+    t =    11.49s     Wait for carefull.foundation.dev to idle
+    t =    11.50s     Find the "meal_breakfast" TextView
+    t =    12.01s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    12.17s     Synthesize event
+    t =    12.42s     Wait for carefull.foundation.dev to idle
+    t =    13.82s Get number of matches for: Descendants matching type Keyboard
+    t =    15.85s Checking existence of `"offset" Any`
+    t =    16.03s Find the "offset" Any
+    t =    16.21s Swipe up Target Application 'carefull.foundation.dev'
+    t =    16.21s     Wait for carefull.foundation.dev to idle
+    t =    16.22s     Find the Target Application 'carefull.foundation.dev'
+    t =    16.26s     Check for interrupting elements affecting "Carefull" Application
+    t =    16.32s     Synthesize event
+    t =    16.84s     Wait for carefull.foundation.dev to idle
+    t =    17.17s Checking existence of `"offset" TextView`
+    t =    17.34s Find the "offset" TextView
+    t =    17.54s Find the "offset" TextView
+    t =    18.17s Find the "offset" TextView
+    t =    18.75s Find the "offset" TextView
+    t =    19.38s Find the "offset" TextView
+    t =    20.00s Find the "offset" TextView
+    t =    20.58s Find the "offset" TextView
+    t =    21.18s Find the "offset" TextView
+    t =    21.75s Find the "offset" TextView
+    t =    21.91s Find the "offset" TextView
+    t =    22.10s Find the "offset" TextView
+QA_RERUN -[CarefullQARerunUITests testD02a_SettledScrollSingleTap] before frame=(16.0, 489.5, 343.0, 75.0) hittable=true swipes=1 stable=true
+    t =    22.29s Tap "offset" TextView
+    t =    22.29s     Wait for carefull.foundation.dev to idle
+    t =    22.31s     Find the "offset" TextView
+    t =    22.51s     Check for interrupting elements affecting "offset" TextView
+    t =    22.63s     Synthesize event
+    t =    22.95s     Wait for carefull.foundation.dev to idle
+    t =    24.19s Get number of matches for: Descendants matching type Keyboard
+    t =    24.26s Find the "offset" TextView
+    t =    24.58s Find the "offset" TextView
+QA_RERUN -[CarefullQARerunUITests testD02a_SettledScrollSingleTap] after frame=(16.0, 356.0, 343.0, 75.0) keyboard=true focus=true
+    t =    24.89s Find the Target Application 'carefull.foundation.dev'
+    t =    25.09s Added attachment named 'D02a-after-single-tap'
+    t =    25.10s Tear Down
+Test Case '-[iosAppUITests.CarefullQARerunUITests testD02a_SettledScrollSingleTap]' passed (25.356 seconds).
+Test Case '-[iosAppUITests.CarefullQARerunUITests testD02b0_NoScrollImmediateTapAfterReturn]' started.
+    t =     0.00s Start Test at 2026-10-09 23:06:23.788
+    t =     0.17s Set Up
+    t =     0.17s Open carefull.foundation.dev
+    t =     0.17s     Launch carefull.foundation.dev
+    t =     0.17s         Terminate carefull.foundation.dev:6731
+2026-10-09 23:06:24.973 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-09 23:06:24.973 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.61s         Setting up automation session
+    t =     4.83s         Wait for carefull.foundation.dev to idle
+    t =     6.72s Waiting 120.0s for Any (First Match) to exist
+    t =     7.78s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     7.78s         Checking existence of `Any (First Match)`
+    t =     7.90s Checking existence of `"offset" Any`
+    t =     8.04s Find the "offset" Any
+    t =     8.26s Swipe up Target Application 'carefull.foundation.dev'
+    t =     8.26s     Wait for carefull.foundation.dev to idle
+    t =     8.27s     Find the Target Application 'carefull.foundation.dev'
+    t =     8.33s     Check for interrupting elements affecting "Carefull" Application
+    t =     8.39s     Synthesize event
+    t =     8.90s     Wait for carefull.foundation.dev to idle
+    t =     9.21s Checking existence of `"offset" TextView`
+    t =     9.34s Find the "offset" TextView
+    t =     9.56s Checking existence of `"meal_dinner" Any`
+    t =     9.69s Find the "meal_dinner" Any
+    t =     9.85s Find the "offset" TextView
+    t =    10.07s Find the "meal_dinner" TextView
+    t =    10.23s Find the "offset" TextView
+    t =    10.78s Find the "offset" TextView
+    t =    11.39s Find the "offset" TextView
+    t =    11.96s Find the "offset" TextView
+    t =    12.53s Find the "offset" TextView
+    t =    13.12s Find the "offset" TextView
+    t =    13.66s Find the "offset" TextView
+    t =    13.84s Tap "meal_dinner" TextView
+    t =    13.84s     Wait for carefull.foundation.dev to idle
+    t =    13.85s     Find the "meal_dinner" TextView
+    t =    13.97s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    14.08s     Synthesize event
+    t =    14.44s     Wait for carefull.foundation.dev to idle
+    t =    15.89s Get number of matches for: Descendants matching type Keyboard
+    t =    16.01s Find the "offset" TextView
+    t =    16.58s Type '18:00' into "meal_dinner" TextView
+    t =    16.58s     Wait for carefull.foundation.dev to idle
+    t =    16.59s     Find the "meal_dinner" TextView
+    t =    17.12s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    17.28s     Synthesize event
+    t =    17.59s     Wait for carefull.foundation.dev to idle
+    t =    17.60s Type '
+' into "meal_dinner" TextView
+    t =    17.60s     Wait for carefull.foundation.dev to idle
+    t =    17.61s     Find the "meal_dinner" TextView
+    t =    18.11s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    18.31s     Synthesize event
+    t =    18.57s     Wait for carefull.foundation.dev to idle
+    t =    20.01s Get number of matches for: Descendants matching type Keyboard
+    t =    20.06s Find the "offset" TextView
+    t =    20.24s Find the "offset" TextView
+QA_RERUN -[CarefullQARerunUITests testD02b0_NoScrollImmediateTapAfterReturn] delay=0 frameWithKeyboard=(16.0, 488.0, 343.0, 75.0) frameBeforeTap=(16.0, 484.5, 343.0, 75.0) hittable=true keyboardGone=true
+    t =    20.48s Tap "offset" TextView
+    t =    20.48s     Wait for carefull.foundation.dev to idle
+    t =    20.49s     Find the "offset" TextView
+    t =    20.67s     Check for interrupting elements affecting "offset" TextView
+    t =    20.82s     Synthesize event
+    t =    21.16s     Wait for carefull.foundation.dev to idle
+    t =    22.37s Get number of matches for: Descendants matching type Keyboard
+    t =    22.47s Find the "offset" TextView
+    t =    22.94s Find the "offset" TextView
+QA_RERUN -[CarefullQARerunUITests testD02b0_NoScrollImmediateTapAfterReturn] delay=0 after frame=(16.0, 356.0, 343.0, 75.0) keyboard=true focus=true
+    t =    23.33s Find the Target Application 'carefull.foundation.dev'
+    t =    23.51s Added attachment named 'D02b-delay0'
+    t =    23.52s Tear Down
+Test Case '-[iosAppUITests.CarefullQARerunUITests testD02b0_NoScrollImmediateTapAfterReturn]' passed (23.846 seconds).
+Test Case '-[iosAppUITests.CarefullQARerunUITests testD02b1_NoScrollTapOneSecondAfterReturn]' started.
+    t =     0.00s Start Test at 2026-10-09 23:06:47.635
+    t =     0.14s Set Up
+    t =     0.14s Open carefull.foundation.dev
+    t =     0.15s     Launch carefull.foundation.dev
+    t =     0.15s         Terminate carefull.foundation.dev:6783
+2026-10-09 23:06:48.822 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-09 23:06:48.822 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.83s         Setting up automation session
+    t =     5.08s         Wait for carefull.foundation.dev to idle
+    t =     7.33s Waiting 120.0s for Any (First Match) to exist
+    t =     8.38s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     8.38s         Checking existence of `Any (First Match)`
+    t =     8.48s Checking existence of `"offset" Any`
+    t =     8.64s Find the "offset" Any
+    t =     8.86s Swipe up Target Application 'carefull.foundation.dev'
+    t =     8.86s     Wait for carefull.foundation.dev to idle
+    t =     8.87s     Find the Target Application 'carefull.foundation.dev'
+    t =     8.91s     Check for interrupting elements affecting "Carefull" Application
+    t =     8.95s     Synthesize event
+    t =     9.45s     Wait for carefull.foundation.dev to idle
+    t =     9.77s Checking existence of `"offset" TextView`
+    t =     9.93s Find the "offset" TextView
+    t =    10.15s Checking existence of `"meal_dinner" Any`
+    t =    10.26s Find the "meal_dinner" Any
+    t =    10.42s Find the "offset" TextView
+    t =    10.67s Find the "meal_dinner" TextView
+    t =    10.89s Find the "offset" TextView
+    t =    11.51s Find the "offset" TextView
+    t =    12.11s Find the "offset" TextView
+    t =    12.69s Find the "offset" TextView
+    t =    13.28s Find the "offset" TextView
+    t =    13.86s Find the "offset" TextView
+    t =    14.10s Tap "meal_dinner" TextView
+    t =    14.10s     Wait for carefull.foundation.dev to idle
+    t =    14.11s     Find the "meal_dinner" TextView
+    t =    14.25s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    14.37s     Synthesize event
+    t =    14.70s     Wait for carefull.foundation.dev to idle
+    t =    16.18s Get number of matches for: Descendants matching type Keyboard
+    t =    16.30s Find the "offset" TextView
+    t =    16.84s Type '18:00' into "meal_dinner" TextView
+    t =    16.84s     Wait for carefull.foundation.dev to idle
+    t =    16.85s     Find the "meal_dinner" TextView
+    t =    17.30s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    17.48s     Synthesize event
+    t =    17.79s     Wait for carefull.foundation.dev to idle
+    t =    17.80s Type '
+' into "meal_dinner" TextView
+    t =    17.80s     Wait for carefull.foundation.dev to idle
+    t =    17.83s     Find the "meal_dinner" TextView
+    t =    18.35s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    18.52s     Synthesize event
+    t =    18.77s     Wait for carefull.foundation.dev to idle
+    t =    20.12s Get number of matches for: Descendants matching type Keyboard
+    t =    21.17s Find the "offset" TextView
+    t =    21.38s Find the "offset" TextView
+QA_RERUN -[CarefullQARerunUITests testD02b1_NoScrollTapOneSecondAfterReturn] delay=1 frameWithKeyboard=(16.0, 493.5, 343.0, 75.0) frameBeforeTap=(16.0, 490.0, 343.0, 75.0) hittable=true keyboardGone=true
+    t =    21.59s Tap "offset" TextView
+    t =    21.59s     Wait for carefull.foundation.dev to idle
+    t =    21.60s     Find the "offset" TextView
+    t =    21.77s     Check for interrupting elements affecting "offset" TextView
+    t =    21.87s     Synthesize event
+    t =    22.20s     Wait for carefull.foundation.dev to idle
+    t =    23.36s Get number of matches for: Descendants matching type Keyboard
+    t =    23.43s Find the "offset" TextView
+    t =    23.75s Find the "offset" TextView
+QA_RERUN -[CarefullQARerunUITests testD02b1_NoScrollTapOneSecondAfterReturn] delay=1 after frame=(16.0, 356.0, 343.0, 75.0) keyboard=true focus=true
+    t =    24.04s Find the Target Application 'carefull.foundation.dev'
+    t =    24.25s Added attachment named 'D02b-delay1'
+    t =    24.25s Tear Down
+Test Case '-[iosAppUITests.CarefullQARerunUITests testD02b1_NoScrollTapOneSecondAfterReturn]' passed (24.542 seconds).
+Test Case '-[iosAppUITests.CarefullQARerunUITests testD02c_TapDuringInjectedDeceleration]' started.
+    t =     0.00s Start Test at 2026-10-09 23:07:12.181
+    t =     0.16s Set Up
+    t =     0.17s Open carefull.foundation.dev
+    t =     0.17s     Launch carefull.foundation.dev
+    t =     0.17s         Terminate carefull.foundation.dev:6938
+2026-10-09 23:07:13.386 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-09 23:07:13.386 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.85s         Setting up automation session
+    t =     4.89s         Wait for carefull.foundation.dev to idle
+    t =     6.97s Waiting 120.0s for Any (First Match) to exist
+    t =     8.02s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     8.02s         Checking existence of `Any (First Match)`
+    t =     8.11s Tap "meal_breakfast" Any
+    t =     8.11s     Wait for carefull.foundation.dev to idle
+    t =     8.12s     Find the "meal_breakfast" Any
+    t =     8.21s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =     8.40s     Synthesize event
+    t =     8.74s     Wait for carefull.foundation.dev to idle
+    t =    10.10s Get number of matches for: Descendants matching type Keyboard
+    t =    10.22s Type '21:00' into "meal_breakfast" TextView
+    t =    10.22s     Wait for carefull.foundation.dev to idle
+    t =    10.23s     Find the "meal_breakfast" TextView
+    t =    10.76s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    10.91s     Synthesize event
+    t =    11.22s     Wait for carefull.foundation.dev to idle
+    t =    11.23s Type '
+' into "meal_breakfast" TextView
+    t =    11.23s     Wait for carefull.foundation.dev to idle
+    t =    11.24s     Find the "meal_breakfast" TextView
+    t =    11.76s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    11.95s     Synthesize event
+    t =    12.19s     Wait for carefull.foundation.dev to idle
+    t =    13.54s Get number of matches for: Descendants matching type Keyboard
+    t =    15.59s Checking existence of `"offset" Any`
+    t =    15.73s Find the "offset" Any
+    t =    15.94s Swipe up Target Application 'carefull.foundation.dev'
+    t =    15.95s     Wait for carefull.foundation.dev to idle
+    t =    15.95s     Find the Target Application 'carefull.foundation.dev'
+    t =    16.00s     Check for interrupting elements affecting "Carefull" Application
+    t =    16.05s     Synthesize event
+    t =    16.51s     Wait for carefull.foundation.dev to idle
+    t =    16.52s Checking existence of `"offset" TextView`
+    t =    16.71s Find the "offset" TextView
+    t =    16.97s Find the "offset" TextView
+    t =    17.15s Tap "offset" TextView
+    t =    17.15s     Wait for carefull.foundation.dev to idle
+    t =    17.16s     Find the "offset" TextView
+    t =    17.36s     Check for interrupting elements affecting "offset" TextView
+    t =    17.49s     Synthesize event
+    t =    17.82s     Wait for carefull.foundation.dev to idle
+    t =    18.89s Get number of matches for: Descendants matching type Keyboard
+    t =    19.89s Get number of matches for: Descendants matching type Keyboard
+    t =    20.84s Get number of matches for: Descendants matching type Keyboard
+    t =    20.89s Find the "offset" TextView
+    t =    21.08s Find the "offset" TextView
+    t =    21.28s Find the "offset" TextView
+QA_RERUN -[CarefullQARerunUITests testD02c_TapDuringInjectedDeceleration] first swipes=1 before=(16.0, 458.5, 343.0, 75.0) after=(16.0, 380.0, 343.0, 75.0) moved=true keyboard=false focus=false
+    t =    21.42s Find the Target Application 'carefull.foundation.dev'
+    t =    21.59s Added attachment named 'D02c-after-first-tap'
+    t =    21.59s Tap "offset" TextView
+    t =    21.59s     Wait for carefull.foundation.dev to idle
+    t =    21.60s     Find the "offset" TextView
+    t =    21.78s     Check for interrupting elements affecting "offset" TextView
+    t =    21.89s     Synthesize event
+    t =    22.21s     Wait for carefull.foundation.dev to idle
+    t =    23.39s Get number of matches for: Descendants matching type Keyboard
+    t =    23.46s Find the "offset" TextView
+QA_RERUN -[CarefullQARerunUITests testD02c_TapDuringInjectedDeceleration] second keyboard=true focus=true
+    t =    23.80s Tear Down
+Test Case '-[iosAppUITests.CarefullQARerunUITests testD02c_TapDuringInjectedDeceleration]' passed (24.056 seconds).
+Test Case '-[iosAppUITests.CarefullQARerunUITests testR06_SettledResultTapsLandOnOpenedOccurrence]' started.
+    t =     0.00s Start Test at 2026-10-09 23:07:36.240
+    t =     0.16s Set Up
+    t =     0.16s Open carefull.foundation.dev
+    t =     0.17s     Launch carefull.foundation.dev
+    t =     0.17s         Terminate carefull.foundation.dev:7134
+2026-10-09 23:07:37.507 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-09 23:07:37.508 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.69s         Setting up automation session
+    t =     4.89s         Wait for carefull.foundation.dev to idle
+    t =     6.80s Waiting 120.0s for Any (First Match) to exist
+    t =     7.86s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     7.86s         Checking existence of `Any (First Match)`
+    t =     7.99s Checking existence of `"meal_breakfast" Any`
+    t =     8.09s Find the "meal_breakfast" Any
+    t =     8.24s Find the "meal_breakfast" TextView
+    t =     8.78s Find the "meal_breakfast" TextView
+    t =     9.29s Find the "meal_breakfast" TextView
+    t =     9.44s Tap "meal_breakfast" TextView
+    t =     9.44s     Wait for carefull.foundation.dev to idle
+    t =     9.45s     Find the "meal_breakfast" TextView
+    t =     9.56s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =     9.67s     Synthesize event
+    t =    10.00s     Wait for carefull.foundation.dev to idle
+    t =    11.04s Type '21:00' into "meal_breakfast" TextView
+    t =    11.04s     Wait for carefull.foundation.dev to idle
+    t =    11.05s     Find the "meal_breakfast" TextView
+    t =    11.58s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    11.78s     Synthesize event
+    t =    12.08s     Wait for carefull.foundation.dev to idle
+    t =    12.11s Type '
+' into "meal_breakfast" TextView
+    t =    12.11s     Wait for carefull.foundation.dev to idle
+    t =    12.12s     Find the "meal_breakfast" TextView
+    t =    12.63s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    12.78s     Synthesize event
+    t =    13.02s     Wait for carefull.foundation.dev to idle
+    t =    14.43s Get number of matches for: Descendants matching type Keyboard
+    t =    14.46s Checking existence of `"meal_lunch" Any`
+    t =    14.60s Find the "meal_lunch" Any
+    t =    14.76s Find the "meal_lunch" TextView
+    t =    15.29s Find the "meal_lunch" TextView
+    t =    15.90s Find the "meal_lunch" TextView
+    t =    16.02s Tap "meal_lunch" TextView
+    t =    16.02s     Wait for carefull.foundation.dev to idle
+    t =    16.03s     Find the "meal_lunch" TextView
+    t =    16.19s     Check for interrupting elements affecting "meal_lunch" TextView
+    t =    16.40s     Synthesize event
+    t =    16.74s     Wait for carefull.foundation.dev to idle
+    t =    17.48s Type '21:30' into "meal_lunch" TextView
+    t =    17.48s     Wait for carefull.foundation.dev to idle
+    t =    17.49s     Find the "meal_lunch" TextView
+    t =    18.03s     Check for interrupting elements affecting "meal_lunch" TextView
+    t =    18.18s     Synthesize event
+    t =    18.49s     Wait for carefull.foundation.dev to idle
+    t =    18.50s Type '
+' into "meal_lunch" TextView
+    t =    18.50s     Wait for carefull.foundation.dev to idle
+    t =    18.51s     Find the "meal_lunch" TextView
+    t =    19.03s     Check for interrupting elements affecting "meal_lunch" TextView
+    t =    19.20s     Synthesize event
+    t =    19.47s     Wait for carefull.foundation.dev to idle
+    t =    20.87s Get number of matches for: Descendants matching type Keyboard
+    t =    20.95s Checking existence of `"meal_dinner" Any`
+    t =    21.08s Find the "meal_dinner" Any
+    t =    21.26s Find the "meal_dinner" TextView
+    t =    21.81s Find the "meal_dinner" TextView
+    t =    22.34s Find the "meal_dinner" TextView
+    t =    22.50s Tap "meal_dinner" TextView
+    t =    22.50s     Wait for carefull.foundation.dev to idle
+    t =    22.51s     Find the "meal_dinner" TextView
+    t =    22.64s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    22.74s     Synthesize event
+    t =    23.06s     Wait for carefull.foundation.dev to idle
+    t =    23.65s Type '22:00' into "meal_dinner" TextView
+    t =    23.65s     Wait for carefull.foundation.dev to idle
+    t =    23.67s     Find the "meal_dinner" TextView
+    t =    24.23s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    24.40s     Synthesize event
+    t =    24.70s     Wait for carefull.foundation.dev to idle
+    t =    24.74s Type '
+' into "meal_dinner" TextView
+    t =    24.74s     Wait for carefull.foundation.dev to idle
+    t =    24.76s     Find the "meal_dinner" TextView
+    t =    25.31s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    25.45s     Synthesize event
+    t =    25.72s     Wait for carefull.foundation.dev to idle
+    t =    27.06s Get number of matches for: Descendants matching type Keyboard
+    t =    27.11s Checking existence of `"save" Any`
+    t =    27.34s Find the "save" Any
+    t =    27.53s Find the "save" Button
+    t =    28.12s Find the "save" Button
+    t =    28.71s Find the "save" Button
+    t =    28.93s Tap "save" Button
+    t =    28.93s     Wait for carefull.foundation.dev to idle
+    t =    28.94s     Find the "save" Button
+    t =    29.13s     Check for interrupting elements affecting "save" Button
+    t =    29.31s     Synthesize event
+    t =    29.65s     Wait for carefull.foundation.dev to idle
+    t =    29.67s Waiting 20.0s for "success" Any to exist
+    t =    30.71s     Checking `Expect predicate `existsNoRetry == 1` for object "success" Any`
+    t =    30.71s         Checking existence of `"success" Any`
+    t =    30.89s Swipe down Target Application 'carefull.foundation.dev'
+    t =    30.89s     Wait for carefull.foundation.dev to idle
+    t =    30.90s     Find the Target Application 'carefull.foundation.dev'
+    t =    30.95s     Check for interrupting elements affecting "Carefull" Application
+    t =    30.99s     Synthesize event
+    t =    31.40s     Wait for carefull.foundation.dev to idle
+    t =    31.42s Swipe down Target Application 'carefull.foundation.dev'
+    t =    31.42s     Wait for carefull.foundation.dev to idle
+    t =    31.43s     Find the Target Application 'carefull.foundation.dev'
+    t =    31.52s     Check for interrupting elements affecting "Carefull" Application
+    t =    31.61s     Synthesize event
+    t =    32.04s     Wait for carefull.foundation.dev to idle
+    t =    32.06s Swipe down Target Application 'carefull.foundation.dev'
+    t =    32.06s     Wait for carefull.foundation.dev to idle
+    t =    32.07s     Find the Target Application 'carefull.foundation.dev'
+    t =    32.13s     Check for interrupting elements affecting "Carefull" Application
+    t =    32.19s     Synthesize event
+    t =    32.62s     Wait for carefull.foundation.dev to idle
+    t =    32.63s Swipe down Target Application 'carefull.foundation.dev'
+    t =    32.63s     Wait for carefull.foundation.dev to idle
+    t =    32.64s     Find the Target Application 'carefull.foundation.dev'
+    t =    32.73s     Check for interrupting elements affecting "Carefull" Application
+    t =    32.81s     Synthesize event
+    t =    33.25s     Wait for carefull.foundation.dev to idle
+    t =    33.26s Swipe down Target Application 'carefull.foundation.dev'
+    t =    33.26s     Wait for carefull.foundation.dev to idle
+    t =    33.27s     Find the Target Application 'carefull.foundation.dev'
+    t =    33.35s     Check for interrupting elements affecting "Carefull" Application
+    t =    33.41s     Synthesize event
+    t =    33.82s     Wait for carefull.foundation.dev to idle
+    t =    33.84s Swipe down Target Application 'carefull.foundation.dev'
+    t =    33.84s     Wait for carefull.foundation.dev to idle
+    t =    33.85s     Find the Target Application 'carefull.foundation.dev'
+    t =    33.89s     Check for interrupting elements affecting "Carefull" Application
+    t =    33.98s     Synthesize event
+    t =    34.40s     Wait for carefull.foundation.dev to idle
+    t =    34.41s Get number of matches for: Elements matching predicate 'identifier BEGINSWITH "occurrence_"'
+    t =    34.50s Swipe up Target Application 'carefull.foundation.dev'
+    t =    34.51s     Wait for carefull.foundation.dev to idle
+    t =    34.53s     Find the Target Application 'carefull.foundation.dev'
+    t =    34.61s     Check for interrupting elements affecting "Carefull" Application
+    t =    34.66s     Synthesize event
+    t =    35.17s     Wait for carefull.foundation.dev to idle
+    t =    35.68s Get number of matches for: Elements matching predicate 'identifier BEGINSWITH "occurrence_"'
+    t =    35.78s Get number of matches for: Elements matching predicate 'label BEGINSWITH "22:00 "'
+    t =    35.84s Find the StaticText (Element at index 0)
+    t =    35.92s Find the Any (Element at index 0)
+    t =    35.97s Get number of matches for: Elements matching predicate 'label BEGINSWITH "22:00 "'
+    t =    36.05s Find the StaticText (Element at index 0)
+    t =    36.14s Find the Any (Element at index 1)
+    t =    36.25s Get number of matches for: Elements matching predicate 'label BEGINSWITH "22:00 "'
+    t =    36.30s Find the StaticText (Element at index 0)
+    t =    36.38s Find the Any (Element at index 2)
+    t =    36.44s Swipe up Target Application 'carefull.foundation.dev'
+    t =    36.44s     Wait for carefull.foundation.dev to idle
+    t =    36.47s     Find the Target Application 'carefull.foundation.dev'
+    t =    36.54s     Check for interrupting elements affecting "Carefull" Application
+    t =    36.65s     Synthesize event
+    t =    37.17s     Wait for carefull.foundation.dev to idle
+    t =    37.69s Get number of matches for: Elements matching predicate 'identifier BEGINSWITH "occurrence_"'
+    t =    37.79s Get number of matches for: Elements matching predicate 'label BEGINSWITH "22:00 "'
+    t =    37.84s Find the StaticText (Element at index 0)
+    t =    37.96s Find the Any (Element at index 0)
+    t =    38.02s Get number of matches for: Elements matching predicate 'label BEGINSWITH "22:00 "'
+    t =    38.06s Find the StaticText (Element at index 0)
+    t =    38.12s Find the Any (Element at index 1)
+    t =    38.21s Find the "occurrence_25b08ad9-ce94-5dae-bb34-1454a8bb2b0d" Other
+    t =    38.27s Checking existence of `"open_25b08ad9-ce94-5dae-bb34-1454a8bb2b0d" Any`
+    t =    38.47s Find the "open_25b08ad9-ce94-5dae-bb34-1454a8bb2b0d" Any
+    t =    38.74s Find the "open_25b08ad9-ce94-5dae-bb34-1454a8bb2b0d" Button
+    t =    39.35s Find the "open_25b08ad9-ce94-5dae-bb34-1454a8bb2b0d" Button
+    t =    39.98s Find the "open_25b08ad9-ce94-5dae-bb34-1454a8bb2b0d" Button
+    t =    40.21s Tap "open_25b08ad9-ce94-5dae-bb34-1454a8bb2b0d" Button
+    t =    40.21s     Wait for carefull.foundation.dev to idle
+    t =    40.22s     Find the "open_25b08ad9-ce94-5dae-bb34-1454a8bb2b0d" Button
+    t =    40.49s     Check for interrupting elements affecting "open_25b08ad9-ce94-5dae-bb34-1454a8bb2b0d" Button
+    t =    40.59s     Synthesize event
+    t =    40.92s     Wait for carefull.foundation.dev to idle
+    t =    40.93s Checking existence of `"result_skipped" Any`
+    t =    41.18s Find the "result_skipped" Any
+    t =    41.44s Swipe up Target Application 'carefull.foundation.dev'
+    t =    41.44s     Wait for carefull.foundation.dev to idle
+    t =    41.45s     Find the Target Application 'carefull.foundation.dev'
+    t =    41.50s     Check for interrupting elements affecting "Carefull" Application
+    t =    41.58s     Synthesize event
+    t =    42.10s     Wait for carefull.foundation.dev to idle
+    t =    42.41s Checking existence of `"result_skipped" Button`
+    t =    42.66s Find the "result_skipped" Button
+    t =    42.95s Find the "result_skipped" Button
+    t =    43.62s Find the "result_skipped" Button
+    t =    44.30s Find the "result_skipped" Button
+    t =    44.55s Checking existence of `Any (First Match)`
+    t =    44.67s Find the "result_skipped" Button
+    t =    44.91s Tap "result_skipped" Button
+    t =    44.91s     Wait for carefull.foundation.dev to idle
+    t =    44.92s     Find the "result_skipped" Button
+    t =    45.21s     Check for interrupting elements affecting "result_skipped" Button
+    t =    45.33s     Synthesize event
+    t =    45.67s     Wait for carefull.foundation.dev to idle
+    t =    46.73s Checking `Expect predicate `exists == 0` for object "result_skipped" Any`
+    t =    46.73s     Checking existence of `"result_skipped" Any`
+    t =    47.05s Checking existence of `"success" Any`
+    t =    47.23s Find the "success" Any
+    t =    47.40s Swipe down Target Application 'carefull.foundation.dev'
+    t =    47.41s     Wait for carefull.foundation.dev to idle
+    t =    47.42s     Find the Target Application 'carefull.foundation.dev'
+    t =    47.49s     Check for interrupting elements affecting "Carefull" Application
+    t =    47.56s     Synthesize event
+    t =    47.97s     Wait for carefull.foundation.dev to idle
+    t =    47.98s Swipe down Target Application 'carefull.foundation.dev'
+    t =    47.98s     Wait for carefull.foundation.dev to idle
+    t =    47.99s     Find the Target Application 'carefull.foundation.dev'
+    t =    48.06s     Check for interrupting elements affecting "Carefull" Application
+    t =    48.13s     Synthesize event
+    t =    48.58s     Wait for carefull.foundation.dev to idle
+    t =    48.60s Swipe down Target Application 'carefull.foundation.dev'
+    t =    48.60s     Wait for carefull.foundation.dev to idle
+    t =    48.61s     Find the Target Application 'carefull.foundation.dev'
+    t =    48.69s     Check for interrupting elements affecting "Carefull" Application
+    t =    48.75s     Synthesize event
+    t =    49.19s     Wait for carefull.foundation.dev to idle
+    t =    49.23s Swipe down Target Application 'carefull.foundation.dev'
+    t =    49.23s     Wait for carefull.foundation.dev to idle
+    t =    49.24s     Find the Target Application 'carefull.foundation.dev'
+    t =    49.30s     Check for interrupting elements affecting "Carefull" Application
+    t =    49.36s     Synthesize event
+    t =    49.79s     Wait for carefull.foundation.dev to idle
+    t =    49.80s Swipe down Target Application 'carefull.foundation.dev'
+    t =    49.80s     Wait for carefull.foundation.dev to idle
+    t =    49.81s     Find the Target Application 'carefull.foundation.dev'
+    t =    49.88s     Check for interrupting elements affecting "Carefull" Application
+    t =    49.96s     Synthesize event
+    t =    50.38s     Wait for carefull.foundation.dev to idle
+    t =    50.40s Swipe down Target Application 'carefull.foundation.dev'
+    t =    50.40s     Wait for carefull.foundation.dev to idle
+    t =    50.41s     Find the Target Application 'carefull.foundation.dev'
+    t =    50.48s     Check for interrupting elements affecting "Carefull" Application
+    t =    50.56s     Synthesize event
+    t =    50.98s     Wait for carefull.foundation.dev to idle
+    t =    51.00s Checking existence of `Any (First Match)`
+QA_RERUN -[CarefullQARerunUITests testR06_SettledResultTapsLandOnOpenedOccurrence] R06 open 22:00 pick result_skipped stable=true frame=(16.0, 459.0, 343.0, 56.0) choicesClosed=true success=true recordedOnOpened=true
+    t =    51.08s Swipe down Target Application 'carefull.foundation.dev'
+    t =    51.08s     Wait for carefull.foundation.dev to idle
+    t =    51.09s     Find the Target Application 'carefull.foundation.dev'
+    t =    51.15s     Check for interrupting elements affecting "Carefull" Application
+    t =    51.21s     Synthesize event
+    t =    51.64s     Wait for carefull.foundation.dev to idle
+    t =    51.66s Swipe down Target Application 'carefull.foundation.dev'
+    t =    51.66s     Wait for carefull.foundation.dev to idle
+    t =    51.67s     Find the Target Application 'carefull.foundation.dev'
+    t =    51.73s     Check for interrupting elements affecting "Carefull" Application
+    t =    51.81s     Synthesize event
+    t =    52.23s     Wait for carefull.foundation.dev to idle
+    t =    52.27s Swipe down Target Application 'carefull.foundation.dev'
+    t =    52.27s     Wait for carefull.foundation.dev to idle
+    t =    52.28s     Find the Target Application 'carefull.foundation.dev'
+    t =    52.34s     Check for interrupting elements affecting "Carefull" Application
+    t =    52.42s     Synthesize event
+    t =    52.82s     Wait for carefull.foundation.dev to idle
+    t =    52.83s Swipe down Target Application 'carefull.foundation.dev'
+    t =    52.83s     Wait for carefull.foundation.dev to idle
+    t =    52.84s     Find the Target Application 'carefull.foundation.dev'
+    t =    52.92s     Check for interrupting elements affecting "Carefull" Application
+    t =    52.98s     Synthesize event
+    t =    53.43s     Wait for carefull.foundation.dev to idle
+    t =    53.45s Swipe down Target Application 'carefull.foundation.dev'
+    t =    53.45s     Wait for carefull.foundation.dev to idle
+    t =    53.46s     Find the Target Application 'carefull.foundation.dev'
+    t =    53.53s     Check for interrupting elements affecting "Carefull" Application
+    t =    53.59s     Synthesize event
+    t =    54.01s     Wait for carefull.foundation.dev to idle
+    t =    54.02s Swipe down Target Application 'carefull.foundation.dev'
+    t =    54.03s     Wait for carefull.foundation.dev to idle
+    t =    54.03s     Find the Target Application 'carefull.foundation.dev'
+    t =    54.09s     Check for interrupting elements affecting "Carefull" Application
+    t =    54.16s     Synthesize event
+    t =    54.58s     Wait for carefull.foundation.dev to idle
+    t =    54.61s Get number of matches for: Elements matching predicate 'identifier BEGINSWITH "occurrence_"'
+    t =    54.68s Swipe up Target Application 'carefull.foundation.dev'
+    t =    54.68s     Wait for carefull.foundation.dev to idle
+    t =    54.69s     Find the Target Application 'carefull.foundation.dev'
+    t =    54.76s     Check for interrupting elements affecting "Carefull" Application
+    t =    54.83s     Synthesize event
+    t =    55.35s     Wait for carefull.foundation.dev to idle
+    t =    55.87s Get number of matches for: Elements matching predicate 'identifier BEGINSWITH "occurrence_"'
+    t =    55.94s Get number of matches for: Elements matching predicate 'label BEGINSWITH "21:30 "'
+    t =    56.01s Find the StaticText (Element at index 0)
+    t =    56.13s Find the Any (Element at index 0)
+    t =    56.22s Get number of matches for: Elements matching predicate 'label BEGINSWITH "21:30 "'
+    t =    56.28s Find the StaticText (Element at index 0)
+    t =    56.36s Find the Any (Element at index 1)
+    t =    56.44s Get number of matches for: Elements matching predicate 'label BEGINSWITH "21:30 "'
+    t =    56.52s Find the StaticText (Element at index 0)
+    t =    56.62s Find the Any (Element at index 2)
+    t =    56.68s Swipe up Target Application 'carefull.foundation.dev'
+    t =    56.68s     Wait for carefull.foundation.dev to idle
+    t =    56.71s     Find the Target Application 'carefull.foundation.dev'
+    t =    56.79s     Check for interrupting elements affecting "Carefull" Application
+    t =    56.91s     Synthesize event
+    t =    57.45s     Wait for carefull.foundation.dev to idle
+    t =    57.96s Get number of matches for: Elements matching predicate 'identifier BEGINSWITH "occurrence_"'
+    t =    58.01s Get number of matches for: Elements matching predicate 'label BEGINSWITH "21:30 "'
+    t =    58.09s Find the StaticText (Element at index 0)
+    t =    58.15s Find the Any (Element at index 0)
+    t =    58.25s Find the "occurrence_5721a308-55aa-5fbf-8931-7a19ad754a5b" Other
+    t =    58.31s Checking existence of `"open_5721a308-55aa-5fbf-8931-7a19ad754a5b" Any`
+    t =    58.47s Find the "open_5721a308-55aa-5fbf-8931-7a19ad754a5b" Any
+    t =    58.71s Find the "open_5721a308-55aa-5fbf-8931-7a19ad754a5b" Button
+    t =    59.32s Find the "open_5721a308-55aa-5fbf-8931-7a19ad754a5b" Button
+    t =    59.99s Find the "open_5721a308-55aa-5fbf-8931-7a19ad754a5b" Button
+    t =    60.19s Tap "open_5721a308-55aa-5fbf-8931-7a19ad754a5b" Button
+    t =    60.19s     Wait for carefull.foundation.dev to idle
+    t =    60.20s     Find the "open_5721a308-55aa-5fbf-8931-7a19ad754a5b" Button
+    t =    60.48s     Check for interrupting elements affecting "open_5721a308-55aa-5fbf-8931-7a19ad754a5b" Button
+    t =    60.61s     Synthesize event
+    t =    60.94s     Wait for carefull.foundation.dev to idle
+    t =    60.95s Checking existence of `"result_taken" Any`
+    t =    61.25s Find the "result_taken" Any
+    t =    61.56s Find the "result_taken" Button
+    t =    62.24s Find the "result_taken" Button
+    t =    62.98s Find the "result_taken" Button
+    t =    63.19s Checking existence of `Any (First Match)`
+    t =    63.37s Find the "result_taken" Button
+    t =    63.59s Tap "result_taken" Button
+    t =    63.59s     Wait for carefull.foundation.dev to idle
+    t =    63.60s     Find the "result_taken" Button
+    t =    63.87s     Check for interrupting elements affecting "result_taken" Button
+    t =    63.98s     Synthesize event
+    t =    64.31s     Wait for carefull.foundation.dev to idle
+    t =    65.35s Checking `Expect predicate `exists == 0` for object "result_taken" Any`
+    t =    65.35s     Checking existence of `"result_taken" Any`
+    t =    65.65s Checking existence of `"success" Any`
+    t =    65.82s Find the "success" Any
+    t =    66.00s Swipe down Target Application 'carefull.foundation.dev'
+    t =    66.00s     Wait for carefull.foundation.dev to idle
+    t =    66.02s     Find the Target Application 'carefull.foundation.dev'
+    t =    66.06s     Check for interrupting elements affecting "Carefull" Application
+    t =    66.11s     Synthesize event
+    t =    66.52s     Wait for carefull.foundation.dev to idle
+    t =    66.53s Swipe down Target Application 'carefull.foundation.dev'
+    t =    66.53s     Wait for carefull.foundation.dev to idle
+    t =    66.56s     Find the Target Application 'carefull.foundation.dev'
+    t =    66.61s     Check for interrupting elements affecting "Carefull" Application
+    t =    66.71s     Synthesize event
+    t =    67.13s     Wait for carefull.foundation.dev to idle
+    t =    67.15s Swipe down Target Application 'carefull.foundation.dev'
+    t =    67.15s     Wait for carefull.foundation.dev to idle
+    t =    67.16s     Find the Target Application 'carefull.foundation.dev'
+    t =    67.23s     Check for interrupting elements affecting "Carefull" Application
+    t =    67.30s     Synthesize event
+    t =    67.74s     Wait for carefull.foundation.dev to idle
+    t =    67.78s Swipe down Target Application 'carefull.foundation.dev'
+    t =    67.78s     Wait for carefull.foundation.dev to idle
+    t =    67.79s     Find the Target Application 'carefull.foundation.dev'
+    t =    67.87s     Check for interrupting elements affecting "Carefull" Application
+    t =    67.92s     Synthesize event
+    t =    68.34s     Wait for carefull.foundation.dev to idle
+    t =    68.36s Swipe down Target Application 'carefull.foundation.dev'
+    t =    68.36s     Wait for carefull.foundation.dev to idle
+    t =    68.37s     Find the Target Application 'carefull.foundation.dev'
+    t =    68.42s     Check for interrupting elements affecting "Carefull" Application
+    t =    68.50s     Synthesize event
+    t =    68.94s     Wait for carefull.foundation.dev to idle
+    t =    68.96s Swipe down Target Application 'carefull.foundation.dev'
+    t =    68.96s     Wait for carefull.foundation.dev to idle
+    t =    68.97s     Find the Target Application 'carefull.foundation.dev'
+    t =    69.04s     Check for interrupting elements affecting "Carefull" Application
+    t =    69.14s     Synthesize event
+    t =    69.55s     Wait for carefull.foundation.dev to idle
+    t =    69.56s Checking existence of `Any (First Match)`
+QA_RERUN -[CarefullQARerunUITests testR06_SettledResultTapsLandOnOpenedOccurrence] R06 open 21:30 pick result_taken stable=true frame=(16.0, 599.0, 343.0, 56.0) choicesClosed=true success=true recordedOnOpened=true
+    t =    69.64s Swipe down Target Application 'carefull.foundation.dev'
+    t =    69.64s     Wait for carefull.foundation.dev to idle
+    t =    69.66s     Find the Target Application 'carefull.foundation.dev'
+    t =    69.71s     Check for interrupting elements affecting "Carefull" Application
+    t =    69.79s     Synthesize event
+    t =    70.22s     Wait for carefull.foundation.dev to idle
+    t =    70.24s Swipe down Target Application 'carefull.foundation.dev'
+    t =    70.24s     Wait for carefull.foundation.dev to idle
+    t =    70.25s     Find the Target Application 'carefull.foundation.dev'
+    t =    70.32s     Check for interrupting elements affecting "Carefull" Application
+    t =    70.43s     Synthesize event
+    t =    70.84s     Wait for carefull.foundation.dev to idle
+    t =    70.85s Swipe down Target Application 'carefull.foundation.dev'
+    t =    70.85s     Wait for carefull.foundation.dev to idle
+    t =    70.86s     Find the Target Application 'carefull.foundation.dev'
+    t =    70.91s     Check for interrupting elements affecting "Carefull" Application
+    t =    70.97s     Synthesize event
+    t =    71.38s     Wait for carefull.foundation.dev to idle
+    t =    71.41s Swipe down Target Application 'carefull.foundation.dev'
+    t =    71.41s     Wait for carefull.foundation.dev to idle
+    t =    71.42s     Find the Target Application 'carefull.foundation.dev'
+    t =    71.53s     Check for interrupting elements affecting "Carefull" Application
+    t =    71.62s     Synthesize event
+    t =    72.09s     Wait for carefull.foundation.dev to idle
+    t =    72.10s Swipe down Target Application 'carefull.foundation.dev'
+    t =    72.11s     Wait for carefull.foundation.dev to idle
+    t =    72.12s     Find the Target Application 'carefull.foundation.dev'
+    t =    72.18s     Check for interrupting elements affecting "Carefull" Application
+    t =    72.24s     Synthesize event
+    t =    72.67s     Wait for carefull.foundation.dev to idle
+    t =    72.68s Swipe down Target Application 'carefull.foundation.dev'
+    t =    72.69s     Wait for carefull.foundation.dev to idle
+    t =    72.70s     Find the Target Application 'carefull.foundation.dev'
+    t =    72.76s     Check for interrupting elements affecting "Carefull" Application
+    t =    72.83s     Synthesize event
+    t =    73.25s     Wait for carefull.foundation.dev to idle
+    t =    73.26s Get number of matches for: Elements matching predicate 'identifier BEGINSWITH "occurrence_"'
+    t =    73.31s Swipe up Target Application 'carefull.foundation.dev'
+    t =    73.32s     Wait for carefull.foundation.dev to idle
+    t =    73.33s     Find the Target Application 'carefull.foundation.dev'
+    t =    73.41s     Check for interrupting elements affecting "Carefull" Application
+    t =    73.48s     Synthesize event
+    t =    74.01s     Wait for carefull.foundation.dev to idle
+    t =    74.53s Get number of matches for: Elements matching predicate 'identifier BEGINSWITH "occurrence_"'
+    t =    74.60s Get number of matches for: Elements matching predicate 'label BEGINSWITH "22:30 "'
+    t =    74.67s Find the StaticText (Element at index 0)
+    t =    74.75s Find the Any (Element at index 0)
+    t =    74.80s Swipe up Target Application 'carefull.foundation.dev'
+    t =    74.80s     Wait for carefull.foundation.dev to idle
+    t =    74.81s     Find the Target Application 'carefull.foundation.dev'
+    t =    74.85s     Check for interrupting elements affecting "Carefull" Application
+    t =    74.92s     Synthesize event
+    t =    75.46s     Wait for carefull.foundation.dev to idle
+    t =    75.98s Get number of matches for: Elements matching predicate 'identifier BEGINSWITH "occurrence_"'
+    t =    76.04s Get number of matches for: Elements matching predicate 'label BEGINSWITH "22:30 "'
+    t =    76.09s Find the StaticText (Element at index 0)
+    t =    76.19s Find the Any (Element at index 0)
+    t =    76.25s Get number of matches for: Elements matching predicate 'label BEGINSWITH "22:30 "'
+    t =    76.31s Find the StaticText (Element at index 0)
+    t =    76.38s Find the Any (Element at index 1)
+    t =    76.44s Get number of matches for: Elements matching predicate 'label BEGINSWITH "22:30 "'
+    t =    76.49s Find the StaticText (Element at index 0)
+    t =    76.56s Find the Any (Element at index 2)
+    t =    76.64s Find the "occurrence_f9d3a3f5-d1e6-52ed-8b27-8bafdabe425a" Other
+    t =    76.69s Checking existence of `"open_f9d3a3f5-d1e6-52ed-8b27-8bafdabe425a" Any`
+    t =    76.91s Find the "open_f9d3a3f5-d1e6-52ed-8b27-8bafdabe425a" Any
+    t =    77.21s Find the "open_f9d3a3f5-d1e6-52ed-8b27-8bafdabe425a" Button
+    t =    77.84s Find the "open_f9d3a3f5-d1e6-52ed-8b27-8bafdabe425a" Button
+    t =    78.51s Find the "open_f9d3a3f5-d1e6-52ed-8b27-8bafdabe425a" Button
+    t =    78.79s Tap "open_f9d3a3f5-d1e6-52ed-8b27-8bafdabe425a" Button
+    t =    78.79s     Wait for carefull.foundation.dev to idle
+    t =    78.80s     Find the "open_f9d3a3f5-d1e6-52ed-8b27-8bafdabe425a" Button
+    t =    79.01s     Check for interrupting elements affecting "open_f9d3a3f5-d1e6-52ed-8b27-8bafdabe425a" Button
+    t =    79.13s     Synthesize event
+    t =    79.48s     Wait for carefull.foundation.dev to idle
+    t =    79.50s Checking existence of `"result_unsure" Any`
+    t =    79.79s Find the "result_unsure" Any
+    t =    80.10s Swipe up Target Application 'carefull.foundation.dev'
+    t =    80.10s     Wait for carefull.foundation.dev to idle
+    t =    80.11s     Find the Target Application 'carefull.foundation.dev'
+    t =    80.17s     Check for interrupting elements affecting "Carefull" Application
+    t =    80.23s     Synthesize event
+    t =    80.74s     Wait for carefull.foundation.dev to idle
+    t =    81.05s Checking existence of `"result_unsure" Button`
+    t =    81.30s Find the "result_unsure" Button
+    t =    81.57s Find the "result_unsure" Button
+    t =    82.30s Find the "result_unsure" Button
+    t =    82.93s Find the "result_unsure" Button
+    t =    83.20s Checking existence of `Any (First Match)`
+    t =    83.31s Find the "result_unsure" Button
+    t =    83.56s Tap "result_unsure" Button
+    t =    83.56s     Wait for carefull.foundation.dev to idle
+    t =    83.57s     Find the "result_unsure" Button
+    t =    83.77s     Check for interrupting elements affecting "result_unsure" Button
+    t =    83.94s     Synthesize event
+    t =    84.30s     Wait for carefull.foundation.dev to idle
+    t =    85.34s Checking `Expect predicate `exists == 0` for object "result_unsure" Any`
+    t =    85.34s     Checking existence of `"result_unsure" Any`
+    t =    85.68s Checking existence of `"success" Any`
+    t =    85.87s Find the "success" Any
+    t =    86.14s Swipe down Target Application 'carefull.foundation.dev'
+    t =    86.14s     Wait for carefull.foundation.dev to idle
+    t =    86.15s     Find the Target Application 'carefull.foundation.dev'
+    t =    86.22s     Check for interrupting elements affecting "Carefull" Application
+    t =    86.28s     Synthesize event
+    t =    86.69s     Wait for carefull.foundation.dev to idle
+    t =    86.71s Swipe down Target Application 'carefull.foundation.dev'
+    t =    86.71s     Wait for carefull.foundation.dev to idle
+    t =    86.72s     Find the Target Application 'carefull.foundation.dev'
+    t =    86.78s     Check for interrupting elements affecting "Carefull" Application
+    t =    86.85s     Synthesize event
+    t =    87.27s     Wait for carefull.foundation.dev to idle
+    t =    87.29s Swipe down Target Application 'carefull.foundation.dev'
+    t =    87.29s     Wait for carefull.foundation.dev to idle
+    t =    87.30s     Find the Target Application 'carefull.foundation.dev'
+    t =    87.36s     Check for interrupting elements affecting "Carefull" Application
+    t =    87.47s     Synthesize event
+    t =    87.90s     Wait for carefull.foundation.dev to idle
+    t =    87.92s Swipe down Target Application 'carefull.foundation.dev'
+    t =    87.92s     Wait for carefull.foundation.dev to idle
+    t =    87.93s     Find the Target Application 'carefull.foundation.dev'
+    t =    87.98s     Check for interrupting elements affecting "Carefull" Application
+    t =    88.07s     Synthesize event
+    t =    88.50s     Wait for carefull.foundation.dev to idle
+    t =    88.52s Swipe down Target Application 'carefull.foundation.dev'
+    t =    88.52s     Wait for carefull.foundation.dev to idle
+    t =    88.53s     Find the Target Application 'carefull.foundation.dev'
+    t =    88.59s     Check for interrupting elements affecting "Carefull" Application
+    t =    88.65s     Synthesize event
+    t =    89.10s     Wait for carefull.foundation.dev to idle
+    t =    89.12s Swipe down Target Application 'carefull.foundation.dev'
+    t =    89.12s     Wait for carefull.foundation.dev to idle
+    t =    89.15s     Find the Target Application 'carefull.foundation.dev'
+    t =    89.24s     Check for interrupting elements affecting "Carefull" Application
+    t =    89.35s     Synthesize event
+    t =    89.78s     Wait for carefull.foundation.dev to idle
+    t =    89.79s Checking existence of `Any (First Match)`
+QA_RERUN -[CarefullQARerunUITests testR06_SettledResultTapsLandOnOpenedOccurrence] R06 open 22:30 pick result_unsure stable=true frame=(16.0, 527.0, 343.0, 56.0) choicesClosed=true success=true recordedOnOpened=true
+    t =    89.89s Tear Down
+Test Case '-[iosAppUITests.CarefullQARerunUITests testR06_SettledResultTapsLandOnOpenedOccurrence]' passed (90.256 seconds).
+Test Case '-[iosAppUITests.CarefullQARerunUITests testR06c_ResultTapDuringInjectedDeceleration]' started.
+    t =     0.00s Start Test at 2026-10-09 23:09:06.497
+    t =     0.14s Set Up
+    t =     0.14s Open carefull.foundation.dev
+    t =     0.14s     Launch carefull.foundation.dev
+    t =     0.15s         Terminate carefull.foundation.dev:7204
+2026-10-09 23:09:07.745 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-09 23:09:07.745 xcodebuild[1513:1337058] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.67s         Setting up automation session
+    t =     4.79s         Wait for carefull.foundation.dev to idle
+    t =     6.72s Waiting 120.0s for Any (First Match) to exist
+    t =     7.76s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     7.76s         Checking existence of `Any (First Match)`
+    t =     7.87s Tap "meal_breakfast" Any
+    t =     7.87s     Wait for carefull.foundation.dev to idle
+    t =     7.88s     Find the "meal_breakfast" Any
+    t =     8.01s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =     8.14s     Synthesize event
+    t =     8.46s     Wait for carefull.foundation.dev to idle
+    t =     9.59s Type '21:00' into "meal_breakfast" TextView
+    t =     9.59s     Wait for carefull.foundation.dev to idle
+    t =     9.60s     Find the "meal_breakfast" TextView
+    t =    10.15s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    10.35s     Synthesize event
+    t =    10.65s     Wait for carefull.foundation.dev to idle
+    t =    10.68s Type '
+' into "meal_breakfast" TextView
+    t =    10.68s     Wait for carefull.foundation.dev to idle
+    t =    10.69s     Find the "meal_breakfast" TextView
+    t =    11.11s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    11.26s     Synthesize event
+    t =    11.50s     Wait for carefull.foundation.dev to idle
+    t =    12.87s Get number of matches for: Descendants matching type Keyboard
+    t =    12.91s Checking existence of `"save" Any`
+    t =    13.07s Find the "save" Any
+    t =    13.31s Find the "save" Button
+    t =    13.91s Find the "save" Button
+    t =    14.50s Find the "save" Button
+    t =    14.71s Tap "save" Button
+    t =    14.71s     Wait for carefull.foundation.dev to idle
+    t =    14.74s     Find the "save" Button
+    t =    14.93s     Check for interrupting elements affecting "save" Button
+    t =    15.04s     Synthesize event
+    t =    15.39s     Wait for carefull.foundation.dev to idle
+    t =    15.40s Waiting 20.0s for "success" Any to exist
+    t =    16.42s     Checking `Expect predicate `existsNoRetry == 1` for object "success" Any`
+    t =    16.42s         Checking existence of `"success" Any`
+    t =    16.57s Checking existence of `Any (First Match)`
+    t =    16.70s Find the Any (First Match)
+    t =    16.86s Swipe up Target Application 'carefull.foundation.dev'
+    t =    16.86s     Wait for carefull.foundation.dev to idle
+    t =    16.87s     Find the Target Application 'carefull.foundation.dev'
+    t =    16.91s     Check for interrupting elements affecting "Carefull" Application
+    t =    16.96s     Synthesize event
+    t =    17.47s     Wait for carefull.foundation.dev to idle
+    t =    17.84s Checking existence of `"open_d1872c57-54de-5416-a1d2-296f777beaa1" Button`
+    t =    17.92s Find the "open_d1872c57-54de-5416-a1d2-296f777beaa1" Button
+    t =    18.10s Find the "open_d1872c57-54de-5416-a1d2-296f777beaa1" Button
+    t =    18.60s Find the "open_d1872c57-54de-5416-a1d2-296f777beaa1" Button
+    t =    19.15s Find the "open_d1872c57-54de-5416-a1d2-296f777beaa1" Button
+    t =    19.29s Tap "open_d1872c57-54de-5416-a1d2-296f777beaa1" Button
+    t =    19.29s     Wait for carefull.foundation.dev to idle
+    t =    19.30s     Find the "open_d1872c57-54de-5416-a1d2-296f777beaa1" Button
+    t =    19.38s     Check for interrupting elements affecting "open_d1872c57-54de-5416-a1d2-296f777beaa1" Button
+    t =    19.51s     Synthesize event
+    t =    19.85s     Wait for carefull.foundation.dev to idle
+    t =    19.86s Waiting 10.0s for "result_taken" Any to exist
+    t =    20.89s     Checking `Expect predicate `existsNoRetry == 1` for object "result_taken" Any`
+    t =    20.89s         Checking existence of `"result_taken" Any`
+    t =    21.08s Swipe down Target Application 'carefull.foundation.dev'
+    t =    21.08s     Wait for carefull.foundation.dev to idle
+    t =    21.09s     Find the Target Application 'carefull.foundation.dev'
+    t =    21.16s     Check for interrupting elements affecting "Carefull" Application
+    t =    21.23s     Synthesize event
+    t =    21.65s     Wait for carefull.foundation.dev to idle
+    t =    21.67s Swipe down Target Application 'carefull.foundation.dev'
+    t =    21.67s     Wait for carefull.foundation.dev to idle
+    t =    21.70s     Find the Target Application 'carefull.foundation.dev'
+    t =    21.76s     Check for interrupting elements affecting "Carefull" Application
+    t =    21.83s     Synthesize event
+    t =    22.24s     Wait for carefull.foundation.dev to idle
+    t =    22.25s Swipe down Target Application 'carefull.foundation.dev'
+    t =    22.25s     Wait for carefull.foundation.dev to idle
+    t =    22.26s     Find the Target Application 'carefull.foundation.dev'
+    t =    22.33s     Check for interrupting elements affecting "Carefull" Application
+    t =    22.43s     Synthesize event
+    t =    22.88s     Wait for carefull.foundation.dev to idle
+    t =    22.89s Swipe down Target Application 'carefull.foundation.dev'
+    t =    22.89s     Wait for carefull.foundation.dev to idle
+    t =    22.90s     Find the Target Application 'carefull.foundation.dev'
+    t =    22.98s     Check for interrupting elements affecting "Carefull" Application
+    t =    23.03s     Synthesize event
+    t =    23.46s     Wait for carefull.foundation.dev to idle
+    t =    23.47s Find the "result_taken" Any
+    t =    24.13s Find the "result_taken" Button
+    t =    24.80s Find the "result_taken" Button
+    t =    25.45s Find the "result_taken" Button
+    t =    25.64s Find the "result_taken" Button
+    t =    25.96s Swipe up Target Application 'carefull.foundation.dev'
+    t =    25.96s     Wait for carefull.foundation.dev to idle
+    t =    25.97s     Find the Target Application 'carefull.foundation.dev'
+    t =    26.01s     Check for interrupting elements affecting "Carefull" Application
+    t =    26.07s     Synthesize event
+    t =    26.53s     Wait for carefull.foundation.dev to idle
+    t =    26.56s Find the "result_taken" Button
+    t =    26.81s Find the "result_taken" Button
+    t =    27.10s Tap "result_taken" Button
+    t =    27.10s     Wait for carefull.foundation.dev to idle
+    t =    27.11s     Find the "result_taken" Button
+    t =    27.29s     Check for interrupting elements affecting "result_taken" Button
+    t =    27.44s     Synthesize event
+    t =    27.78s     Wait for carefull.foundation.dev to idle
+    t =    28.81s Checking `Expect predicate `exists == 0` for object "result_taken" Any`
+    t =    28.81s     Checking existence of `"result_taken" Any`
+    t =    28.98s     Capturing element debug description
+    t =    29.81s Checking `Expect predicate `exists == 0` for object "result_taken" Any`
+    t =    29.81s     Checking existence of `"result_taken" Any`
+    t =    30.07s     Capturing element debug description
+    t =    30.79s Checking `Expect predicate `exists == 0` for object "result_taken" Any`
+    t =    30.79s     Checking existence of `"result_taken" Any`
+    t =    31.04s     Capturing element debug description
+    t =    31.86s Checking `Expect predicate `exists == 0` for object "result_taken" Any`
+    t =    31.86s     Checking existence of `"result_taken" Any`
+    t =    32.05s     Capturing element debug description
+    t =    32.79s Checking `Expect predicate `exists == 0` for object "result_taken" Any`
+    t =    32.79s     Checking existence of `"result_taken" Any`
+    t =    33.04s     Capturing element debug description
+    t =    33.04s Checking existence of `"result_taken" Button`
+    t =    33.27s Find the "result_taken" Button
+    t =    33.50s Checking existence of `"result_taken" Button`
+    t =    33.74s Find the "result_taken" Button
+QA_RERUN -[CarefullQARerunUITests testR06c_ResultTapDuringInjectedDeceleration] R06c swipes=1 before=(16.0, 416.5, 343.0, 56.0) after=(16.0, 391.0, 343.0, 56.0) moved=true success=false
+    t =    33.96s Tear Down
+Test Case '-[iosAppUITests.CarefullQARerunUITests testR06c_ResultTapDuringInjectedDeceleration]' passed (34.333 seconds).
+Test Suite 'CarefullQARerunUITests' failed at 2026-10-09 23:09:40.830.
+	 Executed 7 tests, with 4 failures (0 unexpected) in 262.135 (262.147) seconds
+Test Suite 'iosAppUITests.xctest' failed at 2026-10-09 23:09:40.833.
+	 Executed 15 tests, with 6 failures (0 unexpected) in 500.982 (501.012) seconds
+Test Suite 'Selected tests' failed at 2026-10-09 23:09:40.835.
+	 Executed 15 tests, with 6 failures (0 unexpected) in 500.982 (501.016) seconds
+2026-10-09 23:10:37.363 xcodebuild[1513:1337058] [MT] IDETestOperationsObserverDebug: 654.849 elapsed -- Testing started completed.
+2026-10-09 23:10:37.364 xcodebuild[1513:1337058] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-10-09 23:10:37.364 xcodebuild[1513:1337058] [MT] IDETestOperationsObserverDebug: 654.850 sec, +654.850 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/claude-501/-Users-user-Desktop-harness-carefull/6aba8334-9bd2-47f5-9a7b-e2a916b3f71f/scratchpad/rse.xcresult
+
+Failing tests:
+	CarefullFlowUITests.testAfterMealFlowSavesScheduleAndRecordsResult()
+	CarefullFlowUITests.testLaunchRendersMedicationScreen()
+	CarefullQARerunUITests.testD01_FieldRoleNameAndFocus()
+	CarefullQARerunUITests.testD01_FieldRoleNameAndFocus()
+	CarefullQARerunUITests.testD01_FieldRoleNameAndFocus()
+	CarefullQARerunUITests.testD01_FieldRoleNameAndFocus()
+
+** TEST EXECUTE FAILED **
+
+Testing started

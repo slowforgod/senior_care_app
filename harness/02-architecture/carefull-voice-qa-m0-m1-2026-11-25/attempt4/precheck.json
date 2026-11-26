@@ -1,0 +1,11 @@
+{
+  "prior_manifest_sha256": "65da4ca36c6c1e5454eac5e3114561eff8ebbff7d455bbb911c778e64a04139f",
+  "files": 357,
+  "drift": [],
+  "prior_stage_status": "NEEDS_CHANGES",
+  "agent": "/root/coreml_architecture",
+  "role": "carefull_architecture",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "authorization": "parent native followup; same task/role; user continue"
+}

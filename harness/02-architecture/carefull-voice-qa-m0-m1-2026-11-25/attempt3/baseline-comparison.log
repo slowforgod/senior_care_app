@@ -1,0 +1,18 @@
+{
+  "kind": "architecture numerical probe, not product verification",
+  "backend": "ONNXRuntime CPU baseline",
+  "expected": 138,
+  "inferred": 138,
+  "not_run": 0,
+  "skipped": 0,
+  "passed": 138,
+  "failed": 0,
+  "cosine_passed": 138,
+  "e5_order_passed": 138,
+  "rrf_order_passed": 138,
+  "e5_score_passed": 138,
+  "min_cosine": 0.9999998807907104,
+  "max_e5_score_abs": 0.0,
+  "max_rrf_score_abs": 0.0,
+  "failed_keys": []
+}

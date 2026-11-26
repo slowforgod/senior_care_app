@@ -1,0 +1,3 @@
+debug merged manifest (composeApp/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml) permissions: carefull.foundation.dev.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+release merged manifest (composeApp/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml) permissions: carefull.foundation.dev.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+no network permission in merged debug/release manifests

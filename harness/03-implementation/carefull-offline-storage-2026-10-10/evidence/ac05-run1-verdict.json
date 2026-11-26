@@ -1,0 +1,22 @@
+{
+ "exit": 1,
+ "fail": [
+  "installed approved flow did not succeed: xcodebuild rc=0; see /Users/user/Desktop/harness/carefull/build/evidence/ac05/flow.log"
+ ],
+ "incomplete": [
+  "control 1: native control run did not succeed (xcodebuild rc=0, test result not confirmed, pid=6522)",
+  "control 2: native control run did not succeed (xcodebuild rc=0, test result not confirmed, pid=6822)",
+  "fewer than two distinct app PIDs observed in the clean window (pre/post relaunch lifetimes unproven)"
+ ],
+ "notes": [
+  "capture records=22 continuation=0 unattributed=0",
+  "control 1 udp4: pid=6522 port=64474 observed_records=1",
+  "control 1 udp6: pid=6522 port=59053 observed_records=1",
+  "control 1 tcp4: pid=6522 port=52867 observed_records=4",
+  "control 2 udp4: pid=6822 port=64474 observed_records=1",
+  "control 2 udp6: pid=6822 port=59053 observed_records=1",
+  "control 2 tcp4: pid=6822 port=52867 observed_records=4",
+  "target-attributed records outside the verifier's own control endpoints: 0",
+  "clean window app PIDs observed: []"
+ ]
+}

@@ -1,0 +1,45 @@
+{
+ "exit": 0,
+ "fail": [],
+ "incomplete": [],
+ "notes": [
+  "capture retained: sha256 edd55a319cc66cb26a71cbe90878aafd86203fd15285f34440d1db59380c341f (3663 bytes, 23 lines)",
+  "collector FINAL retained: sha256 199ab1a34c0e1e7072c5682f03d927f149b622660d424fe5790af1b25224b9a5",
+  "capture records=22 continuation=0 unattributed=0",
+  "control 1 udp4: pid=61296 port=59259 observed_records=1",
+  "control 1 udp6: pid=61296 port=62763 observed_records=1",
+  "control 1 tcp4: pid=61296 port=56153 observed_records=4",
+  "control 2 udp4: pid=61719 port=59259 observed_records=1",
+  "control 2 udp6: pid=61719 port=62763 observed_records=1",
+  "control 2 tcp4: pid=61719 port=56153 observed_records=4",
+  "target-attributed records outside the verifier's own control endpoints: 0",
+  "clean window app PIDs observed: [62581, 63186, 63535]"
+ ],
+ "built_identity": {
+  "prepared_hashes": {
+   "iosApp": "be06691094b0cc1e78b0a602186e8c9601601b7d3fe9c0c5c3fe892550c7c837",
+   "iosApp.debug.dylib": "d697c3d73033d35e36ab70b4bc6ee4f4f5b44ba1fa21107c578a6b16d92bcb84",
+   "__preview.dylib": "4f1f6795be490b356b735c7bcda3b3de97536902f11082c19fbcdf1eddc1e421",
+   "Frameworks/SQLCipher.framework/SQLCipher": "9cc510870b9b5ddbc798a7fccb353ce326b10ce31e57cdb3031f69080f7d7172",
+   "xctestrun": "d2862699983365ea733713d90952ef87b76fa89242981b1d0751fa86fcbeebcb"
+  },
+  "prepared_audit_sha256": "ea9ff56202e84ec42e19ed7b421d8929d146d681486276bc3bf9f88625c9ec47",
+  "rerun_audit_sha256": "ea9ff56202e84ec42e19ed7b421d8929d146d681486276bc3bf9f88625c9ec47",
+  "audit_exit": 0
+ },
+ "evidence": {
+  "dest": "/Users/user/Desktop/harness/carefull/harness/05-basic-qa/carefull-offline-storage-2026-10-10/evidence/case5-ac05-only/ac05-session-20261013T162025-f8a1394b",
+  "capture": {
+   "copy": "/Users/user/Desktop/harness/carefull/harness/05-basic-qa/carefull-offline-storage-2026-10-10/evidence/case5-ac05-only/ac05-session-20261013T162025-f8a1394b/ac05-capture.txt",
+   "sha256": "edd55a319cc66cb26a71cbe90878aafd86203fd15285f34440d1db59380c341f",
+   "bytes": 3663,
+   "lines": 23
+  },
+  "final": {
+   "copy": "/Users/user/Desktop/harness/carefull/harness/05-basic-qa/carefull-offline-storage-2026-10-10/evidence/case5-ac05-only/ac05-session-20261013T162025-f8a1394b/ac05-collector-FINAL.json",
+   "sha256": "199ab1a34c0e1e7072c5682f03d927f149b622660d424fe5790af1b25224b9a5",
+   "bytes": 1160,
+   "lines": 35
+  }
+ }
+}

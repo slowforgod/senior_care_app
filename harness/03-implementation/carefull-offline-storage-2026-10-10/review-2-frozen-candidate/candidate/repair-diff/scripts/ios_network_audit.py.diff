@@ -1,0 +1,243 @@
+--- review-1/scripts/ios_network_audit.py
++++ fixed/scripts/ios_network_audit.py
+@@ -16,6 +16,13 @@
+ 
+ Usage: ios_network_audit.py --app <.app dir> --json OUT [--repo ROOT]
+ Exit: 0 audit complete (no UNKNOWN/FAIL), 1 reachable network entry point, 3 unclassified finding or tooling failure.
++
++Inspection integrity: every required tool call (lipo, otool, nm, strings, codesign) must exit 0 AND return output that
++parses as the expected structure for THAT image; a failing, silent or unparseable call is an inspection failure, which
++makes the audit UNKNOWN (exit 3) and turns every finding class that depends on the image into UNKNOWN. Empty output is
++accepted only where it is corroborated independently (an image with no undefined symbols still has a readable symbol
++table; a signed app with no entitlements blob still has a readable signature). A positive control on another binary
++never covers a failure on a target image.
+ """
+ import argparse
+ import hashlib
+@@ -23,6 +30,7 @@
+ import os
+ import plistlib
+ import re
++import struct
+ import subprocess
+ import sys
+ 
+@@ -68,10 +76,20 @@
+                       "NSUserActivityTypes", "CFBundleURLTypes", "LSApplicationQueriesSchemes", "NSAllowsArbitraryLoads")
+ 
+ 
+-def sh(*cmd, text=True):
+-    return subprocess.run(cmd, capture_output=True, text=text, errors="replace")
++class InspectionFailure(Exception):
++    """A required inspection of one image/app could not be completed or its output did not parse."""
+ 
+ 
++def run_tool(what, *cmd):
++    try:
++        r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=300)
++    except (OSError, subprocess.TimeoutExpired) as e:
++        raise InspectionFailure(f"{what}: {type(e).__name__}: {e}") from None
++    if r.returncode != 0:
++        raise InspectionFailure(f"{what}: exit {r.returncode}: {((r.stderr or r.stdout).strip() or 'no message')[:160]}")
++    return r
++
++
+ def sha(path):
+     h = hashlib.sha256()
+     with open(path, "rb") as f:
+@@ -101,24 +119,97 @@
+     return "app"
+ 
+ 
++NM_UNDEFINED_LINE = re.compile(r"\s*\(undefined\)\s+(weak )?(external|private external)\s+(\S+)(?: \(from ([^)]*)\))?\s*$")
++
++
++def archs_of(path):
++    toks = run_tool(f"lipo -archs {os.path.basename(path)}", "lipo", "-archs", path).stdout.split()
++    if "x86_64" not in toks:
++        raise InspectionFailure(f"lipo -archs {os.path.basename(path)}: no x86_64 slice in {toks or 'empty output'} (the Simulator slice is what is audited)")
++    return " ".join(toks)
++
++
++def dysymtab_undefined(path):
++    """Number of undefined symbols the Mach-O itself declares (LC_DYSYMTAB nundefsym), read by an independent otool call."""
++    name = os.path.basename(path)
++    out = run_tool(f"otool -l {name}", "otool", "-arch", "x86_64", "-l", path).stdout
++    m = re.search(r"cmd LC_DYSYMTAB\b.*?\bnundefsym\s+(\d+)", out, re.S)
++    if not m:
++        raise InspectionFailure(f"otool -l {name}: no LC_DYSYMTAB/nundefsym in the load commands")
++    return int(m.group(1))
++
++
+ def undefined(path):
+-    r = sh("nm", "-m", "-u", "-arch", "x86_64", path)
++    name = os.path.basename(path)
++    r = run_tool(f"nm -u {name}", "nm", "-m", "-u", "-arch", "x86_64", path)
+     syms = []
+     for line in r.stdout.splitlines():
+-        m = re.match(r"\s*\(undefined\)\s+(weak )?(external|private external)\s+(\S+)(?: \(from ([^)]*)\))?", line)
+-        if m:
+-            syms.append((m.group(3), m.group(4) or "(dynamic lookup / flat)"))
++        if not line.strip():
++            continue
++        m = NM_UNDEFINED_LINE.match(line)
++        if not m:
++            raise InspectionFailure(f"nm -u {name}: unparseable line {line.strip()[:80]!r}")
++        syms.append((m.group(3), m.group(4) or "(dynamic lookup / flat)"))
++    # nm's answer must agree with what the image declares: an empty or truncated list from a failing tool is not absence
++    declared = dysymtab_undefined(path)
++    if declared != len(syms):
++        raise InspectionFailure(f"nm -u {name}: {len(syms)} undefined symbols listed but the image declares {declared}")
+     return syms
+ 
+ 
+ def linked(path):
+-    r = sh("otool", "-arch", "x86_64", "-L", path)
+-    return [l.split(" (")[0].strip() for l in r.stdout.splitlines()[1:] if l.strip()]
++    name = os.path.basename(path)
++    lines = run_tool(f"otool -L {name}", "otool", "-arch", "x86_64", "-L", path).stdout.splitlines()
++    if not lines or not lines[0].rstrip().endswith(":") or os.path.basename(lines[0].rstrip()[:-1].split(" (architecture")[0]) != name:
++        raise InspectionFailure(f"otool -L {name}: output does not start with this image's header line")
++    libs = [l.split(" (")[0].strip() for l in lines[1:] if l.strip()]
++    if not libs:
++        raise InspectionFailure(f"otool -L {name}: no linked library lines (an image always links libSystem or declares an id)")
++    return libs
++
++
++def cstring_literal_bytes(path):
++    """C-string literal sections (type S_CSTRING_LITERALS) of the x86_64 slice, read directly from the Mach-O (not via a tool)."""
++    name = os.path.basename(path)
++    with open(path, "rb") as f:
++        data = f.read()
++    base, end = 0, len(data)
++    magic = struct.unpack(">I", data[:4])[0]
++    if magic == 0xCAFEBABE:
++        for i in range(struct.unpack(">I", data[4:8])[0]):
++            cputype, _, off, size, _ = struct.unpack(">iiIII", data[8 + 20 * i:28 + 20 * i])
++            if cputype == 0x01000007:
++                base, end = off, off + size
++                break
++        else:
++            raise InspectionFailure(f"{name}: no x86_64 slice in the fat header")
++    if struct.unpack("<I", data[base:base + 4])[0] != 0xFEEDFACF or struct.unpack("<i", data[base + 4:base + 8])[0] != 0x01000007:
++        raise InspectionFailure(f"{name}: not an x86_64 64-bit Mach-O")
++    ncmds = struct.unpack("<I", data[base + 16:base + 20])[0]
++    pos, chunks = base + 32, []
++    for _ in range(ncmds):
++        cmd, size = struct.unpack("<II", data[pos:pos + 8])
++        if cmd == 0x19:  # LC_SEGMENT_64
++            nsects = struct.unpack("<I", data[pos + 64:pos + 68])[0]
++            for k in range(nsects):
++                sec = pos + 72 + 80 * k
++                _, _, _, ssize, soff, _, _, _, sflags = struct.unpack("<16s16sQQIIIII", data[sec:sec + 68])
++                if sflags & 0xFF == 0x2 and soff:
++                    chunks.append(data[base + soff:base + soff + ssize])
++        if size < 8:
++            raise InspectionFailure(f"{name}: malformed load command")
++        pos += size
++    return b"\0".join(chunks)
+ 
+ 
+ def strings_of(path):
+-    r = sh("strings", "-a", path)
+-    return r.stdout.splitlines()
++    name = os.path.basename(path)
++    out = run_tool(f"strings -a {name}", "strings", "-a", path).stdout.splitlines()
++    # strings must at least report the longest printable run of the image's own C-string literals
++    longest = max(re.findall(rb"[\x20-\x7e\t]{4,}", cstring_literal_bytes(path)), key=len, default=b"").decode("ascii", "replace")
++    if longest and longest not in out:
++        raise InspectionFailure(f"strings -a {name}: output ({len(out)} lines) lacks the longest C-string literal read from the Mach-O sections")
++    return out
+ 
+ 
+ def audit(app, repo):
+@@ -138,16 +229,24 @@
+         return res
+     all_unknown, link_notes, sym_hits, obj_hits, dyn_notes, selector_notes, xpc_notes = [], [], [], [], [], [], []
+     dlopen_lits_seen = set()
++    failures = []
+     for p in images:
+         owner = classify_owner(app, p)
+         rel = os.path.relpath(p, app)
+-        entry = {"path": rel, "owner": owner, "sha256": sha(p), "bytes": os.path.getsize(p),
+-                 "archs": sh("lipo", "-archs", p).stdout.strip()}
++        entry = {"path": rel, "owner": owner, "sha256": sha(p), "bytes": os.path.getsize(p)}
+         res["images"].append(entry)
+-        if owner != "app":
++        try:
++            entry["archs"] = archs_of(p)
++            if owner != "app":
++                continue
++            syms = undefined(p)
++            libs = linked(p)
++            strs = strings_of(p)
++        except InspectionFailure as e:
++            entry["archs"] = entry.get("archs", "?")
++            entry["inspection_failure"] = str(e)
++            failures.append(f"{rel}: {e}")
+             continue
+-        syms = undefined(p)
+-        libs = linked(p)
+         entry["linked_libs"] = len(libs)
+         entry["undefined_symbols"] = len(syms)
+         per_lib = {}
+@@ -167,7 +266,6 @@
+                 xpc_notes.append(f"{rel}: {s}")
+             if DYNAMIC_IMPORT.search(s):
+                 dyn_notes.append(f"{rel}: imports {s} (from {lib})")
+-        strs = strings_of(p)
+         for ln in strs:
+             for lit in DLOPEN_ALLOWED:
+                 if ln.strip() == lit:
+@@ -266,6 +364,16 @@
+     else:
+         record("dynamic_lookup", "NONE", "no dlopen/dlsym/objc_getClass/NSClassFromString import in app images")
+ 
++    if failures:
++        # The image-derived classes above were computed without the failed images: none of them may claim absence.
++        for name in ("linked_network_libraries", "network_symbol_imports", "network_objc_class_references", "xpc_networking_entry",
++                     "invoking_selector_and_function_literals", "dynamic_lookup"):
++            if classes[name]["status"] in ("NONE", "DISPOSITIONED"):
++                classes[name] = {"status": "UNKNOWN", "detail": "INCOMPLETE INSPECTION, no absence claim: " + classes[name]["detail"][:200]}
++        record("inspection_tools", "UNKNOWN", " || ".join(failures))
++    else:
++        record("inspection_tools", "NONE", f"lipo/otool/nm/strings returned parseable output for all {len(images)} Mach-O images")
++
+     # --- Info.plist / entitlements / bundled content
+     try:
+         with open(os.path.join(app, "Info.plist"), "rb") as f:
+@@ -275,11 +383,29 @@
+                "no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist")
+     except Exception as e:  # noqa: BLE001
+         record("info_plist_network_keys", "UNKNOWN", f"cannot read Info.plist: {e}")
+-    ent = sh("codesign", "-d", "--entitlements", ":-", app)
+-    ent_txt = (ent.stdout or "") + (ent.stderr or "")
+-    net_ent = re.findall(r"com\.apple\.(?:developer\.(?:networking|associated-domains)|security\.network)[A-Za-z.\-]*", ent_txt)
+-    record("entitlements", "FAIL" if net_ent else "NONE", f"network entitlements {net_ent}" if net_ent else
+-           "no network/associated-domains/Network-Extension entitlement on the signed app")
++    try:
++        sig = run_tool("codesign -dv", "codesign", "-dv", app)
++        if "Identifier=" not in (sig.stdout + sig.stderr):
++            raise InspectionFailure("codesign -dv: no Identifier line (signature not readable)")
++        ent = run_tool("codesign -d --entitlements", "codesign", "-d", "--entitlements", ":-", app)
++        blob = ent.stdout[ent.stdout.find("<?xml"):] if "<?xml" in ent.stdout else ""
++        if ent.stdout.strip() and not blob:
++            raise InspectionFailure("codesign --entitlements: output is not an entitlements plist")
++        keys = []
++        if blob:
++            try:
++                keys = sorted(plistlib.loads(blob.encode()).keys())
++            except Exception as e:  # noqa: BLE001
++                raise InspectionFailure(f"codesign --entitlements: entitlements plist does not parse: {e}") from None
++        net_ent = [k for k in keys if re.match(r"com\.apple\.(developer\.(networking|associated-domains)|security\.network)", k)]
++        if net_ent:
++            record("entitlements", "FAIL", f"network entitlements {net_ent}")
++        elif keys:
++            record("entitlements", "NONE", f"signed app with entitlements {keys}: none is a network/associated-domains/Network-Extension entitlement")
++        else:
++            record("entitlements", "NONE", "signed app (readable signature), no entitlements blob: no network/associated-domains/Network-Extension entitlement")
++    except InspectionFailure as e:
++        record("entitlements", "UNKNOWN", f"entitlement inspection failed: {e}")
+     content = []
+     for root, _, files in os.walk(app):
+         for n in files:

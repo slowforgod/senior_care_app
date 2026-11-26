@@ -1,0 +1,11 @@
+--- a/composeApp/src/androidInstrumentedTest/kotlin/carefull/ui/SystemBarsTest.kt
++++ b/composeApp/src/androidInstrumentedTest/kotlin/carefull/ui/SystemBarsTest.kt
+@@ -33,7 +33,7 @@
+     fun systemBarIconsStayDarkOnTheLightSurfaceInNightMode() {
+         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return // WindowInsetsController appearance needs API 30
+         shell("cmd uimode night yes")
+-        val intent = Intent(instrumentation.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++        val intent = Intent(instrumentation.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("carefull.namespace", "uitest-" + System.nanoTime())
+         val a = instrumentation.startActivitySync(intent) as MainActivity
+         activity = a
+         instrumentation.waitForIdleSync()

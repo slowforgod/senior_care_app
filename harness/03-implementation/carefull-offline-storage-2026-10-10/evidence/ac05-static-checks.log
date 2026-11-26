@@ -1,0 +1,6 @@
+network-related system libraries linked directly: 
+embedded framework version strings: 4.10.0 
+build/ios-derived/Build/Products/Debug-iphonesimulator/iosApp.app/Frameworks/SQLCipher.framework/SQLCipher: undefined network imports: none (115 undefined symbols scanned)
+positive control: pattern matches a compiled program importing socket/getaddrinfo
+license pin ok (iOS archive 99a41a3d838a3365982b7e300b326917951e5bb4e8b0d0a862b4137fd5692c98, Android 4.9.0)
+diffcheck=0

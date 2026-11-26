@@ -1,0 +1,11 @@
+--- review-1/composeApp/build.gradle.kts
++++ fixed/composeApp/build.gradle.kts
+@@ -18,6 +18,8 @@
+     commandLine("bash", "scripts/setup-sqlcipher-ios.sh")
+     inputs.file(rootProject.file("scripts/setup-sqlcipher-ios.sh"))
+     outputs.dir(sqlcipherIosSlice)
++    // Every build re-verifies the archive and every consumed input; an unchanged output directory is not proof.
++    outputs.upToDateWhen { false }
+ }
+ 
+ kotlin {

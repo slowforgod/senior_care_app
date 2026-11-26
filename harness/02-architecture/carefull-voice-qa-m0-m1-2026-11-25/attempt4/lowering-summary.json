@@ -1,0 +1,17 @@
+{
+  "nodes": 1226,
+  "constant_nodes": 284,
+  "representation": "pair saturation fp32 exact products + int32 reduce/correction",
+  "input_dtype": "int32",
+  "input_shape": [
+    1,
+    "1..512"
+  ],
+  "output": [
+    1,
+    "sequence",
+    384
+  ],
+  "precision": "FLOAT32",
+  "pooling": "external attention-mask mean + L2"
+}

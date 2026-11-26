@@ -1,0 +1,7 @@
+--- a/composeApp/src/nativeInterop/cinterop/sqlcipher.def
++++ b/composeApp/src/nativeInterop/cinterop/sqlcipher.def
+@@ -0,0 +1,4 @@
++language = C
++headers = SQLCipher/sqlite3.h
++package = carefull.sqlcipher
++headerFilter = **/sqlite3.h

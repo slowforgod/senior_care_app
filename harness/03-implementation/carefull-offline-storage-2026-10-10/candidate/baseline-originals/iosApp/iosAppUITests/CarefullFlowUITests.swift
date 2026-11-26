@@ -1,0 +1,237 @@
+import XCTest
+
+/// Simulator UI evidence for the synthetic in-memory vertical flow (AC-08 / G5).
+/// Elements are found by Compose `Modifier.testTag`, which Compose Multiplatform exposes as the iOS accessibility identifier.
+final class CarefullFlowUITests: XCTestCase {
+    private let launchTimeout: TimeInterval = 120 // the host is heavily loaded; first launch can be slow
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    private func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func firstElement(_ app: XCUIApplication, prefix: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch
+    }
+
+    private func text(_ app: XCUIApplication, containing s: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch
+    }
+
+    private func screenshot(_ app: XCUIApplication, _ name: String) {
+        let a = XCTAttachment(screenshot: app.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    /// Prints the frame in points so the xcodebuild log carries it as evidence; asserts the 44pt iOS minimum.
+    private func recordTouchTarget(_ e: XCUIElement, _ id: String) {
+        let f = e.frame
+        print("TOUCH_TARGET \(id) x=\(f.origin.x) y=\(f.origin.y) w=\(f.size.width) h=\(f.size.height) pt")
+        XCTAssertGreaterThanOrEqual(f.size.height, 44, "\(id) height \(f.size.height)pt < 44pt")
+        XCTAssertGreaterThanOrEqual(f.size.width, 44, "\(id) width \(f.size.width)pt < 44pt")
+    }
+
+    private func scrollTo(_ app: XCUIApplication, _ e: XCUIElement) {
+        var n = 0
+        while (!e.exists || !e.isHittable) && n < 8 {
+            app.swipeUp()
+            n += 1
+        }
+    }
+
+    /// Polls until the element's frame is unchanged across two reads 0.4s apart (scroll/layout has settled).
+    private func waitForStableFrame(_ e: XCUIElement, timeout: TimeInterval = 10) {
+        let end = Date().addingTimeInterval(timeout)
+        var last = e.frame
+        while Date() < end {
+            Thread.sleep(forTimeInterval: 0.4)
+            let now = e.frame
+            if now == last { return }
+            last = now
+        }
+        print("FRAME_NEVER_STABLE \(e.identifier) \(last)")
+    }
+
+    private func type(_ app: XCUIApplication, _ id: String, _ value: String) {
+        let field = element(app, id)
+        XCTAssertTrue(field.waitForExistence(timeout: 20), "\(id) missing")
+        field.tap()
+        field.typeText(value)
+    }
+
+    /// Software keyboard visibility. The Simulator may be set to a hardware keyboard, so a missing keyboard before
+    /// the action makes the "dismissed after commit" assertion meaningless; callers assert it was visible first.
+    private func keyboardGone(_ app: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
+        let gone = NSPredicate(format: "count == 0")
+        let ex = XCTNSPredicateExpectation(predicate: gone, object: app.keyboards)
+        return XCTWaiter().wait(for: [ex], timeout: timeout) == .completed
+    }
+
+    /// Regression guard for the launch crash (missing CADisableMinimumFrameDurationOnPhone): the app must come up
+    /// and render the first screen with its title below the status bar.
+    func testLaunchRendersMedicationScreen() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let title = text(app, containing: "복약 시간 관리")
+        XCTAssertTrue(title.waitForExistence(timeout: launchTimeout), "title not rendered\n\(app.debugDescription)")
+        print("APP_TREE_BEGIN\n\(app.debugDescription)\nAPP_TREE_END")
+        let statusBarBottom = app.statusBars.firstMatch.exists ? app.statusBars.firstMatch.frame.maxY : 0
+        print("TITLE_FRAME y=\(title.frame.minY) h=\(title.frame.size.height) statusBarMaxY=\(statusBarBottom)")
+        XCTAssertGreaterThanOrEqual(title.frame.minY, 44, "title overlaps the status bar area")
+        screenshot(app, "01-launch")
+    }
+
+    /// D-01: every text input must expose a meaningful accessible name (VoiceOver label) and Xcode's accessibility
+    /// audit must not report "Element has no description". The visible Korean label stays on screen.
+    @available(iOS 17.0, *) // performAccessibilityAudit; the Simulator runtime here is iOS 26.5
+    func testTextInputsExposeAccessibleNames() throws {
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(text(app, containing: "복약 시간 관리").waitForExistence(timeout: launchTimeout))
+        let expected: [(String, String)] = [
+            ("meal_breakfast", "아침 식사 시간"),
+            ("meal_lunch", "점심 식사 시간"),
+            ("meal_dinner", "저녁 식사 시간"),
+            ("offset", "식사 몇 분"),
+        ]
+        for (id, name) in expected {
+            let field = element(app, id)
+            scrollTo(app, field)
+            XCTAssertTrue(field.waitForExistence(timeout: 20), "\(id) missing")
+            print("A11Y_NAME \(id) label='\(field.label)' value='\(field.value as? String ?? "")'")
+            XCTAssertTrue(field.label.contains(name), "\(id) accessible label '\(field.label)' lacks '\(name)'")
+            XCTAssertTrue(text(app, containing: name).exists, "visible label '\(name)' missing")
+        }
+        element(app, "mode_Fixed").tap()
+        let fixed = element(app, "fixed_time")
+        scrollTo(app, fixed)
+        XCTAssertTrue(fixed.waitForExistence(timeout: 10), "fixed_time missing")
+        print("A11Y_NAME fixed_time label='\(fixed.label)'")
+        XCTAssertTrue(fixed.label.contains("알람 시각"), "fixed_time accessible label '\(fixed.label)'")
+
+        var noDescription: [String] = []
+        try app.performAccessibilityAudit(for: .sufficientElementDescription) { issue in
+            print("A11Y_AUDIT_ISSUE \(issue.compactDescription) element=\(issue.element?.identifier ?? "?")")
+            noDescription.append(issue.compactDescription)
+            return false
+        }
+        XCTAssertTrue(noDescription.isEmpty, "audit 'no description' issues: \(noDescription)")
+    }
+
+    /// D-02: at the largest Dynamic Type size, one tap on the next field after Return must focus it.
+    func testLargestTextNextFieldFocusesOnFirstTapAfterReturn() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        XCTAssertTrue(text(app, containing: "복약 시간 관리").waitForExistence(timeout: launchTimeout))
+        let breakfast = element(app, "meal_breakfast")
+        scrollTo(app, breakfast)
+        breakfast.tap()
+        breakfast.typeText("21:00")
+        XCTAssertFalse(keyboardGone(app, timeout: 2), "keyboard not shown (hardware keyboard connected?)")
+        breakfast.typeText("\n")
+        XCTAssertTrue(keyboardGone(app), "keyboard still shown after Return")
+        sleep(2) // QA probe timing: let the post-keyboard layout settle before reading frames
+        // QA repro (D-02): tap the offset field exactly once right after Return; its frame moves while the layout settles.
+        let offset = element(app, "offset")
+        scrollTo(app, offset)
+        waitForStableFrame(offset) // a tap while the list still decelerates only stops the scroll; measure that separately
+        print("D02_BEFORE_TAP offset frame=\(offset.frame) hittable=\(offset.isHittable)")
+        offset.tap() // exactly one tap
+        sleep(2)
+        let focused = (offset.value(forKey: "hasKeyboardFocus") as? Bool) ?? false
+        print("D02_AFTER_TAP offset frame=\(offset.frame) keyboards=\(app.keyboards.count) hasKeyboardFocus=\(focused)")
+        XCTAssertFalse(keyboardGone(app, timeout: 5), "first tap on offset after Return did not focus it")
+    }
+
+    /// Largest accessibility text size: records the title/button frames so they can be compared with the default
+    /// launch (whether Compose follows Dynamic Type is observed, not assumed), and checks touch targets stay >= 44pt.
+    func testLargestAccessibilityTextSizeKeepsTargetsUsable() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let title = text(app, containing: "복약 시간 관리")
+        XCTAssertTrue(title.waitForExistence(timeout: launchTimeout), "title not rendered at largest text size")
+        print("LARGE_TEXT title h=\(title.frame.size.height) w=\(title.frame.size.width) pt")
+        screenshot(app, "06-large-text-top")
+        let save = element(app, "save")
+        scrollTo(app, save)
+        XCTAssertTrue(save.exists, "save button not reachable at largest text size")
+        recordTouchTarget(save, "save_large_text")
+        screenshot(app, "07-large-text-save")
+
+        // The offset label must sit between the mode chips and its field without overlapping either (it used to
+        // wrap inside a floating label and overlap the chips).
+        let offset = element(app, "offset")
+        let label = element(app, "offset_label")
+        scrollTo(app, offset)
+        XCTAssertTrue(label.waitForExistence(timeout: 10), "offset label missing")
+        let chip = element(app, "mode_After")
+        print("LARGE_TEXT_LAYOUT chip=\(chip.frame) label=\(label.frame) field=\(offset.frame)")
+        XCTAssertLessThanOrEqual(label.frame.maxY, offset.frame.minY, "offset label overlaps its field")
+        if chip.exists && chip.frame.minY < label.frame.minY {
+            XCTAssertLessThanOrEqual(chip.frame.maxY, label.frame.minY, "offset label overlaps the mode chips")
+        }
+        screenshot(app, "08-large-text-offset-label")
+    }
+
+    /// Meal times -> after-meal 30 min (default) -> save -> today's schedule -> open alarm -> pick result.
+    func testAfterMealFlowSavesScheduleAndRecordsResult() throws {
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(text(app, containing: "복약 시간 관리").waitForExistence(timeout: launchTimeout))
+
+        type(app, "meal_breakfast", "08:00")
+        type(app, "meal_lunch", "12:00")
+        type(app, "meal_dinner", "18:00")
+        XCTAssertFalse(keyboardGone(app, timeout: 2), "keyboard was not shown while typing (hardware keyboard connected?)")
+        element(app, "meal_dinner").typeText("\n") // Return/Done commits the time
+        XCTAssertTrue(keyboardGone(app), "keyboard still shown after committing the time with Done")
+        element(app, "mode_After").tap()
+        let offset = element(app, "offset")
+        XCTAssertEqual(offset.value as? String ?? offset.label, "30", "default after-meal offset is not 30")
+        screenshot(app, "02-inputs")
+
+        // Committing via the Save button must also dismiss an open keyboard.
+        offset.tap()
+        XCTAssertFalse(keyboardGone(app, timeout: 2), "keyboard not shown for the offset field")
+        let save = element(app, "save")
+        scrollTo(app, save)
+        recordTouchTarget(save, "save")
+        save.tap()
+        XCTAssertTrue(keyboardGone(app), "keyboard still shown after Save")
+        XCTAssertTrue(text(app, containing: "저장했습니다.").waitForExistence(timeout: 20), "save success message missing")
+        for t in ["08:30", "12:30", "18:30"] {
+            XCTAssertTrue(text(app, containing: "\(t) 예정").waitForExistence(timeout: 10), "occurrence \(t) not scheduled")
+        }
+        screenshot(app, "03-saved-today")
+
+        let open = firstElement(app, prefix: "open_")
+        scrollTo(app, open)
+        recordTouchTarget(open, "open_alarm")
+        open.tap()
+        // Opening the alarm alone must not record anything.
+        XCTAssertFalse(text(app, containing: "응답함").exists, "opening an alarm changed the status")
+
+        for id in ["result_taken", "result_skipped", "result_unsure"] {
+            let b = element(app, id)
+            scrollTo(app, b)
+            XCTAssertTrue(b.waitForExistence(timeout: 10), "\(id) missing")
+            recordTouchTarget(b, id)
+        }
+        screenshot(app, "04-result-choices")
+
+        element(app, "result_taken").tap()
+        XCTAssertTrue(text(app, containing: "기록했습니다.").waitForExistence(timeout: 20), "result success message missing")
+        let responded = text(app, containing: "08:30 응답함: 복용함")
+        scrollTo(app, responded)
+        XCTAssertTrue(responded.exists, "08:30 not shown as responded/taken")
+        XCTAssertTrue(text(app, containing: "12:30 예정").exists, "other occurrences must stay scheduled")
+        screenshot(app, "05-result-recorded")
+    }
+}

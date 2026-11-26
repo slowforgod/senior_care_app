@@ -1,0 +1,350 @@
+--- a/composeApp/src/androidInstrumentedTest/kotlin/carefull/platform/PersistenceSecurityTest.kt
++++ b/composeApp/src/androidInstrumentedTest/kotlin/carefull/platform/PersistenceSecurityTest.kt
+@@ -1,17 +1,16 @@
+ package carefull.platform
+ 
+ import android.content.Context
++import android.content.pm.PackageManager
+ import android.database.sqlite.SQLiteDatabase as PlainSqlite
+ import androidx.test.platform.app.InstrumentationRegistry
+ import carefull.R
+ import carefull.contract.AlarmType
+ import carefull.contract.MealSlot
++import carefull.data.sql.SqlStoreHooks
+ import carefull.domain.alarm.AlarmSetting
+-import carefull.domain.care.DeleteAllCommand
+ import carefull.domain.care.MutationResult
+-import carefull.domain.care.PersistenceException
+ import carefull.domain.care.SaveScheduleCommand
+-import kotlinx.coroutines.flow.first
+ import kotlinx.coroutines.runBlocking
+ import kotlinx.datetime.LocalDate
+ import kotlinx.datetime.LocalTime
+@@ -21,27 +20,33 @@
+ import org.junit.Assert.assertEquals
+ import org.junit.Assert.assertFalse
+ import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertNull
+ import org.junit.Assert.assertTrue
+ import org.junit.Assert.fail
+ import org.junit.Test
+ import org.xmlpull.v1.XmlPullParser
+ import java.io.File
++import java.security.KeyStore
++import javax.crypto.Cipher
++import javax.crypto.SecretKey
+ import kotlin.time.ExperimentalTime
+ import kotlin.time.Instant
+ import net.zetetic.database.sqlcipher.SQLiteDatabase as CipherSqlite
+ 
+-/** Real-platform checks (AC-12, AC-13 Android half). Unit tests cannot stand in for these. */
++/**
++ * Android-platform checks that cannot be expressed in the shared suite: Keystore/envelope lifecycle, a real plaintext
++ * control database, the actual active rollback journal against the backup rules, and the merged manifest.
++ */
+ @OptIn(ExperimentalTime::class)
+ class PersistenceSecurityTest {
+     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
+-    private val envs = mutableListOf<TestPersistenceEnv>()
+-    private fun env(hook: (String) -> Unit = {}) = TestPersistenceEnv(context, hook).also { envs += it }
++    private val envs = mutableListOf<AndroidSqlNativeEnv>()
++    private fun env() = AndroidSqlNativeEnv(context).also { envs += it }
+ 
+     @After
+     fun cleanUp() = envs.forEach { it.cleanUp() }
+ 
+     private val marker = "Asia/Seoul"
+-    private val markerSlot = "breakfast"
+ 
+     private fun saveCmd(op: Int, generation: Long = 0) = SaveScheduleCommand(
+         "00000000-0000-4000-8000-" + op.toString().padStart(12, '0'), generation, Instant.parse("2026-10-06T20:00:00Z"),
+@@ -49,11 +54,6 @@
+         listOf(AlarmSetting.Relative(AlarmType.AfterMeal, MealSlot.Breakfast)),
+     )
+ 
+-    private fun allBytes(e: TestPersistenceEnv): List<Pair<String, ByteArray>> {
+-        val files = e.dbFile.parentFile!!.listFiles { f -> f.name.startsWith(e.dbFile.name.removeSuffix(".db")) }.orEmpty().toList() + listOfNotNull(e.envelope.takeIf { it.exists() })
+-        return files.map { it.name to it.readBytes() }
+-    }
+-
+     private fun contains(haystack: ByteArray, needle: ByteArray): Boolean {
+         outer@ for (i in 0..haystack.size - needle.size) {
+             for (j in needle.indices) if (haystack[i + j] != needle[j]) continue@outer
+@@ -62,31 +62,10 @@
+         return false
+     }
+ 
+-    @Test
+-    fun cipherIsActiveAndDataSurvivesReopenWithTheSameKey() = runBlocking {
+-        val e = env()
+-        val first = e.openReady()
+-        assertTrue(first.store.saveSchedule(saveCmd(1)) is MutationResult.Success)
+-        val before = first.store.observeSnapshot().first()
+-        first.close()
+-        val second = e.openReady()
+-        assertEquals(before, second.store.observeSnapshot().first())
+-        second.close()
+-    }
+-
+-    @Test
+-    fun rawFilesContainNeitherPlaintextMarkersNorTheKey() = runBlocking {
+-        val e = env()
+-        val ready = e.openReady()
+-        ready.store.saveSchedule(saveCmd(1))
++    private fun seed(e: AndroidSqlNativeEnv) = runBlocking {
++        val ready = e.persistence().open() as PersistenceOpen.Ready
++        assertTrue(ready.store.saveSchedule(saveCmd(1)) is MutationResult.Success)
+         ready.close()
+-        val secret = (e.keyProvider.loadOrCreate(dbExists = true) as KeyResult.Secret).bytes
+-        for ((name, bytes) in allBytes(e)) {
+-            assertFalse("$name has plaintext marker", contains(bytes, marker.encodeToByteArray()))
+-            assertFalse("$name has plaintext slot", contains(bytes, markerSlot.encodeToByteArray()))
+-            assertFalse("$name has sqlite header", contains(bytes.copyOf(16), "SQLite format 3".encodeToByteArray()))
+-            assertFalse("$name contains raw key", contains(bytes, secret))
+-        }
+     }
+ 
+     @Test
+@@ -101,9 +80,9 @@
+     }
+ 
+     @Test
+-    fun wrongKeyCannotReadTheDatabase() = runBlocking {
++    fun wrongKeyCannotReadTheDatabaseDirectly() {
+         val e = env()
+-        e.openReady().also { it.store.saveSchedule(saveCmd(1)); it.close() }
++        seed(e)
+         System.loadLibrary("sqlcipher")
+         val wrong = ByteArray(32) { 7 }
+         try {
+@@ -120,13 +99,12 @@
+     }
+ 
+     @Test
+-    fun missingEnvelopeFailsClosedAndKeepsTheDatabase() = runBlocking {
++    fun missingEnvelopeFailsClosedAndKeepsTheDatabase() {
+         val e = env()
+-        e.openReady().also { it.store.saveSchedule(saveCmd(1)); it.close() }
++        seed(e)
+         val sizeBefore = e.dbFile.length()
+         assertTrue(e.envelope.delete())
+         val result = e.persistence().open()
+-        assertTrue(result is PersistenceOpen.Failed)
+         assertEquals(PersistenceFailure.KeyMissing, (result as PersistenceOpen.Failed).failure)
+         assertTrue(e.dbFile.exists())
+         assertEquals(sizeBefore, e.dbFile.length())
+@@ -134,9 +112,9 @@
+     }
+ 
+     @Test
+-    fun lostKeystoreAliasFailsClosedWithoutOverwritingTheEnvelope() = runBlocking {
++    fun lostKeystoreAliasFailsClosedWithoutOverwritingTheEnvelope() {
+         val e = env()
+-        e.openReady().also { it.store.saveSchedule(saveCmd(1)); it.close() }
++        seed(e)
+         val envelopeBefore = e.envelope.readBytes()
+         e.keyProvider.deleteWrappingKeyForTest()
+         val result = e.persistence().open()
+@@ -146,87 +124,154 @@
+     }
+ 
+     @Test
+-    fun tamperedEnvelopeIsAnUnwrapFailureNotAFreshStart() = runBlocking {
++    fun tamperedEnvelopeIsAnUnwrapFailureNotAFreshStart() {
+         val e = env()
+-        e.openReady().also { it.store.saveSchedule(saveCmd(1)); it.close() }
++        seed(e)
+         val bytes = e.envelope.readBytes()
+         bytes[bytes.size - 1] = (bytes[bytes.size - 1].toInt() xor 0x01).toByte()
+         e.envelope.writeBytes(bytes)
++        val dbBefore = e.dbFile.readBytes()
+         val result = e.persistence().open()
+         assertEquals(PersistenceFailure.UnwrapFailed, (result as PersistenceOpen.Failed).failure)
+-        assertTrue(e.dbFile.exists())
++        assertArrayEquals(dbBefore, e.dbFile.readBytes())
++        assertArrayEquals("tampered envelope is kept as evidence", bytes, e.envelope.readBytes())
+     }
+ 
+-    @Test
+-    fun unsupportedSchemaVersionIsReportedAndDataKept() = runBlocking {
+-        val e = env()
+-        e.openReady().also { it.store.saveSchedule(saveCmd(1)); it.close() }
+-        val secret = (e.keyProvider.loadOrCreate(dbExists = true) as KeyResult.Secret).bytes
+-        System.loadLibrary("sqlcipher")
+-        CipherSqlite.openOrCreateDatabase(e.dbFile.path, secret, null, null, null).also {
+-            it.execSQL("PRAGMA user_version = 99")
+-            it.close()
++    /** A syntactically valid envelope (real Keystore key, correct AAD and tag) whose authenticated plaintext is [plain]. */
++    private fun envelopeAround(e: AndroidSqlNativeEnv, plain: ByteArray): ByteArray {
++        val key = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.getKey(e.alias, null) as SecretKey
++        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
++            init(Cipher.ENCRYPT_MODE, key)
++            updateAAD("${e.alias}|v1".encodeToByteArray())
+         }
++        val ciphertext = cipher.doFinal(plain)
++        return byteArrayOf(1) + cipher.iv + ciphertext
++    }
++
++    private fun assertWrongLengthSecretIsAnUnwrapFailure(length: Int) {
++        val e = env()
++        seed(e)
++        val forged = envelopeAround(e, ByteArray(length) { 7 })
++        e.envelope.writeBytes(forged)
++        val dbBefore = e.dbFile.readBytes()
+         val result = e.persistence().open()
+-        assertEquals(PersistenceFailure.UnsupportedSchema, (result as PersistenceOpen.Failed).failure)
+-        assertTrue(e.dbFile.exists())
++        assertEquals("authenticated $length-byte secret", PersistenceFailure.UnwrapFailed, (result as? PersistenceOpen.Failed)?.failure)
++        assertArrayEquals("database untouched", dbBefore, e.dbFile.readBytes())
++        assertArrayEquals("envelope kept as found, not replaced", forged, e.envelope.readBytes())
+     }
+ 
+     @Test
+-    fun midTransactionWriteFailureRollsEverythingBack() = runBlocking {
+-        val e = env { table -> if (table == "outbox") throw IllegalStateException("injected write failure") }
+-        val failing = e.openReady()
+-        try {
+-            failing.store.saveSchedule(saveCmd(1))
+-            fail("expected PersistenceException")
+-        } catch (expected: PersistenceException) {
+-            assertEquals("commit", expected.stage)
+-        }
+-        assertTrue(failing.store.observeSnapshot().first().meals.isEmpty())
+-        failing.close()
+-        val clean = e.openReady(hook = {})
+-        assertTrue("rolled back on disk", clean.store.observeSnapshot().first().meals.isEmpty())
+-        assertTrue(clean.store.pending(100).isEmpty())
+-        clean.close()
++    fun authenticatedSecretShorterThan32BytesIsAnUnwrapFailureAndKeepsDatabaseAndEnvelope() {
++        assertWrongLengthSecretIsAnUnwrapFailure(16)
++        assertWrongLengthSecretIsAnUnwrapFailure(0)
+     }
+ 
+     @Test
+-    fun failedDeleteAllKeepsTheDataAndReopenShowsIt() = runBlocking {
++    fun authenticatedSecretLongerThan32BytesIsAnUnwrapFailureAndKeepsDatabaseAndEnvelope() {
++        assertWrongLengthSecretIsAnUnwrapFailure(33)
++        assertWrongLengthSecretIsAnUnwrapFailure(64)
++    }
++
++    @Test
++    fun wrongLengthAuthenticatedPlaintextIsZeroedAndExactLengthIsKept() {
++        val provider = env().keyProvider
++        for (length in listOf(0, 1, 31, 33, 64)) {
++            val plain = ByteArray(length) { 9 }
++            assertEquals(PersistenceFailure.UnwrapFailed, (provider.exactSecret(plain) as KeyResult.Failed).failure)
++            assertTrue("wrong-length plaintext ($length) must be wiped", plain.all { it == 0.toByte() })
++        }
++        val exact = ByteArray(32) { 9 }
++        val kept = provider.exactSecret(exact) as KeyResult.Secret
++        assertTrue(kept.bytes === exact && exact.all { it == 9.toByte() })
++    }
++
++    @Test
++    fun anExactly32ByteAuthenticatedSecretStillOpensTheStore() {
+         val e = env()
+-        val ready = e.openReady()
+-        ready.store.saveSchedule(saveCmd(1))
+-        val snapshot = ready.store.observeSnapshot().first()
+-        ready.close()
+-        val failing = e.openReady { table -> if (table == "tombstone") throw IllegalStateException("injected") }
++        val result = e.persistence().open() // creates the store with the provider's own 32-byte secret
++        assertTrue(result is PersistenceOpen.Ready)
++        (result as PersistenceOpen.Ready).close()
++        val again = e.persistence().open()
++        assertTrue(again is PersistenceOpen.Ready)
++        (again as PersistenceOpen.Ready).close()
++    }
++
++    @Test
++    fun envelopeWriteFailureIsReportedAndLeavesNoKeyOrDatabase() {
++        val blocker = File(context.noBackupFilesDir, "carefull/key-blocker-${System.nanoTime()}").also { it.parentFile?.mkdirs(); it.writeText("x") }
++        val provider = AndroidSecureKeyProvider(File(blocker, "db-key.envelope"), "carefull_test_blocked_${System.nanoTime()}")
+         try {
+-            failing.store.deleteAll(DeleteAllCommand("00000000-0000-4000-8000-000000000002", snapshot.generation, Instant.parse("2026-10-06T21:00:00Z")))
+-            fail("expected PersistenceException")
+-        } catch (expected: PersistenceException) {
++            val result = provider.loadOrCreate(dbExists = false)
++            assertTrue(result is KeyResult.Failed)
++            assertEquals(PersistenceFailure.KeyAccessFailed, (result as KeyResult.Failed).failure)
++        } finally {
++            blocker.delete()
++            runCatching { provider.deleteWrappingKeyForTest() }
+         }
+-        failing.close()
+-        val reopened = e.openReady(hook = {})
+-        assertEquals(snapshot, reopened.store.observeSnapshot().first())
+-        reopened.close()
+     }
+ 
+-    // ---- AC-13 Android half: backup rules wired and consistent with the real storage paths ---------------------
++    @Test
++    fun keyCreatedForAFreshStoreIsReusedAfterAnInterruptedFirstOpen() {
++        val e = env()
++        e.keyProvider.loadOrCreate(dbExists = false) // key minted, process "died" before any database existed
++        assertTrue(e.envelope.exists() && !e.dbFile.exists())
++        val envelopeBefore = e.envelope.readBytes()
++        val result = e.persistence().open()
++        assertTrue(result is PersistenceOpen.Ready)
++        (result as PersistenceOpen.Ready).close()
++        assertArrayEquals("the pre-existing key was reused, not replaced", envelopeBefore, e.envelope.readBytes())
++    }
+ 
++    // ---- AC-10/14: the actual journal while a transaction is active, against the backup rules -------------------
++
+     @Test
++    fun activeRollbackJournalExistsAndIsCoveredByTheBackupRules() = runBlocking {
++        val e = env()
++        val seen = mutableListOf<List<String>>()
++        val ready = e.persistence(SqlStoreHooks(beforeCommit = { seen += e.artifacts().keys.sorted() })).open() as PersistenceOpen.Ready
++        assertTrue(ready.store.saveSchedule(saveCmd(1)) is MutationResult.Success)
++        ready.close()
++        // beforeCommit runs for the fresh-schema transaction and for the save: both have an active rollback journal
++        assertEquals("schema transaction + save transaction", 2, seen.size)
++        for (names in seen) assertTrue("journal read back during an active transaction: $names", names.contains(e.dbFile.name + "-journal"))
++        val during = seen.last()
++        assertFalse("no WAL/SHM", during.any { it.endsWith("-wal") || it.endsWith("-shm") })
++        assertEquals("journal is gone after commit", listOf(e.dbFile.name), e.artifacts().keys.sorted())
++        // every generated artifact lives in databases/carefull/ (database domain) or the no-backup key dir
++        val dbDomainRoot = File(context.dataDir, "databases/carefull").path
++        for (name in during) assertTrue("$name outside databases/carefull/", File(e.dbFile.parentFile, name).path.startsWith(dbDomainRoot + "/"))
++        for (resource in listOf(R.xml.backup_rules, R.xml.data_extraction_rules)) {
++            assertTrue("database:. excluded (whole database domain; lint forbids subdirectories there) in $resource", "database:." in parseExcludes(resource))
++        }
++        val keyFiles = e.keyArtifacts().keys
++        assertTrue(keyFiles.isNotEmpty())
++        assertTrue("envelope under noBackupFilesDir", e.envelope.path.startsWith(context.noBackupFilesDir.path))
++    }
++
++    @Test
+     fun storagePathsMatchTheBackupRules() {
+-        val production = EncryptedPersistence.forContext(context)
+         val dbPath = EncryptedPersistence.databaseFile(context, "carefull.db")
+         assertTrue(dbPath.path.startsWith(File(context.dataDir, "databases/carefull/").path))
+-        val keyPath = File(context.noBackupFilesDir, "carefull/key/db-key.envelope")
+-        assertTrue("key lives in no-backup dir", keyPath.path.startsWith(context.noBackupFilesDir.path))
+-        assertNotNull(production)
++        assertNotNull(EncryptedPersistence.forContext(context))
+         for (resource in listOf(R.xml.backup_rules, R.xml.data_extraction_rules)) {
+             val excludes = parseExcludes(resource)
+-            assertTrue("database/carefull/ excluded in $resource", "database:carefull/" in excludes)
++            assertTrue("database:. excluded in $resource", "database:." in excludes)
+             assertTrue("file/carefull/ excluded in $resource", "file:carefull/" in excludes)
++            assertTrue("profileInstalled marker excluded in $resource", "file:profileInstalled" in excludes)
+         }
+         assertTrue("cloud-backup and device-transfer both declared", parseSections(R.xml.data_extraction_rules).containsAll(listOf("cloud-backup", "device-transfer")))
+     }
+ 
++    // ---- AC-05/15: no network capability --------------------------------------------------------------------------
++
++    @Test
++    fun appHasNoInternetPermissionInTheMergedManifest() {
++        val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
++        val requested = info.requestedPermissions?.toList().orEmpty()
++        assertFalse("INTERNET must not be requested: $requested", requested.any { it == "android.permission.INTERNET" || it == "android.permission.ACCESS_NETWORK_STATE" })
++        assertNull("no other network-related permission", requested.firstOrNull { it.contains("NETWORK") || it.contains("WIFI") })
++    }
++
+     private fun parseExcludes(resource: Int): Set<String> {
+         val out = mutableSetOf<String>()
+         context.resources.getXml(resource).use { p ->

@@ -1,0 +1,21 @@
+{
+ "container": "/Users/user/Library/Developer/CoreSimulator/Devices/CEB78CCC-1804-44BB-83EB-3436F44A5E8A/data/Containers/Bundle/Application/58303676-CBF9-4630-82A0-B8A88CA3827F/iosApp.app",
+ "ok": true,
+ "images": {
+  "iosApp": {
+   "installed": "e9236a62db0eff8232d8d10a129fc3c65e3d10347984a63b3bd105d6c59fb627",
+   "built": "e9236a62db0eff8232d8d10a129fc3c65e3d10347984a63b3bd105d6c59fb627"
+  },
+  "iosApp.debug.dylib": {
+   "installed": "e2911ffed03189f7fa0f23c9bc96130b36c8af0a0752e1e98ea2f7c7508ca37d",
+   "built": "e2911ffed03189f7fa0f23c9bc96130b36c8af0a0752e1e98ea2f7c7508ca37d"
+  },
+  "Frameworks/SQLCipher.framework/SQLCipher": {
+   "installed": "9cc510870b9b5ddbc798a7fccb353ce326b10ce31e57cdb3031f69080f7d7172",
+   "built": "9cc510870b9b5ddbc798a7fccb353ce326b10ce31e57cdb3031f69080f7d7172"
+  }
+ },
+ "arch": "x86_64",
+ "info": "",
+ "pre_flow_ok": true
+}

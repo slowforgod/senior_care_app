@@ -1,0 +1,6 @@
+OBSERVED control (synthetic curl attempt to loopback): {('curl', 56856): (20115, 78, 5)}
+OBSERVED command exit=0; iosApp process rows (bytes_in, bytes_out, flows): none
+OBSERVED iosApp rows with bytes or a tcp/udp flow during the whole flow: none
+LIMITS: 1 s sampling; flows shorter than the sampling interval can be missed; host-wide offline state not asserted
+BLOCKED_ENV: AC-05 iOS runtime no-attempt observation unavailable (no reliable event/cumulative observer without root/BPF); the sampled zero above is supplemental evidence only
+observer rc=3

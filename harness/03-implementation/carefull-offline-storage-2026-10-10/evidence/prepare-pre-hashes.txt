@@ -1,0 +1,3 @@
+e9236a62db0eff8232d8d10a129fc3c65e3d10347984a63b3bd105d6c59fb627  build/ios-derived/Build/Products/Debug-iphonesimulator/iosApp.app/iosApp
+e2911ffed03189f7fa0f23c9bc96130b36c8af0a0752e1e98ea2f7c7508ca37d  build/ios-derived/Build/Products/Debug-iphonesimulator/iosApp.app/iosApp.debug.dylib
+4f1f6795be490b356b735c7bcda3b3de97536902f11082c19fbcdf1eddc1e421  build/ios-derived/Build/Products/Debug-iphonesimulator/iosApp.app/__preview.dylib

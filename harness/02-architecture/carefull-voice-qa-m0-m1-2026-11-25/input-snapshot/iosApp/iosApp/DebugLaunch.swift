@@ -1,0 +1,68 @@
+import Foundation
+import ComposeApp
+#if DEBUG
+import Security
+#endif
+
+/// Launch-time storage options. In a Release build every property is nil and none of the debug code below exists:
+/// the test namespace, the one-shot storage fault and the key removal are all compiled only under `#if DEBUG`.
+enum DebugLaunch {
+    static var namespace: String? {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "CAREFULL_NAMESPACE")
+        #else
+        return nil
+        #endif
+    }
+
+    static var faults: StorageFaultInjector? {
+        #if DEBUG
+        removeKeyIfRequested()
+        guard let spec = UserDefaults.standard.string(forKey: "CAREFULL_FAIL_ONCE") else { return nil }
+        return OneShotFault(spec: spec)
+        #else
+        return nil
+        #endif
+    }
+}
+
+#if DEBUG
+/// `-CAREFULL_REMOVE_KEY 1` deletes this namespace's Keychain item before the store is opened ("key lost" run).
+private func removeKeyIfRequested() {
+    guard UserDefaults.standard.string(forKey: "CAREFULL_REMOVE_KEY") == "1" else { return }
+    let service = IosStorage.shared.keychainService(namespace: DebugLaunch.namespace)
+    let query: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: service,
+        kSecAttrAccount as String: "carefull.db.secret.v1",
+        kSecAttrSynchronizable as String: kSecAttrSynchronizableAny,
+    ]
+    let status = SecItemDelete(query as CFDictionary)
+    NSLog("DEBUG_KEY_REMOVAL status=%d", status)
+}
+
+/// `-CAREFULL_FAIL_ONCE <command>:<table|before_commit|after_commit>` fails exactly one matching checkpoint of this
+/// process and then disarms itself; a relaunch without the argument behaves normally.
+final class OneShotFault: NSObject, StorageFaultInjector {
+    private let command: String
+    private let checkpoint: String
+    private var armed = true
+
+    init(spec: String) {
+        let parts = spec.split(separator: ":", maxSplits: 1).map(String.init)
+        command = parts.first ?? ""
+        checkpoint = parts.count > 1 ? parts[1] : ""
+    }
+
+    private func fire(_ forCommand: String, _ at: String) -> Bool {
+        guard armed, forCommand == command, at == checkpoint else { return false }
+        armed = false
+        NSLog("DEBUG_FAULT_FIRED command=%@ checkpoint=%@", forCommand, at)
+        return true
+    }
+
+    func failAfterTableWrite(command: String, table: String) -> Bool { fire(command, table) }
+    func failBeforeCommit(command: String) -> Bool { fire(command, "before_commit") }
+    func failAfterCommit(command: String) -> Bool { fire(command, "after_commit") }
+}
+#endif

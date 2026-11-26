@@ -1,0 +1,176 @@
+{
+  "time": "2026-11-25T13:38:41.183545+00:00",
+  "head": "1dfb70f2fa446a392947d31b2fb445b20bdd8b4a",
+  "files": [
+    {
+      "path": "product/MVP-요구사항.md",
+      "exists": true,
+      "bytes": 30639,
+      "sha256": "d92582a3d9dcb019b8211a9d95162d2a8d559e99eac7e70bc966b4a492ba0039"
+    },
+    {
+      "path": "docs/voice-qa-pipeline-spec.md",
+      "exists": true,
+      "bytes": 43602,
+      "sha256": "5f990e0c3da1920ecb51a5214f9fc629c16d47c71103536e715958ff50822cb0"
+    },
+    {
+      "path": "composeApp/build.gradle.kts",
+      "exists": true,
+      "bytes": 3910,
+      "sha256": "6a485f936b7f80744f86516670dce584304a84c44da27aef8a53dde1986c574d"
+    },
+    {
+      "path": "build.gradle.kts",
+      "exists": true,
+      "bytes": 232,
+      "sha256": "a7dea234206a809372fa5fa6c30f67470fc1ec77526c83fa1b5341acc5c57043"
+    },
+    {
+      "path": "settings.gradle.kts",
+      "exists": true,
+      "bytes": 270,
+      "sha256": "ea2c635b4acf41ddb1938293b0514e92acee7982e02e711ab12737350e357fb7"
+    },
+    {
+      "path": "gradle/libs.versions.toml",
+      "exists": true,
+      "bytes": 1566,
+      "sha256": "4f6b0bd6c83c61965cdcfe1e72550cd5ee39222e1562b11d1a35d8b6aaad94e5"
+    },
+    {
+      "path": "scripts/check-network-capability.sh",
+      "exists": true,
+      "bytes": 8937,
+      "sha256": "fad2c12868409693632fb6b5b9d6502769d5ac33b4f44986ad47c9270d52e698"
+    },
+    {
+      "path": "scripts/setup-sqlcipher-ios.sh",
+      "exists": true,
+      "bytes": 5904,
+      "sha256": "98d521ecfb0ca599f2b3032b7f6179f765fb76d4cc0ac3c8a232ccffa529fc75"
+    },
+    {
+      "path": "research/데이터-모델-RAG-실험-구현-순서.md",
+      "exists": true,
+      "bytes": 18163,
+      "sha256": "5a88f2d1b660cdc2b9e923572bd5690f097897137c5394005fbecd4068bc11a0"
+    },
+    {
+      "path": "research/정보-출처-레지스트리.md",
+      "exists": true,
+      "bytes": 16898,
+      "sha256": "6f1c35fedbe05087498f4d1132eff6c786f694fa233cba3db00349ab173cf080"
+    },
+    {
+      "path": "research/연구윤리-및-동의-절차.md",
+      "exists": true,
+      "bytes": 11783,
+      "sha256": "da86a627530a21980d24d77355b801f6fb2aded35cfdaa5e6692cf1938673c3d"
+    },
+    {
+      "path": "scripts/content_ingest/bm25.py",
+      "exists": true,
+      "bytes": 2865,
+      "sha256": "56f014f6699641e3bf4475cfafad12cf73645a9f158858c78d50621fe1c22abe"
+    },
+    {
+      "path": "scripts/content_ingest/dense.py",
+      "exists": true,
+      "bytes": 4960,
+      "sha256": "5d6a74d8ff5a1dabd4210adf652106d543a98d90c8ea73e6221e8b16a0126b94"
+    },
+    {
+      "path": "scripts/content_ingest/__init__.py",
+      "exists": true,
+      "bytes": 257,
+      "sha256": "b367b60e6e333a726542cb596164d966fe4be8c63bbaaf84f8100a18e8956552"
+    },
+    {
+      "path": "scripts/content_ingest/text.py",
+      "exists": true,
+      "bytes": 4702,
+      "sha256": "ff11081e05c7abb5fc007a449dbaff578224c4f582c9bbc49a0c96b4b65d2602"
+    },
+    {
+      "path": "scripts/content_ingest/nutrition.py",
+      "exists": true,
+      "bytes": 9264,
+      "sha256": "10ab20ac3f96acb9c5dfbd02fe029670469ba921226f42e94bb7ee2d7b290339"
+    },
+    {
+      "path": "scripts/content_ingest/retrieve.py",
+      "exists": true,
+      "bytes": 3340,
+      "sha256": "ef1e8e613648e8bc464abe2dcb41f125f33e7c4137a5753592ba393932790890"
+    },
+    {
+      "path": "scripts/content_ingest/kdca.py",
+      "exists": true,
+      "bytes": 14479,
+      "sha256": "9c415e298660aef6ce8e37527b29ada0ee1eb7a3ab279b32a7528ea3b12b3b90"
+    },
+    {
+      "path": "scripts/content_ingest/scope.py",
+      "exists": true,
+      "bytes": 1552,
+      "sha256": "2029eebafdf6064a4ee28150c11968611d6a1275068878743a6d49f8fb9c339f"
+    },
+    {
+      "path": "build/app-assets/rag/kdca_bm25.json",
+      "exists": true,
+      "bytes": 477397,
+      "sha256": "eebf44d107cd458aa18f1d32570d3ce6d896732890a95fab316d3afce55fc8fc"
+    },
+    {
+      "path": "build/app-assets/rag/model_int8_pc.onnx",
+      "exists": true,
+      "bytes": 118308811,
+      "sha256": "739c8f25bbe6d8a6001cd2f048701da9879140cc67d4e9327716111e869dd717"
+    },
+    {
+      "path": "build/app-assets/rag/tokenizer.json",
+      "exists": true,
+      "bytes": 17082730,
+      "sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"
+    },
+    {
+      "path": "build/app-assets/rag/manifest.json",
+      "exists": true,
+      "bytes": 1782,
+      "sha256": "a763b44d588f7de48de34fcf8943064d12d114f8a0a40d6986f96505ea28c1d7"
+    },
+    {
+      "path": "build/app-assets/rag/kdca_chunks.jsonl",
+      "exists": true,
+      "bytes": 496370,
+      "sha256": "bdede4eab4254f7e3e5fb639e7ef1db1c84daf1dd2dac96c0af7ba70560df590"
+    },
+    {
+      "path": "build/app-assets/rag/kdca_e5.f32",
+      "exists": true,
+      "bytes": 497664,
+      "sha256": "f969a66eff0d8592bb5765a9da020e9b3a3b691c76685cbfa6a4e98961126c0c"
+    },
+    {
+      "path": "build/app-assets/rag/kdca-topics.json",
+      "exists": true,
+      "bytes": 1467,
+      "sha256": "de9589b40af4bc55c1431e796cf95c0e18237d66b0eb584961e365d099c036c0"
+    },
+    {
+      "path": "build/app-assets/rag-golden.json",
+      "exists": true,
+      "bytes": 824482,
+      "sha256": "216595634606c33b6a749343b948753e4cefd0993e48b3a12f8a1dbc4782e7d3"
+    },
+    {
+      "path": "data/kdca-topics.json",
+      "exists": true,
+      "bytes": 1467,
+      "sha256": "de9589b40af4bc55c1431e796cf95c0e18237d66b0eb584961e365d099c036c0"
+    }
+  ],
+  "status_file": "baseline-status.txt",
+  "dirty_status_entries": 4666
+}

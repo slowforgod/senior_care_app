@@ -1,0 +1,5 @@
+launch 1: simctl pid=12456 detected=[12456]
+terminate 1: remaining=[]
+launch 2: simctl pid=12556 detected=[12556]
+terminate 2: remaining=[]
+PIDPROBE OK two distinct exact lifetimes [12456, 12556]

@@ -1,0 +1,16 @@
+== ok
+== env
+
+== summary
+PASS         ok
+BLOCKED_ENV  env
+ exit 3
+== ok
+== bad
+== env
+
+== summary
+PASS         ok
+FAIL(1)     bad
+BLOCKED_ENV  env
+ exit 1

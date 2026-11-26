@@ -1,0 +1,107 @@
+{
+  "planning_sha256": "d0b443916d4e052bd9dd2e42c1b26dd576daffc810c4ad266a85d9d9980d632b",
+  "inputs": 72,
+  "drift": [],
+  "versions": {
+    "onnx": "1.23.2",
+    "onnxruntime": "1.23.2",
+    "numpy": "2.4.6",
+    "tokenizers": "0.23.3"
+  },
+  "models": [
+    {
+      "file": "build/models/multilingual-e5-small/model.onnx",
+      "sha256": "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665",
+      "bytes": 470268510,
+      "producer": "pytorch",
+      "producer_version": "2.0.1",
+      "opsets": [
+        [
+          "",
+          11
+        ]
+      ],
+      "operators": {
+        "Unsqueeze": 99,
+        "Cast": 1,
+        "Constant": 284,
+        "Sub": 26,
+        "Mul": 50,
+        "Shape": 97,
+        "Gather": 100,
+        "Slice": 1,
+        "Add": 172,
+        "ReduceMean": 50,
+        "Pow": 25,
+        "Sqrt": 25,
+        "Div": 49,
+        "MatMul": 96,
+        "Concat": 48,
+        "Reshape": 48,
+        "Transpose": 48,
+        "Softmax": 12,
+        "Erf": 12
+      },
+      "inputs": [
+        "name: \"input_ids\"\ntype {\n  tensor_type {\n    elem_type: 7\n    shape {\n      dim {\n        dim_param: \"batch_size\"\n      }\n      dim {\n        dim_param: \"sequence_length\"\n      }\n    }\n  }\n}\n",
+        "name: \"attention_mask\"\ntype {\n  tensor_type {\n    elem_type: 7\n    shape {\n      dim {\n        dim_param: \"batch_size\"\n      }\n      dim {\n        dim_param: \"sequence_length\"\n      }\n    }\n  }\n}\n",
+        "name: \"token_type_ids\"\ntype {\n  tensor_type {\n    elem_type: 7\n    shape {\n      dim {\n        dim_param: \"batch_size\"\n      }\n      dim {\n        dim_param: \"sequence_length\"\n      }\n    }\n  }\n}\n"
+      ],
+      "outputs": [
+        "name: \"last_hidden_state\"\ntype {\n  tensor_type {\n    elem_type: 1\n    shape {\n      dim {\n        dim_param: \"batch_size\"\n      }\n      dim {\n        dim_param: \"sequence_length\"\n      }\n      dim {\n        dim_value: 384\n      }\n    }\n  }\n}\n"
+      ],
+      "metadata": []
+    },
+    {
+      "file": "build/models/multilingual-e5-small/model_int8_pc.onnx",
+      "sha256": "739c8f25bbe6d8a6001cd2f048701da9879140cc67d4e9327716111e869dd717",
+      "bytes": 118308811,
+      "producer": "onnx.quantize",
+      "producer_version": "0.1.0",
+      "opsets": [
+        [
+          "",
+          11
+        ]
+      ],
+      "operators": {
+        "Constant": 284,
+        "Unsqueeze": 99,
+        "Shape": 97,
+        "Gather": 100,
+        "DequantizeLinear": 3,
+        "Cast": 73,
+        "Add": 172,
+        "Sub": 26,
+        "Slice": 1,
+        "Mul": 194,
+        "ReduceMean": 50,
+        "Pow": 25,
+        "Sqrt": 25,
+        "Div": 49,
+        "DynamicQuantizeLinear": 48,
+        "MatMulInteger": 72,
+        "Concat": 48,
+        "Reshape": 48,
+        "Transpose": 48,
+        "MatMul": 24,
+        "Softmax": 12,
+        "Erf": 12
+      },
+      "inputs": [
+        "name: \"input_ids\"\ntype {\n  tensor_type {\n    elem_type: 7\n    shape {\n      dim {\n        dim_param: \"batch_size\"\n      }\n      dim {\n        dim_param: \"sequence_length\"\n      }\n    }\n  }\n}\n",
+        "name: \"attention_mask\"\ntype {\n  tensor_type {\n    elem_type: 7\n    shape {\n      dim {\n        dim_param: \"batch_size\"\n      }\n      dim {\n        dim_param: \"sequence_length\"\n      }\n    }\n  }\n}\n",
+        "name: \"token_type_ids\"\ntype {\n  tensor_type {\n    elem_type: 7\n    shape {\n      dim {\n        dim_param: \"batch_size\"\n      }\n      dim {\n        dim_param: \"sequence_length\"\n      }\n    }\n  }\n}\n"
+      ],
+      "outputs": [
+        "name: \"last_hidden_state\"\ntype {\n  tensor_type {\n    elem_type: 1\n    shape {\n      dim {\n        dim_param: \"batch_size\"\n      }\n      dim {\n        dim_param: \"sequence_length\"\n      }\n      dim {\n        dim_value: 384\n      }\n    }\n  }\n}\n"
+      ],
+      "metadata": [
+        [
+          "onnx.infer",
+          "onnxruntime.quant"
+        ]
+      ]
+    }
+  ]
+}

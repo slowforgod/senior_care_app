@@ -1,0 +1,51 @@
+{
+ "readyEpoch": 1791770301.7093043,
+ "controls": [
+  {
+   "pid": 6522,
+   "start": 1791770376.267033,
+   "end": 1791770404.649184,
+   "ports": {
+    "udp4": 64474,
+    "udp6": 59053,
+    "tcp4": 52867
+   },
+   "sent": [
+    "tcp4",
+    "udp4",
+    "udp6"
+   ],
+   "rc": 0,
+   "ok": false
+  },
+  {
+   "pid": 6822,
+   "start": 1791770406.654762,
+   "end": 1791770420.978922,
+   "ports": {
+    "udp4": 64474,
+    "udp6": 59053,
+    "tcp4": 52867
+   },
+   "sent": [
+    "tcp4",
+    "udp4",
+    "udp6"
+   ],
+   "rc": 0,
+   "ok": false
+  }
+ ],
+ "ports": {
+  "udp4": 64474,
+  "udp6": 59053,
+  "tcp4": 52867
+ },
+ "session": "/Users/user/Desktop/harness/carefull/build/evidence/ac05-session/20261012T105821-9f632e95",
+ "clean": {
+  "start": 1791770424.593471,
+  "end": 1791770498.96838,
+  "pids": []
+ },
+ "stopRequested": 1791770501.739649
+}

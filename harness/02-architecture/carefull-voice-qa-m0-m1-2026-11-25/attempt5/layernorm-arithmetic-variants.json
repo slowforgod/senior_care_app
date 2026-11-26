@@ -1,0 +1,114 @@
+[
+  {
+    "dtype": "float32",
+    "method": "np",
+    "form": "allend",
+    "max": 1.6689300537109375e-06,
+    "different": 3666
+  },
+  {
+    "dtype": "float32",
+    "method": "np",
+    "form": "precast",
+    "max": 1.6689300537109375e-06,
+    "different": 3666
+  },
+  {
+    "dtype": "float32",
+    "method": "np",
+    "form": "inv",
+    "max": 1.6689300537109375e-06,
+    "different": 3679
+  },
+  {
+    "dtype": "float32",
+    "method": "np",
+    "form": "affine",
+    "max": 1.1920928955078125e-06,
+    "different": 3804
+  },
+  {
+    "dtype": "float32",
+    "method": "seq",
+    "form": "allend",
+    "max": 0.0,
+    "different": 0
+  },
+  {
+    "dtype": "float32",
+    "method": "seq",
+    "form": "precast",
+    "max": 0.0,
+    "different": 0
+  },
+  {
+    "dtype": "float32",
+    "method": "seq",
+    "form": "inv",
+    "max": 4.76837158203125e-07,
+    "different": 983
+  },
+  {
+    "dtype": "float32",
+    "method": "seq",
+    "form": "affine",
+    "max": 4.76837158203125e-07,
+    "different": 2289
+  },
+  {
+    "dtype": "float64",
+    "method": "np",
+    "form": "allend",
+    "max": 1.6689300537109375e-06,
+    "different": 3843
+  },
+  {
+    "dtype": "float64",
+    "method": "np",
+    "form": "precast",
+    "max": 1.6689300537109375e-06,
+    "different": 3588
+  },
+  {
+    "dtype": "float64",
+    "method": "np",
+    "form": "inv",
+    "max": 1.6689300537109375e-06,
+    "different": 3843
+  },
+  {
+    "dtype": "float64",
+    "method": "np",
+    "form": "affine",
+    "max": 1.6689300537109375e-06,
+    "different": 3843
+  },
+  {
+    "dtype": "float64",
+    "method": "seq",
+    "form": "allend",
+    "max": 1.6689300537109375e-06,
+    "different": 3843
+  },
+  {
+    "dtype": "float64",
+    "method": "seq",
+    "form": "precast",
+    "max": 1.6689300537109375e-06,
+    "different": 3588
+  },
+  {
+    "dtype": "float64",
+    "method": "seq",
+    "form": "inv",
+    "max": 1.6689300537109375e-06,
+    "different": 3843
+  },
+  {
+    "dtype": "float64",
+    "method": "seq",
+    "form": "affine",
+    "max": 1.6689300537109375e-06,
+    "different": 3843
+  }
+]

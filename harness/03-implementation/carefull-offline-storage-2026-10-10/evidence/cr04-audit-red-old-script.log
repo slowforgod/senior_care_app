@@ -1,0 +1,608 @@
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:279: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/a.c' mode='w' encoding='UTF-8'>
+  open(os.path.join(d, "a.c"), "w").write('#include <stdio.h>\nint main(void){puts("first-image-literal");return 0;}\n')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:280: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/b.c' mode='w' encoding='UTF-8'>
+  open(os.path.join(d, "b.c"), "w").write('#include <stdio.h>\nint two(void){return puts("second-image-literal");}\n')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:284: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/fake.app/Info.plist'>
+  plistlib.dump({"CFBundleExecutable": "fakeApp", "CFBundleIdentifier": "x"}, open(os.path.join(cls.app, "Info.plist"), "wb"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+test_a_failure_on_the_main_executable_is_caught_too (__main__.AuditInspectionFailures.test_a_failure_on_the_main_executable_is_caught_too) ... /private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-y61_a6gr/nm' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-nm-rc-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+FAIL
+test_codesign_failures_are_unknown_not_absence_of_entitlements (__main__.AuditInspectionFailures.test_codesign_failures_are_unknown_not_absence_of_entitlements) ... /private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-xk1o26pj/codesign' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-codesign-rc-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+
+  test_codesign_failures_are_unknown_not_absence_of_entitlements (__main__.AuditInspectionFailures.test_codesign_failures_are_unknown_not_absence_of_entitlements) (mode='rc') ... FAIL
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-iibfx8gi/codesign' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-codesign-empty-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+  test_codesign_failures_are_unknown_not_absence_of_entitlements (__main__.AuditInspectionFailures.test_codesign_failures_are_unknown_not_absence_of_entitlements) (mode='empty') ... FAIL
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-7w1_6u7s/codesign' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-codesign-garbage-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+  test_codesign_failures_are_unknown_not_absence_of_entitlements (__main__.AuditInspectionFailures.test_codesign_failures_are_unknown_not_absence_of_entitlements) (mode='garbage') ... FAIL
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-prykb6ol/codesign' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-codesign-rc---entitlements.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+  test_codesign_failures_are_unknown_not_absence_of_entitlements (__main__.AuditInspectionFailures.test_codesign_failures_are_unknown_not_absence_of_entitlements) (entitlement_call_only='rc') ... FAIL
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-_uk9_54v/codesign' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-codesign-garbage---entitlements.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+  test_codesign_failures_are_unknown_not_absence_of_entitlements (__main__.AuditInspectionFailures.test_codesign_failures_are_unknown_not_absence_of_entitlements) (entitlement_call_only='garbage') ... FAIL
+test_control_run_with_real_tools_is_complete_and_the_no_entitlement_signature_is_a_distinct_pass (__main__.AuditInspectionFailures.test_control_run_with_real_tools_is_complete_and_the_no_entitlement_signature_is_a_distinct_pass) ... /private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-None-None-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ERROR
+test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) ... /private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-5ls7x23_/nm' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-nm-rc-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+
+  test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='nm', mode='rc') ... FAIL
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-_1sqoepu/nm' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-nm-empty-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+  test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='nm', mode='empty') ... FAIL
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-0htjg_sz/nm' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-nm-garbage-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+  test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='nm', mode='garbage') ... FAIL
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-xhcztu00/otool' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-otool-rc-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+  test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='otool', mode='rc') ... FAIL
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-vj6zl19q/otool' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-otool-empty-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+  test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='otool', mode='empty') ... FAIL
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-4j5mepux/otool' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-otool-garbage-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+  test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='otool', mode='garbage') ... FAIL
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-qogw6oa6/strings' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-strings-rc-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+  test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='strings', mode='rc') ... FAIL
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-nd_1dg7s/strings' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-strings-empty-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+  test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='strings', mode='empty') ... FAIL
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-bqjfc5kx/strings' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-strings-garbage-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+  test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='strings', mode='garbage') ... FAIL
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-xpjccqak/lipo' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-lipo-rc-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+  test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='lipo', mode='rc') ... FAIL
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-2a_f4qns/lipo' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-lipo-empty-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+  test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='lipo', mode='empty') ... FAIL
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/wrap-pkbdd5zu/lipo' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py:316: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-skct7joh/out-lipo-garbage-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+  test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='lipo', mode='garbage') ... FAIL
+test_unsigned_app_cannot_be_called_free_of_entitlements (__main__.AuditInspectionFailures.test_unsigned_app_cannot_be_called_free_of_entitlements) ... FAIL
+
+======================================================================
+ERROR: test_control_run_with_real_tools_is_complete_and_the_no_entitlement_signature_is_a_distinct_pass (__main__.AuditInspectionFailures.test_control_run_with_real_tools_is_complete_and_the_no_entitlement_signature_is_a_distinct_pass)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 321, in test_control_run_with_real_tools_is_complete_and_the_no_entitlement_signature_is_a_distinct_pass
+    self.assertEqual(res["classes"]["inspection_tools"]["status"], "NONE")
+                     ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+KeyError: 'inspection_tools'
+
+======================================================================
+FAIL: test_a_failure_on_the_main_executable_is_caught_too (__main__.AuditInspectionFailures.test_a_failure_on_the_main_executable_is_caught_too)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 341, in test_a_failure_on_the_main_executable_is_caught_too
+    self.assertEqual(r.returncode, 3, r.stdout)
+AssertionError: 0 != 3 : AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib x86_64 sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_codesign_failures_are_unknown_not_absence_of_entitlements (__main__.AuditInspectionFailures.test_codesign_failures_are_unknown_not_absence_of_entitlements) (mode='rc')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 348, in test_codesign_failures_are_unknown_not_absence_of_entitlements
+    self.assertEqual(r.returncode, 3, f"{mode}\n{r.stdout}")
+AssertionError: 0 != 3 : rc
+AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib x86_64 sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_codesign_failures_are_unknown_not_absence_of_entitlements (__main__.AuditInspectionFailures.test_codesign_failures_are_unknown_not_absence_of_entitlements) (mode='empty')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 348, in test_codesign_failures_are_unknown_not_absence_of_entitlements
+    self.assertEqual(r.returncode, 3, f"{mode}\n{r.stdout}")
+AssertionError: 0 != 3 : empty
+AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib x86_64 sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_codesign_failures_are_unknown_not_absence_of_entitlements (__main__.AuditInspectionFailures.test_codesign_failures_are_unknown_not_absence_of_entitlements) (mode='garbage')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 348, in test_codesign_failures_are_unknown_not_absence_of_entitlements
+    self.assertEqual(r.returncode, 3, f"{mode}\n{r.stdout}")
+AssertionError: 0 != 3 : garbage
+AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib x86_64 sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_codesign_failures_are_unknown_not_absence_of_entitlements (__main__.AuditInspectionFailures.test_codesign_failures_are_unknown_not_absence_of_entitlements) (entitlement_call_only='rc')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 353, in test_codesign_failures_are_unknown_not_absence_of_entitlements
+    self.assertEqual(r.returncode, 3, r.stdout)
+AssertionError: 0 != 3 : AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib x86_64 sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_codesign_failures_are_unknown_not_absence_of_entitlements (__main__.AuditInspectionFailures.test_codesign_failures_are_unknown_not_absence_of_entitlements) (entitlement_call_only='garbage')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 353, in test_codesign_failures_are_unknown_not_absence_of_entitlements
+    self.assertEqual(r.returncode, 3, r.stdout)
+AssertionError: 0 != 3 : AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib x86_64 sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='nm', mode='rc')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 330, in test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown
+    self.assertEqual(r.returncode, 3, f"{tool}/{mode}\n{r.stdout}")
+AssertionError: 0 != 3 : nm/rc
+AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib x86_64 sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='nm', mode='empty')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 330, in test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown
+    self.assertEqual(r.returncode, 3, f"{tool}/{mode}\n{r.stdout}")
+AssertionError: 0 != 3 : nm/empty
+AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib x86_64 sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='nm', mode='garbage')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 330, in test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown
+    self.assertEqual(r.returncode, 3, f"{tool}/{mode}\n{r.stdout}")
+AssertionError: 0 != 3 : nm/garbage
+AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib x86_64 sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='otool', mode='rc')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 330, in test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown
+    self.assertEqual(r.returncode, 3, f"{tool}/{mode}\n{r.stdout}")
+AssertionError: 0 != 3 : otool/rc
+AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib x86_64 sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='otool', mode='empty')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 330, in test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown
+    self.assertEqual(r.returncode, 3, f"{tool}/{mode}\n{r.stdout}")
+AssertionError: 0 != 3 : otool/empty
+AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib x86_64 sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='otool', mode='garbage')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 330, in test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown
+    self.assertEqual(r.returncode, 3, f"{tool}/{mode}\n{r.stdout}")
+AssertionError: 0 != 3 : otool/garbage
+AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib x86_64 sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='strings', mode='rc')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 330, in test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown
+    self.assertEqual(r.returncode, 3, f"{tool}/{mode}\n{r.stdout}")
+AssertionError: 0 != 3 : strings/rc
+AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib x86_64 sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='strings', mode='empty')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 330, in test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown
+    self.assertEqual(r.returncode, 3, f"{tool}/{mode}\n{r.stdout}")
+AssertionError: 0 != 3 : strings/empty
+AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib x86_64 sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='strings', mode='garbage')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 330, in test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown
+    self.assertEqual(r.returncode, 3, f"{tool}/{mode}\n{r.stdout}")
+AssertionError: 0 != 3 : strings/garbage
+AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib x86_64 sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='lipo', mode='rc')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 330, in test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown
+    self.assertEqual(r.returncode, 3, f"{tool}/{mode}\n{r.stdout}")
+AssertionError: 0 != 3 : lipo/rc
+AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib  sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='lipo', mode='empty')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 330, in test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown
+    self.assertEqual(r.returncode, 3, f"{tool}/{mode}\n{r.stdout}")
+AssertionError: 0 != 3 : lipo/empty
+AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib  sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) (tool='lipo', mode='garbage')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 330, in test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown
+    self.assertEqual(r.returncode, 3, f"{tool}/{mode}\n{r.stdout}")
+AssertionError: 0 != 3 : lipo/garbage
+AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib garbage output that is not the expected structure sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=a570d094d8367687…
+AUDIT_RESULT exit=0
+
+
+======================================================================
+FAIL: test_unsigned_app_cannot_be_called_free_of_entitlements (__main__.AuditInspectionFailures.test_unsigned_app_cannot_be_called_free_of_entitlements)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/4fdaf200-88f6-4a1a-bd36-1bff018e3ea3/scratchpad/red/scripts/test_ac05_harness.py", line 365, in test_unsigned_app_cannot_be_called_free_of_entitlements
+    self.assertEqual(r.returncode, 3, r.stdout)
+AssertionError: 0 != 3 : AUDIT NONE          linked_network_libraries: no network library in any app image's load graph
+AUDIT NONE          network_symbol_imports: no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image
+AUDIT NONE          network_objc_class_references: no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes
+AUDIT NONE          xpc_networking_entry: no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)
+AUDIT NONE          invoking_selector_and_function_literals: no URL-loading/network-starting selector or function-name literal outside Foundation delegate-protocol/type-encoding metadata
+AUDIT NONE          dynamic_lookup: no dlopen/dlsym/objc_getClass/NSClassFromString import in app images
+AUDIT NONE          info_plist_network_keys: no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist
+AUDIT NONE          entitlements: no network/associated-domains/Network-Extension entitlement on the signed app
+AUDIT NONE          bundled_web_content: no html/js/webarchive/mobileconfig in the app bundle
+AUDIT NONE          app_owned_sources: common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use
+AUDIT DISPOSITIONED kotlin_dependencies: direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.
+AUDIT NONE          xctest_infrastructure: none present
+AUDIT image app                 Frameworks/Two.dylib x86_64 sha256=ceece638085fb864…
+AUDIT image app                 fakeApp x86_64 sha256=8df7f02db28433b5…
+AUDIT_RESULT exit=0
+
+
+----------------------------------------------------------------------
+Ran 5 tests in 12.749s
+
+FAILED (failures=19, errors=1)

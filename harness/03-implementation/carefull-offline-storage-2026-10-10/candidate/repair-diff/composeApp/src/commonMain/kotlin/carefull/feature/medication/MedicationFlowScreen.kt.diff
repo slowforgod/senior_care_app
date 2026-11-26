@@ -1,0 +1,22 @@
+--- review-1/composeApp/src/commonMain/kotlin/carefull/feature/medication/MedicationFlowScreen.kt
++++ fixed/composeApp/src/commonMain/kotlin/carefull/feature/medication/MedicationFlowScreen.kt
+@@ -82,8 +82,9 @@
+ @Composable
+ fun MedicationFlowScreen(viewModel: MedicationFlowViewModel) {
+     val state by viewModel.state.collectAsState()
+-    // Storage that cannot be used (or can no longer be written safely) disables every control; nothing claims success or emptiness.
+-    val editable = !state.storageUnavailable
++    // Controls stay disabled until the persisted draft is shown, and for storage that cannot be used (or can no longer be
++    // written safely); nothing claims success or emptiness before then.
++    val editable = state.hydrated && !state.storageUnavailable
+     val focusManager = LocalFocusManager.current
+     val keyboard = LocalSoftwareKeyboardController.current
+     Column(
+@@ -91,6 +92,7 @@
+         verticalArrangement = Arrangement.spacedBy(12.dp),
+     ) {
+         Text("복약 시간 관리", style = MaterialTheme.typography.headlineMedium, fontSize = 28.sp)
++        if (!state.hydrated && !state.storageUnavailable) Text("저장된 설정을 불러오는 중입니다.", fontSize = 18.sp, modifier = Modifier.testTag("loading"))
+         Text("식사 시간", style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
+         MealSlot.entries.forEach { slot ->
+             LabeledField(

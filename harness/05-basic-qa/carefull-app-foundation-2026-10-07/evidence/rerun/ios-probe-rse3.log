@@ -1,0 +1,421 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -destination "platform=iOS Simulator,id=A032E1EF-522D-4432-8437-45D7A5C804D9" -derivedDataPath /private/tmp/claude-501/-Users-user-Desktop-harness-carefull/6aba8334-9bd2-47f5-9a7b-e2a916b3f71f/scratchpad/qa-derived -resultBundlePath /private/tmp/claude-501/-Users-user-Desktop-harness-carefull/6aba8334-9bd2-47f5-9a7b-e2a916b3f71f/scratchpad/rse3.xcresult test-without-building "-only-testing:iosAppUITests/CarefullQARerunUITests/testR11_AuditAcrossScrollPositions"
+
+Writing result bundle at path:
+	/private/tmp/claude-501/-Users-user-Desktop-harness-carefull/6aba8334-9bd2-47f5-9a7b-e2a916b3f71f/scratchpad/rse3.xcresult
+
+2026-10-09 23:14:13.618474+0900 iosAppUITests-Runner[8394:1378762] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-10-09 23:14:15.614.
+Test Suite 'iosAppUITests.xctest' started at 2026-10-09 23:14:15.615.
+Test Suite 'CarefullQARerunUITests' started at 2026-10-09 23:14:15.616.
+Test Case '-[iosAppUITests.CarefullQARerunUITests testR11_AuditAcrossScrollPositions]' started.
+    t =     0.00s Start Test at 2026-10-09 23:14:15.618
+    t =     0.11s Set Up
+    t =     0.13s Open carefull.foundation.dev
+    t =     0.13s     Launch carefull.foundation.dev
+2026-10-09 23:14:15.847 xcodebuild[8391:1378409] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-10-09 23:14:15.847 xcodebuild[8391:1378409] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.71s         Setting up automation session
+    t =     4.00s         Wait for carefull.foundation.dev to idle
+    t =     5.88s Waiting 120.0s for Any (First Match) to exist
+    t =     6.95s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     6.96s         Checking existence of `Any (First Match)`
+    t =     7.05s Checking existence of `"meal_breakfast" Any`
+    t =     7.12s Find the "meal_breakfast" Any
+    t =     7.21s Find the "meal_breakfast" TextView
+    t =     7.69s Find the "meal_breakfast" TextView
+    t =     8.18s Find the "meal_breakfast" TextView
+    t =     8.26s Tap "meal_breakfast" TextView
+    t =     8.26s     Wait for carefull.foundation.dev to idle
+    t =     8.27s     Find the "meal_breakfast" TextView
+    t =     8.33s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =     8.43s     Synthesize event
+    t =     8.75s     Wait for carefull.foundation.dev to idle
+    t =     9.76s Type '21:00' into "meal_breakfast" TextView
+    t =     9.76s     Wait for carefull.foundation.dev to idle
+    t =     9.77s     Find the "meal_breakfast" TextView
+    t =    10.13s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    10.26s     Synthesize event
+    t =    10.55s     Wait for carefull.foundation.dev to idle
+    t =    10.56s Type '
+' into "meal_breakfast" TextView
+    t =    10.56s     Wait for carefull.foundation.dev to idle
+    t =    10.56s     Find the "meal_breakfast" TextView
+    t =    10.87s     Check for interrupting elements affecting "meal_breakfast" TextView
+    t =    10.99s     Synthesize event
+    t =    11.23s     Wait for carefull.foundation.dev to idle
+    t =    12.61s Get number of matches for: Descendants matching type Keyboard
+    t =    12.64s Checking existence of `"meal_lunch" Any`
+    t =    12.72s Find the "meal_lunch" Any
+    t =    12.83s Find the "meal_lunch" TextView
+    t =    13.33s Find the "meal_lunch" TextView
+    t =    13.83s Find the "meal_lunch" TextView
+    t =    13.93s Tap "meal_lunch" TextView
+    t =    13.93s     Wait for carefull.foundation.dev to idle
+    t =    13.93s     Find the "meal_lunch" TextView
+    t =    14.01s     Check for interrupting elements affecting "meal_lunch" TextView
+    t =    14.10s     Synthesize event
+    t =    14.42s     Wait for carefull.foundation.dev to idle
+    t =    14.96s Type '21:30' into "meal_lunch" TextView
+    t =    14.96s     Wait for carefull.foundation.dev to idle
+    t =    14.97s     Find the "meal_lunch" TextView
+    t =    15.29s     Check for interrupting elements affecting "meal_lunch" TextView
+    t =    15.41s     Synthesize event
+    t =    15.70s     Wait for carefull.foundation.dev to idle
+    t =    15.71s Type '
+' into "meal_lunch" TextView
+    t =    15.71s     Wait for carefull.foundation.dev to idle
+    t =    15.72s     Find the "meal_lunch" TextView
+    t =    16.03s     Check for interrupting elements affecting "meal_lunch" TextView
+    t =    16.15s     Synthesize event
+    t =    16.39s     Wait for carefull.foundation.dev to idle
+    t =    17.74s Get number of matches for: Descendants matching type Keyboard
+    t =    17.77s Checking existence of `"meal_dinner" Any`
+    t =    17.86s Find the "meal_dinner" Any
+    t =    17.97s Find the "meal_dinner" TextView
+    t =    18.47s Find the "meal_dinner" TextView
+    t =    18.98s Find the "meal_dinner" TextView
+    t =    19.08s Tap "meal_dinner" TextView
+    t =    19.08s     Wait for carefull.foundation.dev to idle
+    t =    19.08s     Find the "meal_dinner" TextView
+    t =    19.18s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    19.27s     Synthesize event
+    t =    19.58s     Wait for carefull.foundation.dev to idle
+    t =    20.48s Type '22:00' into "meal_dinner" TextView
+    t =    20.48s     Wait for carefull.foundation.dev to idle
+    t =    20.49s     Find the "meal_dinner" TextView
+    t =    20.80s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    20.92s     Synthesize event
+    t =    21.22s     Wait for carefull.foundation.dev to idle
+    t =    21.22s Type '
+' into "meal_dinner" TextView
+    t =    21.22s     Wait for carefull.foundation.dev to idle
+    t =    21.23s     Find the "meal_dinner" TextView
+    t =    21.55s     Check for interrupting elements affecting "meal_dinner" TextView
+    t =    21.66s     Synthesize event
+    t =    21.90s     Wait for carefull.foundation.dev to idle
+    t =    23.26s Get number of matches for: Descendants matching type Keyboard
+    t =    23.30s Checking existence of `"save" Any`
+    t =    23.41s Find the "save" Any
+    t =    23.55s Find the "save" Button
+    t =    24.07s Find the "save" Button
+    t =    24.60s Find the "save" Button
+    t =    24.72s Tap "save" Button
+    t =    24.72s     Wait for carefull.foundation.dev to idle
+    t =    24.72s     Find the "save" Button
+    t =    24.84s     Check for interrupting elements affecting "save" Button
+    t =    24.93s     Synthesize event
+    t =    25.24s     Wait for carefull.foundation.dev to idle
+    t =    25.25s Waiting 20.0s for "success" Any to exist
+    t =    26.32s     Checking `Expect predicate `existsNoRetry == 1` for object "success" Any`
+    t =    26.32s         Checking existence of `"success" Any`
+    t =    26.44s Checking existence of `Any (First Match)`
+    t =    26.49s Find the Any (First Match)
+    t =    26.57s Swipe up Target Application 'carefull.foundation.dev'
+    t =    26.58s     Wait for carefull.foundation.dev to idle
+    t =    26.58s     Find the Target Application 'carefull.foundation.dev'
+    t =    26.62s     Check for interrupting elements affecting "Carefull" Application
+    t =    26.67s     Synthesize event
+    t =    27.18s     Wait for carefull.foundation.dev to idle
+    t =    27.50s Checking existence of `"open_924c8974-b011-5cb5-94e9-73c208b16ac0" Button`
+    t =    27.56s Find the "open_924c8974-b011-5cb5-94e9-73c208b16ac0" Button
+    t =    27.66s Find the "open_924c8974-b011-5cb5-94e9-73c208b16ac0" Button
+    t =    28.15s Find the "open_924c8974-b011-5cb5-94e9-73c208b16ac0" Button
+    t =    28.65s Find the "open_924c8974-b011-5cb5-94e9-73c208b16ac0" Button
+    t =    29.15s Find the "open_924c8974-b011-5cb5-94e9-73c208b16ac0" Button
+    t =    29.63s Find the "open_924c8974-b011-5cb5-94e9-73c208b16ac0" Button
+    t =    30.11s Find the "open_924c8974-b011-5cb5-94e9-73c208b16ac0" Button
+    t =    30.18s Tap "open_924c8974-b011-5cb5-94e9-73c208b16ac0" Button
+    t =    30.18s     Wait for carefull.foundation.dev to idle
+    t =    30.19s     Find the "open_924c8974-b011-5cb5-94e9-73c208b16ac0" Button
+    t =    30.26s     Check for interrupting elements affecting "open_924c8974-b011-5cb5-94e9-73c208b16ac0" Button
+    t =    30.34s     Synthesize event
+    t =    30.66s     Wait for carefull.foundation.dev to idle
+    t =    31.48s Swipe down Target Application 'carefull.foundation.dev'
+    t =    31.48s     Wait for carefull.foundation.dev to idle
+    t =    31.48s     Find the Target Application 'carefull.foundation.dev'
+    t =    31.52s     Check for interrupting elements affecting "Carefull" Application
+    t =    31.57s     Synthesize event
+    t =    31.97s     Wait for carefull.foundation.dev to idle
+    t =    31.98s Swipe down Target Application 'carefull.foundation.dev'
+    t =    31.98s     Wait for carefull.foundation.dev to idle
+    t =    31.98s     Find the Target Application 'carefull.foundation.dev'
+    t =    32.05s     Check for interrupting elements affecting "Carefull" Application
+    t =    32.09s     Synthesize event
+    t =    32.50s     Wait for carefull.foundation.dev to idle
+    t =    32.51s Swipe down Target Application 'carefull.foundation.dev'
+    t =    32.51s     Wait for carefull.foundation.dev to idle
+    t =    32.52s     Find the Target Application 'carefull.foundation.dev'
+    t =    32.56s     Check for interrupting elements affecting "Carefull" Application
+    t =    32.63s     Synthesize event
+    t =    33.04s     Wait for carefull.foundation.dev to idle
+    t =    33.05s Swipe down Target Application 'carefull.foundation.dev'
+    t =    33.05s     Wait for carefull.foundation.dev to idle
+    t =    33.05s     Find the Target Application 'carefull.foundation.dev'
+    t =    33.11s     Check for interrupting elements affecting "Carefull" Application
+    t =    33.16s     Synthesize event
+    t =    33.56s     Wait for carefull.foundation.dev to idle
+    t =    33.57s Swipe down Target Application 'carefull.foundation.dev'
+    t =    33.57s     Wait for carefull.foundation.dev to idle
+    t =    33.59s     Find the Target Application 'carefull.foundation.dev'
+    t =    33.63s     Check for interrupting elements affecting "Carefull" Application
+    t =    33.68s     Synthesize event
+    t =    34.10s     Wait for carefull.foundation.dev to idle
+    t =    34.11s Swipe down Target Application 'carefull.foundation.dev'
+    t =    34.11s     Wait for carefull.foundation.dev to idle
+    t =    34.12s     Find the Target Application 'carefull.foundation.dev'
+    t =    34.15s     Check for interrupting elements affecting "Carefull" Application
+    t =    34.22s     Synthesize event
+    t =    34.63s     Wait for carefull.foundation.dev to idle
+    t =    35.45s Checking existence of `"mode_Before" Any`
+    t =    35.54s Checking existence of `"mode_Before" Any`
+    t =    35.64s Find the "mode_Before" Any
+    t =    35.75s Checking existence of `"mode_Before" Button`
+    t =    35.84s Find the "mode_Before" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=0 mode_Before exists=true frame=(16.0, 458.5, 63.5, 56.0) label='식전'
+    t =    35.93s Checking existence of `"mode_After" Any`
+    t =    36.03s Checking existence of `"mode_After" Any`
+    t =    36.13s Find the "mode_After" Any
+    t =    36.23s Checking existence of `"mode_After" Button`
+    t =    36.33s Find the "mode_After" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=0 mode_After exists=true frame=(87.5, 458.5, 63.5, 56.0) label='식후'
+    t =    36.43s Checking existence of `"mode_Fixed" Any`
+    t =    36.53s Checking existence of `"mode_Fixed" Any`
+    t =    36.63s Find the "mode_Fixed" Any
+    t =    36.74s Checking existence of `"mode_Fixed" Button`
+    t =    36.84s Find the "mode_Fixed" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=0 mode_Fixed exists=true frame=(159.0, 458.5, 100.0, 56.0) label='시각 지정'
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=0 audit issues=[]
+    t =    37.26s Swipe up Target Application 'carefull.foundation.dev'
+    t =    37.27s     Wait for carefull.foundation.dev to idle
+    t =    37.27s     Find the Target Application 'carefull.foundation.dev'
+    t =    37.31s     Check for interrupting elements affecting "Carefull" Application
+    t =    37.36s     Synthesize event
+    t =    37.86s     Wait for carefull.foundation.dev to idle
+    t =    38.67s Checking existence of `"mode_Before" Any`
+    t =    38.77s Checking existence of `"mode_Before" Any`
+    t =    38.88s Find the "mode_Before" Any
+    t =    39.00s Checking existence of `"mode_Before" Button`
+    t =    39.10s Find the "mode_Before" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=1 mode_Before exists=true frame=(16.0, 1.5, 63.5, 56.0) label='식전'
+    t =    39.20s Checking existence of `"mode_After" Any`
+    t =    39.30s Checking existence of `"mode_After" Any`
+    t =    39.41s Find the "mode_After" Any
+    t =    39.53s Checking existence of `"mode_After" Button`
+    t =    39.63s Find the "mode_After" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=1 mode_After exists=true frame=(87.5, 0.0, 63.5, 41.5) label='식후'
+    t =    39.73s Checking existence of `"mode_Fixed" Any`
+    t =    39.84s Checking existence of `"mode_Fixed" Any`
+    t =    39.94s Find the "mode_Fixed" Any
+    t =    40.07s Checking existence of `"mode_Fixed" Button`
+    t =    40.17s Find the "mode_Fixed" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=1 mode_Fixed exists=true frame=(159.0, 0.0, 100.0, 36.0) label=''
+    t =    41.66s Find the Any (Descendant with identity binding to AX element pid: 8400, elementOrHash.elementID: 105553140640512.27)
+    t =    41.71s Find the "mode_Before" Button
+    t =    41.74s Find the Any (Descendant with identity binding to AX element pid: 8400, elementOrHash.elementID: 105553140643584.28)
+    t =    41.79s Find the "mode_After" Button
+    t =    41.82s Find the Any (Descendant with identity binding to AX element pid: 8400, elementOrHash.elementID: 105553140644224.29)
+    t =    41.87s Find the "mode_Fixed" Button
+    t =    41.91s Find the Any (Descendant with identity binding to AX element pid: 8400, elementOrHash.elementID: 105553141361216.150)
+    t =    41.95s Find the "result_skipped" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=1 audit issues=["mode_Before", "mode_After", "mode_Fixed", "result_skipped"]
+    t =    41.99s Swipe up Target Application 'carefull.foundation.dev'
+    t =    41.99s     Wait for carefull.foundation.dev to idle
+    t =    42.00s     Find the Target Application 'carefull.foundation.dev'
+    t =    42.04s     Check for interrupting elements affecting "Carefull" Application
+    t =    42.08s     Synthesize event
+    t =    42.59s     Wait for carefull.foundation.dev to idle
+    t =    43.41s Checking existence of `"mode_Before" Any`
+    t =    43.51s Checking existence of `"mode_Before" Any`
+    t =    43.60s Find the "mode_Before" Any
+    t =    43.70s Checking existence of `"mode_Before" Button`
+    t =    43.80s Find the "mode_Before" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=2 mode_Before exists=true frame=(16.0, -227.0, 63.5, 56.0) label=''
+    t =    43.90s Checking existence of `"mode_After" Any`
+    t =    44.00s Checking existence of `"mode_After" Any`
+    t =    44.10s Find the "mode_After" Any
+    t =    44.21s Checking existence of `"mode_After" Button`
+    t =    44.30s Find the "mode_After" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=2 mode_After exists=true frame=(87.5, -227.0, 63.5, 56.0) label=''
+    t =    44.40s Checking existence of `"mode_Fixed" Any`
+    t =    44.51s Checking existence of `"mode_Fixed" Any`
+    t =    44.61s Find the "mode_Fixed" Any
+    t =    44.72s Checking existence of `"mode_Fixed" Button`
+    t =    44.82s Find the "mode_Fixed" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=2 mode_Fixed exists=true frame=(159.0, -227.0, 100.0, 56.0) label=''
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=2 audit issues=[]
+    t =    45.25s Swipe up Target Application 'carefull.foundation.dev'
+    t =    45.25s     Wait for carefull.foundation.dev to idle
+    t =    45.26s     Find the Target Application 'carefull.foundation.dev'
+    t =    45.30s     Check for interrupting elements affecting "Carefull" Application
+    t =    45.35s     Synthesize event
+    t =    45.86s     Wait for carefull.foundation.dev to idle
+    t =    46.67s Checking existence of `"mode_Before" Any`
+    t =    46.77s Checking existence of `"mode_Before" Any`
+    t =    46.86s Find the "mode_Before" Any
+    t =    46.97s Checking existence of `"mode_Before" Button`
+    t =    47.06s Find the "mode_Before" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=3 mode_Before exists=true frame=(16.0, -227.0, 63.5, 56.0) label=''
+    t =    47.16s Checking existence of `"mode_After" Any`
+    t =    47.25s Checking existence of `"mode_After" Any`
+    t =    47.35s Find the "mode_After" Any
+    t =    47.46s Checking existence of `"mode_After" Button`
+    t =    47.56s Find the "mode_After" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=3 mode_After exists=true frame=(87.5, -227.0, 63.5, 56.0) label=''
+    t =    47.66s Checking existence of `"mode_Fixed" Any`
+    t =    47.75s Checking existence of `"mode_Fixed" Any`
+    t =    47.85s Find the "mode_Fixed" Any
+    t =    47.96s Checking existence of `"mode_Fixed" Button`
+    t =    48.07s Find the "mode_Fixed" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=3 mode_Fixed exists=true frame=(159.0, -227.0, 100.0, 56.0) label=''
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=3 audit issues=[]
+    t =    48.48s Swipe up Target Application 'carefull.foundation.dev'
+    t =    48.48s     Wait for carefull.foundation.dev to idle
+    t =    48.48s     Find the Target Application 'carefull.foundation.dev'
+    t =    48.52s     Check for interrupting elements affecting "Carefull" Application
+    t =    48.57s     Synthesize event
+    t =    49.07s     Wait for carefull.foundation.dev to idle
+    t =    49.88s Checking existence of `"mode_Before" Any`
+    t =    49.98s Checking existence of `"mode_Before" Any`
+    t =    50.08s Find the "mode_Before" Any
+    t =    50.18s Checking existence of `"mode_Before" Button`
+    t =    50.28s Find the "mode_Before" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=4 mode_Before exists=true frame=(16.0, -227.0, 63.5, 56.0) label=''
+    t =    50.37s Checking existence of `"mode_After" Any`
+    t =    50.47s Checking existence of `"mode_After" Any`
+    t =    50.57s Find the "mode_After" Any
+    t =    50.67s Checking existence of `"mode_After" Button`
+    t =    50.77s Find the "mode_After" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=4 mode_After exists=true frame=(87.5, -227.0, 63.5, 56.0) label=''
+    t =    50.87s Checking existence of `"mode_Fixed" Any`
+    t =    50.98s Checking existence of `"mode_Fixed" Any`
+    t =    51.08s Find the "mode_Fixed" Any
+    t =    51.19s Checking existence of `"mode_Fixed" Button`
+    t =    51.29s Find the "mode_Fixed" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=4 mode_Fixed exists=true frame=(159.0, -227.0, 100.0, 56.0) label=''
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=4 audit issues=[]
+    t =    51.72s Swipe up Target Application 'carefull.foundation.dev'
+    t =    51.72s     Wait for carefull.foundation.dev to idle
+    t =    51.72s     Find the Target Application 'carefull.foundation.dev'
+    t =    51.77s     Check for interrupting elements affecting "Carefull" Application
+    t =    51.81s     Synthesize event
+    t =    52.32s     Wait for carefull.foundation.dev to idle
+    t =    53.14s Checking existence of `"mode_Before" Any`
+    t =    53.23s Checking existence of `"mode_Before" Any`
+    t =    53.33s Find the "mode_Before" Any
+    t =    53.43s Checking existence of `"mode_Before" Button`
+    t =    53.53s Find the "mode_Before" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=5 mode_Before exists=true frame=(16.0, -227.0, 63.5, 56.0) label=''
+    t =    53.63s Checking existence of `"mode_After" Any`
+    t =    53.72s Checking existence of `"mode_After" Any`
+    t =    53.82s Find the "mode_After" Any
+    t =    53.93s Checking existence of `"mode_After" Button`
+    t =    54.03s Find the "mode_After" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=5 mode_After exists=true frame=(87.5, -227.0, 63.5, 56.0) label=''
+    t =    54.13s Checking existence of `"mode_Fixed" Any`
+    t =    54.23s Checking existence of `"mode_Fixed" Any`
+    t =    54.33s Find the "mode_Fixed" Any
+    t =    54.44s Checking existence of `"mode_Fixed" Button`
+    t =    54.55s Find the "mode_Fixed" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=5 mode_Fixed exists=true frame=(159.0, -227.0, 100.0, 56.0) label=''
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=5 audit issues=[]
+    t =    54.98s Swipe up Target Application 'carefull.foundation.dev'
+    t =    54.99s     Wait for carefull.foundation.dev to idle
+    t =    54.99s     Find the Target Application 'carefull.foundation.dev'
+    t =    55.03s     Check for interrupting elements affecting "Carefull" Application
+    t =    55.08s     Synthesize event
+    t =    55.58s     Wait for carefull.foundation.dev to idle
+    t =    56.40s Checking existence of `"mode_Before" Any`
+    t =    56.49s Checking existence of `"mode_Before" Any`
+    t =    56.59s Find the "mode_Before" Any
+    t =    56.70s Checking existence of `"mode_Before" Button`
+    t =    56.81s Find the "mode_Before" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=6 mode_Before exists=true frame=(16.0, -227.0, 63.5, 56.0) label=''
+    t =    56.92s Checking existence of `"mode_After" Any`
+    t =    57.02s Checking existence of `"mode_After" Any`
+    t =    57.14s Find the "mode_After" Any
+    t =    57.26s Checking existence of `"mode_After" Button`
+    t =    57.36s Find the "mode_After" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=6 mode_After exists=true frame=(87.5, -227.0, 63.5, 56.0) label=''
+    t =    57.47s Checking existence of `"mode_Fixed" Any`
+    t =    57.57s Checking existence of `"mode_Fixed" Any`
+    t =    57.67s Find the "mode_Fixed" Any
+    t =    57.79s Checking existence of `"mode_Fixed" Button`
+    t =    57.89s Find the "mode_Fixed" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=6 mode_Fixed exists=true frame=(159.0, -227.0, 100.0, 56.0) label=''
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=6 audit issues=[]
+    t =    58.34s Swipe up Target Application 'carefull.foundation.dev'
+    t =    58.34s     Wait for carefull.foundation.dev to idle
+    t =    58.34s     Find the Target Application 'carefull.foundation.dev'
+    t =    58.38s     Check for interrupting elements affecting "Carefull" Application
+    t =    58.43s     Synthesize event
+    t =    58.93s     Wait for carefull.foundation.dev to idle
+    t =    59.75s Checking existence of `"mode_Before" Any`
+    t =    59.85s Checking existence of `"mode_Before" Any`
+    t =    59.95s Find the "mode_Before" Any
+    t =    60.05s Checking existence of `"mode_Before" Button`
+    t =    60.14s Find the "mode_Before" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=7 mode_Before exists=true frame=(16.0, -227.0, 63.5, 56.0) label=''
+    t =    60.24s Checking existence of `"mode_After" Any`
+    t =    60.34s Checking existence of `"mode_After" Any`
+    t =    60.45s Find the "mode_After" Any
+    t =    60.56s Checking existence of `"mode_After" Button`
+    t =    60.67s Find the "mode_After" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=7 mode_After exists=true frame=(87.5, -227.0, 63.5, 56.0) label=''
+    t =    60.78s Checking existence of `"mode_Fixed" Any`
+    t =    60.88s Checking existence of `"mode_Fixed" Any`
+    t =    60.98s Find the "mode_Fixed" Any
+    t =    61.09s Checking existence of `"mode_Fixed" Button`
+    t =    61.19s Find the "mode_Fixed" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=7 mode_Fixed exists=true frame=(159.0, -227.0, 100.0, 56.0) label=''
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=7 audit issues=[]
+    t =    61.61s Swipe up Target Application 'carefull.foundation.dev'
+    t =    61.61s     Wait for carefull.foundation.dev to idle
+    t =    61.62s     Find the Target Application 'carefull.foundation.dev'
+    t =    61.66s     Check for interrupting elements affecting "Carefull" Application
+    t =    61.71s     Synthesize event
+    t =    62.21s     Wait for carefull.foundation.dev to idle
+    t =    63.02s Checking existence of `"mode_Before" Any`
+    t =    63.12s Checking existence of `"mode_Before" Any`
+    t =    63.21s Find the "mode_Before" Any
+    t =    63.32s Checking existence of `"mode_Before" Button`
+    t =    63.41s Find the "mode_Before" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=8 mode_Before exists=true frame=(16.0, -227.0, 63.5, 56.0) label=''
+    t =    63.51s Checking existence of `"mode_After" Any`
+    t =    63.61s Checking existence of `"mode_After" Any`
+    t =    63.70s Find the "mode_After" Any
+    t =    63.81s Checking existence of `"mode_After" Button`
+    t =    63.91s Find the "mode_After" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=8 mode_After exists=true frame=(87.5, -227.0, 63.5, 56.0) label=''
+    t =    64.00s Checking existence of `"mode_Fixed" Any`
+    t =    64.11s Checking existence of `"mode_Fixed" Any`
+    t =    64.21s Find the "mode_Fixed" Any
+    t =    64.33s Checking existence of `"mode_Fixed" Button`
+    t =    64.43s Find the "mode_Fixed" Button
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=8 mode_Fixed exists=true frame=(159.0, -227.0, 100.0, 56.0) label=''
+QA_RERUN -[CarefullQARerunUITests testR11_AuditAcrossScrollPositions] R11 step=8 audit issues=[]
+    t =    64.85s Swipe up Target Application 'carefull.foundation.dev'
+    t =    64.85s     Wait for carefull.foundation.dev to idle
+    t =    64.86s     Find the Target Application 'carefull.foundation.dev'
+    t =    64.89s     Check for interrupting elements affecting "Carefull" Application
+    t =    64.94s     Synthesize event
+    t =    65.45s     Wait for carefull.foundation.dev to idle
+    t =    66.27s Tear Down
+Test Case '-[iosAppUITests.CarefullQARerunUITests testR11_AuditAcrossScrollPositions]' passed (66.567 seconds).
+Test Suite 'CarefullQARerunUITests' passed at 2026-10-09 23:15:22.185.
+	 Executed 1 test, with 0 failures (0 unexpected) in 66.567 (66.569) seconds
+Test Suite 'iosAppUITests.xctest' passed at 2026-10-09 23:15:22.186.
+	 Executed 1 test, with 0 failures (0 unexpected) in 66.567 (66.571) seconds
+Test Suite 'Selected tests' passed at 2026-10-09 23:15:22.188.
+	 Executed 1 test, with 0 failures (0 unexpected) in 66.567 (66.574) seconds
+2026-10-09 23:15:22.698 xcodebuild[8391:1378409] [MT] IDETestOperationsObserverDebug: 72.462 elapsed -- Testing started completed.
+2026-10-09 23:15:22.698 xcodebuild[8391:1378409] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-10-09 23:15:22.698 xcodebuild[8391:1378409] [MT] IDETestOperationsObserverDebug: 72.462 sec, +72.462 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/claude-501/-Users-user-Desktop-harness-carefull/6aba8334-9bd2-47f5-9a7b-e2a916b3f71f/scratchpad/rse3.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started

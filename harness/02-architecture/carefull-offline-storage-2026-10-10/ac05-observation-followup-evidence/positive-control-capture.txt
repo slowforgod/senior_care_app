@@ -1,0 +1,7 @@
+tcpdump: data link type PKTAP
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on pktap,lo0, link-type PKTAP (Apple DLT_PKTAP), snapshot length 524288 bytes
+09:32:08.838308 (proc python3.11:13386) IP 127.0.0.1.51199 > 127.0.0.1.54329: UDP, length 24
+1 packet captured
+4 packets received by filter
+0 packets dropped by kernel

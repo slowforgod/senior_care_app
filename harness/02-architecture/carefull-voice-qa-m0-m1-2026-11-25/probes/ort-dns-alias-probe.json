@@ -1,0 +1,20 @@
+{
+  "official_hostname": "download.onnxruntime.ai",
+  "dns": [
+    "mr-afd-azuredge.tm-azurefd.net",
+    [
+      "download.onnxruntime.ai",
+      "onnxruntimepackages.azureedge.net",
+      "onnxruntimepackages.afd.azureedge.net"
+    ],
+    [
+      "150.171.110.133"
+    ]
+  ],
+  "https://onnxruntimepackages.afd.azureedge.net/pod-archive-onnxruntime-c-1.24.2.zip": {
+    "error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'onnxruntimepackages.afd.azureedge.net'. (_ssl.c:1082)>"
+  },
+  "https://onnxruntimepackages.azureedge.net/pod-archive-onnxruntime-c-1.24.2.zip": {
+    "error": "HTTP Error 404: Not Found"
+  }
+}

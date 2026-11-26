@@ -1,0 +1,30 @@
+{
+  "equal": false,
+  "files": [
+    {
+      "path": "analytics/coremldata.bin",
+      "app_sha256": "038170668da48664b46499e57ff679da6e1ebb6b4a4715ec080b4da7b6c773cc",
+      "verified_sha256": "038170668da48664b46499e57ff679da6e1ebb6b4a4715ec080b4da7b6c773cc"
+    },
+    {
+      "path": "coremldata.bin",
+      "app_sha256": "b7ff5f43736cbae2bea8b9e41e368f33cc236a05048f0d7df6e6c243f1b96a26",
+      "verified_sha256": "c6e7cce9f53a8180555c3cad9b8d650ffe4c907376b9c40116a792e80a81a962"
+    },
+    {
+      "path": "metadata.json",
+      "app_sha256": "6cf0758684a7f98ea00930a0a2b2c89a0f3991b932a89d9d47ebf648af663475",
+      "verified_sha256": "6cf0758684a7f98ea00930a0a2b2c89a0f3991b932a89d9d47ebf648af663475"
+    },
+    {
+      "path": "model.mil",
+      "app_sha256": "d8c1f573eb6dcb156efb4809ac277c184869e02f2f66f5c7a3a7c8692e2e6bbe",
+      "verified_sha256": "d8c1f573eb6dcb156efb4809ac277c184869e02f2f66f5c7a3a7c8692e2e6bbe"
+    },
+    {
+      "path": "weights/weight.bin",
+      "app_sha256": "f224a75e38ddc5aa8dbac434aab9da06a906290823e8aee5f202601a4e3d6562",
+      "verified_sha256": "f224a75e38ddc5aa8dbac434aab9da06a906290823e8aee5f202601a4e3d6562"
+    }
+  ]
+}

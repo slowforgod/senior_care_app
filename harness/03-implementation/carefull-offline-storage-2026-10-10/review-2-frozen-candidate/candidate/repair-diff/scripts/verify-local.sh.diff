@@ -1,0 +1,45 @@
+--- review-1/scripts/verify-local.sh
++++ fixed/scripts/verify-local.sh
+@@ -61,15 +61,16 @@
+ step "SQLCipher 4.10.0 Community archive: pinned hash verifies, framework slice extracted" bash scripts/setup-sqlcipher-ios.sh
+ step "SQLCipher pin negative control: a wrong archive is refused (non-zero)" bash -c \
+   'tmp=$(mktemp -d); SQLCIPHER_THIRD_PARTY_DIR="$tmp" SQLCIPHER_ARCHIVE_SOURCE=docs/third-party-notices.md bash scripts/setup-sqlcipher-ios.sh >/dev/null 2>&1; rc=$?; rm -rf "$tmp"; [ $rc -ne 0 ]'
++step "SQLCipher cache tamper negative controls: framework/header/license/extra/missing file, cached archive, unrepairable cache (CR-03)" bash scripts/test_setup_sqlcipher.sh
+ step "license pin: complete official license texts + notices present and unchanged" bash scripts/check-license-pin.sh
+ 
+ rm -rf composeApp/build/test-results/testDebugUnitTest composeApp/build/test-results/iosX64Test # never count stale results
+ step "host unit tests (commonTest on Android JVM)" ./gradlew --no-daemon :composeApp:testDebugUnitTest
+ step "host test count>0, no skips, SQL plan/engine/viewmodel suites ran" count_tests composeApp/build/test-results/testDebugUnitTest \
+-  SqlStateCodecPlanTest CareEngineRevisionTest MedicationFlowHydrationTest MedicationFlowStorageStateTest InMemoryCareStoreContractTest
++  SqlStateCodecPlanTest CareEngineRevisionTest MedicationFlowHydrationTest MedicationFlowStorageStateTest InMemoryCareStoreContractTest StorageOwnershipTest
+ step "iosX64 tests (commonTest + real SQLCipher store suites on Kotlin/Native)" ./gradlew --no-daemon :composeApp:iosX64Test
+ step "iosX64 test count>0, no skips, real iOS SQL suites ran" count_tests composeApp/build/test-results/iosX64Test \
+-  IosSqlCareStoreContractTest IosSqlNativeSuiteTest IosStoreFileSecurityTest IosBackupExclusionTest SqlStateCodecPlanTest
++  IosSqlCareStoreContractTest IosSqlNativeSuiteTest IosStoreFileSecurityTest IosBackupExclusionTest SqlStateCodecPlanTest IosStorageOwnerLifecycleTest StorageOwnershipTest
+ step "Android debug + release APK" ./gradlew --no-daemon :composeApp:assembleDebug :composeApp:assembleRelease
+ step "Android backup rules wired in both APKs and exclude the store domains (AC-14 static; restore NOT_RUN)" bash scripts/check-backup-rules.sh
+ step "Android lint (debug)" ./gradlew --no-daemon :composeApp:lintDebug
+@@ -100,8 +101,12 @@
+   # AC-05 iOS runtime: complete app capability audit + process-attributed packet observation (native control PIDs, clean flow window).
+   # The privileged collector is started once by a human (sudo password typed in their own Terminal); without it this step is BLOCKED_ENV (3).
+   step "iOS AC-05 observer harness lifecycle/verdict/audit negative controls (unprivileged)" python3 -I scripts/test_ac05_harness.py
+-  step "iOS AC-05 runtime offline: capability audit + target-scoped packet observation across both PIDs (exit 3 = collector not armed / unqualified)" \
+-    python3 -I scripts/ios_ac05_session.py run --sim "$SIM_ID"
++  # One integrated run: everything unprivileged is qualified FIRST (build-for-testing, audit, built identity, PID preflight); only then the run pauses
++  # at a bounded checkpoint (prints AC05_AWAITING_COLLECTOR + the one-time human command, runs $CAREFULL_AC05_NOTIFY_CMD if set) and proceeds only
++  # with a collector armed AFTER the checkpoint began (the 15-minute collector watchdog therefore starts at the checkpoint, never before the builds).
++  step "iOS AC-05 prepare: build-for-testing, capability audit, built identity, collector source/hash" python3 -I scripts/ios_ac05_session.py prepare --sim "$SIM_ID"
++  step "iOS AC-05 runtime offline: PID preflight, then bounded fresh-collector checkpoint, then target-scoped packet observation across both PIDs (exit 3 = no fresh collector / unqualified)" \
++    python3 -I scripts/ios_ac05_session.py run --sim "$SIM_ID" --pid-preflight --wait-ready "${CAREFULL_AC05_WAIT_SECONDS:-1800}"
+   step "iOS AC-05 no-network-code: no socket/DNS/CFNetwork/URLSession/Network.framework imports in app, debug dylib, SQLCipher.framework" bash scripts/check-network-capability.sh ios-symbols
+   step "iOS Release build excludes the debug-only injection (AC-08)" bash scripts/check-network-capability.sh ios-release "$SIM_ID"
+ else
+@@ -129,7 +134,7 @@
+     rm -rf composeApp/build/outputs/androidTest-results
+     step "Android emulator instrumentation (shared SQL suites, SQLCipher/Keystore/contract, security, UI)" ./gradlew --no-daemon :composeApp:connectedDebugAndroidTest
+     step "Android instrumentation count>0, no skips, required suites ran" count_tests composeApp/build/outputs/androidTest-results/connected/debug \
+-      AndroidSqlNativeSuiteTest SqlCareStoreContractTest PersistenceSecurityTest AccessibilityTreeTest
++      AndroidSqlNativeSuiteTest SqlCareStoreContractTest PersistenceSecurityTest AccessibilityTreeTest AndroidStorageOwnerLifecycleTest
+     step "install debug APK" ./gradlew --no-daemon :composeApp:installDebug
+     rm -rf build/evidence/android-installed
+     step "installed Android app: restart/failure/post-commit/lost-key/delete flows after force-stop + raw-file checks" \

@@ -1,0 +1,362 @@
+[
+  {
+    "key": "kdca-diabetes-v1/B01",
+    "level": "no_layernorm",
+    "golden_cosine": 0.9970168471336365,
+    "coreml_cosine": 0.9974522590637207
+  },
+  {
+    "key": "kdca-diabetes-v1/B02",
+    "level": "no_layernorm",
+    "golden_cosine": 0.9990682601928711,
+    "coreml_cosine": 1.0000001192092896
+  },
+  {
+    "key": "kdca-diabetes-v1/B03",
+    "level": "no_layernorm",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 1.0
+  },
+  {
+    "key": "kdca-diabetes-v1/B04",
+    "level": "no_layernorm",
+    "golden_cosine": 0.9976640939712524,
+    "coreml_cosine": 0.997664213180542
+  },
+  {
+    "key": "kdca-diabetes-v1/B05",
+    "level": "no_layernorm",
+    "golden_cosine": 0.9987851977348328,
+    "coreml_cosine": 0.9998372793197632
+  },
+  {
+    "key": "kdca-diabetes-v1/B06",
+    "level": "no_layernorm",
+    "golden_cosine": 0.9974244236946106,
+    "coreml_cosine": 1.0000001192092896
+  },
+  {
+    "key": "kdca-diabetes-v1/B07",
+    "level": "no_layernorm",
+    "golden_cosine": 0.9999060034751892,
+    "coreml_cosine": 1.0
+  },
+  {
+    "key": "kdca-diabetes-v1/B08",
+    "level": "no_layernorm",
+    "golden_cosine": 0.9999275207519531,
+    "coreml_cosine": 1.0000001192092896
+  },
+  {
+    "key": "kdca-diabetes-v1/B09",
+    "level": "no_layernorm",
+    "golden_cosine": 1.0000001192092896,
+    "coreml_cosine": 1.0
+  },
+  {
+    "key": "kdca-diabetes-v1/B10",
+    "level": "no_layernorm",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 0.9991722106933594
+  },
+  {
+    "key": "kdca-diabetes-v1/B11",
+    "level": "no_layernorm",
+    "golden_cosine": 0.9991834163665771,
+    "coreml_cosine": 0.9975704550743103
+  },
+  {
+    "key": "kdca-diabetes-v1/B12",
+    "level": "no_layernorm",
+    "golden_cosine": 1.0000001192092896,
+    "coreml_cosine": 0.9999999403953552
+  },
+  {
+    "key": "kdca-diabetes-v1/B01",
+    "level": "no_gelu",
+    "golden_cosine": 1.0000001192092896,
+    "coreml_cosine": 0.9985017776489258
+  },
+  {
+    "key": "kdca-diabetes-v1/B02",
+    "level": "no_gelu",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 0.9990682601928711
+  },
+  {
+    "key": "kdca-diabetes-v1/B03",
+    "level": "no_gelu",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 1.0000001192092896
+  },
+  {
+    "key": "kdca-diabetes-v1/B04",
+    "level": "no_gelu",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 1.0
+  },
+  {
+    "key": "kdca-diabetes-v1/B05",
+    "level": "no_gelu",
+    "golden_cosine": 1.0000001192092896,
+    "coreml_cosine": 0.9987107515335083
+  },
+  {
+    "key": "kdca-diabetes-v1/B06",
+    "level": "no_gelu",
+    "golden_cosine": 1.0000001192092896,
+    "coreml_cosine": 0.9974244832992554
+  },
+  {
+    "key": "kdca-diabetes-v1/B07",
+    "level": "no_gelu",
+    "golden_cosine": 0.9999999403953552,
+    "coreml_cosine": 0.9999059438705444
+  },
+  {
+    "key": "kdca-diabetes-v1/B08",
+    "level": "no_gelu",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 0.9999275803565979
+  },
+  {
+    "key": "kdca-diabetes-v1/B09",
+    "level": "no_gelu",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 1.0
+  },
+  {
+    "key": "kdca-diabetes-v1/B10",
+    "level": "no_gelu",
+    "golden_cosine": 1.0000001192092896,
+    "coreml_cosine": 0.9991722702980042
+  },
+  {
+    "key": "kdca-diabetes-v1/B11",
+    "level": "no_gelu",
+    "golden_cosine": 0.9999999403953552,
+    "coreml_cosine": 0.9974390268325806
+  },
+  {
+    "key": "kdca-diabetes-v1/B12",
+    "level": "no_gelu",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 0.9999999403953552
+  },
+  {
+    "key": "kdca-diabetes-v1/B01",
+    "level": "no_matmulscale",
+    "golden_cosine": 0.9985016584396362,
+    "coreml_cosine": 1.0
+  },
+  {
+    "key": "kdca-diabetes-v1/B02",
+    "level": "no_matmulscale",
+    "golden_cosine": 0.9990683197975159,
+    "coreml_cosine": 1.0000001192092896
+  },
+  {
+    "key": "kdca-diabetes-v1/B03",
+    "level": "no_matmulscale",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 1.0
+  },
+  {
+    "key": "kdca-diabetes-v1/B04",
+    "level": "no_matmulscale",
+    "golden_cosine": 1.0000001192092896,
+    "coreml_cosine": 1.0
+  },
+  {
+    "key": "kdca-diabetes-v1/B05",
+    "level": "no_matmulscale",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 0.9987107515335083
+  },
+  {
+    "key": "kdca-diabetes-v1/B06",
+    "level": "no_matmulscale",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 0.9974246621131897
+  },
+  {
+    "key": "kdca-diabetes-v1/B07",
+    "level": "no_matmulscale",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 0.9999060034751892
+  },
+  {
+    "key": "kdca-diabetes-v1/B08",
+    "level": "no_matmulscale",
+    "golden_cosine": 1.0000001192092896,
+    "coreml_cosine": 0.9999275803565979
+  },
+  {
+    "key": "kdca-diabetes-v1/B09",
+    "level": "no_matmulscale",
+    "golden_cosine": 1.0000001192092896,
+    "coreml_cosine": 1.0
+  },
+  {
+    "key": "kdca-diabetes-v1/B10",
+    "level": "no_matmulscale",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 0.9991722106933594
+  },
+  {
+    "key": "kdca-diabetes-v1/B11",
+    "level": "no_matmulscale",
+    "golden_cosine": 0.998386025428772,
+    "coreml_cosine": 0.9976232051849365
+  },
+  {
+    "key": "kdca-diabetes-v1/B12",
+    "level": "no_matmulscale",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 0.9999999403953552
+  },
+  {
+    "key": "kdca-diabetes-v1/B01",
+    "level": "no_dynamic",
+    "golden_cosine": 1.0000001192092896,
+    "coreml_cosine": 0.9985017776489258
+  },
+  {
+    "key": "kdca-diabetes-v1/B02",
+    "level": "no_dynamic",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 0.9990682601928711
+  },
+  {
+    "key": "kdca-diabetes-v1/B03",
+    "level": "no_dynamic",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 1.0000001192092896
+  },
+  {
+    "key": "kdca-diabetes-v1/B04",
+    "level": "no_dynamic",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 1.0
+  },
+  {
+    "key": "kdca-diabetes-v1/B05",
+    "level": "no_dynamic",
+    "golden_cosine": 1.0000001192092896,
+    "coreml_cosine": 0.9987107515335083
+  },
+  {
+    "key": "kdca-diabetes-v1/B06",
+    "level": "no_dynamic",
+    "golden_cosine": 1.0000001192092896,
+    "coreml_cosine": 0.9974244832992554
+  },
+  {
+    "key": "kdca-diabetes-v1/B07",
+    "level": "no_dynamic",
+    "golden_cosine": 0.9999999403953552,
+    "coreml_cosine": 0.9999059438705444
+  },
+  {
+    "key": "kdca-diabetes-v1/B08",
+    "level": "no_dynamic",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 0.9999275803565979
+  },
+  {
+    "key": "kdca-diabetes-v1/B09",
+    "level": "no_dynamic",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 1.0
+  },
+  {
+    "key": "kdca-diabetes-v1/B10",
+    "level": "no_dynamic",
+    "golden_cosine": 1.0000001192092896,
+    "coreml_cosine": 0.9991722702980042
+  },
+  {
+    "key": "kdca-diabetes-v1/B11",
+    "level": "no_dynamic",
+    "golden_cosine": 0.9999999403953552,
+    "coreml_cosine": 0.9974390268325806
+  },
+  {
+    "key": "kdca-diabetes-v1/B12",
+    "level": "no_dynamic",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 0.9999999403953552
+  },
+  {
+    "key": "kdca-diabetes-v1/B01",
+    "level": "no_integerfloat",
+    "golden_cosine": 1.0000001192092896,
+    "coreml_cosine": 0.9985017776489258
+  },
+  {
+    "key": "kdca-diabetes-v1/B02",
+    "level": "no_integerfloat",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 0.9990682601928711
+  },
+  {
+    "key": "kdca-diabetes-v1/B03",
+    "level": "no_integerfloat",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 1.0000001192092896
+  },
+  {
+    "key": "kdca-diabetes-v1/B04",
+    "level": "no_integerfloat",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 1.0
+  },
+  {
+    "key": "kdca-diabetes-v1/B05",
+    "level": "no_integerfloat",
+    "golden_cosine": 1.0000001192092896,
+    "coreml_cosine": 0.9987107515335083
+  },
+  {
+    "key": "kdca-diabetes-v1/B06",
+    "level": "no_integerfloat",
+    "golden_cosine": 1.0000001192092896,
+    "coreml_cosine": 0.9974244832992554
+  },
+  {
+    "key": "kdca-diabetes-v1/B07",
+    "level": "no_integerfloat",
+    "golden_cosine": 0.9999999403953552,
+    "coreml_cosine": 0.9999059438705444
+  },
+  {
+    "key": "kdca-diabetes-v1/B08",
+    "level": "no_integerfloat",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 0.9999275803565979
+  },
+  {
+    "key": "kdca-diabetes-v1/B09",
+    "level": "no_integerfloat",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 1.0
+  },
+  {
+    "key": "kdca-diabetes-v1/B10",
+    "level": "no_integerfloat",
+    "golden_cosine": 1.0000001192092896,
+    "coreml_cosine": 0.9991722702980042
+  },
+  {
+    "key": "kdca-diabetes-v1/B11",
+    "level": "no_integerfloat",
+    "golden_cosine": 0.9999999403953552,
+    "coreml_cosine": 0.9974390268325806
+  },
+  {
+    "key": "kdca-diabetes-v1/B12",
+    "level": "no_integerfloat",
+    "golden_cosine": 1.0,
+    "coreml_cosine": 0.9999999403953552
+  }
+]

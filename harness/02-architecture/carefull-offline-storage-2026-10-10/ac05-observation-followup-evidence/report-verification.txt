@@ -1,0 +1,4 @@
+report: harness/02-architecture/carefull-offline-storage-2026-10-10/ac05-observation-followup.md
+report_sha256: 8ac7f9e21d00737a44d3a6de73cdb44eb13b18b35542cd862b5341a2b133d064
+missing_local_links: []
+trailing_whitespace_lines: []

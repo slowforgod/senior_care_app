@@ -1,0 +1,17 @@
+2026-11-26 01:57:43.059 xcodebuild[79208:1138339]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-11-26 01:57:44.023 xcodebuild[79208:1138335] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+2026-11-26 01:57:45.609 xcodebuild[79225:1138445]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-11-26 01:57:46.105 xcodebuild[79225:1138444] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/Probe.swift:10:1: error: 'main' attribute cannot be used in a module that contains top-level code
+ 1 | import UIKit
+   | |- note: top-level code defined in this source file
+   | `- note: pass '-parse-as-library' to compiler invocation if this is intentional
+ 2 | import CoreML
+ 3 | 
+   :
+ 8 | }
+ 9 | 
+10 | @main
+   | `- error: 'main' attribute cannot be used in a module that contains top-level code
+11 | final class ProbeDelegate: UIResponder, UIApplicationDelegate {
+12 |     var window: UIWindow?

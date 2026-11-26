@@ -1,0 +1,1 @@
+CAPTURE_ACCESS_PASS: one synthetic loopback packet captured; iOS acceptance NOT_YET_VERIFIED

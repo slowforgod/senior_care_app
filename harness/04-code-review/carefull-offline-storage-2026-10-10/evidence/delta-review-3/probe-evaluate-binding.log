@@ -1,0 +1,5 @@
+# 2026-10-12T15:38:35Z python3 -I probe_evaluate_binding.py scripts/ios_ac05_session.py scripts/test_ac05_harness.py <scratch>
+run-style report: rc=0 durable built_identity bound=True
+evaluate (default --audit-exit 0, no identity input): rc=0 durable ac05-verdict.json built_identity=None (overwritten in place)
+SHA256SUMS lines: 4
+rc=0

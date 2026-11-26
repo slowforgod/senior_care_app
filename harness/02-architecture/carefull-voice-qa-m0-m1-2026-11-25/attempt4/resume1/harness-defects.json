@@ -1,0 +1,18 @@
+{
+  "kind": "probe bookkeeping/tool defects, not product failures",
+  "items": [
+    {
+      "command": "initial coremlcompiler compile plus shell exit capture",
+      "tool_exit": 1,
+      "compiler_exit": "UNRECORDED",
+      "transcribed_tool_error": "zsh:15: read-only variable: status",
+      "resolution": "separate fresh compile exit0, executed installed asset and fresh output trees separately hashed; coremldata.bin differs; no claimed tree equality"
+    },
+    {
+      "command": "vtool -show-build <simulator binary> <device binary>",
+      "exit": 1,
+      "log": "binary-targets.log",
+      "resolution": "one input per vtool invocation, target-simulator/target-device exit0"
+    }
+  ]
+}

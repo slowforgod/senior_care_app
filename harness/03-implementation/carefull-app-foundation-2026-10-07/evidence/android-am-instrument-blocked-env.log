@@ -1,0 +1,10 @@
+# app sha256: d25fa10d89fb22b0c6bf272e8da2b8817f5a74701220e74f7f90a7418184f813
+# test sha256: 0cb225764177b1875bb0c719d011dfce8cd489bd7f9d7cd905bec19f4df3c018
+36
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+INSTRUMENTATION_RESULT: shortMsg=Process crashed.
+INSTRUMENTATION_CODE: 0
+exit=0

@@ -1,0 +1,94 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>공공 출처 기반 복약 관리 및 출처 구분형 음성 건강정보 질의응답 모바일 앱 설계</title>
+<style>
+@page { size: A4; margin: 30mm 10mm 20mm 10mm; }
+body { margin:0; font-family: "AppleMyungjo","Batang","Nanum Myeongjo",serif; font-size: 9.5pt; line-height: 1.5;
+        color:#000; text-align: justify; word-break: keep-all; }
+.head { text-align:center; }
+.head h1 { font-size: 16pt; margin: 0 0 5pt; line-height:1.35; }
+.head .en { font-family: "Times New Roman", serif; font-size: 13pt; margin: 8pt 0 4pt; line-height:1.3; }
+.head .au { font-size: 10pt; margin: 1pt 0; }
+.abs { margin: 12pt 14mm 14pt; }
+.abs .t { text-align:center; font-weight:700; font-size:10.5pt; letter-spacing: 1em; margin-bottom:4pt; }
+.abs p { text-indent: 0.8em; margin:0; }
+.cols { column-count: 2; column-gap: 7mm; }
+h2 { font-size: 11pt; margin: 8pt 0 3pt; break-after: avoid; }
+h3 { font-size: 10pt; margin: 6pt 0 2pt; break-after: avoid; }
+p { margin: 0 0 2pt; text-indent: 0.8em; }
+.tbl, .fig { break-inside: avoid; margin: 5pt 0 6pt; }
+.cap { text-align:center; font-size: 9pt; margin: 2pt 0; }
+table { width:100%; border-collapse: collapse; font-size: 8.5pt; line-height:1.35; text-align:left; }
+th, td { border: 0.6pt solid #000; padding: 2pt 4pt; }
+th { background:#eee; text-align:center; }
+.fig svg { width:100%; height:auto; display:block; }
+.refs { list-style:none; padding:0; margin:0; font-size: 8.5pt; line-height:1.4; }
+.refs li { padding-left: 2.2em; text-indent: -2.2em; margin-bottom: 2pt; text-align:left; }
+</style></head><body>
+<div class="head">
+<h1>공공 출처 기반 복약 관리 및 출처 구분형 음성 건강정보 질의응답 모바일 앱 설계</h1>
+<div class="au">저자명ᴼ 공동저자명</div><div class="au">소속 학과·대학교</div>
+<div class="au">author@example.com</div>
+<div class="en">Design of a Mobile App for Medication Reminders and Source-Attributed Voice Health Q&amp;A Based on Public Health Sources</div>
+<div class="au" style="font-family:'Times New Roman',serif">Author Nameᴼ Co-Author Name</div>
+<div class="au" style="font-family:'Times New Roman',serif">Department, University</div>
+</div>
+<div class="abs"><div class="t">요약</div><p>만성질환자는 장기간 복약을 지속해야 하며 생활습관 관리 정보를 필요로 한다. 그러나 인터넷과 생성형 AI가 제공하는 건강 정보는 출처가 불분명하고, 「식품 등의 표시·광고에 관한 법률」이 금지하는 질병 예방·치료 표현을 포함하기 쉬우며, 질문에 담긴 질병명 등 민감정보가 외부로 전송될 위험이 있다. 본 논문에서는 식사 시간 기준 복약 알람과 복용 기록, 공공기관 승인 자료의 발췌형 정보 전달, 온디바이스 음성 인식과 하이브리드 검색 증강 생성(RAG)을 결합한 음성 질의응답을 제공하는 모바일 앱을 설계·구현한다. 답변은 문장 단위로 공공 출처 근거와 AI 일반 지식을 구분해 화면과 음성으로 제시하고, 진단·처방 변경 등 의료 판단 질문은 외부 호출 전에 기기 안에서 차단한다.</p></div>
+<div class="cols"><h2>1. 서  론</h2><p>고혈압·당뇨병과 같은 만성질환은 꾸준한 복약과 식생활·신체활동 관리가 함께 이루어져야 한다. 기존 복약 알림 앱은 알람과 기록에 집중하는 반면, 환자가 일상에서 갖는 “짠 음식은 얼마나 줄여야 하나”, “걷기 운동은 하루 얼마나 하나”와 같은 질문에는 답하지 못한다. 반대로 검색 엔진과 대규모 언어 모델(LLM) 기반 챗봇은 질문에 즉시 답하지만, 근거 문헌이 드러나지 않고 사실과 다른 내용을 그럴듯하게 생성하는 환각(hallucination) 문제가 알려져 있다[1].</p><p>건강 정보 서비스는 기술 외적인 제약도 크다. 일반식품이 질병을 예방·치료한다고 표현하는 것은 법률로 금지되어 있고[2], 공공 자료도 라이선스에 따라 요약·재작성이 허용되지 않는 경우가 있다. 또한 사용자가 등록한 질병명과 질문 내용은 민감정보이므로 외부 서버로의 전송을 최소화해야 한다.</p><p>본 논문에서는 이러한 제약을 설계 단계부터 반영한 건강관리 정보 앱을 제안한다. 주요 기여는 다음과 같다. 첫째, 식사 시간을 기준으로 한 복약 알람과 오프라인 복용 기록을 암호화 로컬 저장소 위에 구현한다. 둘째, 앱이 먼저 보내는 정보는 승인된 공공 출처의 발췌만으로 구성하고 출처·개정일을 항상 표시한다. 셋째, 음성 질의응답에서 공공 자료 검색(RAG)[3]을 우선하고 부족한 부분만 LLM 일반 지식으로 보충하되, 문장마다 출처 근거와 AI 생성을 구분해 화면과 음성으로 알린다. 시제품은 Kotlin Multiplatform으로 iOS·Android를 단일 코드베이스로 개발하며, 비공개 연구용 iPhone 시제품을 1차 대상으로 한다.</p><h2>2. 문제 정의</h2><p>본 연구가 해결하고자 하는 문제는 다음 네 가지이다.</p><p>(1) 출처 신뢰성과 표현의 법적 제약. 「식품 등의 표시·광고에 관한 법률」 제8조제1항제1호는 일반식품의 질병 예방·치료 표방을 금지하며, 건강기능식품 공전에도 ‘예방’ 표현은 쓰이지 않는다. 따라서 “이 음식이 이 병을 예방한다”와 같은 인과 문장을 생성해서는 안 된다. 또한 질병관리청 국가건강정보포털 자료는 공공누리 제4유형(변경금지)이어서 정기 전달에서는 원문 그대로만 사용할 수 있다.</p><p>(2) 생성형 모델의 의료 판단 침범. LLM이 진단, 약 용량·처방 변경, 개인 영양 결핍 판정, 의사 진단의 적절성 평가에 답하면 사용자의 안전을 직접 위협한다. 이러한 질문은 모델에 전달되기 전에 차단되어야 한다(표 1).</p><p>(3) 민감정보의 외부 유출. 클라우드 LLM을 사용하는 한 질문 텍스트는 외부로 나갈 수밖에 없다. 원본 음성, 등록 질병, 대화 기록, 복용 기록이 서버나 클라우드 백업으로 함께 흘러가지 않도록 기기를 떠나는 데이터의 범위를 고정해야 한다.</p><p>(4) 오프라인 동작과 플랫폼 제약. 복약 알람과 복용 기록은 네트워크 없이 동작해야 하며, 오프라인 기록을 나중에 동기화할 때 중복 반영이나 삭제된 데이터의 복원이 일어나서는 안 된다. iOS는 앱당 예약 가능한 로컬 알림 수에 상한이 있고 백그라운드 주기 실행이 보장되지 않는다.</p><div class="tbl"><div class="cap">표 1 서비스가 제공하지 않는 기능과 이유</div><table><colgroup><col style="width:58%"><col style="width:42%"></colgroup><tr><th>제공하지 않는 기능</th><th>이유</th></tr><tr><td>질병 진단, 위험도·악화 판정</td><td>의료 행위 영역</td></tr><tr><td>약 용량·처방 변경, 중단, 중복 복용 답변</td><td>검색·모델 호출 전 차단</td></tr><tr><td>개인 영양 결핍 판정</td><td>진단에 해당</td></tr><tr><td>의사의 진단·처방 평가</td><td>의료진 판단을 대신하지 않음</td></tr><tr><td>혈압·혈당 측정값 기록, 카메라 인식</td><td>MVP 범위 제외</td></tr></table></div><p>이를 위해 ① 출처를 먼저, 생성은 구분해서 ② 기기를 최대한 벗어나지 않는다 ③ 검사가 실패하면 닫힌다(fail-closed)는 세 가지 설계 원칙을 세웠다.</p><h2>3. 주요 기능</h2><h3>3.1 시스템 구조</h3><p>앱은 Kotlin Multiplatform과 Compose Multiplatform으로 구현하며, 도메인 로직·데이터 계층·화면을 공통 모듈에 둔다. 알림 예약, 생체 인증, 보안 키 관리, 백업 제외, 음성 인식(STT)·합성(TTS)처럼 플랫폼 API에 닿는 부분만 expect/actual로 분리한다. 시간 의존 로직은 주입 가능한 Clock을 거쳐 기기 시각을 바꾸지 않고도 테스트할 수 있다.</p><h3>3.2 식사 시간 기반 복약 알람과 복용 기록</h3><p>사용자는 아침·점심·저녁 식사 시각을 입력하고 알람 유형을 ‘식전/식후/시각 지정’ 중에서 고른다. 식전·식후는 기본 30분 간격을 제안한 뒤 사용자가 확정하며, 00:10 식사의 30분 전이 전날 23:40이 되는 것처럼 날짜 경계를 넘는 계산도 처리한다. 약명·용량 등 처방 정보는 수집하지 않고 알람은 시간 정보만 가진다. 기록은 사용자 선택(복용함/건너뜀/기억 안 남)과 시스템 상태(예정/응답함/미응답/알림 실패)를 분리해 저장하며, 알람을 열어 본 것만으로 복용으로 처리하지 않는다.</p><h3>3.3 암호화 로컬 저장과 동기화 계약</h3><p>로컬 데이터는 SQLCipher로 암호화하고 키는 Android Keystore와 iOS Keychain(ThisDeviceOnly 접근성)에 보관한다. 건강 데이터 파일은 iOS isExcludedFromBackup, Android dataExtractionRules로 클라우드 백업에서 제외한다. 동기화 이벤트는 재시도용 event_id, 대상 record_id, 단조 증가하는 revision을 가지며, 같은 이벤트의 재전송은 한 번만 적용하고 삭제 tombstone은 늦게 도착한 오프라인 이벤트가 삭제된 기록을 되살리지 못하게 한다.</p><h3>3.4 승인 출처 기반 건강정보 전달</h3><p>모든 정기 전달 정보는 출처 레지스트리에 등재된 공공 자료에서만 가져온다. 레지스트리는 식약처 식품영양성분DB, 농촌진흥청 국가표준식품성분표, 건강기능식품 공전, 한국인 영양소 섭취기준[4] 등의 라이선스를 직접 확인해 기록한다. 인과를 주장하는 대신 ‘시금치 100g의 철 함량(식품영양성분DB)’, ‘철은 혈액 생성에 필요(공전)’, ‘연령별 권장섭취량(KDRIs)’처럼 성분 사실·공식 기능·섭취 기준을 각각 출처를 달아 나란히 제시한다. 출력 단계의 표현 규칙 검사기는 ‘예방’ 등 금지 표현이 포함된 문장을 차단한다. 전달 방식은 매일 같은 분량의 고정형과 열람 이력에 따라 순서·분량을 조정하는 적응형 두 가지를 두어 사용자 부담을 비교할 수 있게 하였다.</p><h3>3.5 출처 구분형 음성 질의응답</h3><p>그림 1은 음성 질의응답의 처리 흐름이다. 음성은 whisper.cpp 기반 온디바이스 Whisper[5]로 텍스트로 변환하고 원본 음성은 즉시 메모리에서 폐기한다. 사용자가 인식 결과를 확인·수정한 뒤, 기기 안에서 응급 표현 검사, 거절 검사, 범위 검사를 차례로 수행한다. 가슴 통증·마비 등 응급 의심 표현은 고정 안전 안내와 119 연락 버튼을 먼저 보여 주며, 표 1의 거절 유형은 결정적 패턴과 보수적 분류기로 판단하여 오류나 시간 초과(300ms)도 거절로 처리한다.</p><div class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300" font-family="Apple SD Gothic Neo, Malgun Gothic, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#222"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="640" height="300" fill="#fff"/>
+  <!-- device boundary -->
+  <rect x="8" y="22" width="470" height="270" rx="8" fill="#f4f6f9" stroke="#555" stroke-dasharray="6 4"/>
+  <text x="18" y="16" font-size="15" font-weight="700" fill="#222">기기 내부 (온디바이스)</text>
+  <rect x="496" y="22" width="136" height="150" rx="8" fill="#fbf3ea" stroke="#555" stroke-dasharray="6 4"/>
+  <text x="506" y="16" font-size="15" font-weight="700" fill="#222">외부</text>
+
+  <g font-size="14" fill="#111" text-anchor="middle" stroke="#333" stroke-width="1.3">
+    <!-- row 1 -->
+    <rect x="20" y="40" width="100" height="48" rx="5" fill="#fff"/>
+    <rect x="140" y="40" width="100" height="48" rx="5" fill="#fff"/>
+    <rect x="260" y="40" width="100" height="48" rx="5" fill="#fff"/>
+    <rect x="370" y="40" width="98" height="48" rx="5" fill="#fff"/>
+    <!-- row 2 -->
+    <rect x="370" y="120" width="98" height="48" rx="5" fill="#fff"/>
+    <rect x="506" y="40" width="116" height="48" rx="5" fill="#fff"/>
+    <rect x="506" y="114" width="116" height="48" rx="5" fill="#fff"/>
+    <!-- row 3 -->
+    <rect x="370" y="204" width="98" height="48" rx="5" fill="#e9eef5"/>
+    <rect x="250" y="204" width="104" height="48" rx="5" fill="#fff"/>
+    <rect x="130" y="204" width="104" height="48" rx="5" fill="#fff"/>
+    <rect x="20" y="120" width="210" height="48" rx="5" fill="#fff" stroke-dasharray="4 3"/>
+  </g>
+  <g font-size="14" fill="#111" text-anchor="middle">
+    <text x="70" y="60">음성 입력</text><text x="70" y="78" font-size="12">원음 저장 안 함</text>
+    <text x="190" y="60">Whisper STT</text><text x="190" y="78" font-size="12">+ 사용자 확인</text>
+    <text x="310" y="60">응급·거절·</text><text x="310" y="78">범위 검사</text>
+    <text x="419" y="60">하이브리드</text><text x="419" y="78" font-size="12">RAG (BM25+e5)</text>
+    <text x="419" y="140">비식별 처리</text><text x="419" y="158" font-size="12">이름·연락처 제거</text>
+    <text x="564" y="60">중계 서버</text><text x="564" y="78" font-size="12">본문 무저장</text>
+    <text x="564" y="134">LLM</text><text x="564" y="152" font-size="12">문장별 출처 표시</text>
+    <text x="419" y="224" font-weight="700">출력 검사</text><text x="419" y="242" font-size="12">fail-closed</text>
+    <text x="302" y="224">화면 + TTS</text><text x="302" y="242" font-size="12">출처/AI 구분</text>
+    <text x="182" y="224">대화 기록</text><text x="182" y="242" font-size="12">암호화 저장 7일</text>
+    <text x="125" y="140">고정 안내 / 119 연락</text><text x="125" y="158" font-size="12">외부 호출 없이 종료</text>
+  </g>
+  <g stroke="#222" stroke-width="1.6" fill="none" marker-end="url(#a)">
+    <line x1="120" y1="64" x2="138" y2="64"/>
+    <line x1="240" y1="64" x2="258" y2="64"/>
+    <line x1="360" y1="64" x2="368" y2="64"/>
+    <line x1="419" y1="88" x2="419" y2="118"/>
+    <path d="M468,144 L484,144 L484,64 L504,64"/>
+    <line x1="564" y1="88" x2="564" y2="112"/>
+    <path d="M564,162 L564,228 L470,228"/>
+    <line x1="370" y1="228" x2="356" y2="228"/>
+    <line x1="250" y1="228" x2="236" y2="228"/>
+    <path d="M300,88 L300,104 L125,104 L125,118"/>
+  </g>
+  <text x="190" y="100" font-size="12" fill="#333">응급·거절 해당</text>
+  <text x="490" y="200" font-size="12" fill="#333">문장 단위</text>
+</svg>
+<div class="cap">그림 1 음성 질의응답 처리 흐름</div></div><p>검색은 기기 안에서 수행한다. 한글 2-gram 기반 BM25[6]와 multilingual-e5-small[7] 임베딩으로 각각 상위 50개를 구한 뒤 RRF(c=60)[8]로 결합하여 상위 3개 문단을 고른다. 색인은 질병관리청 자료 324개 청크로 구성되며 v1은 고혈압 문서만 활성화한다. 이름·전화번호·주소 등 식별 표현을 기기 안에서 제거한 질문과 검색 문단, 직전 2턴의 대화만 API 키를 보관하는 중계 서버를 거쳐 LLM에 전달되고, 중계 서버는 본문을 저장하지 않는다(표 2).</p><div class="tbl"><div class="cap">표 2 데이터별 보관 위치와 외부 전송 여부</div><table><colgroup><col style="width:38%"><col style="width:34%"><col style="width:28%"></colgroup><tr><th>데이터</th><th>보관 위치</th><th>외부 전송</th></tr><tr><td>원본 음성</td><td>저장 안 함</td><td>없음</td></tr><tr><td>등록 질병·복용 기록</td><td>기기 암호화 DB</td><td>LLM 전송 없음</td></tr><tr><td>대화 기록</td><td>기기 암호화 DB(7일)</td><td>없음, 백업 제외</td></tr><tr><td>비식별 질문·직전 2턴</td><td>일시</td><td>중계 서버→LLM</td></tr></table></div><p>모델은 한 줄에 한 문장씩 근거 source_id 또는 general 표시를 붙여 응답한다. 기기의 출력 검사기는 인용된 source_id가 실제 검색 결과에 없으면 general로 강등하고, 표현·거절 규칙을 다시 적용하여 위반 시 해당 지점부터 답을 표시하지 않는다. 화면에는 출처 기관·문서명·개정일 또는 ‘출처 없음 · AI 일반 지식’ 라벨을 문장별로 붙이고, TTS도 “질병관리청 자료를 보면…”, “이건 AI의 일반적인 설명인데요…”처럼 두 종류를 말로 구분한다.</p><h3>3.6 구현 및 검증 현황</h3><p>식사 시간 입력부터 복용 결과 기록까지의 흐름과 암호화 저장소를 iOS·Android에 연결하였고, 저장 계층 후보에서 공통 테스트 96건, iOS 네이티브 153건, Android 계측 160건, Xcode UI 23건이 실패 없이 통과하였다. 개발은 계획·설계·구현·코드 리뷰·QA를 서로 다른 AI 에이전트가 맡는 단계형 파이프라인으로 진행하여 구현자의 자체 점검과 독립 검토를 분리하였다. 또한 e5 임베딩을 iOS Core ML로 변환하면서 int8 양자화 모델은 실행기 설정만 바꿔도 138개 기준 문항 중 54개만 일치하는 불안정성을 확인하여, 단어 임베딩 표만 fp16으로 줄인 모델(265MB)을 채택하였다(표 3).</p><div class="tbl"><div class="cap">표 3 iOS 임베딩 모델 변환 비교 (기준 138문항)</div><table><colgroup><col style="width:50%"><col style="width:22%"><col style="width:28%"></colgroup><tr><th>모델</th><th>크기</th><th>엄격 기준 일치</th></tr><tr><td>fp32 원본</td><td>470MB</td><td>138/138</td></tr><tr><td>임베딩 표 fp16 (채택)</td><td>265MB</td><td>138/138</td></tr><tr><td>전체 fp16</td><td>224MB</td><td>54/138</td></tr><tr><td>임베딩 표 int8</td><td>175MB</td><td>46/138</td></tr></table></div><p>채택 모델은 iOS Simulator에서 질의당 약 66ms에 동작하였고, 상위 3개 검색 결과의 정답 포함률은 93/107로 Python 기준 구현과 같았다.</p><h2>4. 향후 개발 계획</h2><p>첫째, 음성 질의응답을 단계적으로 구현한다. Core ML 브리지와 iosArm64 빌드 기반을 갖춘 뒤, e5 토크나이저(Unigram)와 BM25·RRF 검색을 Kotlin으로 이식하여 Python 기준 구현과 138문항 단위로 일치를 검증한다. 이어서 거절·비식별 규칙, Cloudflare Worker 중계 서버와 LLM 연동, 출력 검사기, 온디바이스 STT·TTS, 질의응답 화면을 차례로 개발하고 말하기 종료부터 첫 음성 출력까지 5초 이내를 목표로 실측한다.</p><p>둘째, 실사용에 필요한 기능을 완성한다. Google 로그인과 생체 인증·PIN 앱 잠금, 실제 로컬 알림과 iOS 롤링 재예약, 서버 동기화를 연결하고, iPhone 실기기에서 원본 음성의 비전송을 네트워크 캡처로 확인한다. Android는 ONNX Runtime 기반 임베딩과 빌드·자동 테스트 수준까지 유지한다.</p><p>셋째, 콘텐츠와 연구 범위를 넓힌다. 식품영양성분DB와 건강기능식품 공전을 검색 대상에 추가하고, 라이선스 확인과 전문가 검토를 마친 질환부터 순차적으로 활성화한다. 질병관리청 자료의 대화체 변환 허용 여부를 확인하고 기관 연구윤리 심의를 거친 뒤, 연구 참여자를 대상으로 고정형과 적응형 정보 전달을 비교하는 14일 교차 연구를 수행할 계획이다.</p>
+<h2>참고문헌</h2><ul class="refs"><li><span>[1]</span> Z. Ji et al., “Survey of Hallucination in Natural Language Generation,” ACM Computing Surveys, Vol. 55, No. 12, pp. 1-38, 2023.</li><li><span>[2]</span> 식품 등의 표시·광고에 관한 법률, 제8조제1항제1호 및 같은 법 시행령 [별표 1].</li><li><span>[3]</span> P. Lewis et al., “Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,” Advances in Neural Information Processing Systems, Vol. 33, pp. 9459-9474, 2020.</li><li><span>[4]</span> 보건복지부·한국영양학회, 2020 한국인 영양소 섭취기준, 2020.</li><li><span>[5]</span> A. Radford et al., “Robust Speech Recognition via Large-Scale Weak Supervision,” Proc. of ICML, pp. 28492-28518, 2023.</li><li><span>[6]</span> S. Robertson and H. Zaragoza, “The Probabilistic Relevance Framework: BM25 and Beyond,” Foundations and Trends in Information Retrieval, Vol. 3, No. 4, pp. 333-389, 2009.</li><li><span>[7]</span> L. Wang et al., “Multilingual E5 Text Embeddings: A Technical Report,” arXiv:2402.05672, 2024.</li><li><span>[8]</span> G. V. Cormack, C. L. A. Clarke, and S. Buettcher, “Reciprocal Rank Fusion Outperforms Condorcet and Individual Rank Learning Methods,” Proc. of ACM SIGIR, pp. 758-759, 2009.</li></ul></div>
+</body></html>

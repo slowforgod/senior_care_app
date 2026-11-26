@@ -1,0 +1,37 @@
+--- review-1/docs/build-toolchain.md
++++ fixed/docs/build-toolchain.md
+@@ -32,7 +32,12 @@
+ 
+ iOS SQLCipher integration (live since 2026-10-11, supersedes the earlier "not linked on iOS" note):
+ - `scripts/setup-sqlcipher-ios.sh` downloads (or copies from `SQLCIPHER_ARCHIVE_SOURCE` for offline use) the pinned official
+-  archive, **exits non-zero when the SHA-256 differs**, extracts it and never falls back to the system SQLite.
++  archive, **exits non-zero when the SHA-256 differs**, extracts it and never falls back to the system SQLite. On **every** use
++  (Gradle `setupSqlcipherIos` is never up to date; the Xcode phase is always out of date) it re-verifies the archive and compares
++  every consumed input (all files of the simulator slice: framework executable, headers, modules, plist, plus `LICENSE.md`; type,
++  executable bit, no missing or extra file) by SHA-256 with the archive's own members. A cache that differs is replaced by an
++  atomic re-extraction of the verified archive and re-checked; if that cannot be done the script exits non-zero. No marker or
++  manifest in the cache is trusted. `scripts/test_setup_sqlcipher.sh` (in `verify-local.sh`) holds the tamper negative controls.
+ - Gradle: `setupSqlcipherIos` runs before cinterop; `sqlcipher.def` binds `SQLCipher/sqlite3.h` (`SQLITE_HAS_CODEC=1`); the
+   Kotlin/Native test executables get `-F … -framework SQLCipher -rpath …` pointing into `build/third-party` (repo-relative,
+   computed from the project directory; no scratch or home-directory path is written into any source file).
+@@ -54,7 +59,20 @@
+ (3) a hosted XCTest (`NetworkControlHostedTests`, test target only) sends loopback IPv4/IPv6/TCP packets from the real app process twice (two PIDs) as controls;
+ (4) the approved installed flow (meals → schedule → taken → terminate → relaunch → retained values) runs as a separate clean window; (5) STOP, loss accounting, verdict.
+ Exit 0 only for the completed method; 3 = collector not armed or any qualification step incomplete (never a pass); 1 = real flow failure or app-attributed packets.
++The driver copies the collector's target-filtered `capture.txt` and `FINAL.json` into a durable directory
++(`harness/03-implementation/<task>/evidence/ac05-session-<id>/`, or `--evidence-dir`), re-reads the copies, and binds both SHA-256 values (with the
++verdict and marks, in `SHA256SUMS`) into the verdict; a missing input, a hash mismatch, a capture that does not match the collector's own counters
++(`capture_lines`, packets captured) or one that holds anything but exact-target packet summaries makes the run incomplete (exit 3).
++Inspection integrity: `ios_network_audit.py` and `check-network-capability.sh` treat a failing, silent or unparseable `lipo`/`otool`/`nm`/`strings`/`codesign`/Gradle call on any
++target image as UNKNOWN (exit 3), never as absence; only corroborated empty results (an image that declares zero undefined symbols, a signed app with no entitlements blob) are accepted.
+ 
++**Single integrated run, one human boundary.** `verify-local.sh` first runs `ios_ac05_session.py prepare` (build-for-testing, capability audit, built identity, collector source/hash), then
++`run --pid-preflight --wait-ready ${CAREFULL_AC05_WAIT_SECONDS:-1800}`: the run audits again, checks the built bytes equal the prepared identity, performs the two-launch PID preflight, and only
++then pauses at a bounded checkpoint. The checkpoint prints `AC05_AWAITING_COLLECTOR {...}` plus the one-time human command (also written to `build/evidence/ac05/AWAITING_COLLECTOR.json`) and runs
++`$CAREFULL_AC05_NOTIFY_CMD` once when set, so the QA operator can report the pause. It proceeds only with a collector that was armed **after** the checkpoint began (READY present, process alive, no FINAL/STOP,
++at least 10 minutes of its 15-minute watchdog left); an older, ended or nearly expired session is never used, and after the timeout the step ends as exit 3 (BLOCKED_ENV, nothing measured).
++The 15-minute watchdog therefore starts at the checkpoint and covers only the controls, the clean flow and STOP (about 5-8 minutes), never the 30-40 minutes of builds before it.
++
+ The collector is the only step that needs `sudo`; a human starts it once in their own Terminal (the command and SHA-256 are printed by `ios_ac05_session.py prepare`).
+ It takes no arguments, kills nothing but its own tcpdump, stops on STOP file / 15-minute deadline / signal, and keeps no unrelated packet record.
+ Limits: iosX64 Simulator on this Intel Mac only; packet observation cannot see pre-packet failures or an unattributed daemon delegation, which is why the audit comes first;

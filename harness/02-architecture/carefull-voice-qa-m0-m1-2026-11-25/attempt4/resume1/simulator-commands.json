@@ -1,0 +1,94 @@
+[
+  {
+    "label": "create",
+    "command": [
+      "xcrun",
+      "simctl",
+      "--set",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/simulator-devices",
+      "create",
+      "Carefull-CoreML-attempt4-resume1",
+      "com.apple.CoreSimulator.SimDeviceType.iPhone-16e",
+      "com.apple.CoreSimulator.SimRuntime.iOS-18-5"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "boot",
+    "command": [
+      "xcrun",
+      "simctl",
+      "--set",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/simulator-devices",
+      "boot",
+      "67D0053E-6F38-4E0B-A086-DF9846DAD4D9"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "bootstatus",
+    "command": [
+      "xcrun",
+      "simctl",
+      "--set",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/simulator-devices",
+      "bootstatus",
+      "67D0053E-6F38-4E0B-A086-DF9846DAD4D9",
+      "-b"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "runtime-arch",
+    "command": [
+      "xcrun",
+      "simctl",
+      "--set",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/simulator-devices",
+      "spawn",
+      "67D0053E-6F38-4E0B-A086-DF9846DAD4D9",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/arch-probe"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "install",
+    "command": [
+      "xcrun",
+      "simctl",
+      "--set",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/simulator-devices",
+      "install",
+      "67D0053E-6F38-4E0B-A086-DF9846DAD4D9",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/CoreMLProbe.app"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "launch",
+    "command": [
+      "xcrun",
+      "simctl",
+      "--set",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/simulator-devices",
+      "launch",
+      "67D0053E-6F38-4E0B-A086-DF9846DAD4D9",
+      "org.carefull.architecture.coreml.attempt4.resume1"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "container",
+    "command": [
+      "xcrun",
+      "simctl",
+      "--set",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/simulator-devices",
+      "get_app_container",
+      "67D0053E-6F38-4E0B-A086-DF9846DAD4D9",
+      "org.carefull.architecture.coreml.attempt4.resume1",
+      "data"
+    ],
+    "exit": 0
+  }
+]

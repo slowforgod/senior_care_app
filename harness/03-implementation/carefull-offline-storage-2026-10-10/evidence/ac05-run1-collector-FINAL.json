@@ -1,0 +1,35 @@
+{
+ "session_dir": "/Users/user/Desktop/harness/carefull/build/evidence/ac05-session/20261012T105821-9f632e95",
+ "script_sha256": "ea41e8e242e06f707fecd6f7d2a50f8ea84b5707053c1fd154f5c271cc5364ad",
+ "argv": [
+  "/usr/sbin/tcpdump",
+  "-i",
+  "pktap,all",
+  "-p",
+  "-n",
+  "-l",
+  "-tttt",
+  "-k",
+  "NP",
+  "-Q",
+  "proc = iosApp or eproc = iosApp"
+ ],
+ "target_filter": "proc = iosApp or eproc = iosApp",
+ "started": "2026-10-12T10:58:21+0900",
+ "deadline_seconds": 900,
+ "started_epoch": 1791770301.650571,
+ "ended_epoch": 1791770501.843455,
+ "stop_reason": "stop_file",
+ "tcpdump_rc": 0,
+ "stopped_by_collector": true,
+ "stats": {
+  "captured": 22,
+  "received_by_filter": 11389,
+  "dropped_by_kernel": 0
+ },
+ "capture_stderr": "tcpdump: data link type PKTAP\ntcpdump: verbose output suppressed, use -v[v]... for full protocol decode\nlistening on pktap,all, link-type PKTAP (Apple DLT_PKTAP), snapshot length 524288 bytes\n22 packets captured\n11389 packets received by filter\n0 packets dropped by kernel\n11367 drops by metadata filter\n",
+ "capture_lines": 23,
+ "ended": "2026-10-12T11:01:41+0900",
+ "duration_seconds": 200.2,
+ "result": "STOPPED_CLEAN"
+}

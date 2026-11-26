@@ -1,0 +1,8 @@
+{
+  "kind": "bounded one-matrix kernel replay, not product verification",
+  "elements": 1536,
+  "seed": 314159,
+  "ort_vs_int32_math_different": 323,
+  "ort_vs_int32_math_max_abs": 28065,
+  "ort_vs_pair_saturating_math_different": 0
+}

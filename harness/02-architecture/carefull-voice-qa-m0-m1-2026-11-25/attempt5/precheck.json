@@ -1,0 +1,17 @@
+{
+  "task": "carefull-voice-qa-m0-m1-2026-11-25",
+  "stage": "M0 Architecture",
+  "attempt": 5,
+  "agent": "/root/coreml_architecture_resume",
+  "model": "gpt-6.1-sol/high",
+  "prior_candidate_sha256": "a0b9a4381fb46340010dc0f34a5ac05436441732115868aa60823d1286b5aa94",
+  "prior_candidate_files": 460,
+  "prior_stage_status": "NEEDS_CHANGES",
+  "ownership": {
+    "prior_apps_builds": "pgrep no match exit1",
+    "booted_devices": [],
+    "previous_dedicated_simulator": "shutdown0/delete0 confirmed"
+  },
+  "authorization": "parent native followup; user explicitly continue until READY or concrete unresolvable blocker",
+  "cheap_first": "intermediate fusion and bounded 512 integer shape before full138"
+}

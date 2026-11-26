@@ -1,0 +1,383 @@
+{
+  "kind": "Planning attempt3 scope/runtime/order amendment plus frozen prior evidence; NOT product candidate",
+  "task": "carefull-voice-qa-m0-m1-2026-11-25",
+  "stage": "Planning",
+  "attempt": 3,
+  "agent": "/root/coreml_replanning",
+  "role": "carefull_planning",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "status": "READY",
+  "head": "1dfb70f2fa446a392947d31b2fb445b20bdd8b4a",
+  "prior_candidates": {
+    "planning": "e1af48ba61e5c4c386bb361b0c389c30d39c6c28e610773fde82234a1403cb78",
+    "architecture": "9fb654e06a9f92ed74571beca90c6ff2369ee69d4eaba3ced87e6c5ceddc95e8"
+  },
+  "excluded_self_or_derived": [
+    "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/candidate-manifest.json",
+    "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/candidate-sha256.attempt3.txt",
+    "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/planning-validation.attempt3.json"
+  ],
+  "files": [
+    {
+      "path": "build/app-assets/rag/kdca-topics.json",
+      "bytes": 1467,
+      "sha256": "de9589b40af4bc55c1431e796cf95c0e18237d66b0eb584961e365d099c036c0"
+    },
+    {
+      "path": "build/app-assets/rag/kdca_bm25.json",
+      "bytes": 477397,
+      "sha256": "eebf44d107cd458aa18f1d32570d3ce6d896732890a95fab316d3afce55fc8fc"
+    },
+    {
+      "path": "build/app-assets/rag/kdca_chunks.jsonl",
+      "bytes": 496370,
+      "sha256": "bdede4eab4254f7e3e5fb639e7ef1db1c84daf1dd2dac96c0af7ba70560df590"
+    },
+    {
+      "path": "build/app-assets/rag/kdca_e5.f32",
+      "bytes": 497664,
+      "sha256": "f969a66eff0d8592bb5765a9da020e9b3a3b691c76685cbfa6a4e98961126c0c"
+    },
+    {
+      "path": "build/app-assets/rag/manifest.json",
+      "bytes": 1782,
+      "sha256": "a763b44d588f7de48de34fcf8943064d12d114f8a0a40d6986f96505ea28c1d7"
+    },
+    {
+      "path": "build/app-assets/rag/model_int8_pc.onnx",
+      "bytes": 118308811,
+      "sha256": "739c8f25bbe6d8a6001cd2f048701da9879140cc67d4e9327716111e869dd717"
+    },
+    {
+      "path": "build/app-assets/rag/tokenizer.json",
+      "bytes": 17082730,
+      "sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"
+    },
+    {
+      "path": "build/app-assets/rag-golden.json",
+      "bytes": 824482,
+      "sha256": "216595634606c33b6a749343b948753e4cefd0993e48b3a12f8a1dbc4782e7d3"
+    },
+    {
+      "path": "build.gradle.kts",
+      "bytes": 232,
+      "sha256": "a7dea234206a809372fa5fa6c30f67470fc1ec77526c83fa1b5341acc5c57043"
+    },
+    {
+      "path": "composeApp/build.gradle.kts",
+      "bytes": 3910,
+      "sha256": "6a485f936b7f80744f86516670dce584304a84c44da27aef8a53dde1986c574d"
+    },
+    {
+      "path": "data/kdca-topics.json",
+      "bytes": 1467,
+      "sha256": "de9589b40af4bc55c1431e796cf95c0e18237d66b0eb584961e365d099c036c0"
+    },
+    {
+      "path": "docs/voice-qa-pipeline-spec.md",
+      "bytes": 48558,
+      "sha256": "dddc4d70d81f25e7e8151f921b67346db86e9e4164bbee2f9b0ef1a93f924e04"
+    },
+    {
+      "path": "gradle/libs.versions.toml",
+      "bytes": 1566,
+      "sha256": "4f6b0bd6c83c61965cdcfe1e72550cd5ee39222e1562b11d1a35d8b6aaad94e5"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/MVP-요구사항.attempt2.diff",
+      "bytes": 1980,
+      "sha256": "9e0905f0a8cb6b8f6c8bf68da4be2f67c49bcb928e8142ebe2c6b72e071428d1"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/MVP-요구사항.before.attempt2.md",
+      "bytes": 33361,
+      "sha256": "264497f779b0b2ca6028e363f658d1201653f04a52ce24e9a8c3a1508ce67ed2"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/MVP-요구사항.before.md",
+      "bytes": 30639,
+      "sha256": "d92582a3d9dcb019b8211a9d95162d2a8d559e99eac7e70bc966b4a492ba0039"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/MVP-요구사항.diff",
+      "bytes": 19142,
+      "sha256": "4b27fb4e3d6c1ae8c375aa617861369aa55fad595119006d05729fac3268c903"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/approved-changes.attempt2.json",
+      "bytes": 4949,
+      "sha256": "51d2cf69b62b740640f8e7601a2b9b4c5f8f74ad0df0adff8d158a9551cac3fe"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/approved-changes.attempt3.json",
+      "bytes": 11024,
+      "sha256": "dfb4ab0bf3972f489feca9509337711a6c59afff8573f10413b7a4324b471e7a"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt2-precheck.json",
+      "bytes": 124,
+      "sha256": "d3b28d0c29989c7c18d7ce0f49237ace8e79a1cd333dcf5c77e179fffe0b49f1"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-precheck.json",
+      "bytes": 4608,
+      "sha256": "13da09846889034ad767cfd00f572e5c9b95075b629d83d7db84d37ed45125c8"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/MVP.before.md",
+      "bytes": 33712,
+      "sha256": "a35a14b878b23b1feac94521a2a91a2023465f38b42c7726abf6409702cc760b"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/architecture/candidate-manifest.json",
+      "bytes": 63974,
+      "sha256": "9fb654e06a9f92ed74571beca90c6ff2369ee69d4eaba3ced87e6c5ceddc95e8"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/architecture/design.md",
+      "bytes": 48591,
+      "sha256": "ed93695009ccb0012e2b75030cceed4eb386e6140ad24587a6014132c2bc45d5"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/architecture/final-validation.json",
+      "bytes": 1460,
+      "sha256": "a3ff65bef1914742fa27c335ec03c36926ffb30894cacb20b421bc189802ea4b"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/architecture/handoff.md",
+      "bytes": 6883,
+      "sha256": "38dbffab445970ac6033c815d7fcec3a9ec98c97e8dca91e5411c100d99ea015"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/git-status.txt",
+      "bytes": 919842,
+      "sha256": "575dacca1823b9642100babbbb1c9677792778a763d97994f9c195a334e93b82"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/planning/candidate-manifest.json",
+      "bytes": 5865,
+      "sha256": "e1af48ba61e5c4c386bb361b0c389c30d39c6c28e610773fde82234a1403cb78"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/planning/planning-validation.json",
+      "bytes": 2269,
+      "sha256": "45116fb9321cb986615db905ddf43d5c8237f6bb7e51a557f24551629530836c"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/planning/scope.md",
+      "bytes": 25660,
+      "sha256": "31736da6610c518a3503f67e632689763ebbf7fa79ce28d6d2f2315eda3d209e"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/spec.before.md",
+      "bytes": 44714,
+      "sha256": "124fc8e4236c4d188614fd8734d475f311a14a359f14ef315ec11120fe527018"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/baseline-manifest.json",
+      "bytes": 5511,
+      "sha256": "0cc65e85da845dca3fe319e20be8fb7450cfa0f325c7e8985608f0b7aee797cf"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/baseline-status.txt",
+      "bytes": 876269,
+      "sha256": "9fd6a944c168cf6cd4a25b61a45cf72146e13a07109a95a2d66561919b0b52c0"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/candidate-manifest.attempt1.json",
+      "bytes": 2944,
+      "sha256": "dfdf3fad0aa91f71932028902869b64400aedceee4fc977a80f136c72d07197a"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/input-inspection.attempt1.json",
+      "bytes": 5824,
+      "sha256": "48504eca9a1cbee121df2d28186ca8b1fbdcfd45eef4da7e6511c7f3529bf1bb"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/input-inspection.json",
+      "bytes": 6082,
+      "sha256": "b999a6c71944c3b9135be6672074abc052f39ce3a568459408813f9c7a305aaf"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/inspect_inputs.py",
+      "bytes": 4322,
+      "sha256": "5b8608b069661043ed4e6a8e548adbb215e4572d6144aa550087b6cc7fe2e2fc"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/planning-validation.attempt1.final.json",
+      "bytes": 1282,
+      "sha256": "3f5a89d1fbb358d57fb1769c88bcc964b0e78ce1cdd123a7a2d868230b19a32f"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/planning-validation.attempt1.json",
+      "bytes": 1193,
+      "sha256": "6fc19e3d8c62a767d91b2bb2325787c234e2f6c48e2aa8c117ca99cc6ab796c0"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/planning-validation.attempt2.initial.json",
+      "bytes": 2444,
+      "sha256": "4a0f3f6ac8a31188bbfcb34208344bff473fa681402a1bf06133e7e8c916c22d"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/planning-validation.json",
+      "bytes": 2269,
+      "sha256": "45116fb9321cb986615db905ddf43d5c8237f6bb7e51a557f24551629530836c"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/revise_attempt3.py",
+      "bytes": 27465,
+      "sha256": "ecb8a12ffec4ac05502ef94a958193878282e6ed04efae6ce759de6a798cad1e"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/scope.attempt1.md",
+      "bytes": 23048,
+      "sha256": "6684fabe00d3ca753dcccee28d68f74d1b62fddfc6c64d7fb7dcfcda0f811719"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/scope.attempt3.diff",
+      "bytes": 34050,
+      "sha256": "b969feddcb25d2b01a56f33ca85853de5c7592230d34302072bf04e30f392df6"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/scope.md",
+      "bytes": 28661,
+      "sha256": "0e220ed879e89d9f551837527d849bedc6951b9e3a2faf91fe7b6075163c6eeb"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/spec.attempt2.diff",
+      "bytes": 4032,
+      "sha256": "d293d1fd2d6e46fbfce6077ddce0db953ab5c13cc549d4ee3ea6b7d04a3e3e07"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/spec.attempt3.diff",
+      "bytes": 14764,
+      "sha256": "ec3bff0804c0c66edb399092987a672003649acdf76abcd770bf59854c442940"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/spec.before.attempt2.md",
+      "bytes": 43602,
+      "sha256": "5f990e0c3da1920ecb51a5214f9fc629c16d47c71103536e715958ff50822cb0"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/validate_attempt3.py",
+      "bytes": 7684,
+      "sha256": "86505233f94e151f1035fc3bc366936e1a22cfb6b86136a2434ca2a662b8f230"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/validate_planning.attempt1.py",
+      "bytes": 2926,
+      "sha256": "d460a0731cffb93009787dcb825868bd2584ccd7eec508971cbea942ca8f384b"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/validate_planning.py",
+      "bytes": 3570,
+      "sha256": "a9d645d18d019f9d32f01aafe732bb5f88c90b9ed1ab6c11365a60505b512e05"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/validate_resume.py",
+      "bytes": 4973,
+      "sha256": "9b6521d3f9b9d40d9a5042b2d0c2271b6cefc8cb2312227c1a371d01a0604865"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/candidate-manifest.json",
+      "bytes": 63974,
+      "sha256": "9fb654e06a9f92ed74571beca90c6ff2369ee69d4eaba3ced87e6c5ceddc95e8"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/design.md",
+      "bytes": 48591,
+      "sha256": "ed93695009ccb0012e2b75030cceed4eb386e6140ad24587a6014132c2bc45d5"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/final-validation.json",
+      "bytes": 1460,
+      "sha256": "a3ff65bef1914742fa27c335ec03c36926ffb30894cacb20b421bc189802ea4b"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/handoff.md",
+      "bytes": 6883,
+      "sha256": "38dbffab445970ac6033c815d7fcec3a9ec98c97e8dca91e5411c100d99ea015"
+    },
+    {
+      "path": "product/MVP-요구사항.md",
+      "bytes": 33712,
+      "sha256": "a35a14b878b23b1feac94521a2a91a2023465f38b42c7726abf6409702cc760b"
+    },
+    {
+      "path": "research/데이터-모델-RAG-실험-구현-순서.md",
+      "bytes": 18163,
+      "sha256": "5a88f2d1b660cdc2b9e923572bd5690f097897137c5394005fbecd4068bc11a0"
+    },
+    {
+      "path": "research/연구윤리-및-동의-절차.md",
+      "bytes": 11783,
+      "sha256": "da86a627530a21980d24d77355b801f6fb2aded35cfdaa5e6692cf1938673c3d"
+    },
+    {
+      "path": "research/정보-출처-레지스트리.md",
+      "bytes": 16898,
+      "sha256": "6f1c35fedbe05087498f4d1132eff6c786f694fa233cba3db00349ab173cf080"
+    },
+    {
+      "path": "scripts/build-rag-bundle.py",
+      "bytes": 7907,
+      "sha256": "0978b60b8ff8a8933655592b70f6bdd40d3314626284d91d57c291e9230874bf"
+    },
+    {
+      "path": "scripts/check-network-capability.sh",
+      "bytes": 8937,
+      "sha256": "fad2c12868409693632fb6b5b9d6502769d5ac33b4f44986ad47c9270d52e698"
+    },
+    {
+      "path": "scripts/content_ingest/__init__.py",
+      "bytes": 257,
+      "sha256": "b367b60e6e333a726542cb596164d966fe4be8c63bbaaf84f8100a18e8956552"
+    },
+    {
+      "path": "scripts/content_ingest/bm25.py",
+      "bytes": 2865,
+      "sha256": "56f014f6699641e3bf4475cfafad12cf73645a9f158858c78d50621fe1c22abe"
+    },
+    {
+      "path": "scripts/content_ingest/dense.py",
+      "bytes": 4960,
+      "sha256": "5d6a74d8ff5a1dabd4210adf652106d543a98d90c8ea73e6221e8b16a0126b94"
+    },
+    {
+      "path": "scripts/content_ingest/kdca.py",
+      "bytes": 14479,
+      "sha256": "9c415e298660aef6ce8e37527b29ada0ee1eb7a3ab279b32a7528ea3b12b3b90"
+    },
+    {
+      "path": "scripts/content_ingest/nutrition.py",
+      "bytes": 9264,
+      "sha256": "10ab20ac3f96acb9c5dfbd02fe029670469ba921226f42e94bb7ee2d7b290339"
+    },
+    {
+      "path": "scripts/content_ingest/retrieve.py",
+      "bytes": 3340,
+      "sha256": "ef1e8e613648e8bc464abe2dcb41f125f33e7c4137a5753592ba393932790890"
+    },
+    {
+      "path": "scripts/content_ingest/scope.py",
+      "bytes": 1552,
+      "sha256": "2029eebafdf6064a4ee28150c11968611d6a1275068878743a6d49f8fb9c339f"
+    },
+    {
+      "path": "scripts/content_ingest/text.py",
+      "bytes": 4702,
+      "sha256": "ff11081e05c7abb5fc007a449dbaff578224c4f582c9bbc49a0c96b4b65d2602"
+    },
+    {
+      "path": "scripts/setup-sqlcipher-ios.sh",
+      "bytes": 5904,
+      "sha256": "98d521ecfb0ca599f2b3032b7f6179f765fb76d4cc0ac3c8a232ccffa529fc75"
+    },
+    {
+      "path": "settings.gradle.kts",
+      "bytes": 270,
+      "sha256": "ea2c635b4acf41ddb1938293b0514e92acee7982e02e711ab12737350e357fb7"
+    }
+  ]
+}

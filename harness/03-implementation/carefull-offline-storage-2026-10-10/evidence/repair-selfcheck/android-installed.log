@@ -1,0 +1,137 @@
+== scenario restart
+EXPECT ok: am start (cold) --es carefull.namespace <ns>
+EXPECT ok: first launch renders
+EXPECT ok: save success message shown
+EXPECT ok: occurrence 08:30 scheduled
+EXPECT ok: occurrence 12:30 scheduled
+EXPECT ok: occurrence 18:30 scheduled
+EXPECT ok: result success message
+EXPECT ok: 08:30 shown as taken
+OBSERVED databases/carefull after writes:
+total 76
+drwx------ 2 u0_a224 u0_a224  4096 2026-10-12 21:33 .
+drwxrwx--x 3 u0_a224 u0_a224  4096 2026-10-12 21:32 ..
+-rw------- 1 u0_a224 u0_a224 57344 2026-10-12 21:33 carefull-and-73a8fc1f1bf8.db
+
+OBSERVED no_backup/carefull/key after writes:
+total 24
+drwx------ 2 u0_a224 u0_a224 4096 2026-10-12 21:32 .
+drwx------ 3 u0_a224 u0_a224 4096 2026-10-12 21:32 ..
+-rw------- 1 u0_a224 u0_a224   61 2026-10-12 21:32 db-key-and-73a8fc1f1bf8.envelope
+
+EXPECT ok: database file created in databases/carefull
+EXPECT ok: no sidecar remains after commits
+EXPECT ok: key envelope in no_backup, no .tmp left
+EXPECT ok: app process is gone after force-stop
+EXPECT ok: am start (warm) --es carefull.namespace <ns>
+EXPECT ok: EditText for '아침 식사 시간' found in the accessibility tree
+EXPECT ok: breakfast input restored after force-stop
+EXPECT ok: EditText for '점심 식사 시간' found in the accessibility tree
+EXPECT ok: lunch input restored
+EXPECT ok: EditText for '저녁 식사 시간' found in the accessibility tree
+EXPECT ok: dinner input restored
+EXPECT ok: EditText for '식사 몇 분' found in the accessibility tree
+EXPECT ok: alarm offset restored
+EXPECT ok: taken result survives restart
+OBSERVED today lines after restart: 12:30 -> '12:30 · 예정 | 12:30 예정'; 18:30 -> '18:30 · 예정 | 18:30 예정'
+EXPECT ok: unanswered occurrences stay scheduled
+EXPECT ok: unopened occurrences have no result
+EXPECT ok: second result recorded
+EXPECT ok: app process is gone after force-stop
+EXPECT ok: am start (warm) --es carefull.namespace <ns>
+EXPECT ok: latest result (skipped) wins after restart
+== scenario failure
+EXPECT ok: am start (cold) --es carefull.namespace <ns> --es carefull.fail_once record_result:record_history
+EXPECT ok: save success message shown
+EXPECT ok: occurrence 08:30 scheduled
+EXPECT ok: occurrence 12:30 scheduled
+EXPECT ok: occurrence 18:30 scheduled
+EXPECT ok: failure message shown
+EXPECT ok: no success message for a failed write
+EXPECT ok: no result shown for a failed write
+EXPECT ok: app process is gone after force-stop
+EXPECT ok: am start (warm) --es carefull.namespace <ns>
+EXPECT ok: previous value (scheduled) kept after restart
+EXPECT ok: no result persisted
+EXPECT ok: the same action works once the fault is gone
+== scenario postcommit
+EXPECT ok: am start (cold) --es carefull.namespace <ns> --es carefull.fail_once record_result:after_commit
+EXPECT ok: save success message shown
+EXPECT ok: occurrence 08:30 scheduled
+EXPECT ok: occurrence 12:30 scheduled
+EXPECT ok: occurrence 18:30 scheduled
+EXPECT ok: committed-but-unavailable message shown
+EXPECT ok: no success message
+EXPECT ok: save is disabled after the post-commit failure
+EXPECT ok: app process is gone after force-stop
+EXPECT ok: am start (warm) --es carefull.namespace <ns>
+EXPECT ok: the committed action is durable after restart
+== scenario lostkey
+EXPECT ok: am start (cold) --es carefull.namespace <ns>
+EXPECT ok: save success message shown
+EXPECT ok: occurrence 08:30 scheduled
+EXPECT ok: occurrence 12:30 scheduled
+EXPECT ok: occurrence 18:30 scheduled
+EXPECT ok: app process is gone after force-stop
+EXPECT ok: key envelope removed for the test
+EXPECT ok: am start (warm) --es carefull.namespace <ns>
+EXPECT ok: unavailable message shown without the key
+EXPECT ok: save disabled while unavailable
+EXPECT ok: no success
+EXPECT ok: no empty-state claim while unavailable
+EXPECT ok: no new key was minted
+EXPECT ok: database bytes unchanged (no recreation, no plaintext)
+EXPECT ok: app process is gone after force-stop
+EXPECT ok: am start (warm) --es carefull.namespace <ns>
+EXPECT ok: still unavailable after another relaunch
+OBSERVED envelope sha before removal: 794958010a7583e2ad18d6f1709519aa54a9b836c94fca210dcdea7b6a5ebd91
+== scenario delete
+EXPECT ok: am start (cold) --es carefull.namespace <ns>
+EXPECT ok: save success message shown
+EXPECT ok: occurrence 08:30 scheduled
+EXPECT ok: occurrence 12:30 scheduled
+EXPECT ok: occurrence 18:30 scheduled
+EXPECT ok: result recorded
+EXPECT ok: app process is gone after force-stop
+EXPECT ok: am start (warm) --es carefull.namespace <ns>
+EXPECT ok: EditText for '아침 식사 시간' found in the accessibility tree
+EXPECT ok: cancelled delete keeps the data across restart
+EXPECT ok: delete confirmed
+EXPECT ok: app process is gone after force-stop
+EXPECT ok: am start (warm) --es carefull.namespace <ns>
+EXPECT ok: empty after delete + restart
+EXPECT ok: EditText for '아침 식사 시간' found in the accessibility tree
+EXPECT ok: meal draft empty after delete + restart
+EXPECT ok: EditText for '식사 몇 분' found in the accessibility tree
+EXPECT ok: alarm draft back to default
+EXPECT ok: no results after delete
+OBSERVED generated files:
+./databases/carefull/carefull-and-73a8fc1f1bf8.db
+./databases/carefull/carefull-and-800c425cfb09.db
+./databases/carefull/carefull-and-af6ca56b2f0b.db
+./databases/carefull/carefull-and-b2be722ea714.db
+./databases/carefull/carefull-and-ca2b6e76075b.db
+./files/profileInstalled
+./no_backup/carefull/key/db-key-and-73a8fc1f1bf8.envelope
+./no_backup/carefull/key/db-key-and-800c425cfb09.envelope
+./no_backup/carefull/key/db-key-and-af6ca56b2f0b.envelope
+./no_backup/carefull/key/db-key-and-ca2b6e76075b.envelope
+EXPECT ok: every generated file is covered by an exclude rule or the no-backup directory (uncovered: [])
+EXPECT ok: no journal/WAL/SHM file left among generated files
+EXPECT ok: database bytes read from the installed app (57344 bytes)
+EXPECT ok: database does not start with the plain SQLite header
+EXPECT ok: database lacks plaintext b'Asia/Seoul'
+EXPECT ok: database lacks plaintext b'meal_time'
+EXPECT ok: database lacks plaintext b'breakfast'
+EXPECT ok: database lacks plaintext b'medication_result'
+EXPECT ok: logcat lacks 'Asia/Seoul'
+EXPECT ok: logcat lacks 'meal_time'
+EXPECT ok: logcat lacks 'medication_result'
+EXPECT ok: logcat carries the EncryptedDevice graph marker
+OBSERVED graph marker cipher=4.9.0
+== summary
+PASS restart
+PASS failure
+PASS postcommit
+PASS lostkey
+PASS delete

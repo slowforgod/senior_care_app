@@ -1,0 +1,5 @@
+NOTE clean window app PIDs observed: [333, 444]
+AC05_IOS_RUNTIME exit=0 (complete approved method, flow succeeded, zero app-attributed packets)
+old evaluate rc=0
+files retained by the old driver (excluding its own build/evidence/ac05/verdict.json):
+build/evidence/ac05/verdict.json

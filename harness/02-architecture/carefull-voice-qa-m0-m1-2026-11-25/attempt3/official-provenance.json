@@ -1,0 +1,65 @@
+[
+  {
+    "url": "https://huggingface.co/api/models/intfloat/multilingual-e5-small?blobs=true",
+    "sha256": "94054e0f4005dff5370c916b7f5ea0ca4237ff4015694b5a47f25fc1051449c6",
+    "data": {
+      "revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+      "modelId": "intfloat/multilingual-e5-small",
+      "files": [
+        {
+          "rfilename": "config.json",
+          "blobId": "60a2a84020f1d74cc53ea9e8c4e91cf4af6c2b68",
+          "size": 655
+        },
+        {
+          "rfilename": "model.safetensors",
+          "blobId": "fe4cbb2a14318b79019748874f6ca4a61a02c6f6",
+          "size": 470641600,
+          "lfs": {
+            "sha256": "1a55775f53449dac10a2bcbc312469fac40b96d53198c407081a831f81c98477",
+            "size": 470641600,
+            "pointerSize": 134
+          }
+        },
+        {
+          "rfilename": "onnx/model.onnx",
+          "blobId": "f9c7ec44162ecb2ae1340185b24a43d83d606a00",
+          "size": 470268510,
+          "lfs": {
+            "sha256": "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665",
+            "size": 470268510,
+            "pointerSize": 134
+          }
+        },
+        {
+          "rfilename": "onnx/tokenizer.json",
+          "blobId": "c9b2fea3119ca8886380e5f47bffc5ea7a6e0ffa",
+          "size": 17082730,
+          "lfs": {
+            "sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+            "size": 17082730,
+            "pointerSize": 133
+          }
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://pypi.org/pypi/coremltools/9.0/json",
+    "sha256": "092f2591b65e1986f78e90591c329d2acfc169dbf12ddac0683bc0838e6894ca",
+    "data": {
+      "version": "9.0",
+      "license": "BSD",
+      "urls": [
+        {
+          "filename": "coremltools-9.0-cp311-none-macosx_10_15_x86_64.whl",
+          "sha256": "e6e58143c5270c1a37872fef41f8c18c042d22fa38f0ad33b33250007d9e1186"
+        },
+        {
+          "filename": "coremltools-9.0-cp311-none-macosx_11_0_arm64.whl",
+          "sha256": "0e079fea3f13f96a30587c9f7375796ff61cad53f703bde53c56fbf1374813ed"
+        }
+      ]
+    }
+  }
+]

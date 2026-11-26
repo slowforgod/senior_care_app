@@ -1,0 +1,353 @@
+{
+  "classification": "ARCHITECTURE_SOURCE_BUILD_AND_LINK_PROBE_NOT_PRODUCT_VERIFICATION",
+  "checks": [
+    {
+      "name": "SQLCipher pinned archive",
+      "passed": true,
+      "detail": {
+        "bytes": 12693430,
+        "sha256": "99a41a3d838a3365982b7e300b326917951e5bb4e8b0d0a862b4137fd5692c98"
+      }
+    },
+    {
+      "name": "SQLCipher metadata iosX64",
+      "passed": true,
+      "detail": [
+        {
+          "BinaryPath": "SQLCipher.framework/SQLCipher",
+          "LibraryIdentifier": "ios-arm64_x86_64-simulator",
+          "LibraryPath": "SQLCipher.framework",
+          "SupportedArchitectures": [
+            "arm64",
+            "x86_64"
+          ],
+          "SupportedPlatform": "ios",
+          "SupportedPlatformVariant": "simulator"
+        }
+      ]
+    },
+    {
+      "name": "SQLCipher consumed member bytes iosX64",
+      "passed": true,
+      "detail": {
+        "files": 7,
+        "drift": []
+      }
+    },
+    {
+      "name": "SQLCipher binary platform iosX64",
+      "passed": true,
+      "detail": {
+        "tool_exit": 0
+      }
+    },
+    {
+      "name": "SQLCipher metadata iosArm64",
+      "passed": true,
+      "detail": [
+        {
+          "BinaryPath": "SQLCipher.framework/SQLCipher",
+          "LibraryIdentifier": "ios-arm64",
+          "LibraryPath": "SQLCipher.framework",
+          "SupportedArchitectures": [
+            "arm64"
+          ],
+          "SupportedPlatform": "ios"
+        }
+      ]
+    },
+    {
+      "name": "SQLCipher consumed member bytes iosArm64",
+      "passed": true,
+      "detail": {
+        "files": 7,
+        "drift": []
+      }
+    },
+    {
+      "name": "SQLCipher binary platform iosArm64",
+      "passed": true,
+      "detail": {
+        "tool_exit": 0
+      }
+    },
+    {
+      "name": "Official Whisper prebuilt pin",
+      "passed": true,
+      "detail": {
+        "bytes": 42187623,
+        "sha256": "3ffeec1df254d908f01ee3d87bf0aedb8fbc8f29cbf50dc8702741bb85381385",
+        "selected": false,
+        "reason": "min iOS 16.4 and CoreML enabled; preserve existing iOS 16.0 with source build"
+      }
+    },
+    {
+      "name": "Whisper source outputs x64",
+      "passed": true,
+      "detail": {
+        "archives": [
+          "probes/whisper-build-x64/src/libwhisper.a",
+          "probes/whisper-build-x64/ggml/src/libggml.a",
+          "probes/whisper-build-x64/ggml/src/libggml-base.a",
+          "probes/whisper-build-x64/ggml/src/libggml-cpu.a",
+          "probes/whisper-build-x64/ggml/src/ggml-metal/libggml-metal.a"
+        ]
+      }
+    },
+    {
+      "name": "Whisper merge x64",
+      "passed": true,
+      "detail": {
+        "tool_exit": 0
+      }
+    },
+    {
+      "name": "Whisper target link x64",
+      "passed": true,
+      "detail": {
+        "tool_exit": 0
+      }
+    },
+    {
+      "name": "Whisper executable deployment floor x64",
+      "passed": true,
+      "detail": {
+        "tool_exit": 0,
+        "sha256": "1a7017a3c6913bb50ab673082720cce1e91c6335908e48eb7ee7872458d6b276"
+      }
+    },
+    {
+      "name": "Whisper no CoreML load x64",
+      "passed": true,
+      "detail": {
+        "tool_exit": 0
+      }
+    },
+    {
+      "name": "Whisper source outputs arm64",
+      "passed": true,
+      "detail": {
+        "archives": [
+          "probes/whisper-build-arm64/src/libwhisper.a",
+          "probes/whisper-build-arm64/ggml/src/libggml.a",
+          "probes/whisper-build-arm64/ggml/src/libggml-base.a",
+          "probes/whisper-build-arm64/ggml/src/libggml-cpu.a",
+          "probes/whisper-build-arm64/ggml/src/ggml-metal/libggml-metal.a"
+        ]
+      }
+    },
+    {
+      "name": "Whisper merge arm64",
+      "passed": true,
+      "detail": {
+        "tool_exit": 0
+      }
+    },
+    {
+      "name": "Whisper target link arm64",
+      "passed": true,
+      "detail": {
+        "tool_exit": 0
+      }
+    },
+    {
+      "name": "Whisper executable deployment floor arm64",
+      "passed": true,
+      "detail": {
+        "tool_exit": 0,
+        "sha256": "99b180582294e6549dbc95015a207d69f6b295878ce8c3f2bc5885f7128c59b4"
+      }
+    },
+    {
+      "name": "Whisper no CoreML load arm64",
+      "passed": true,
+      "detail": {
+        "tool_exit": 0
+      }
+    }
+  ],
+  "tools": [
+    {
+      "argv": [
+        "xcrun",
+        "vtool",
+        "-arch",
+        "x86_64",
+        "-show-build",
+        "/Users/user/Desktop/harness/carefull/build/third-party/SQLCipher.swift-4.10.0/Sources/SQLCipher/SQLCipher.xcframework/ios-arm64_x86_64-simulator/SQLCipher.framework/SQLCipher"
+      ],
+      "exit": 0,
+      "stdout": "/Users/user/Desktop/harness/carefull/build/third-party/SQLCipher.swift-4.10.0/Sources/SQLCipher/SQLCipher.xcframework/ios-arm64_x86_64-simulator/SQLCipher.framework/SQLCipher (architecture x86_64):\nLoad command 8\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform IOSSIMULATOR\n    minos 12.0\n      sdk 18.5\n   ntools 1\n     tool LD\n  version 1167.5\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "xcrun",
+        "vtool",
+        "-arch",
+        "arm64",
+        "-show-build",
+        "/Users/user/Desktop/harness/carefull/build/third-party/SQLCipher.swift-4.10.0/Sources/SQLCipher/SQLCipher.xcframework/ios-arm64/SQLCipher.framework/SQLCipher"
+      ],
+      "exit": 0,
+      "stdout": "/Users/user/Desktop/harness/carefull/build/third-party/SQLCipher.swift-4.10.0/Sources/SQLCipher/SQLCipher.xcframework/ios-arm64/SQLCipher.framework/SQLCipher (architecture arm64):\nLoad command 8\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform IOS\n    minos 12.0\n      sdk 18.5\n   ntools 1\n     tool LD\n  version 1167.5\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "xcrun",
+        "libtool",
+        "-static",
+        "-o",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/libwhisper-x64.a",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-build-x64/src/libwhisper.a",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-build-x64/ggml/src/libggml.a",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-build-x64/ggml/src/libggml-base.a",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-build-x64/ggml/src/libggml-cpu.a",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-build-x64/ggml/src/ggml-metal/libggml-metal.a"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "libtool: warning: 'libggml-base.a(ggml.cpp.o)' has no symbols\nlibtool: warning: 'libggml-cpu.a(hbm.cpp.o)' has no symbols\nlibtool: warning: 'libggml-cpu.a(amx.cpp.o)' has no symbols\nlibtool: warning: 'libggml-cpu.a(mmq.cpp.o)' has no symbols\n"
+    },
+    {
+      "argv": [
+        "xcrun",
+        "--sdk",
+        "iphonesimulator",
+        "--show-sdk-path"
+      ],
+      "exit": 0,
+      "stdout": "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "xcrun",
+        "--sdk",
+        "iphonesimulator",
+        "clang++",
+        "-target",
+        "x86_64-apple-ios16.0-simulator",
+        "-isysroot",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk",
+        "-I/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-source/whisper.cpp-1.8.2/include",
+        "-I/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-source/whisper.cpp-1.8.2/ggml/include",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/native-link-smoke.cpp",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/libwhisper-x64.a",
+        "-framework",
+        "Foundation",
+        "-framework",
+        "Metal",
+        "-framework",
+        "Accelerate",
+        "-o",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/native-link-smoke-x64"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "xcrun",
+        "vtool",
+        "-show-build",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/native-link-smoke-x64"
+      ],
+      "exit": 0,
+      "stdout": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/native-link-smoke-x64:\nLoad command 11\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform IOSSIMULATOR\n    minos 16.0\n      sdk 26.5\n   ntools 1\n     tool LD\n  version 1267.0\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "otool",
+        "-L",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/native-link-smoke-x64"
+      ],
+      "exit": 0,
+      "stdout": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/native-link-smoke-x64:\n\t/System/Library/Frameworks/Foundation.framework/Foundation (compatibility version 300.0.0, current version 5026.5.4)\n\t/System/Library/Frameworks/Metal.framework/Metal (compatibility version 1.0.0, current version 373.2.0)\n\t/System/Library/Frameworks/Accelerate.framework/Accelerate (compatibility version 1.0.0, current version 4.0.0)\n\t/usr/lib/libc++.1.dylib (compatibility version 1.0.0, current version 2100.43.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation (compatibility version 150.0.0, current version 5026.5.4)\n\t/usr/lib/libobjc.A.dylib (compatibility version 1.0.0, current version 228.0.0)\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "xcrun",
+        "libtool",
+        "-static",
+        "-o",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/libwhisper-arm64.a",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-build-arm64/src/libwhisper.a",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-build-arm64/ggml/src/libggml.a",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-build-arm64/ggml/src/libggml-base.a",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-build-arm64/ggml/src/libggml-cpu.a",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-build-arm64/ggml/src/ggml-metal/libggml-metal.a"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "libtool: warning: 'libggml-base.a(ggml.cpp.o)' has no symbols\nlibtool: warning: 'libggml-cpu.a(hbm.cpp.o)' has no symbols\nlibtool: warning: 'libggml-cpu.a(amx.cpp.o)' has no symbols\nlibtool: warning: 'libggml-cpu.a(mmq.cpp.o)' has no symbols\n"
+    },
+    {
+      "argv": [
+        "xcrun",
+        "--sdk",
+        "iphoneos",
+        "--show-sdk-path"
+      ],
+      "exit": 0,
+      "stdout": "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.5.sdk\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "xcrun",
+        "--sdk",
+        "iphoneos",
+        "clang++",
+        "-target",
+        "arm64-apple-ios16.0",
+        "-isysroot",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.5.sdk",
+        "-I/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-source/whisper.cpp-1.8.2/include",
+        "-I/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-source/whisper.cpp-1.8.2/ggml/include",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/native-link-smoke.cpp",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/libwhisper-arm64.a",
+        "-framework",
+        "Foundation",
+        "-framework",
+        "Metal",
+        "-framework",
+        "Accelerate",
+        "-o",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/native-link-smoke-arm64"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "xcrun",
+        "vtool",
+        "-show-build",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/native-link-smoke-arm64"
+      ],
+      "exit": 0,
+      "stdout": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/native-link-smoke-arm64:\nLoad command 11\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform IOS\n    minos 16.0\n      sdk 26.5\n   ntools 1\n     tool LD\n  version 1267.0\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "otool",
+        "-L",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/native-link-smoke-arm64"
+      ],
+      "exit": 0,
+      "stdout": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/native-link-smoke-arm64:\n\t/System/Library/Frameworks/Foundation.framework/Foundation (compatibility version 300.0.0, current version 5026.5.4)\n\t/System/Library/Frameworks/Metal.framework/Metal (compatibility version 1.0.0, current version 373.2.0)\n\t/System/Library/Frameworks/Accelerate.framework/Accelerate (compatibility version 1.0.0, current version 4.0.0)\n\t/usr/lib/libc++.1.dylib (compatibility version 1.0.0, current version 2100.43.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation (compatibility version 150.0.0, current version 5026.5.4)\n\t/usr/lib/libobjc.A.dylib (compatibility version 1.0.0, current version 228.0.0)\n",
+      "stderr": ""
+    }
+  ],
+  "total": 18,
+  "passed": 18,
+  "skipped": 0,
+  "exit": 0
+}

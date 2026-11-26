@@ -1,0 +1,20 @@
+# 2026-10-12T15:10:25Z old script (/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/tmp.AHg79kGAfm/scripts/ios_ac05_session.py) sha256 9fae3d512a521c79b5cafa9ebb03be6cd90383ac21c8b376dc7769ae555803eb; recreated from the re-review logs (only their logs were kept)
+## RR-01
+INCOMPLETE control 2: app did not report sending udp4
+INCOMPLETE control 2: app did not report sending udp6
+INCOMPLETE control 2: app did not report sending tcp4
+INCOMPLETE control PIDs not two distinct app lifetimes: [1, 1]
+INCOMPLETE fewer than two distinct app PIDs observed in the clean window (pre/post relaunch lifetimes unproven)
+FAIL installed approved flow did not succeed: xcodebuild rc=0; see /var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/tmpazvjd6zv/out/flow.log
+AC05_IOS_RUNTIME exit=1 (NOT a pass)
+rc=1 xcodebuild_calls=3
+## RR-02
+$ evaluate with FINAL.json=\{
+json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+rc=1
+evidence dir contents: 
+$ evaluate with FINAL.json=''
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+rc=1
+evidence dir contents: 

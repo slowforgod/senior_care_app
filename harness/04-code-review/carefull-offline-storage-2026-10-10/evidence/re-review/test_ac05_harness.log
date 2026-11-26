@@ -1,0 +1,346 @@
+# 2026-10-12T14:39:29Z python3 -I scripts/test_ac05_harness.py (Python 3.11.7)
+test_actual_command_formats (__main__.AppPidParsing.test_actual_command_formats) ... ok
+test_other_simulator_executable_or_lookalike_never_matches (__main__.AppPidParsing.test_other_simulator_executable_or_lookalike_never_matches) ... ok
+test_dynamic_lookup_without_enumerated_call_sites_is_unknown_not_a_pass (__main__.Audit.test_dynamic_lookup_without_enumerated_call_sites_is_unknown_not_a_pass) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:319: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-audit-pgp9d4kn/c.c' mode='w' encoding='UTF-8'>
+  open(os.path.join(d, "c.c"), "w").write(src)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:322: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-audit-pgp9d4kn/fake.app/Info.plist'>
+  plistlib.dump({"CFBundleExecutable": "fakeApp", "CFBundleIdentifier": "x"}, open(os.path.join(app, "Info.plist"), "wb"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:338: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-audit-pgp9d4kn/out.json' mode='r' encoding='UTF-8'>
+  self.assertEqual(json.load(open(out))["classes"]["dynamic_lookup"]["status"], "UNKNOWN")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_program_without_any_network_or_dynamic_use_is_complete (__main__.Audit.test_program_without_any_network_or_dynamic_use_is_complete) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:319: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-audit-r9lerk6u/c.c' mode='w' encoding='UTF-8'>
+  open(os.path.join(d, "c.c"), "w").write(src)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:322: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-audit-r9lerk6u/fake.app/Info.plist'>
+  plistlib.dump({"CFBundleExecutable": "fakeApp", "CFBundleIdentifier": "x"}, open(os.path.join(app, "Info.plist"), "wb"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_socket_importing_app_fails_the_audit (__main__.Audit.test_socket_importing_app_fails_the_audit) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:319: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-audit-_h88g4p0/c.c' mode='w' encoding='UTF-8'>
+  open(os.path.join(d, "c.c"), "w").write(src)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:322: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-audit-_h88g4p0/fake.app/Info.plist'>
+  plistlib.dump({"CFBundleExecutable": "fakeApp", "CFBundleIdentifier": "x"}, open(os.path.join(app, "Info.plist"), "wb"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:333: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-audit-_h88g4p0/out.json' mode='r' encoding='UTF-8'>
+  self.assertEqual(json.load(open(out))["classes"]["network_symbol_imports"]["status"], "FAIL")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_url_loading_selector_literal_is_unknown_not_silent (__main__.Audit.test_url_loading_selector_literal_is_unknown_not_silent) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:319: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-audit-h_o80yld/c.c' mode='w' encoding='UTF-8'>
+  open(os.path.join(d, "c.c"), "w").write(src)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:322: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-audit-h_o80yld/fake.app/Info.plist'>
+  plistlib.dump({"CFBundleExecutable": "fakeApp", "CFBundleIdentifier": "x"}, open(os.path.join(app, "Info.plist"), "wb"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:347: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-audit-h_o80yld/out.json' mode='r' encoding='UTF-8'>
+  self.assertEqual(json.load(open(out))["classes"]["invoking_selector_and_function_literals"]["status"], "UNKNOWN")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:359: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/a.c' mode='w' encoding='UTF-8'>
+  open(os.path.join(d, "a.c"), "w").write('#include <stdio.h>\nint main(void){puts("first-image-literal");return 0;}\n')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:360: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/b.c' mode='w' encoding='UTF-8'>
+  open(os.path.join(d, "b.c"), "w").write('#include <stdio.h>\nint two(void){return puts("second-image-literal");}\n')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:364: ResourceWarning: unclosed file <_io.BufferedWriter name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/fake.app/Info.plist'>
+  plistlib.dump({"CFBundleExecutable": "fakeApp", "CFBundleIdentifier": "x"}, open(os.path.join(cls.app, "Info.plist"), "wb"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+test_a_failure_on_the_main_executable_is_caught_too (__main__.AuditInspectionFailures.test_a_failure_on_the_main_executable_is_caught_too) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-jytm65eb/nm' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-nm-rc-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_codesign_failures_are_unknown_not_absence_of_entitlements (__main__.AuditInspectionFailures.test_codesign_failures_are_unknown_not_absence_of_entitlements) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-0d4fj4_e/codesign' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-codesign-rc-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-fmmojuc6/codesign' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-codesign-empty-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-jvnql9ye/codesign' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-codesign-garbage-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-k01a1l4u/codesign' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-codesign-rc---entitlements.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-gvg6rop_/codesign' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-codesign-garbage---entitlements.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_control_run_with_real_tools_is_complete_and_the_no_entitlement_signature_is_a_distinct_pass (__main__.AuditInspectionFailures.test_control_run_with_real_tools_is_complete_and_the_no_entitlement_signature_is_a_distinct_pass) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-None-None-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown (__main__.AuditInspectionFailures.test_every_per_image_tool_failure_mode_on_the_target_image_is_unknown) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-ts0qy8_m/nm' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-nm-rc-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-rl9t3uji/nm' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-nm-empty-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-fclapl8_/nm' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-nm-garbage-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-5vz8ub1y/otool' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-otool-rc-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-ki1nmfow/otool' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-otool-empty-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-5a3fc6_f/otool' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-otool-garbage-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-nzoax660/strings' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-strings-rc-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-aa0az74l/strings' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-strings-empty-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-thbu03ib/strings' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-strings-garbage-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-oh2qz1qk/lipo' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-lipo-rc-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-5bingbmj/lipo' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-lipo-empty-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:378: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/wrap-zxbnevro/lipo' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:396: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/out-lipo-garbage-None.json' mode='r' encoding='UTF-8'>
+  return r, (json.load(open(out)) if os.path.exists(out) else None)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_unsigned_app_cannot_be_called_free_of_entitlements (__main__.AuditInspectionFailures.test_unsigned_app_cannot_be_called_free_of_entitlements) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:446: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-auditfail-fv8fsaaf/unsigned.json' mode='r' encoding='UTF-8'>
+  self.assertEqual(json.load(open(out))["classes"]["entitlements"]["status"], "UNKNOWN")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_capture_program_dying_is_unclean_not_pass (__main__.Collector.test_capture_program_dying_is_unclean_not_pass) ... READY session=/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-coll-o4qel5k_/s deadline_in=30s -- leave this window open until the verifier finishes
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:258: ResourceWarning: unclosed file <_io.TextIOWrapper name=4 encoding='UTF-8'>
+  return coll.run_collector(self.sd, self.uid, self.gid, argv, deadline, arm_timeout=arm, install_signals=False)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:258: ResourceWarning: unclosed file <_io.TextIOWrapper name=6 encoding='UTF-8'>
+  return coll.run_collector(self.sd, self.uid, self.gid, argv, deadline, arm_timeout=arm, install_signals=False)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_deadline_stops_without_any_human_or_stop_file (__main__.Collector.test_deadline_stops_without_any_human_or_stop_file) ... READY session=/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-coll-1y5_jsq9/s deadline_in=2s -- leave this window open until the verifier finishes
+ok
+test_fixed_privileged_invocation (__main__.Collector.test_fixed_privileged_invocation) ... ok
+test_main_refuses_arguments_and_non_root (__main__.Collector.test_main_refuses_arguments_and_non_root) ... ok
+test_not_listening_is_arm_failed_and_no_ready (__main__.Collector.test_not_listening_is_arm_failed_and_no_ready) ... ok
+test_real_tcpdump_parses_the_metadata_filter_before_needing_privilege (__main__.Collector.test_real_tcpdump_parses_the_metadata_filter_before_needing_privilege) ... ok
+test_second_session_cannot_overwrite_existing_outputs (__main__.Collector.test_second_session_cannot_overwrite_existing_outputs) ... READY session=/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-coll-m82nop0n/s deadline_in=1s -- leave this window open until the verifier finishes
+ok
+test_stats_parser (__main__.Collector.test_stats_parser) ... ok
+test_stop_file_stops_cleanly_with_counters_and_ready_before_stop (__main__.Collector.test_stop_file_stops_cleanly_with_counters_and_ready_before_stop) ... READY session=/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-coll-xodfxb8c/s deadline_in=30s -- leave this window open until the verifier finishes
+ok
+test_unstoppable_capture_is_killed_and_reported_unclean (__main__.Collector.test_unstoppable_capture_is_killed_and_reported_unclean) ... READY session=/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-coll-bg_hzeok/s deadline_in=30s -- leave this window open until the verifier finishes
+ok
+test_a_collector_armed_during_the_wait_is_accepted_and_the_run_proceeds (__main__.CollectorCheckpoint.test_a_collector_armed_during_the_wait_is_accepted_and_the_run_proceeds) ... ok
+test_a_failing_notifier_never_aborts_the_checkpoint (__main__.CollectorCheckpoint.test_a_failing_notifier_never_aborts_the_checkpoint) ... ok
+test_a_session_that_predates_the_checkpoint_is_never_accepted (__main__.CollectorCheckpoint.test_a_session_that_predates_the_checkpoint_is_never_accepted) ... ok
+test_announcement_writes_marker_prints_command_and_runs_the_optional_notifier (__main__.CollectorCheckpoint.test_announcement_writes_marker_prints_command_and_runs_the_optional_notifier) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:644: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-ckpt-2g40wl96/notified.txt' mode='r' encoding='UTF-8'>
+  self.assertIn("shasum -a 256 -c -", open(note).read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:645: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-ckpt-2g40wl96/out/AWAITING_COLLECTOR.json' mode='r' encoding='UTF-8'>
+  marker = json.load(open(os.path.join(sess.OUT, "AWAITING_COLLECTOR.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_ended_stopped_dead_or_nearly_expired_sessions_are_not_ready (__main__.CollectorCheckpoint.test_ended_stopped_dead_or_nearly_expired_sessions_are_not_ready) ... /Users/user/Desktop/harness/carefull/scripts/ios_ac05_session.py:305: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-ckpt-5kek_5uf/sessions/c-dead/READY.json' mode='r' encoding='UTF-8'>
+  ready = json.load(open(rp))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/ios_ac05_session.py:305: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-ckpt-5kek_5uf/sessions/d-short/READY.json' mode='r' encoding='UTF-8'>
+  ready = json.load(open(rp))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_real_finder_accepts_a_session_armed_after_the_checkpoint_started (__main__.CollectorCheckpoint.test_real_finder_accepts_a_session_armed_after_the_checkpoint_started) ... /Users/user/Desktop/harness/carefull/scripts/ios_ac05_session.py:305: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-ckpt-63ofe4ry/sessions/new-session/READY.json' mode='r' encoding='UTF-8'>
+  ready = json.load(open(rp))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_times_out_when_no_collector_is_ever_armed_and_notifies_exactly_once (__main__.CollectorCheckpoint.test_times_out_when_no_collector_is_ever_armed_and_notifies_exactly_once) ... ok
+test_enumerates_enclosing_symbol_and_binds_image_hash (__main__.DynCallers.test_enumerates_enclosing_symbol_and_binds_image_hash) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:694: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-dyn-gtqesxqn/c.c' mode='w' encoding='UTF-8'>
+  open(os.path.join(d, "c.c"), "w").write(src)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:708: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-dyn-gtqesxqn/out.txt' mode='r' encoding='UTF-8'>
+  txt = open(out).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:711: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-dyn-gtqesxqn/bin'>
+  self.assertIn("# image sha256 " + hashlib.sha256(open(exe, "rb").read()).hexdigest(), txt)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_image_without_lookup_imports_has_nothing_to_enumerate (__main__.DynCallers.test_image_without_lookup_imports_has_nothing_to_enumerate) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:694: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-dyn-8ehoel5f/c.c' mode='w' encoding='UTF-8'>
+  open(os.path.join(d, "c.c"), "w").write(src)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:724: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-dyn-8ehoel5f/out.txt' mode='r' encoding='UTF-8'>
+  self.assertNotIn("\t_dl", open(out).read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_missing_positive_control_fails (__main__.DynCallers.test_missing_positive_control_fails) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:694: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-dyn-fs4fnpja/c.c' mode='w' encoding='UTF-8'>
+  open(os.path.join(d, "c.c"), "w").write(src)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:460: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/a.c' mode='w' encoding='UTF-8'>
+  open(os.path.join(d, "a.c"), "w").write('#include <stdio.h>\nint main(void){puts("launcher");return 0;}\n')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:461: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/b.c' mode='w' encoding='UTF-8'>
+  open(os.path.join(d, "b.c"), "w").write('#include <stdio.h>\nint dbg(void){return puts("debug-dylib");}\n')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:462: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/c.c' mode='w' encoding='UTF-8'>
+  open(os.path.join(d, "c.c"), "w").write('#include <stdio.h>\nint cip(void){return puts("SQLCipher 4.10.0 community");}\n')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+test_a_network_import_is_still_a_fail_not_unknown (__main__.NetworkCapabilityScript.test_a_network_import_is_still_a_fail_not_unknown) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:528: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/n.c' mode='w' encoding='UTF-8'>
+  open(os.path.join(self.d, "n.c"), "w").write('#include <sys/socket.h>\nint main(void){return socket(2,1,0);}\n')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_gradle_failure_silence_or_wrong_output_is_unknown (__main__.NetworkCapabilityScript.test_gradle_failure_silence_or_wrong_output_is_unknown) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:499: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-1d4ucpkw/fake-gradlew' mode='w' encoding='UTF-8'>
+  open(g, "w").write("#!/bin/bash\n" + gradle + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:499: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-zqcdzw96/fake-gradlew' mode='w' encoding='UTF-8'>
+  open(g, "w").write("#!/bin/bash\n" + gradle + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:499: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-wbrs2ez3/fake-gradlew' mode='w' encoding='UTF-8'>
+  open(g, "w").write("#!/bin/bash\n" + gradle + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:499: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-qqldfa3g/fake-gradlew' mode='w' encoding='UTF-8'>
+  open(g, "w").write("#!/bin/bash\n" + gradle + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:499: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-8h8qab0w/fake-gradlew' mode='w' encoding='UTF-8'>
+  open(g, "w").write("#!/bin/bash\n" + gradle + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_ios_symbols_control_is_clean (__main__.NetworkCapabilityScript.test_ios_symbols_control_is_clean) ... ok
+test_ios_symbols_nm_failure_on_each_target_image_is_unknown (__main__.NetworkCapabilityScript.test_ios_symbols_nm_failure_on_each_target_image_is_unknown) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:484: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-py580bnu/nm' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:484: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-x39gb41w/nm' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:484: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-_bz29qzk/nm' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:484: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-4q9yjwa_/nm' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:484: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-b59mxt0d/nm' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:484: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-hpmn9auh/nm' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:484: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-b23wmo4c/nm' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:484: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-8gbhcjcy/nm' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:484: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-_n1c6xhn/nm' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_missing_target_image_is_unknown_not_skipped (__main__.NetworkCapabilityScript.test_missing_target_image_is_unknown_not_skipped) ... ok
+test_release_apk_read_failure_is_unknown_even_when_the_debug_positive_control_reads (__main__.NetworkCapabilityScript.test_release_apk_read_failure_is_unknown_even_when_the_debug_positive_control_reads) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:484: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-i1kcd47a/unzip' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:484: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-8bdlo0xb/unzip' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:484: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-3xhcch5v/unzip' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:484: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-0fjmshzz/strings' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:484: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-9wblfdz_/strings' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:484: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/netcap-7u3cv8s1/wrap-dmmrexdd/strings' mode='w' encoding='UTF-8'>
+  open(script, "w").write(f'''#!/bin/bash
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_action_before_ready_audit_and_identity (__main__.Verdict.test_action_before_ready_audit_and_identity) ... ok
+test_app_named_record_with_unknown_pid_is_not_attributed_to_this_run (__main__.Verdict.test_app_named_record_with_unknown_pid_is_not_attributed_to_this_run) ... ok
+test_app_traffic_in_clean_window_fails (__main__.Verdict.test_app_traffic_in_clean_window_fails) ... ok
+test_capture_must_account_for_the_collectors_own_counters (__main__.Verdict.test_capture_must_account_for_the_collectors_own_counters) ... ok
+test_complete_method_passes_only_with_everything (__main__.Verdict.test_complete_method_passes_only_with_everything) ... ok
+test_complete_run_binds_capture_and_final_hashes_into_the_verdict (__main__.Verdict.test_complete_run_binds_capture_and_final_hashes_into_the_verdict) ... ok
+test_control_from_wrong_pid_is_not_attributed (__main__.Verdict.test_control_from_wrong_pid_is_not_attributed) ... ok
+test_deadline_stop_or_stop_before_flow_end_is_not_coverage (__main__.Verdict.test_deadline_stop_or_stop_before_flow_end_is_not_coverage) ... ok
+test_effective_process_attribution_counts (__main__.Verdict.test_effective_process_attribution_counts) ... ok
+test_existing_different_copy_or_hash_mismatch_is_incomplete (__main__.Verdict.test_existing_different_copy_or_hash_mismatch_is_incomplete) ... ok
+test_failed_or_unconfirmed_control_run_is_incomplete (__main__.Verdict.test_failed_or_unconfirmed_control_run_is_incomplete) ... ok
+test_filter_retained_record_of_another_process_is_incomplete_not_ignored (__main__.Verdict.test_filter_retained_record_of_another_process_is_incomplete_not_ignored) ... ok
+test_flow_failure_is_exit_1 (__main__.Verdict.test_flow_failure_is_exit_1) ... ok
+test_kernel_drops_missing_final_and_unattributed_are_incomplete (__main__.Verdict.test_kernel_drops_missing_final_and_unattributed_are_incomplete) ... ok
+test_lifecycle_needs_two_distinct_pids_and_separate_clean_pids (__main__.Verdict.test_lifecycle_needs_two_distinct_pids_and_separate_clean_pids) ... ok
+test_missing_capture_or_final_makes_the_run_incomplete (__main__.Verdict.test_missing_capture_or_final_makes_the_run_incomplete) ... ok
+test_no_retained_evidence_at_all_is_incomplete (__main__.Verdict.test_no_retained_evidence_at_all_is_incomplete) ... ok
+test_parser_reads_the_real_positive_control_format_with_date (__main__.Verdict.test_parser_reads_the_real_positive_control_format_with_date) ... ok
+test_prefix_named_runner_is_reported_and_makes_the_run_incomplete (__main__.Verdict.test_prefix_named_runner_is_reported_and_makes_the_run_incomplete) ... ok
+test_retention_writes_hash_checked_copies_and_a_sums_file (__main__.Verdict.test_retention_writes_hash_checked_copies_and_a_sums_file) ... /Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:164: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-dur-u9fo9xyi/ev/ac05-capture.txt' mode='r' encoding='UTF-8'>
+  self.assertEqual(open(ev["capture"]["copy"]).read(), good_capture())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/user/Desktop/harness/carefull/scripts/test_ac05_harness.py:165: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-dur-u9fo9xyi/ev/SHA256SUMS' mode='r' encoding='UTF-8'>
+  sums = open(os.path.join(dest, "SHA256SUMS")).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_unobserved_control_is_not_a_pass (__main__.Verdict.test_unobserved_control_is_not_a_pass) ... ok
+test_unrelated_traffic_or_payload_is_never_copied_to_durable_evidence (__main__.Verdict.test_unrelated_traffic_or_payload_is_never_copied_to_durable_evidence) ... ok
+test_test_without_building_banner_is_success_and_failures_are_not (__main__.XcodeSuccess.test_test_without_building_banner_is_success_and_failures_are_not) ... ok
+
+----------------------------------------------------------------------
+Ran 60 tests in 47.478s
+
+OK
+rc=0
+# end 2026-10-12T14:40:17Z

@@ -1,0 +1,18 @@
+[
+  {
+    "url": "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.23.2/onnxruntime/core/mlas/lib/quantize.cpp",
+    "error": "HTTP Error 404: Not Found"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.23.2/onnxruntime/core/providers/cpu/quantization/dynamicquantizelinear.cc",
+    "error": "HTTP Error 404: Not Found"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.23.2/onnxruntime/core/mlas/lib/amd64/QuantizeLinearKernelAvx2.asm",
+    "error": "HTTP Error 404: Not Found"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.23.2/onnxruntime/core/util/qmath.h",
+    "error": "HTTP Error 404: Not Found"
+  }
+]

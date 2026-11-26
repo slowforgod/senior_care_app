@@ -1,0 +1,48 @@
+Requirements/AC reviewer verification
+=====================================
+
+Candidate identity before review
+--------------------------------
+baseline archive:
+dcbb6ad2a3efd4ba1329158a31ee0751b47f40770e688c0032b5bdd2f31c480f  harness/01-planning/carefull-offline-storage-2026-10-10/baseline/source-snapshot.tar.gz
+
+candidate manifest:
+159cff84cc233e266c1ea74eb43ddd336e173f4bdf072163121a9298e21e9b32  harness/03-implementation/carefull-offline-storage-2026-10-10/candidate/candidate-sha256.txt
+
+`shasum -a 256 -c candidate-sha256.txt`: rc=0, 165 OK, 0 non-OK.
+
+Candidate identity after review
+-------------------------------
+baseline archive:
+dcbb6ad2a3efd4ba1329158a31ee0751b47f40770e688c0032b5bdd2f31c480f  harness/01-planning/carefull-offline-storage-2026-10-10/baseline/source-snapshot.tar.gz
+
+candidate manifest:
+159cff84cc233e266c1ea74eb43ddd336e173f4bdf072163121a9298e21e9b32  harness/03-implementation/carefull-offline-storage-2026-10-10/candidate/candidate-sha256.txt
+
+`shasum -a 256 -c candidate-sha256.txt`: rc=0, 165 OK, 0 non-OK.
+
+Delta inventory
+---------------
+- changed manifest: M=26, A=42, D=1, total=69
+- source-diff files: 69
+- baseline-originals: 27 (modified + removed paths)
+- preservation: 507 checked, 0 mismatching/missing
+- repository HEAD: 1dfb70f2fa446a392947d31b2fb445b20bdd8b4a
+
+Review report
+-------------
+b17f04e74f9068a0041ce95770a7d8f6041d9ebc812c60f53d57870e98da40c9  harness/04-code-review/carefull-offline-storage-2026-10-10/requirements-ac-review.md
+
+Whitespace scan on the report and evidence: no trailing whitespace found.
+No product/source/test/config path was edited by this reviewer.
+
+AC05 relevance note
+-------------------
+Read-only `otool -L` inspection of the audited build showed the installed launcher loads `@rpath/iosApp.debug.dylib` and `/usr/lib/libSystem.B.dylib`; it does not load `__preview.dylib`. The preview dylib itself depends on `iosApp.debug.dylib` but is not a launcher dependency. AC05 identity credit is therefore limited to the flow-relevant launcher, debug dylib and SQLCipher images whose installed/built hashes match; the report keeps dynamic-load closure as an explicit limitation.
+
+Commands intentionally not run
+------------------------------
+- no build or full suite
+- no native app launch/capture
+- no install/settings/auth changes
+- no source fix

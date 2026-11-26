@@ -1,0 +1,57 @@
+{
+  "time": "2026-11-25T13:42:38.532169+00:00",
+  "checks": [
+    {
+      "name": "MVP headings preserved",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "obsolete provider/STT clauses removed",
+      "status": "FAIL",
+      "detail": ""
+    },
+    {
+      "name": "all seven section0 decisions represented",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "consent and participant gates retained",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "unaffected requirements preserved",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "unresolved disease name wording preserved",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "all recorded read-only inputs unchanged",
+      "status": "PASS",
+      "detail": {
+        "checked": 27,
+        "changed": []
+      }
+    },
+    {
+      "name": "Planning scope questions and ACs complete",
+      "status": "PASS",
+      "detail": ""
+    }
+  ],
+  "passed": 7,
+  "failed": 1,
+  "skipped": 0,
+  "unrun": [
+    "M0 native builds/G1",
+    "M1 Kotlin T-RAG-1..5",
+    "ONNX/tokenizer execution",
+    "network/device/participant checks"
+  ]
+}

@@ -1,0 +1,97 @@
+[
+  {
+    "metadata_path": "ktor-client-core-3.3.3.module",
+    "metadata_sha256": "ea2be4038f41c7edab10440b3cb5d98c4035daf3184e2ea00208d9e43f2723fc",
+    "component": {
+      "group": "io.ktor",
+      "module": "ktor-client-core",
+      "version": "3.3.3",
+      "attributes": {
+        "org.gradle.status": "release"
+      }
+    },
+    "files": [
+      {
+        "name": "ktor-client-core-metadata-3.3.3.jar",
+        "url": "ktor-client-core-3.3.3.jar",
+        "size": 91387,
+        "sha512": "8720a6d83efdb9b026f5450c24e710f0b03e5eaff27c7dba88d63d3ded7f835e927fc2ba0b1ffa7b9d8dd149237bbf2ae0d3f26788a2d0ecedf3a87d366a8844",
+        "sha256": "5985f38f5bc796b8f82300e15217c85eaa7337649aac40f72eb0d51fdb147820",
+        "sha1": "8ac932c50f4040cf96ac15c670ac3fee69b2e26a",
+        "md5": "ccc30f34f4437f0c3e27df69fa67a4e5"
+      }
+    ]
+  },
+  {
+    "metadata_path": "ktor-client-core-iosarm64-3.3.3.module",
+    "metadata_sha256": "83746046311e6ce293e01944fd618df7c97bb60790208dc355f849f0741f3f69",
+    "component": {
+      "url": "../../ktor-client-core/3.3.3/ktor-client-core-3.3.3.module",
+      "group": "io.ktor",
+      "module": "ktor-client-core",
+      "version": "3.3.3",
+      "attributes": {
+        "org.gradle.status": "release"
+      }
+    },
+    "files": [
+      {
+        "name": "ktor-client-core-iosArm64Main-3.3.3.klib",
+        "url": "ktor-client-core-iosarm64-3.3.3.klib",
+        "size": 577747,
+        "sha512": "39ce8deeda9cba82606045802f152bdcf7c69b7ea40571adfb2cde5a3db02833bea08baa08ed4bfa1116ff7c35f91fa617095ca06d5ddf3a5c835b34818620ec",
+        "sha256": "8f42fce9762cc7b0cd7513a3c432190b1a3d3616b4b28ca5a753b2aa73e9fd78",
+        "sha1": "e64c0e59eb2394b095ea24733fdf37cebc8ecf74",
+        "md5": "3e80e704c870a23d182f458b39a71a6e"
+      }
+    ]
+  },
+  {
+    "metadata_path": "ktor-client-core-iosx64-3.3.3.module",
+    "metadata_sha256": "286ece9a254fce6cc38ee65d350a4933407134ac6b2f9b21045efe7605a775b4",
+    "component": {
+      "url": "../../ktor-client-core/3.3.3/ktor-client-core-3.3.3.module",
+      "group": "io.ktor",
+      "module": "ktor-client-core",
+      "version": "3.3.3",
+      "attributes": {
+        "org.gradle.status": "release"
+      }
+    },
+    "files": [
+      {
+        "name": "ktor-client-core-iosX64Main-3.3.3.klib",
+        "url": "ktor-client-core-iosx64-3.3.3.klib",
+        "size": 577734,
+        "sha512": "6c0d53b412c69c0b7a1c8b39d58c672f56695162bf263fad4506823df99a8420b938b666d619e3158044341b5252cc290b0cdef1f855a1b974bd7381af023f4d",
+        "sha256": "6132f19cd514bc8a270795b2bdcfb883e52c6a71367e29134217a27bece82f12",
+        "sha1": "1f434f0e6987d24d1618946df3d4b6fe6010be8e",
+        "md5": "8adf1913b56791839adebfa43a25e222"
+      }
+    ]
+  },
+  {
+    "metadata_path": "ktor-client-core-jvm-3.3.3.module",
+    "metadata_sha256": "ed89c8f5868297f2c43b0f3ed5fb41d6faad330646e2da0ad6e7ddfa95a93a99",
+    "component": {
+      "url": "../../ktor-client-core/3.3.3/ktor-client-core-3.3.3.module",
+      "group": "io.ktor",
+      "module": "ktor-client-core",
+      "version": "3.3.3",
+      "attributes": {
+        "org.gradle.status": "release"
+      }
+    },
+    "files": [
+      {
+        "name": "ktor-client-core-jvm-3.3.3.jar",
+        "url": "ktor-client-core-jvm-3.3.3.jar",
+        "size": 894439,
+        "sha512": "ea3f0d19c421f4eab861471e8ecbfcbb0f16bdf2b20547ffeeb8580811611a74e91b2cb45640dc5a42ac18596e395328343c88794ae7937213b867fdfd9c9f78",
+        "sha256": "6c403b39cac342892839c251275cc441b27c7f194983b9226cb46bc3a44259f9",
+        "sha1": "b9e1ea5af5e2e508770e00dc16645a1bcb782b73",
+        "md5": "f99fcff0d6187313d17660c48727cc52"
+      }
+    ]
+  }
+]

@@ -1,0 +1,24 @@
+# 2026-10-12T15:08:37Z RED: new RR-01/RR-02 tests against the UNCHANGED scripts/ios_ac05_session.py (sha256 9fae3d512a521c79b5cafa9ebb03be6cd90383ac21c8b376dc7769ae555803eb); python3 -I scripts/test_ac05_harness.py RunBindsAuditedBytes
+FAIL
+ERROR
+ERROR
+ERROR
+FAIL
+ERROR: test_empty_final_json_is_incomplete_with_retained_capture_and_marks (__main__.RunBindsAuditedBytes.test_empty_final_json_is_incomplete_with_retained_capture_and_marks)
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+ERROR: test_evaluate_with_empty_or_malformed_final_is_incomplete_not_a_crash (__main__.RunBindsAuditedBytes.test_evaluate_with_empty_or_malformed_final_is_incomplete_not_a_crash) (final='')
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+ERROR: test_evaluate_with_empty_or_malformed_final_is_incomplete_not_a_crash (__main__.RunBindsAuditedBytes.test_evaluate_with_empty_or_malformed_final_is_incomplete_not_a_crash) (final='{')
+json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+ERROR: test_final_that_is_not_an_object_is_incomplete (__main__.RunBindsAuditedBytes.test_final_that_is_not_an_object_is_incomplete)
+ERROR: test_installed_identity_compares_with_the_prepared_hashes_not_with_the_live_app_files (__main__.RunBindsAuditedBytes.test_installed_identity_compares_with_the_prepared_hashes_not_with_the_live_app_files)
+TypeError: installed_identity() takes 1 positional argument but 2 were given
+ERROR: test_malformed_final_json_is_incomplete_with_retained_capture_and_marks (__main__.RunBindsAuditedBytes.test_malformed_final_json_is_incomplete_with_retained_capture_and_marks)
+json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+FAIL: test_built_products_changed_during_the_collector_wait_are_never_measured (__main__.RunBindsAuditedBytes.test_built_products_changed_during_the_collector_wait_are_never_measured)
+AssertionError: Lists differ: ['iosAppTests/NetworkControlHostedTests/te[228 chars]ult'] != []
+FAIL: test_unchanged_products_are_compared_with_the_prepared_hashes_and_bound_into_the_verdict (__main__.RunBindsAuditedBytes.test_unchanged_products_are_compared_with_the_prepared_hashes_and_bound_into_the_verdict)
+AssertionError: Lists differ: [None, None] != [{'iosApp': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaa[679 chars]dd'}]
+Ran 8 tests in 0.291s
+FAILED (failures=2, errors=6)
+rc=

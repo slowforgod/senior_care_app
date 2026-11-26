@@ -1,0 +1,13 @@
+AUDIT_RESULT exit=0
+launch 1: simctl pid=58905 detected=[58905]
+terminate 1: remaining=[]
+launch 2: simctl pid=58972 detected=[58972]
+terminate 2: remaining=[]
+PIDPROBE OK two distinct exact lifetimes [58905, 58972]
+AC05_AWAITING_COLLECTOR {"driver_pid": 58744, "timeout_seconds": 8, "collector_sha256": "ea41e8e242e06f707fecd6f7d2a50f8ea84b5707053c1fd154f5c271cc5364ad"}
+  All unprivileged qualification (build, audit, built identity, PID preflight) is complete. HUMAN STEP, once, in your own Terminal:
+  echo 'ea41e8e242e06f707fecd6f7d2a50f8ea84b5707053c1fd154f5c271cc5364ad  /Users/user/Desktop/harness/carefull/scripts/ios_pktap_collector.py' | shasum -a 256 -c - && sudo /usr/bin/python3 -I -B /Users/user/Desktop/harness/carefull/scripts/ios_pktap_collector.py
+  Waiting up to 8s for a collector armed from now on (READY, >= 10 min watchdog left); nothing else is started before it.
+AC05_NOTIFY rc=0
+BLOCKED_ENV: no armed target-scoped collector (needs the one-time human sudo start); nothing was measured.
+  sudo /usr/bin/python3 -I -B /Users/user/Desktop/harness/carefull/scripts/ios_pktap_collector.py

@@ -1,0 +1,89 @@
+{
+  "kind": "Architecture evidence/integrity verification, not numerical/product PASS",
+  "stage_status": "NEEDS_CHANGES",
+  "checks": [
+    {
+      "name": "Planning manifest pin",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "Planning inputs immutable or explicitly preserved stage outputs",
+      "status": "PASS",
+      "detail": {
+        "unchanged_inputs": 68,
+        "preserved_then_superseded_outputs": 4,
+        "unapproved_drift": []
+      }
+    },
+    {
+      "name": "Prior attempt2 originals preserved",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "Prior product/source files unchanged",
+      "status": "PASS",
+      "detail": []
+    },
+    {
+      "name": "Exact source/int8 weight relationship",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "Frozen Python baseline 138/138",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "CoreML probe all 138 accounted without skips",
+      "status": "PASS",
+      "detail": "This checks evidence completeness, not numerical success"
+    },
+    {
+      "name": "Actual simulator Intel architecture",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "Simulator compile/link exit0",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "Device cross compile/link exit0",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "Actual Mach-O platforms/minOS",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "Derived/compiled asset file hashes",
+      "status": "PASS",
+      "detail": []
+    },
+    {
+      "name": "Owned simulator/process resources released",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "Frozen candidate file manifest matches",
+      "status": "PASS",
+      "detail": {
+        "files": 357,
+        "drift": []
+      }
+    }
+  ],
+  "total": 14,
+  "passed": 14,
+  "failed": 0,
+  "skipped": 0,
+  "candidate_manifest_sha256": "65da4ca36c6c1e5454eac5e3114561eff8ebbff7d455bbb911c778e64a04139f",
+  "exit_code": 0
+}

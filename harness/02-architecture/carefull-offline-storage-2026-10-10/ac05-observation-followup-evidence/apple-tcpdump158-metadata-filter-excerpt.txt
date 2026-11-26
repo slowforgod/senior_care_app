@@ -1,0 +1,57 @@
+source: https://raw.githubusercontent.com/apple-oss-distributions/tcpdump/tcpdump-158/tcpdump/tcpdump.c
+whole_source_sha256: 127433389289acd6d1d1cce2e3d04c839d5626a3e73223e99452f77342086f27
+
+2063: #ifdef HAVE_PCAP_SETDIRECTION
+2064: 		case 'Q':
+2065: 			if (ascii_strcasecmp(optarg, "in") == 0)
+2066: 				Qflag = PCAP_D_IN;
+2067: 			else if (ascii_strcasecmp(optarg, "out") == 0)
+2068: 				Qflag = PCAP_D_OUT;
+2069:                         else if (ascii_strcasecmp(optarg, "inout") == 0)
+2070:                             Qflag = PCAP_D_INOUT;
+2071: #ifdef __APPLE__
+2072: #ifdef PCAP_D_NONE
+2073:                         else if (ascii_strcasecmp(optarg, "none") == 0)
+2074:                             Qflag = PCAP_D_NONE;
+2075: #endif /* PCAP_D_NONE */
+2076:                         else {
+2077:                             pkt_meta_data_expression = parse_expression(optarg);
+2078:                             if (pkt_meta_data_expression == NULL)
+2079:                                 error("invalid expression \"%s\"", optarg);
+2080:                         }
+2081: #else /* __APPLE__ */
+2082:                         else
+2083: 				error("unknown capture direction `%s'", optarg);
+2084: #endif /* __APPLE__ */
+
+4910: 		bcopy(option_info.value, &packet_flags, sizeof(packet_flags));
+4911: 
+4912: 		if (pcap_is_swapped(ndo->ndo_pcap))
+4913: 			packet_flags = SWAPLONG(packet_flags);
+4914: 	}
+4915: 
+4916: 	/*
+4917: 	 * Evaluate the packet metadata expression
+4918: 	 */
+4919: 	if (pkt_meta_data_expression != NULL) {
+4920: 		struct pkt_meta_data pmd;
+4921: 
+4922: 		pmd.itf = &if_info->if_name[0];
+4923: 		pmd.dlt = if_info->if_linktype;
+4924: 		pmd.proc = (proc_info != NULL) ? proc_info->proc_name : "";
+4925: 		pmd.eproc = (e_proc_info != NULL) ? e_proc_info->proc_name : "";
+4926: 		pmd.pid = (proc_info != NULL) ? proc_info->proc_pid : -1;
+4927: 		pmd.epid = (e_proc_info != NULL) ? e_proc_info->proc_pid : -1;
+4928: 		pmd.svc = (pkt_svc != -1) ? svc2str(pkt_svc) : "";
+4929: 		pmd.dir =  (packet_flags & 3) == 2 ? "out" :
+4930: 		    (packet_flags & 3) == 1 ? "in" : "";
+4931: 		pmd.flowid = flow_id;
+4932: 
+4933: 		if (evaluate_expression(pkt_meta_data_expression, &pmd) == 0) {
+4934: 			packets_mtdt_fltr_drop++;
+4935: 			goto done;
+4936: 		}
+4937: 	}
+4938: 
+4939: 	/*
+4940: 	 * Evaluate the per-interface BPF filter expression

@@ -1,0 +1,240 @@
+{
+  "status": "IN_PROGRESS durable checkpoint; not final acceptance candidate",
+  "time_unix": 1795674793.429107,
+  "active_resource_snapshot": {
+    "status": "RUNNING",
+    "driver_pid": 38592,
+    "child_pid": 38600,
+    "command": [
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/bin/python",
+      "-u",
+      "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/convert_fused_faithful.py"
+    ],
+    "log": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/full-conversion.log",
+    "resources": "host conversion only; no simulator",
+    "start_unix": 1795674771.445504
+  },
+  "excluded_active": [
+    "active-resource.json",
+    "full-conversion.log",
+    "full-conversion.exit.json",
+    "unfinished e5-fused-faithful.mlpackage"
+  ],
+  "files": [
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/B01-fused-intermediates.npz",
+      "bytes": 977984,
+      "sha256": "d8121731899ac41b3c5a9fd18ad11400a2a64cd5b0858aef65869a8c1f677487"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/HANDOFF.md",
+      "bytes": 8790,
+      "sha256": "5b6da7a12c24d46aed832b1134cdf239177ef238cd1159444ad00b3ec2b52e9e"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/convert_fused_faithful.py",
+      "bytes": 9544,
+      "sha256": "339150bf331e26e96a19ddf7a6a3aa20c916f8572c33eb809824d04221fe8364"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/convert_fused_faithful.unrolled-not-run.py",
+      "bytes": 10062,
+      "sha256": "ba65de8cbbb952a0f8d49605ed8b9471ffd7e8c15a1b0fa0c83a00f68fc46c84"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/coreml-layernorm-diagnostic.json",
+      "bytes": 1995,
+      "sha256": "6d7dbeaf7e1442f0d7fad3adadf63fac29a45a8a9204106930e65a24419de831"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/coreml-layernorm-diagnostic.log",
+      "bytes": 4125,
+      "sha256": "99aed92f9e89ddb4200678b95181a005c5eb86f31dc1d6f29962e671021ad00d"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/coreml-layernorm-host.log",
+      "bytes": 5457,
+      "sha256": "4f6d748b4dc5bf96e13bd1f8c578c9f5b65d862aea01a95bcd19d258a63538cd"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/coreml-layernorm-host.v2.log",
+      "bytes": 1996,
+      "sha256": "3272b043d194cab885202b7bfb61a1e56280e4a4221f21eccbe9deea14c7f9d3"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/coreml-loop-layernorm-diagnostic.json",
+      "bytes": 1995,
+      "sha256": "7f7f7c9010300d58dd95a77569f1fc04f4cbea7f35a8dd370f6d8fb47d891eda"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/coreml-loop-layernorm-host.log",
+      "bytes": 1996,
+      "sha256": "f14c2b69657d9535d173800dc84f1dfeb10c4d70eb59557ce768b23a09064c4d"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/fused-intermediate-diagnostic.json",
+      "bytes": 171238,
+      "sha256": "33c53719986d150459b31474b43301beb60f0a131790c9db761b4968680afdfd"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/fused-intermediate-diagnostic.log",
+      "bytes": 628,
+      "sha256": "183f352343e1d7b6373e756e276c069912f08c1a634c01af5c69faa737ba4ab9"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/fused-intermediate-diagnostic.v2.json",
+      "bytes": 200638,
+      "sha256": "27657bdf12b57233ad75144f050669f0543aa1bc5625b186a78cd6a8ca86879e"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/fused-intermediate-diagnostic.v2.log",
+      "bytes": 731,
+      "sha256": "c0c31c8f97147d01662352d6df38f0c477eb584fcf5102e71e82f5d6386a2288"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/integer512-conversion.log",
+      "bytes": 1859,
+      "sha256": "006493b68ef8e201b383d3c41d86f361427b7c5a9aeac18364ff3f58b492cdd2"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/integer512-host-diagnostic.json",
+      "bytes": 735,
+      "sha256": "853db18e305ecf43c581c488dd813521261ae9d3509fdeb920145267e4fa720a"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/integer512-host.log",
+      "bytes": 336,
+      "sha256": "b32ed46832ac12d79a2fd0095b1e34550d26111c637e67ae1e5a41824c9eff4f"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/integer512.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+      "bytes": 89753,
+      "sha256": "39a9943ce22fbba86652e7f6d8fc9e417c49534c8dca8f7e68adc001c51c5df2"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/integer512.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+      "bytes": 2363968,
+      "sha256": "36882984ad943ec82ca72d357d54f6a8e522d5e5f28eeab866cc5a9438440d91"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/integer512.mlpackage/Manifest.json",
+      "bytes": 617,
+      "sha256": "487688f9b99002615f35efe48602daa4aaebdfbe128da5bcab2aa569dc7ec7a4"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/integer512.onnx",
+      "bytes": 589979,
+      "sha256": "6972617ab71de3df7b3cd2a4a402a1ad53b550b548dd09c18161c23e842712b0"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/integer_core.py",
+      "bytes": 1326,
+      "sha256": "3865ea4929393e7f2cb2ffed936896cbe34b608b81bc3d0ba027a6e835d4cf58"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/layernorm-arithmetic-variants.json",
+      "bytes": 2065,
+      "sha256": "cceb59271c0f390a2ca2b10cc3c944b844dfb6f8680bbd1325253e881584337b"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/layernorm_core.py",
+      "bytes": 904,
+      "sha256": "1406fd07f4c3444fca854ebd8e2917448e247dd1c9d4bc12e8c8d00c75b9c2b7"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/loop-layernorm-conversion.log",
+      "bytes": 546,
+      "sha256": "d44c391869c9d0bc3303b5331f3cb30c458a238e8d6ab19ca087623d1eb4265f"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/loop-layernorm.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+      "bytes": 4715,
+      "sha256": "1573c773b70e9f73233010b02844d86a1de3ec11008057cfef8b4595823bb59e"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/loop-layernorm.mlpackage/Manifest.json",
+      "bytes": 617,
+      "sha256": "fc764fb4ba02f914876f30faad3557031bbb8d181ea81067113a2d940c0c06b2"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/lowering-summary.json",
+      "bytes": 352,
+      "sha256": "cce8f402a91153411e6213afd2282292420a4bcae2a3d2a30431fea89b46414d"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/precheck.json",
+      "bytes": 707,
+      "sha256": "47e90489c74b11ce792f06b4287578f5042ebf212658396eb431b161d92d966f"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/probe_coreml_layernorm.py",
+      "bytes": 2139,
+      "sha256": "36e930325f6a2b6095549dda3fed4cdd7b96cb3e4d17f81941b46d6f12671ac3"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/probe_fused_intermediates.py",
+      "bytes": 2639,
+      "sha256": "61c7b7f64a5ec893d484210f99a6de57358acb25339b0968a9752f6ce8f572df"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/probe_fused_intermediates.v2.py",
+      "bytes": 2991,
+      "sha256": "71b5ad86973b95e39aa977c0dfd417ca7c731c17be8e1ed92146c51ded209623"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/probe_integer512.py",
+      "bytes": 1721,
+      "sha256": "f175969b3ea4bbf8b1b5c54dd81ec520b18b2f7115f8c8d4116d1a2929e14569"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/probe_loop_layernorm.py",
+      "bytes": 1718,
+      "sha256": "d1c34f41e2c222736a0550ab95ea9bb72afbac357fea33c0d09f4d08f41c7dca"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/run_conversion.py",
+      "bytes": 905,
+      "sha256": "0af12b2fe05984bb82432fa367a720c7b1cb08d3523018ee6abb9483ade262e6"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/run_integer512_host.py",
+      "bytes": 1207,
+      "sha256": "c53004a444dd0c4b59a47f1b4cb86b9ecec1ca277fc143ce3b6d1150d289949d"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/run_layernorm_host.py",
+      "bytes": 1761,
+      "sha256": "078e31b5d2c996fcc5fe113d03e813a54d14a8289df07e122dea51cfcbcefc5a"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/run_layernorm_host.v2.py",
+      "bytes": 1799,
+      "sha256": "137755af0fdde64679aa65282024c0f1ef845bf25eb1aa3f63dbdb9f1d568be5"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/run_loop_layernorm_host.py",
+      "bytes": 1798,
+      "sha256": "40450a3e2328d262aa7ff6c50b1929de94b7c4eeabdce40af49f716be2fd2133"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/sequential-layernorm.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+      "bytes": 146113,
+      "sha256": "09b66bd2ac7d59163a7d6bd3354b07b572da46a25c7e5501daa9a8769efaade6"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/sequential-layernorm.mlpackage/Manifest.json",
+      "bytes": 617,
+      "sha256": "fbd1626add45256a0526e6747f87607629209594b4987d69e9123b561d7b428a"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/source-fetch.json",
+      "bytes": 489,
+      "sha256": "4405c8ac5c0ce3c17f373b400a10c30798d7d5756d8d70af22053edeaae1cb68"
+    },
+    {
+      "path": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/update_checkpoint.py",
+      "bytes": 1022,
+      "sha256": "935d1f7bb45ceff694bd70e0e2abfa40bbb3a333b320cd7b200f387fd0b17023"
+    }
+  ]
+}

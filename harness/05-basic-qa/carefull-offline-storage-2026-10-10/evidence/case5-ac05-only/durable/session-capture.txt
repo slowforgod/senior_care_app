@@ -1,0 +1,23 @@
+2026-10-13 16:20:41.859104 (proc iosApp:61296) IP 127.0.0.1.55483 > 127.0.0.1.59259: UDP, length 21
+2026-10-13 16:20:42.560237 (proc iosApp:61296) IP6 ::1.63017 > ::1.62763: UDP, length 21
+2026-10-13 16:20:43.261464 (proc iosApp:61296) IP 127.0.0.1.56170 > 127.0.0.1.56153: Flags [S], seq 1661382073, win 65535, options [mss 16344,nop,wscale 6,nop,nop,TS val 2205070218 ecr 0,sackOK,eol], length 0
+2026-10-13 16:20:43.261606 (proc iosApp:61296) IP 127.0.0.1.56153 > 127.0.0.1.56170: Flags [S.], seq 2420096581, ack 1661382074, win 65535, options [mss 16344,nop,wscale 6,nop,nop,TS val 3515032865 ecr 2205070218,sackOK,eol], length 0
+2026-10-13 16:20:43.261634 (proc iosApp:61296) IP 127.0.0.1.56170 > 127.0.0.1.56153: Flags [.], ack 1, win 6380, options [nop,nop,TS val 2205070218 ecr 3515032865], length 0
+2026-10-13 16:20:43.261659 (proc iosApp:61296) IP 127.0.0.1.56153 > 127.0.0.1.56170: Flags [.], ack 1, win 6380, options [nop,nop,TS val 3515032865 ecr 2205070218], length 0
+2026-10-13 16:20:43.261703 (proc iosApp:61296) IP 127.0.0.1.56170 > 127.0.0.1.56153: Flags [P.], seq 1:22, ack 1, win 6380, options [nop,nop,TS val 2205070218 ecr 3515032865], length 21
+2026-10-13 16:20:43.261729 (proc iosApp:61296) IP 127.0.0.1.56170 > 127.0.0.1.56153: Flags [F.], seq 22, ack 1, win 6380, options [nop,nop,TS val 2205070218 ecr 3515032865], length 0
+2026-10-13 16:20:43.261799 (proc iosApp:61296) IP 127.0.0.1.56153 > 127.0.0.1.56170: Flags [.], ack 22, win 6380, options [nop,nop,TS val 3515032865 ecr 2205070218], length 0
+2026-10-13 16:20:43.261801 (proc iosApp:61296) IP 127.0.0.1.56153 > 127.0.0.1.56170: Flags [.], ack 23, win 6380, options [nop,nop,TS val 3515032865 ecr 2205070218], length 0
+2026-10-13 16:20:43.262247 (proc iosApp:61296) IP 127.0.0.1.56153 > 127.0.0.1.56170: Flags [R.], seq 1, ack 23, win 6380, length 0
+2026-10-13 16:20:55.767811 (proc iosApp:61719) IP 127.0.0.1.61582 > 127.0.0.1.59259: UDP, length 21
+2026-10-13 16:20:56.468245 (proc iosApp:61719) IP6 ::1.55099 > ::1.62763: UDP, length 21
+2026-10-13 16:20:57.168715 (proc iosApp:61719) IP 127.0.0.1.56195 > 127.0.0.1.56153: Flags [S], seq 3352122969, win 65535, options [mss 16344,nop,wscale 6,nop,nop,TS val 1271931209 ecr 0,sackOK,eol], length 0
+2026-10-13 16:20:57.168798 (proc iosApp:61719) IP 127.0.0.1.56153 > 127.0.0.1.56195: Flags [S.], seq 2305252232, ack 3352122970, win 65535, options [mss 16344,nop,wscale 6,nop,nop,TS val 1172561595 ecr 1271931209,sackOK,eol], length 0
+2026-10-13 16:20:57.168813 (proc iosApp:61719) IP 127.0.0.1.56195 > 127.0.0.1.56153: Flags [.], ack 1, win 6380, options [nop,nop,TS val 1271931209 ecr 1172561595], length 0
+2026-10-13 16:20:57.168827 (proc iosApp:61719) IP 127.0.0.1.56153 > 127.0.0.1.56195: Flags [.], ack 1, win 6380, options [nop,nop,TS val 1172561595 ecr 1271931209], length 0
+2026-10-13 16:20:57.168844 (proc iosApp:61719) IP 127.0.0.1.56195 > 127.0.0.1.56153: Flags [P.], seq 1:22, ack 1, win 6380, options [nop,nop,TS val 1271931209 ecr 1172561595], length 21
+2026-10-13 16:20:57.168858 (proc iosApp:61719) IP 127.0.0.1.56195 > 127.0.0.1.56153: Flags [F.], seq 22, ack 1, win 6380, options [nop,nop,TS val 1271931209 ecr 1172561595], length 0
+2026-10-13 16:20:57.168875 (proc iosApp:61719) IP 127.0.0.1.56153 > 127.0.0.1.56195: Flags [.], ack 22, win 6380, options [nop,nop,TS val 1172561595 ecr 1271931209], length 0
+2026-10-13 16:20:57.168888 (proc iosApp:61719) IP 127.0.0.1.56153 > 127.0.0.1.56195: Flags [.], ack 23, win 6380, options [nop,nop,TS val 1172561595 ecr 1271931209], length 0
+2026-10-13 16:20:57.169476 (proc iosApp:61719) IP 127.0.0.1.56153 > 127.0.0.1.56195: Flags [R.], seq 1, ack 23, win 6380, length 0
+

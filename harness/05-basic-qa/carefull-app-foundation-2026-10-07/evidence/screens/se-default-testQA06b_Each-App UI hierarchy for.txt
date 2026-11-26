@@ -1,0 +1,52 @@
+Application, 0x107ad3b90, pid: 50582, label: 'Carefull' <App element pid: 50582>
+  Window (Main), 0x107aca220, {{0.0, 0.0}, {375.0, 667.0}} <AX element pid: 50582, elementOrHash.elementID: 4469050656.3>
+    Other, 0x107acbac0, {{0.0, 0.0}, {375.0, 667.0}} <AX element pid: 50582, elementOrHash.elementID: 4625318736.4>
+      Other, 0x107adb8c0, {{0.0, 0.0}, {375.0, 667.0}} <AX element pid: 50582, elementOrHash.elementID: 4625320832.5>
+        Other, 0x107a82c20, {{0.0, 0.0}, {375.0, 667.0}} <AX element pid: 50582, elementOrHash.elementID: 4466982256.6>
+          Other, 0x107a8aaf0, {{0.0, 0.0}, {375.0, 667.0}} <AX element pid: 50582, elementOrHash.elementID: 4625400720.7>
+            Other, 0x107adb9e0, {{0.0, 0.0}, {375.0, 667.0}} <AX element pid: 50582, elementOrHash.elementID: 4521497920.8>
+              Other, 0x107adbb00, {{0.0, 0.0}, {375.0, 667.0}} <AX element pid: 50582, elementOrHash.elementID: 4627429600.9>
+              Other, 0x107adbc20, {{0.0, 0.0}, {375.0, 667.0}} <AX element pid: 50582, elementOrHash.elementID: 4624243984.10>
+              ScrollView, 0x107adbd40, {{0.0, 0.0}, {375.0, 667.0}} <AX element pid: 50582, elementOrHash.elementID: 4504808960.11>
+                Other, 0x107adbe60, {{0.0, 0.0}, {375.0, 667.0}} <AX element pid: 50582, elementOrHash.elementID: 105553140558016.12>
+                  Other, 0x107adbf80, {{0.0, 0.0}, {375.0, 667.0}} <AX element pid: 50582, elementOrHash.elementID: 105553140575936.13>
+                    Other, 0x107adc0a0, {{0.0, 0.0}, {375.0, 667.0}} <AX element pid: 50582, elementOrHash.elementID: 105553140785024.14>
+                    Other, 0x107adc1c0, {{0.0, 20.0}, {375.0, 647.0}} <AX element pid: 50582, elementOrHash.elementID: 105553140572864.15>
+                      StaticText, 0x107adc2e0, {{16.0, -441.5}, {161.5, 37.5}}, label: '복약 시간 관리' <AX element pid: 50582, elementOrHash.elementID: 105553140449472.17>
+                      StaticText, 0x107adc400, {{16.0, -392.0}, {82.5, 29.0}}, label: '식사 시간' <AX element pid: 50582, elementOrHash.elementID: 105553140457088.18>
+                      StaticText, 0x107adc520, {{16.0, -351.0}, {209.0, 25.0}}, identifier: 'meal_breakfast_label', label: '아침 식사 시간 (예: 08:00)' <AX element pid: 50582, elementOrHash.elementID: 105553140455552.19>
+                      TextView, 0x107adc640, {{16.0, -322.0}, {343.0, 56.0}}, identifier: 'meal_breakfast', value: 21:00 <AX element pid: 50582, elementOrHash.elementID: 105553140591872.20>
+                      StaticText, 0x107adc760, {{16.0, -254.0}, {209.0, 25.0}}, identifier: 'meal_lunch_label', label: '점심 식사 시간 (예: 08:00)' <AX element pid: 50582, elementOrHash.elementID: 105553140587904.21>
+                      TextView, 0x107adc8e0, {{16.0, -225.0}, {343.0, 56.0}}, identifier: 'meal_lunch', value: 21:30 <AX element pid: 50582, elementOrHash.elementID: 105553140469696.22>
+                      StaticText, 0x107adca00, {{16.0, -157.0}, {209.0, 25.0}}, identifier: 'meal_dinner_label', label: '저녁 식사 시간 (예: 08:00)' <AX element pid: 50582, elementOrHash.elementID: 105553140466624.23>
+                      TextView, 0x107adcb20, {{16.0, -128.0}, {343.0, 56.0}}, identifier: 'meal_dinner', value: 22:00 <AX element pid: 50582, elementOrHash.elementID: 105553140480640.24>
+                      StaticText, 0x107adcc40, {{16.0, -60.0}, {82.5, 29.0}}, label: '알람 방식' <AX element pid: 50582, elementOrHash.elementID: 105553140481024.25>
+                      Other, 0x107adcd60, {{0.0, 20.0}, {375.0, 647.0}} <AX element pid: 50582, elementOrHash.elementID: 105553140754624.16>
+                      Button, 0x107adce80, {{16.0, 0.0}, {63.5, 37.0}}, identifier: 'mode_Before' <AX element pid: 50582, elementOrHash.elementID: 105553140587456.26>
+                      Button, 0x107adcfa0, {{87.5, 0.0}, {63.5, 37.0}}, identifier: 'mode_After', Selected <AX element pid: 50582, elementOrHash.elementID: 105553140560896.27>
+                      Button, 0x107add0c0, {{159.0, 0.0}, {100.0, 37.0}}, identifier: 'mode_Fixed' <AX element pid: 50582, elementOrHash.elementID: 105553140557376.28>
+                      StaticText, 0x107add1e0, {{16.0, 49.0}, {195.0, 25.0}}, identifier: 'offset_label', label: '식사 몇 분 후 (기본 30분)' <AX element pid: 50582, elementOrHash.elementID: 105553140707584.29>
+                      TextView, 0x107add300, {{16.0, 78.0}, {343.0, 56.0}}, identifier: 'offset', value: 30 <AX element pid: 50582, elementOrHash.elementID: 105553140508032.30>
+                        Other, 0x107add420, {{16.0, 78.0}, {343.0, 56.0}} <AX element pid: 50582, elementOrHash.elementID: 105553140501120.45>
+                        Other, 0x107add540, {{32.0, 82.0}, {311.0, 48.0}} <AX element pid: 50582, elementOrHash.elementID: 105553140503232.46>
+                      Button, 0x107add660, {{16.0, 146.0}, {343.0, 56.0}}, identifier: 'save', label: '저장' <AX element pid: 50582, elementOrHash.elementID: 105553140675008.31>
+                        StaticText, 0x107add780, {{170.0, 161.5}, {35.0, 25.0}}, label: '저장' <AX element pid: 50582, elementOrHash.elementID: 105553140503424.47>
+                      StaticText, 0x107add8a0, {{16.0, 214.0}, {102.5, 25.0}}, identifier: 'success', label: '기록했습니다.' <AX element pid: 50582, elementOrHash.elementID: 105553141053248.174>
+                      StaticText, 0x107add9c0, {{16.0, 251.0}, {82.5, 29.0}}, label: '오늘 일정' <AX element pid: 50582, elementOrHash.elementID: 105553140450816.32>
+                      StaticText, 0x107addae0, {{16.0, 292.0}, {193.0, 25.0}}, label: '21:30 응답함: 복용함' <AX element pid: 50582, elementOrHash.elementID: 105553141098048.146>
+                      Other, 0x107addc00, {{16.0, 292.0}, {343.0, 89.0}}, identifier: 'occurrence_a9040b02-b346-5f17-8287-893a59971fe6' <AX element pid: 50582, elementOrHash.elementID: 105553141352704.152>
+                      Button, 0x107addd20, {{16.0, 325.0}, {343.0, 56.0}}, identifier: 'open_a9040b02-b346-5f17-8287-893a59971fe6', label: '알람 열기' <AX element pid: 50582, elementOrHash.elementID: 105553141101056.147>
+                        StaticText, 0x107adde40, {{153.5, 342.5}, {68.0, 21.0}}, label: '알람 열기' <AX element pid: 50582, elementOrHash.elementID: 105553141328896.155>
+                      StaticText, 0x107addf60, {{16.0, 393.0}, {196.0, 25.0}}, label: '22:00 응답함: 건너뜀' <AX element pid: 50582, elementOrHash.elementID: 105553141017920.148>
+                      Other, 0x107ade080, {{16.0, 393.0}, {343.0, 89.0}}, identifier: 'occurrence_fd180e9b-ec05-5b64-b8bb-1968fa43adec' <AX element pid: 50582, elementOrHash.elementID: 105553141328512.153>
+                      Button, 0x107ade1a0, {{16.0, 426.0}, {343.0, 56.0}}, identifier: 'open_fd180e9b-ec05-5b64-b8bb-1968fa43adec', label: '알람 열기' <AX element pid: 50582, elementOrHash.elementID: 105553141018048.149>
+                        StaticText, 0x107ade2c0, {{153.5, 443.5}, {68.0, 21.0}}, label: '알람 열기' <AX element pid: 50582, elementOrHash.elementID: 105553141327872.156>
+                      StaticText, 0x107ade3e0, {{16.0, 494.0}, {112.0, 25.0}}, label: '22:30 예정' <AX element pid: 50582, elementOrHash.elementID: 105553141016896.150>
+                      Other, 0x107ade500, {{16.0, 494.0}, {343.0, 89.0}}, identifier: 'occurrence_1cd6fb77-20f9-5207-8b55-75e0ddc22c0b' <AX element pid: 50582, elementOrHash.elementID: 105553141254528.154>
+                      Button, 0x107ade620, {{16.0, 527.0}, {343.0, 56.0}}, identifier: 'open_1cd6fb77-20f9-5207-8b55-75e0ddc22c0b', label: '알람 열기' <AX element pid: 50582, elementOrHash.elementID: 105553141196224.151>
+                        StaticText, 0x107ade740, {{153.5, 544.5}, {68.0, 21.0}}, label: '알람 열기' <AX element pid: 50582, elementOrHash.elementID: 105553141329280.157>
+                      Button, 0x107ade9b0, {{16.0, 595.0}, {343.0, 56.0}}, identifier: 'delete_all', label: '모든 기록 삭제' <AX element pid: 50582, elementOrHash.elementID: 105553140754560.34>
+                        StaticText, 0x107adead0, {{135.5, 612.5}, {104.5, 21.0}}, label: '모든 기록 삭제' <AX element pid: 50582, elementOrHash.elementID: 105553141214144.158>
+  Window, 0x107adedf0, {{0.0, 0.0}, {375.0, 667.0}} <AX element pid: 50582, elementOrHash.elementID: 4672796672.49>
+    Other, 0x107adef10, {{0.0, 0.0}, {375.0, 667.0}} <AX element pid: 50582, elementOrHash.elementID: 4466964048.51>
+      Other, 0x107adf030, {{0.0, 0.0}, {375.0, 667.0}} <AX element pid: 50582, elementOrHash.elementID: 4627592880.53>

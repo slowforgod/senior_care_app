@@ -1,0 +1,5 @@
+manifest: harness/03-implementation/carefull-offline-storage-2026-10-10/candidate/candidate-sha256.txt
+manifest_sha256: 37af9f6aedafeb3b1d0a90ff722aac034d02c6eb018788e9065de45e57ccc618
+files_checked: 160
+mismatches: 0
+

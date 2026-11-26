@@ -1,0 +1,268 @@
+{
+  "kind": "Planning input consistency, not Kotlin T-RAG pass",
+  "checks": [
+    {
+      "name": "bundle:model",
+      "status": "PASS",
+      "detail": {
+        "bytes": 118308811,
+        "sha256": "739c8f25bbe6d8a6001cd2f048701da9879140cc67d4e9327716111e869dd717"
+      }
+    },
+    {
+      "name": "bundle:tokenizer",
+      "status": "PASS",
+      "detail": {
+        "bytes": 17082730,
+        "sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"
+      }
+    },
+    {
+      "name": "bundle:chunks",
+      "status": "PASS",
+      "detail": {
+        "bytes": 496370,
+        "sha256": "bdede4eab4254f7e3e5fb639e7ef1db1c84daf1dd2dac96c0af7ba70560df590"
+      }
+    },
+    {
+      "name": "bundle:bm25",
+      "status": "PASS",
+      "detail": {
+        "bytes": 477397,
+        "sha256": "eebf44d107cd458aa18f1d32570d3ce6d896732890a95fab316d3afce55fc8fc"
+      }
+    },
+    {
+      "name": "bundle:vectors",
+      "status": "PASS",
+      "detail": {
+        "bytes": 497664,
+        "sha256": "f969a66eff0d8592bb5765a9da020e9b3a3b691c76685cbfa6a4e98961126c0c"
+      }
+    },
+    {
+      "name": "bundle:topics",
+      "status": "PASS",
+      "detail": {
+        "bytes": 1467,
+        "sha256": "de9589b40af4bc55c1431e796cf95c0e18237d66b0eb584961e365d099c036c0"
+      }
+    },
+    {
+      "name": "golden:bundle_sha256",
+      "status": "PASS",
+      "detail": "all 6 files bind to current bundle"
+    },
+    {
+      "name": "golden:counts",
+      "status": "PASS",
+      "detail": {
+        "items": 138,
+        "tokenizer_cases": 8,
+        "sets": {
+          "kdca-diabetes-v1": 31,
+          "kdca-dyslipidemia-v1": 19,
+          "kdca-hypertension-v1": 43,
+          "kdca-osteoporosis-v1": 14,
+          "kdca-stroke-v1": 19,
+          "kdca-tonsillitis-v1": 12
+        }
+      }
+    },
+    {
+      "name": "golden:schema",
+      "status": "PASS",
+      "detail": "138 items required fields, 384-d vectors and 3 top hits"
+    },
+    {
+      "name": "golden:tolerances",
+      "status": "PASS",
+      "detail": {
+        "query_vector_cosine_min": 0.999,
+        "score_abs": 0.001,
+        "note": "top chunk ids must match exactly; scores and vectors within tolerance"
+      }
+    },
+    {
+      "name": "tokenizer:structure",
+      "status": "PASS",
+      "detail": {
+        "model": "Unigram",
+        "vocab": 250002,
+        "normalizer": "Sequence",
+        "normalizer_steps": [
+          {
+            "type": "Precompiled"
+          },
+          {
+            "type": "Replace",
+            "pattern": {
+              "Regex": " {2,}"
+            },
+            "content": " "
+          }
+        ],
+        "charsmap_encoded_length": 316720,
+        "pre_tokenizer": {
+          "type": "Metaspace",
+          "replacement": "▁",
+          "add_prefix_space": true
+        },
+        "post_processor": {
+          "type": "TemplateProcessing",
+          "single": [
+            {
+              "SpecialToken": {
+                "id": "<s>",
+                "type_id": 0
+              }
+            },
+            {
+              "Sequence": {
+                "id": "A",
+                "type_id": 0
+              }
+            },
+            {
+              "SpecialToken": {
+                "id": "</s>",
+                "type_id": 0
+              }
+            }
+          ],
+          "pair": [
+            {
+              "SpecialToken": {
+                "id": "<s>",
+                "type_id": 0
+              }
+            },
+            {
+              "Sequence": {
+                "id": "A",
+                "type_id": 0
+              }
+            },
+            {
+              "SpecialToken": {
+                "id": "</s>",
+                "type_id": 0
+              }
+            },
+            {
+              "SpecialToken": {
+                "id": "</s>",
+                "type_id": 0
+              }
+            },
+            {
+              "Sequence": {
+                "id": "B",
+                "type_id": 0
+              }
+            },
+            {
+              "SpecialToken": {
+                "id": "</s>",
+                "type_id": 0
+              }
+            }
+          ],
+          "special_tokens": {
+            "</s>": {
+              "id": "</s>",
+              "ids": [
+                2
+              ],
+              "tokens": [
+                "</s>"
+              ]
+            },
+            "<s>": {
+              "id": "<s>",
+              "ids": [
+                0
+              ],
+              "tokens": [
+                "<s>"
+              ]
+            }
+          }
+        },
+        "truncation": null
+      }
+    },
+    {
+      "name": "bundle:shape",
+      "status": "PASS",
+      "detail": {
+        "chunks": 324,
+        "bm25_format": "carefull-bm25/1",
+        "topic_codes": [
+          "hypertension",
+          "diabetes",
+          "dyslipidemia",
+          "stroke",
+          "osteoporosis",
+          "tonsillitis"
+        ],
+        "hypertension_docs": [
+          "kdca:6765",
+          "kdca:6855",
+          "kdca:5303"
+        ],
+        "source_fields": [
+          "publisher",
+          "portal",
+          "title",
+          "url",
+          "updated",
+          "retrieved",
+          "license",
+          "license_note"
+        ]
+      }
+    },
+    {
+      "name": "python-reference:scope",
+      "status": "PASS",
+      "detail": {
+        "matched": 138,
+        "total": 138
+      }
+    },
+    {
+      "name": "python-reference:bm25_terms",
+      "status": "PASS",
+      "detail": {
+        "matched": 138,
+        "total": 138
+      }
+    },
+    {
+      "name": "python-reference:bm25",
+      "status": "PASS",
+      "detail": {
+        "matched": 138,
+        "total": 138
+      }
+    },
+    {
+      "name": "python-reference:rrf",
+      "status": "PASS",
+      "detail": {
+        "matched": 138,
+        "total": 138
+      }
+    }
+  ],
+  "passed": 16,
+  "failed": 0,
+  "unrun": [
+    "Kotlin token IDs (8+138)",
+    "ONNX inference/embedding",
+    "app commonTest/iosX64Test",
+    "native builds/device/network/participant checks"
+  ]
+}

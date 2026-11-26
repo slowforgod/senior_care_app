@@ -1,0 +1,114 @@
+--- a/composeApp/src/commonMain/kotlin/carefull/feature/medication/MedicationFlowScreen.kt
++++ b/composeApp/src/commonMain/kotlin/carefull/feature/medication/MedicationFlowScreen.kt
+@@ -54,6 +54,8 @@
+     UiMessage.FixedTimeInvalid -> "알람 시각을 시:분 형식(예: 21:00)으로 입력해 주세요."
+     UiMessage.Stale -> "화면의 정보가 오래되었습니다. 다시 확인한 뒤 시도해 주세요."
+     UiMessage.Rejected -> "요청을 처리하지 못했습니다."
++    UiMessage.StorageUnavailable -> "이 기기에서 기록을 안전하게 저장할 수 없어 사용을 멈췄습니다. 앱을 완전히 종료한 뒤 다시 열어 주세요."
++    UiMessage.AlarmReviewNeeded -> "저장된 알람 설정을 확인한 뒤 알람 방식을 직접 선택해 주세요."
+ }
+ 
+ fun resultLabel(r: UserResult) = when (r) {
+@@ -80,6 +82,8 @@
+ @Composable
+ fun MedicationFlowScreen(viewModel: MedicationFlowViewModel) {
+     val state by viewModel.state.collectAsState()
++    // Storage that cannot be used (or can no longer be written safely) disables every control; nothing claims success or emptiness.
++    val editable = !state.storageUnavailable
+     val focusManager = LocalFocusManager.current
+     val keyboard = LocalSoftwareKeyboardController.current
+     Column(
+@@ -96,6 +100,7 @@
+                 onValueChange = { viewModel.onMealChanged(slot, it) },
+                 focusManager = focusManager,
+                 keyboard = keyboard,
++                enabled = editable,
+             )
+         }
+         Text("알람 방식", style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
+@@ -104,6 +109,7 @@
+                 FilterChip(
+                     selected = state.alarmMode == mode,
+                     onClick = { viewModel.onAlarmModeChanged(mode) },
++                    enabled = editable,
+                     label = { Text(modeLabel(mode), fontSize = 18.sp) },
+                     modifier = Modifier.heightIn(min = MinTouchTarget).testTag("mode_${mode.name}"),
+                 )
+@@ -117,6 +123,7 @@
+                 onValueChange = viewModel::onFixedTimeChanged,
+                 focusManager = focusManager,
+                 keyboard = keyboard,
++                enabled = editable,
+             )
+         } else {
+             LabeledField(
+@@ -127,11 +134,12 @@
+                 focusManager = focusManager,
+                 keyboard = keyboard,
+                 keyboardType = KeyboardType.Number,
++                enabled = editable,
+             )
+         }
+         Button(
+             onClick = { dismissKeyboard(focusManager, keyboard); viewModel.save() },
+-            enabled = !state.isSaving,
++            enabled = !state.isSaving && editable,
+             modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("save"),
+         ) { Text(if (state.isSaving) "저장 중…" else "저장", fontSize = 20.sp) }
+ 
+@@ -139,7 +147,7 @@
+         state.error?.let { Text(messageText(it), color = MaterialTheme.colorScheme.error, fontSize = 18.sp, modifier = Modifier.testTag("error")) }
+ 
+         Text("오늘 일정", style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
+-        if (state.snapshot.occurrences.isEmpty()) {
++        if (state.snapshot.occurrences.isEmpty() && editable) {
+             Text("오늘 예정된 알람이 없습니다.", fontSize = 18.sp, modifier = Modifier.testTag("empty_today"))
+         }
+         state.snapshot.occurrences.forEach { o ->
+@@ -148,6 +156,7 @@
+                 Text("$time · ${statusLabel(o)}", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "$time ${statusLabel(o)}" })
+                 OutlinedButton(
+                     onClick = { viewModel.openOccurrence(o.recordId) },
++                    enabled = editable,
+                     modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("open_${o.recordId}"),
+                 ) { Text("알람 열기", fontSize = 18.sp) }
+             }
+@@ -158,7 +167,7 @@
+             UserResult.entries.forEach { r ->
+                 Button(
+                     onClick = { viewModel.selectResult(r) },
+-                    enabled = !state.isSaving,
++                    enabled = !state.isSaving && editable,
+                     modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("result_${r.wire}"),
+                 ) { Text(resultLabel(r), fontSize = 20.sp) }
+             }
+@@ -166,12 +175,12 @@
+ 
+         if (state.confirmingDelete) {
+             Text("모든 기록을 삭제할까요? 되돌릴 수 없습니다.", fontSize = 18.sp)
+-            Button(onClick = viewModel::confirmDeleteAll, enabled = !state.isSaving, modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("confirm_delete")) {
++            Button(onClick = viewModel::confirmDeleteAll, enabled = !state.isSaving && editable, modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("confirm_delete")) {
+                 Text("삭제", fontSize = 20.sp)
+             }
+             OutlinedButton(onClick = viewModel::cancelDeleteAll, modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget)) { Text("취소", fontSize = 20.sp) }
+         } else {
+-            OutlinedButton(onClick = viewModel::requestDeleteAll, modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("delete_all")) {
++            OutlinedButton(onClick = viewModel::requestDeleteAll, enabled = editable, modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("delete_all")) {
+                 Text("모든 기록 삭제", fontSize = 18.sp)
+             }
+         }
+@@ -196,12 +205,14 @@
+     focusManager: FocusManager,
+     keyboard: SoftwareKeyboardController?,
+     keyboardType: KeyboardType = KeyboardType.Text,
++    enabled: Boolean = true,
+ ) {
+     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+         Text(label, fontSize = 18.sp, modifier = Modifier.testTag("${tag}_label"))
+         OutlinedTextField(
+             value = value,
+             onValueChange = onValueChange,
++            enabled = enabled,
+             singleLine = true,
+             textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp),
+             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),

@@ -1,0 +1,18 @@
+10-13 09:31:14.273   702  1212 W ActivityTaskManager: Force removing ActivityRecord{50055624 u0 carefull.foundation.dev/carefull.MainActivity t153 f}}: app died, no saved state
+10-13 09:31:14.679   702   739 I ActivityManager: Start proc 20152:carefull.foundation.dev/u0a226 for next-top-activity {carefull.foundation.dev/carefull.MainActivity}
+10-13 09:31:19.695 20152 20152 I CarefullGraph: GRAPH_MARKER mode=EncryptedDevice schema=1 cipher=4.9.0 community
+10-13 09:31:54.627   702   732 I ActivityTaskManager: Config changes=20000480 {1.0 310mcc260mnc [en_US] ldltr sw411dp w914dp h411dp 420dpi nrml long land finger qwerty/v/v dpad/v winConfig={
+10-13 09:31:56.367 20152 20152 I CarefullGraph: GRAPH_MARKER mode=EncryptedDevice schema=1 cipher=4.9.0 community
+10-13 09:32:27.954   702   732 I ActivityTaskManager: Config changes=20000480 {1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long port finger qwerty/v/v dpad/v winConfig={
+10-13 09:32:29.091 20152 20152 I CarefullGraph: GRAPH_MARKER mode=EncryptedDevice schema=1 cipher=4.9.0 community
+10-13 09:32:30.127   702  1244 W ActivityTaskManager: Force removing ActivityRecord{1355475 u0 carefull.foundation.dev/carefull.MainActivity t154 f}}: app died, no saved state
+10-13 09:32:31.527   702   739 I ActivityManager: Start proc 20584:carefull.foundation.dev/u0a226 for next-top-activity {carefull.foundation.dev/carefull.MainActivity}
+10-13 09:32:35.284 20584 20584 I CarefullGraph: GRAPH_MARKER mode=EncryptedDevice schema=1 cipher=4.9.0 community
+10-13 09:33:01.434   702   732 I ActivityTaskManager: Config changes=20000480 {1.0 310mcc260mnc [en_US] ldltr sw411dp w914dp h411dp 420dpi nrml long land finger qwerty/v/v dpad/v winConfig={
+10-13 09:33:02.644 20584 20584 I CarefullGraph: GRAPH_MARKER mode=EncryptedDevice schema=1 cipher=4.9.0 community
+10-13 09:33:17.134   702   732 I ActivityTaskManager: Config changes=20000480 {1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long port finger qwerty/v/v dpad/v winConfig={
+10-13 09:33:18.045 20584 20584 I CarefullGraph: GRAPH_MARKER mode=EncryptedDevice schema=1 cipher=4.9.0 community
+10-13 09:33:39.997   702  1835 W ActivityTaskManager: Force removing ActivityRecord{27693108 u0 carefull.foundation.dev/carefull.MainActivity t155 f}}: app died, no saved state
+10-13 09:33:41.458   702   739 I ActivityManager: Start proc 20961:carefull.foundation.dev/u0a226 for next-top-activity {carefull.foundation.dev/carefull.MainActivity}
+10-13 09:33:45.185 20961 20961 I CarefullGraph: GRAPH_MARKER mode=EncryptedDevice schema=1 cipher=4.9.0 community
+10-13 09:33:57.451   702   721 W ActivityTaskManager: Force removing ActivityRecord{256193025 u0 carefull.foundation.dev/carefull.MainActivity t156 f}}: app died, no saved state

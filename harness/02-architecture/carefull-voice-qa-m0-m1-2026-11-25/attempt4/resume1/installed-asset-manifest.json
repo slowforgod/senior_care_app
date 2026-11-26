@@ -1,0 +1,48 @@
+{
+  "command": [
+    "xcrun",
+    "simctl",
+    "--set",
+    "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/simulator-devices",
+    "get_app_container",
+    "67D0053E-6F38-4E0B-A086-DF9846DAD4D9",
+    "org.carefull.architecture.coreml.attempt4.resume1",
+    "app"
+  ],
+  "exit": 0,
+  "stderr": "",
+  "app": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/simulator-devices/67D0053E-6F38-4E0B-A086-DF9846DAD4D9/data/Containers/Bundle/Application/7F63CBB4-C55D-4358-93AD-DF92E647CAB0/CoreMLProbe.app",
+  "files": [
+    {
+      "path": "e5-saturated-graph.mlmodelc/analytics/coremldata.bin",
+      "bytes": 243,
+      "installed_sha256": "038170668da48664b46499e57ff679da6e1ebb6b4a4715ec080b4da7b6c773cc",
+      "local_sha256": "038170668da48664b46499e57ff679da6e1ebb6b4a4715ec080b4da7b6c773cc"
+    },
+    {
+      "path": "e5-saturated-graph.mlmodelc/coremldata.bin",
+      "bytes": 425,
+      "installed_sha256": "b7ff5f43736cbae2bea8b9e41e368f33cc236a05048f0d7df6e6c243f1b96a26",
+      "local_sha256": "b7ff5f43736cbae2bea8b9e41e368f33cc236a05048f0d7df6e6c243f1b96a26"
+    },
+    {
+      "path": "e5-saturated-graph.mlmodelc/metadata.json",
+      "bytes": 3069,
+      "installed_sha256": "6cf0758684a7f98ea00930a0a2b2c89a0f3991b932a89d9d47ebf648af663475",
+      "local_sha256": "6cf0758684a7f98ea00930a0a2b2c89a0f3991b932a89d9d47ebf648af663475"
+    },
+    {
+      "path": "e5-saturated-graph.mlmodelc/model.mil",
+      "bytes": 2003637,
+      "installed_sha256": "d8c1f573eb6dcb156efb4809ac277c184869e02f2f66f5c7a3a7c8692e2e6bbe",
+      "local_sha256": "d8c1f573eb6dcb156efb4809ac277c184869e02f2f66f5c7a3a7c8692e2e6bbe"
+    },
+    {
+      "path": "e5-saturated-graph.mlmodelc/weights/weight.bin",
+      "bytes": 470243712,
+      "installed_sha256": "f224a75e38ddc5aa8dbac434aab9da06a906290823e8aee5f202601a4e3d6562",
+      "local_sha256": "f224a75e38ddc5aa8dbac434aab9da06a906290823e8aee5f202601a4e3d6562"
+    }
+  ],
+  "equal": true
+}

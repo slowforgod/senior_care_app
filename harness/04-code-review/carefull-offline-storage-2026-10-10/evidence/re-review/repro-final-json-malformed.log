@@ -1,0 +1,14 @@
+# 2026-10-12T14:41:22Z repro candidate B: malformed FINAL.json ('{'), empty capture
+$ python3 -I scripts/ios_ac05_session.py evaluate --session <tmp>/session --marks <tmp>/marks.json --evidence-dir <tmp>/ev
+  File "/opt/anaconda3/lib/python3.11/json/decoder.py", line 353, in raw_decode
+    obj, end = self.scan_once(s, idx)
+               ^^^^^^^^^^^^^^^^^^^^^^
+json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+rc=1
+evidence dir contents: []
+
+# variant: zero-byte FINAL.json (state between O_CREAT|O_EXCL and os.write in ios_pktap_collector.write_new)
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+rc=1
+evidence dir contents: []

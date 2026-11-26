@@ -1,0 +1,9 @@
+# 2026-10-12T14:41:42Z repro: built products change during the collector wait
+AUDIT_RESULT exit=0
+built_hashes() check sees AUDITED
+announce_wait (human asked to start sudo collector)
+-- during the wait the products under build/ios-derived are rebuilt --
+installed_identity compares installed bytes with current APP bytes = REBUILT_UNAUDITED -> ok
+installed_identity compares installed bytes with current APP bytes = REBUILT_UNAUDITED -> ok
+report(audit_exit=0, identity_ok=True)
+rc=0

@@ -1,0 +1,84 @@
+Collecting coremltools==9.0
+  Obtaining dependency information for coremltools==9.0 from https://files.pythonhosted.org/packages/87/ab/d1e06207fd68aab62b1b476fc4ccf1fb52f43fa1816d6ab02f13c38d7c2c/coremltools-9.0-cp311-none-macosx_10_15_x86_64.whl.metadata
+  Downloading coremltools-9.0-cp311-none-macosx_10_15_x86_64.whl.metadata (2.7 kB)
+Collecting onnx==1.23.2
+  Obtaining dependency information for onnx==1.23.2 from https://files.pythonhosted.org/packages/ea/27/b8793ea89e16ce16beb0e662d29ee8f4e100e9e95202968d08f1c08795d3/onnx-1.23.2-cp311-cp311-macosx_13_0_universal2.whl.metadata
+  Using cached onnx-1.23.2-cp311-cp311-macosx_13_0_universal2.whl.metadata (8.7 kB)
+Collecting onnxruntime==1.23.2
+  Obtaining dependency information for onnxruntime==1.23.2 from https://files.pythonhosted.org/packages/9f/a8/3c23a8f75f93122d2b3410bfb74d06d0f8da4ac663185f91866b03f7da1b/onnxruntime-1.23.2-cp311-cp311-macosx_13_0_x86_64.whl.metadata
+  Using cached onnxruntime-1.23.2-cp311-cp311-macosx_13_0_x86_64.whl.metadata (5.1 kB)
+Requirement already satisfied: numpy==1.26.4 in /opt/anaconda3/lib/python3.11/site-packages (1.26.4)
+Requirement already satisfied: protobuf>=3.1.0 in /opt/anaconda3/lib/python3.11/site-packages (from coremltools==9.0) (3.20.3)
+Requirement already satisfied: sympy in /opt/anaconda3/lib/python3.11/site-packages (from coremltools==9.0) (1.14.0)
+Requirement already satisfied: tqdm in /opt/anaconda3/lib/python3.11/site-packages (from coremltools==9.0) (4.66.5)
+Requirement already satisfied: packaging in /opt/anaconda3/lib/python3.11/site-packages (from coremltools==9.0) (23.1)
+Requirement already satisfied: attrs>=21.3.0 in /opt/anaconda3/lib/python3.11/site-packages (from coremltools==9.0) (23.1.0)
+Collecting cattrs (from coremltools==9.0)
+  Obtaining dependency information for cattrs from https://files.pythonhosted.org/packages/e8/cf/22794a399d99480486120e26e879ef008e21f5e85274c2ed591d568bb326/cattrs-26.2.1-py3-none-any.whl.metadata
+  Downloading cattrs-26.2.1-py3-none-any.whl.metadata (8.5 kB)
+Collecting pyaml (from coremltools==9.0)
+  Obtaining dependency information for pyaml from https://files.pythonhosted.org/packages/a6/26/3f05f9e3692853dff663913d5d62fb8df3f5640c8d70b06588c0b51ed953/pyaml-26.7.0-py3-none-any.whl.metadata
+  Downloading pyaml-26.7.0-py3-none-any.whl.metadata (12 kB)
+Collecting protobuf>=3.1.0 (from coremltools==9.0)
+  Obtaining dependency information for protobuf>=3.1.0 from https://files.pythonhosted.org/packages/32/72/98342feb672507c8f3a69e34b4fa8961f608edba5c1a48a6f47156d92cb5/protobuf-7.36.2-cp310-abi3-macosx_10_9_universal2.whl.metadata
+  Using cached protobuf-7.36.2-cp310-abi3-macosx_10_9_universal2.whl.metadata (595 bytes)
+Requirement already satisfied: typing_extensions>=4.7.1 in /opt/anaconda3/lib/python3.11/site-packages (from onnx==1.23.2) (4.15.0)
+Collecting ml_dtypes>=0.5.4 (from onnx==1.23.2)
+  Obtaining dependency information for ml_dtypes>=0.5.4 from https://files.pythonhosted.org/packages/82/c2/634f85467e7fc2813ae52165a5e878b8b863ccb25c151b68b3eb40de1a12/ml_dtypes-0.7.0-cp311-cp311-macosx_10_9_universal2.whl.metadata
+  Using cached ml_dtypes-0.7.0-cp311-cp311-macosx_10_9_universal2.whl.metadata (11 kB)
+Collecting coloredlogs (from onnxruntime==1.23.2)
+  Obtaining dependency information for coloredlogs from https://files.pythonhosted.org/packages/a7/06/3d6badcf13db419e25b07041d9c7b4a2c331d3f4e7134445ec5df57714cd/coloredlogs-15.0.1-py2.py3-none-any.whl.metadata
+  Using cached coloredlogs-15.0.1-py2.py3-none-any.whl.metadata (12 kB)
+Requirement already satisfied: flatbuffers in /opt/anaconda3/lib/python3.11/site-packages (from onnxruntime==1.23.2) (24.3.25)
+INFO: pip is looking at multiple versions of ml-dtypes to determine which version is compatible with other requirements. This could take a while.
+Collecting ml_dtypes>=0.5.4 (from onnx==1.23.2)
+  Obtaining dependency information for ml_dtypes>=0.5.4 from https://files.pythonhosted.org/packages/b8/2c/318cd1a9014c63939ffe687e19559ae12831fcc37d66c71ad1f616f1ffd6/ml_dtypes-0.6.0-cp311-cp311-macosx_10_9_universal2.whl.metadata
+  Downloading ml_dtypes-0.6.0-cp311-cp311-macosx_10_9_universal2.whl.metadata (8.8 kB)
+  Obtaining dependency information for ml_dtypes>=0.5.4 from https://files.pythonhosted.org/packages/c6/5e/712092cfe7e5eb667b8ad9ca7c54442f21ed7ca8979745f1000e24cf8737/ml_dtypes-0.5.4-cp311-cp311-macosx_10_9_universal2.whl.metadata
+  Downloading ml_dtypes-0.5.4-cp311-cp311-macosx_10_9_universal2.whl.metadata (8.9 kB)
+Collecting attrs>=21.3.0 (from coremltools==9.0)
+  Obtaining dependency information for attrs>=21.3.0 from https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a6df63d1157e028ed19f90d4cd97c36717afef2bc2f395/attrs-26.1.0-py3-none-any.whl.metadata
+  Downloading attrs-26.1.0-py3-none-any.whl.metadata (8.8 kB)
+Collecting humanfriendly>=9.1 (from coloredlogs->onnxruntime==1.23.2)
+  Obtaining dependency information for humanfriendly>=9.1 from https://files.pythonhosted.org/packages/f0/0f/310fb31e39e2d734ccaa2c0fb981ee41f7bd5056ce9bc29b2248bd569169/humanfriendly-10.0-py2.py3-none-any.whl.metadata
+  Using cached humanfriendly-10.0-py2.py3-none-any.whl.metadata (9.2 kB)
+Requirement already satisfied: PyYAML in /opt/anaconda3/lib/python3.11/site-packages (from pyaml->coremltools==9.0) (6.0.1)
+Requirement already satisfied: mpmath<1.4,>=1.1.0 in /opt/anaconda3/lib/python3.11/site-packages (from sympy->coremltools==9.0) (1.3.0)
+Downloading coremltools-9.0-cp311-none-macosx_10_15_x86_64.whl (2.8 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.8/2.8 MB 25.0 MB/s eta 0:00:00
+Using cached onnx-1.23.2-cp311-cp311-macosx_13_0_universal2.whl (9.7 MB)
+Using cached onnxruntime-1.23.2-cp311-cp311-macosx_13_0_x86_64.whl (19.2 MB)
+Downloading ml_dtypes-0.5.4-cp311-cp311-macosx_10_9_universal2.whl (679 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 679.7/679.7 kB 16.2 MB/s eta 0:00:00
+Using cached protobuf-7.36.2-cp310-abi3-macosx_10_9_universal2.whl (456 kB)
+Downloading cattrs-26.2.1-py3-none-any.whl (74 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 74.8/74.8 kB 2.6 MB/s eta 0:00:00
+Downloading attrs-26.1.0-py3-none-any.whl (67 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 67.5/67.5 kB 2.5 MB/s eta 0:00:00
+Using cached coloredlogs-15.0.1-py2.py3-none-any.whl (46 kB)
+Downloading pyaml-26.7.0-py3-none-any.whl (27 kB)
+Using cached humanfriendly-10.0-py2.py3-none-any.whl (86 kB)
+Installing collected packages: pyaml, protobuf, ml_dtypes, humanfriendly, attrs, onnx, coloredlogs, cattrs, onnxruntime, coremltools
+  Attempting uninstall: protobuf
+    Found existing installation: protobuf 3.20.3
+    Not uninstalling protobuf at /opt/anaconda3/lib/python3.11/site-packages, outside environment /Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv
+    Can't uninstall 'protobuf'. No files were found to uninstall.
+  Attempting uninstall: ml_dtypes
+    Found existing installation: ml-dtypes 0.3.2
+    Not uninstalling ml-dtypes at /opt/anaconda3/lib/python3.11/site-packages, outside environment /Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv
+    Can't uninstall 'ml-dtypes'. No files were found to uninstall.
+  Attempting uninstall: attrs
+    Found existing installation: attrs 23.1.0
+    Not uninstalling attrs at /opt/anaconda3/lib/python3.11/site-packages, outside environment /Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv
+    Can't uninstall 'attrs'. No files were found to uninstall.
+ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.
+aext-assistant-server 4.1.0 requires anaconda-cloud-auth>=0.7.1, which is not installed.
+aext-share-notebook-server 4.1.0 requires anaconda-cloud-auth>=0.7.1, which is not installed.
+streamlit 1.30.0 requires protobuf<5,>=3.20, but you have protobuf 7.36.2 which is incompatible.
+s3fs 2023.10.0 requires fsspec==2023.10.0, but you have fsspec 2025.12.0 which is incompatible.
+tensorflow 2.16.2 requires ml-dtypes~=0.3.1, but you have ml-dtypes 0.5.4 which is incompatible.
+tensorflow 2.16.2 requires protobuf!=4.21.0,!=4.21.1,!=4.21.2,!=4.21.3,!=4.21.4,!=4.21.5,<5.0.0dev,>=3.20.3, but you have protobuf 7.36.2 which is incompatible.
+Successfully installed attrs-26.1.0 cattrs-26.2.1 coloredlogs-15.0.1 coremltools-9.0 humanfriendly-10.0 ml_dtypes-0.5.4 onnx-1.23.2 onnxruntime-1.23.2 protobuf-7.36.2 pyaml-26.7.0
+
+[notice] A new release of pip is available: 23.2.1 -> 26.3
+[notice] To update, run: python -m pip install --upgrade pip

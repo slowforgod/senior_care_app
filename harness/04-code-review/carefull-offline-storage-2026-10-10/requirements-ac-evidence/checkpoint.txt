@@ -1,0 +1,21 @@
+Review checkpoint
+=================
+
+Review base archive SHA-256:
+dcbb6ad2a3efd4ba1329158a31ee0751b47f40770e688c0032b5bdd2f31c480f
+
+Frozen candidate manifest SHA-256:
+159cff84cc233e266c1ea74eb43ddd336e173f4bdf072163121a9298e21e9b32
+
+Manifest entries checked before review: 165 / 165 OK (`shasum -a 256 -c`).
+Declared delta: 26 modified / 42 added / 1 removed.
+Preservation: 507 checked / 0 mismatching.
+
+Evidence latestness:
+- Full run 2: host 87, iosX64 141, Android instrumentation 144, Xcode 22, EXIT=0, but predates final AC05 harness/project changes.
+- Final affected iOS suite: 22 tests, 0 failures, exit 0.
+- Final AC05 harness: 35/35.
+- Final AC05 run 2: exit 0, native controls for two PIDs, clean flow three PIDs, 22 retained, 0 unattributed, 0 outside-control app packets, 0 kernel drops, stop_file.
+- Corrected final `scripts/verify-local.sh --with-emulator`: NOT_RUN; runs 3/4/5 ABORTED.
+
+No product/source/test/config file was changed by this reviewer.

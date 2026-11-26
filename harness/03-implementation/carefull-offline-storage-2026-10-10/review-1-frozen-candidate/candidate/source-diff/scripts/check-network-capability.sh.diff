@@ -1,0 +1,81 @@
+--- a/scripts/check-network-capability.sh
++++ b/scripts/check-network-capability.sh
+@@ -0,0 +1,78 @@
++#!/usr/bin/env bash
++# Static capability / packaging evidence. Usage: check-network-capability.sh <android-manifest|sources|release-apk|ios-linkage|ios-release> [sim-id]
++set -uo pipefail
++cd "$(dirname "$0")/.."
++mode="${1:-}"
++fail() { echo "FAIL: $*" >&2; exit 1; }
++
++case "$mode" in
++android-manifest)
++  for variant in debug release; do
++    m=$(find composeApp/build/intermediates -name AndroidManifest.xml -path "*merged_manifest*" -path "*${variant}*" 2>/dev/null | head -1)
++    [ -n "$m" ] || fail "no merged $variant manifest (build first)"
++    perms=$(grep -o 'uses-permission[^>]*android:name="[^"]*"' "$m" | sed 's/.*android:name="//; s/"//' | sort -u)
++    echo "$variant merged manifest ($m) permissions: ${perms:-<none>}"
++    echo "$perms" | grep -qE 'INTERNET|NETWORK_STATE|WIFI|CHANGE_NETWORK' && fail "$variant requests a network permission"
++  done
++  echo "no network permission in merged debug/release manifests" ;;
++sources)
++  pat='URLSession|NSURLSession|NSURLConnection|CFNetwork|NWConnection|NWPathMonitor|Alamofire|HttpURLConnection|OkHttp|okhttp3|java\.net\.(URL|Socket)|java\.net\.http|ktor|Retrofit|WebSocket|InetAddress|NSStream'
++  hits=$(grep -rnE "$pat" composeApp/src iosApp/iosApp iosApp/iosAppTests 2>/dev/null | grep -v "^composeApp/src/androidInstrumentedTest" | grep -v "scripts/")
++  [ -z "$hits" ] || { echo "$hits"; fail "network client symbol in app sources"; }
++  echo "app sources: no network client symbol ($pat)"
++  deps=$(./gradlew --no-daemon -q :composeApp:dependencies --configuration debugRuntimeClasspath 2>/dev/null)
++  echo "$deps" | grep -iE 'okhttp|ktor|retrofit|volley|cronet|httpclient|grpc' && fail "network library in Android runtime classpath"
++  echo "Android runtime classpath: no network library" ;;
++release-apk)
++  rel=$(ls composeApp/build/outputs/apk/release/*.apk 2>/dev/null | head -1); dbg=$(ls composeApp/build/outputs/apk/debug/*.apk 2>/dev/null | head -1)
++  [ -n "$rel" ] && [ -n "$dbg" ] || fail "missing APKs (assembleDebug/assembleRelease first)"
++  count() { unzip -p "$1" 'classes*.dex' | strings -a | grep -c -E "$2"; }
++  d=$(count "$dbg" 'carefull\.fail_once|OneShotFault'); r=$(count "$rel" 'carefull\.fail_once|OneShotFault|carefull\.namespace')
++  echo "debug APK injection strings: $d (positive control, must be > 0); release APK: $r (must be 0)"
++  [ "$d" -gt 0 ] && [ "$r" -eq 0 ] || fail "debug-only code is not confined to the debug APK" ;;
++ios-linkage)
++  app=build/ios-derived/Build/Products/Debug-iphonesimulator/iosApp.app
++  [ -d "$app" ] || fail "no built app"
++  libs=$( { otool -L "$app/iosApp"; [ -f "$app/iosApp.debug.dylib" ] && otool -L "$app/iosApp.debug.dylib"; } 2>/dev/null)
++  echo "$libs" | grep -q '@rpath/SQLCipher.framework/SQLCipher' || fail "app does not link the embedded SQLCipher.framework"
++  echo "$libs" | grep -q 'libsqlite3' && fail "app links the system SQLite"
++  [ -f "$app/Frameworks/SQLCipher.framework/SQLCipher" ] || fail "SQLCipher.framework is not embedded"
++  echo "linked non-system frameworks:"; echo "$libs" | grep -E '@rpath' | sort -u
++  echo "network-related system libraries linked directly: $(echo "$libs" | grep -iE 'CFNetwork|Network.framework|NetworkExtension' | sort -u | tr '\n' ' ')"
++  ver=$(strings -a "$app/Frameworks/SQLCipher.framework/SQLCipher" | grep -o '4\.10\.0 community\|4\.10\.0' | sort -u | tr '\n' ' ')
++  [ -n "$ver" ] || fail "embedded SQLCipher.framework does not carry the pinned 4.10.0 version string"
++  echo "embedded framework version strings: $ver" ;;
++ios-symbols)
++  app=build/ios-derived/Build/Products/Debug-iphonesimulator/iosApp.app
++  [ -d "$app" ] || fail "no built app"
++  pat='_(socket|connect|connectx|getaddrinfo|gethostbyname|sendto|recvfrom|CFStream[A-Za-z]*|CFSocket[A-Za-z]*|CFHTTP[A-Za-z]*|nw_[a-z_]+)$|NSURLSession|NSURLConnection|NWConnection|NWPathMonitor|CFNetwork'
++  n=0
++  for f in "$app/iosApp" "$app/iosApp.debug.dylib" "$app/Frameworks/SQLCipher.framework/SQLCipher"; do
++    [ -f "$f" ] || continue
++    n=$((n+1))
++    syms=$(nm -u -arch x86_64 "$f" 2>/dev/null | grep -E "$pat" || true)
++    [ -z "$syms" ] || { echo "$f: $syms"; fail "network symbol imported by $f"; }
++    echo "$f: undefined network imports: none ($(nm -u -arch x86_64 "$f" 2>/dev/null | wc -l | tr -d ' ') undefined symbols scanned)"
++  done
++  [ $n -ge 2 ] || fail "too few binaries scanned"
++  # positive control: the pattern must match a freshly compiled binary that really imports socket/connect/getaddrinfo
++  tmp=$(mktemp -d)
++  printf '#include <sys/socket.h>\n#include <netdb.h>\nint main(void){int s=socket(2,1,0);getaddrinfo(0,0,0,0);return s;}\n' > "$tmp/c.c"
++  clang -arch x86_64 -o "$tmp/c" "$tmp/c.c" || { rm -rf "$tmp"; fail "control compile failed"; }
++  nm -u -arch x86_64 "$tmp/c" | grep -qE "$pat" || { rm -rf "$tmp"; fail "symbol pattern control failed (socket program not matched)"; }
++  rm -rf "$tmp"
++  echo "positive control: pattern matches a compiled program importing socket/getaddrinfo" ;;
++ios-release)
++  sim="${2:?sim id}"
++  rm -rf build/ios-derived-release
++  xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Release -destination "platform=iOS Simulator,id=$sim" \
++    -derivedDataPath build/ios-derived-release build > build/evidence/ios-release-build.log 2>&1 || fail "Release build failed (build/evidence/ios-release-build.log)"
++  rel=build/ios-derived-release/Build/Products/Release-iphonesimulator/iosApp.app
++  dbg=build/ios-derived/Build/Products/Debug-iphonesimulator/iosApp.app
++  pat='CAREFULL_FAIL_ONCE|CAREFULL_REMOVE_KEY|CAREFULL_NAMESPACE|DEBUG_FAULT_FIRED|DEBUG_KEY_REMOVAL'
++  count() { find "$1" -maxdepth 1 -type f \( -name 'iosApp' -o -name '*.dylib' \) -exec strings -a {} + | grep -c -E "$pat"; }
++  d=$(count "$dbg"); r=$(count "$rel")
++  echo "debug app injection strings: $d (positive control, must be > 0); Release app: $r (must be 0)"
++  [ "$d" -gt 0 ] && [ "$r" -eq 0 ] || fail "debug-only code is not confined to the Debug build" ;;
++*) fail "unknown mode '$mode'" ;;
++esac

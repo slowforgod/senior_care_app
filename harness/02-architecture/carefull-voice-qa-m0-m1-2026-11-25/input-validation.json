@@ -1,0 +1,54 @@
+{
+  "classification": "ARCHITECTURE_INTEGRITY_ONLY_NOT_PRODUCT_ACCEPTANCE",
+  "checks": [
+    {
+      "name": "Planning candidate files unchanged",
+      "passed": true,
+      "detail": {
+        "files": 26,
+        "drift": []
+      }
+    },
+    {
+      "name": "Planning manifest exact pin",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "M0 source/config/resource inputs unchanged",
+      "passed": true,
+      "detail": {
+        "files": 216,
+        "drift": []
+      }
+    },
+    {
+      "name": "Frozen code/config copies unchanged",
+      "passed": true,
+      "detail": {
+        "files": 204,
+        "drift": []
+      }
+    },
+    {
+      "name": "Planning baseline read-only files unchanged",
+      "passed": true,
+      "detail": {
+        "files": 26,
+        "drift": []
+      }
+    },
+    {
+      "name": "RAG six-file integrity",
+      "passed": true,
+      "detail": {
+        "files": 6,
+        "drift": []
+      }
+    }
+  ],
+  "total": 6,
+  "passed": 6,
+  "skipped": 0,
+  "exit": 0
+}

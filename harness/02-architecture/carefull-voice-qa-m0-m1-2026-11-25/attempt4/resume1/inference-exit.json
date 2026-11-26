@@ -1,0 +1,29 @@
+{
+  "status": "APP_EXITED_BEFORE_COMPLETION",
+  "app_exit": "signal9 per launchd/RBS log",
+  "marker": false,
+  "published_items": 139,
+  "golden_inferred": 138,
+  "boundary_completed": [
+    "shape/1"
+  ],
+  "boundary_uncompleted": [
+    "shape/512"
+  ],
+  "not_run": [
+    "shape/padded"
+  ],
+  "process_observation": "pgrep app PID21219 disappeared; driver19907 still polling",
+  "cause": "OS jetsam generic termination observed; exact resource trigger UNKNOWN, not asserted OOM",
+  "driver_exit": 130,
+  "termination_signal": 9,
+  "termination_domain": "jetsam(1)",
+  "termination_code": "generic(1)",
+  "termination_observed_at": "2026-11-26 15:16:19.311 +0900",
+  "termination_launchd_tuple": [
+    1,
+    1,
+    9
+  ],
+  "termination_log_exit": 0
+}

@@ -1,0 +1,34 @@
+# 2026-10-12T15:35:51Z new RunBindsAuditedBytes tests against the FROZEN review-2 driver (sha 9fae3d512a521c79b5cafa9ebb03be6cd90383ac21c8b376dc7769ae555803eb), test file sha 2174e6b0b0ad4c1ca977f5efcd5493cba418d0e7eb0c2ef148863242342547e8; layout <scratch>/redcheck/scripts/
+test_built_products_changed_during_the_collector_wait_are_never_measured (__main__.RunBindsAuditedBytes.test_built_products_changed_during_the_collector_wait_are_never_measured) ... /private/tmp/claude-501/-Users-user-Desktop-harness-carefull/8d9b5d15-99af-4b89-ad6c-07dff7c98c1f/scratchpad/redcheck/scripts/ios_ac05_session.py:490: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-run-ar7gm3qd/out/audit.log' mode='w' encoding='UTF-8'>
+test_empty_final_json_is_incomplete_with_retained_capture_and_marks (__main__.RunBindsAuditedBytes.test_empty_final_json_is_incomplete_with_retained_capture_and_marks) ... /private/tmp/claude-501/-Users-user-Desktop-harness-carefull/8d9b5d15-99af-4b89-ad6c-07dff7c98c1f/scratchpad/redcheck/scripts/ios_ac05_session.py:490: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-run-2wprc29i/out/audit.log' mode='w' encoding='UTF-8'>
+test_evaluate_with_empty_or_malformed_final_is_incomplete_not_a_crash (__main__.RunBindsAuditedBytes.test_evaluate_with_empty_or_malformed_final_is_incomplete_not_a_crash) ... /private/tmp/claude-501/-Users-user-Desktop-harness-carefull/8d9b5d15-99af-4b89-ad6c-07dff7c98c1f/scratchpad/redcheck/scripts/ios_ac05_session.py:632: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-run-fb_i7_t0/ev-0/marks.json' mode='r' encoding='UTF-8'>
+test_final_completed_while_polling_is_used (__main__.RunBindsAuditedBytes.test_final_completed_while_polling_is_used) ... /private/tmp/claude-501/-Users-user-Desktop-harness-carefull/8d9b5d15-99af-4b89-ad6c-07dff7c98c1f/scratchpad/redcheck/scripts/ios_ac05_session.py:490: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-run-1j03t8qq/out/audit.log' mode='w' encoding='UTF-8'>
+test_final_that_is_not_an_object_is_incomplete (__main__.RunBindsAuditedBytes.test_final_that_is_not_an_object_is_incomplete) ... /private/tmp/claude-501/-Users-user-Desktop-harness-carefull/8d9b5d15-99af-4b89-ad6c-07dff7c98c1f/scratchpad/redcheck/scripts/ios_ac05_session.py:490: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-run-3nrbebtm/out/audit.log' mode='w' encoding='UTF-8'>
+test_installed_identity_compares_with_the_prepared_hashes_not_with_the_live_app_files (__main__.RunBindsAuditedBytes.test_installed_identity_compares_with_the_prepared_hashes_not_with_the_live_app_files) ... ERROR
+test_malformed_final_json_is_incomplete_with_retained_capture_and_marks (__main__.RunBindsAuditedBytes.test_malformed_final_json_is_incomplete_with_retained_capture_and_marks) ... /private/tmp/claude-501/-Users-user-Desktop-harness-carefull/8d9b5d15-99af-4b89-ad6c-07dff7c98c1f/scratchpad/redcheck/scripts/ios_ac05_session.py:490: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-run-r4v0kxcu/out/audit.log' mode='w' encoding='UTF-8'>
+test_unchanged_products_are_compared_with_the_prepared_hashes_and_bound_into_the_verdict (__main__.RunBindsAuditedBytes.test_unchanged_products_are_compared_with_the_prepared_hashes_and_bound_into_the_verdict) ... /private/tmp/claude-501/-Users-user-Desktop-harness-carefull/8d9b5d15-99af-4b89-ad6c-07dff7c98c1f/scratchpad/redcheck/scripts/ios_ac05_session.py:490: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/1m/m138xn0n5hjb3b47bb5xh5hm0000gn/T/ac05-run-q5jzm577/out/audit.log' mode='w' encoding='UTF-8'>
+AttributeError: 'list' object has no attribute 'get'
+TypeError: installed_identity() takes 1 positional argument but 2 were given
+AssertionError: Lists differ: ['iosAppTests/NetworkControlHostedTests/te[228 chars]ult'] != []
+AssertionError: Lists differ: [None, None] != [{'iosApp': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaa[679 chars]dd'}]
+Ran 8 tests in 0.351s
+FAILED (failures=2, errors=6)
+rc=1
+# per-test outcome (unittest summary headers + final exception line), 2026-10-12T15:35:58Z
+ERROR: test_empty_final_json_is_incomplete_with_retained_capture_and_marks (__main__.RunBindsAuditedBytes.test_empty_final_json_is_incomplete_with_retained_capture_and_marks)
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+ERROR: test_evaluate_with_empty_or_malformed_final_is_incomplete_not_a_crash (__main__.RunBindsAuditedBytes.test_evaluate_with_empty_or_malformed_final_is_incomplete_not_a_crash) (final='')
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+ERROR: test_evaluate_with_empty_or_malformed_final_is_incomplete_not_a_crash (__main__.RunBindsAuditedBytes.test_evaluate_with_empty_or_malformed_final_is_incomplete_not_a_crash) (final='{')
+json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+ERROR: test_final_that_is_not_an_object_is_incomplete (__main__.RunBindsAuditedBytes.test_final_that_is_not_an_object_is_incomplete)
+AttributeError: 'list' object has no attribute 'get'
+ERROR: test_installed_identity_compares_with_the_prepared_hashes_not_with_the_live_app_files (__main__.RunBindsAuditedBytes.test_installed_identity_compares_with_the_prepared_hashes_not_with_the_live_
+TypeError: installed_identity() takes 1 positional argument but 2 were given
+ERROR: test_malformed_final_json_is_incomplete_with_retained_capture_and_marks (__main__.RunBindsAuditedBytes.test_malformed_final_json_is_incomplete_with_retained_capture_and_marks)
+json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+FAIL: test_built_products_changed_during_the_collector_wait_are_never_measured (__main__.RunBindsAuditedBytes.test_built_products_changed_during_the_collector_wait_are_never_measured)
+AssertionError: Lists differ: ['iosAppTests/NetworkControlHostedTests/te[228 chars]ult'] != []
+FAIL: test_unchanged_products_are_compared_with_the_prepared_hashes_and_bound_into_the_verdict (__main__.RunBindsAuditedBytes.test_unchanged_products_are_compared_with_the_prepared_hashes_and_bound_in
+AssertionError: Lists differ: [None, None] != [{'iosApp': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaa[679 chars]dd'}]
+rc=1

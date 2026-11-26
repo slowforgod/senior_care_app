@@ -1,0 +1,167 @@
+{
+ "app": "/Users/user/Desktop/harness/carefull/build/ios-derived/Build/Products/Debug-iphonesimulator/iosApp.app",
+ "classes": {
+  "app_owned_sources": {
+   "detail": "common/iOS Kotlin, Swift app, cinterop def: no network client/stream/URL-load, dynamic-lookup or openUri use",
+   "status": "NONE"
+  },
+  "bundled_web_content": {
+   "detail": "no html/js/webarchive/mobileconfig in the app bundle",
+   "status": "NONE"
+  },
+  "dynamic_lookup": {
+   "detail": "Frameworks/SQLCipher.framework/SQLCipher: imports ['_dlopen', '_dlsym']; enumerated callers (2) all in the allowed set -> SQLite VFS loadable-extension loader (os_unix.c); reachable only through sqlite3_load_extension, which needs sqlite3_enable_load_extension / SQLITE_DBCONFIG_ENABLE_LOAD_EXTENSION (off by default) and a load_extension() SQL call; no app source uses either (source scan) and all app SQL is fixed typed statements | iosApp: imports ['_dlopen', '_dlsym']; enumerated callers (6) all in the allowed set -> Xcode debug-dylib launcher stub: dlopen/dlsym only to locate its own iosApp.debug.dylib entry point (Debug build only; Release has no stub) | iosApp.debug.dylib: imports ['_NSSelectorFromString', '_dlopen', '_dlsym', '_objc_getClass', '_objc_getProtocol', '_objc_lookUpClass', '_sel_registerName']; enumerated callers (19) all in the allowed set -> Skia (CoreSymbolication / CoreText font-weight mapping / GL loader dlopen literals checked separately), compiler availability check, Kotlin/Native ObjC-export class/protocol/selector registration and Foundation binding wrappers; none is a network API. Residual: the string argument of each dlsym is not decoded and indirect (register/pointer-table) references are not seen; the network-symbol import audit above still bounds what the images can link directly and the packet-observer step is the runtime check | allowed dlopen literals seen: ['/System/Library/CoreServices/SystemVersion.plist', '/System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/libGL.dylib', '/System/Library/PrivateFrameworks/CoreSymbolication.framework/CoreSymbolication']",
+   "status": "DISPOSITIONED"
+  },
+  "entitlements": {
+   "detail": "signed app (readable signature), no entitlements blob: no network/associated-domains/Network-Extension entitlement",
+   "status": "NONE"
+  },
+  "info_plist_network_keys": {
+   "detail": "no ATS exception, local-network/Bonjour, background-mode, URL-type or queried-scheme key in Info.plist",
+   "status": "NONE"
+  },
+  "inspection_tools": {
+   "detail": "lipo/otool/nm/strings returned parseable output for all 14 Mach-O images",
+   "status": "NONE"
+  },
+  "invoking_selector_and_function_literals": {
+   "detail": "openURL-family names only (UIKit callback/binding metadata). Reason: no app source calls openURL/openUri (source scan), and UIApplication.openURL hands the URL to another process (no app-process socket). Names: iosApp.debug.dylib: application:openURL:options: (K/N UIKit binding / delegate callback name); iosApp.debug.dylib: application:openURL:sourceApplication:annotation: (K/N UIKit binding / delegate callback name); iosApp.debug.dylib: openURL:options:completionHandler: (K/N UIKit binding / delegate callback name)",
+   "status": "DISPOSITIONED"
+  },
+  "kotlin_dependencies": {
+   "detail": "direct dependencies (none is a network client; transitive Kotlin code is covered by the image scans above): implementation(compose.runtime) | implementation(compose.foundation) | implementation(compose.material3) | implementation(compose.ui) | implementation(libs.kotlinx.datetime) | implementation(libs.kotlinx.coroutines.core) | implementation(libs.androidx.activity.compose) | implementation(libs.sqlcipher.android) | implementation(libs.androidx.sqlite) | implementation(libs.androidx.test.runner) | implementation(libs.androidx.test.ext.junit) | implementation(libs.kotlin.test) | implementation(libs.kotlinx.coroutines.test) | implementation(libs.kotlin.test) | implementation(libs.kotlinx.coroutines.test)",
+   "status": "DISPOSITIONED"
+  },
+  "linked_network_libraries": {
+   "detail": "iosApp.debug.dylib: links /usr/lib/libresolv.9.dylib but resolves 0 undefined symbols from it (autolink/transitive load only)",
+   "status": "DISPOSITIONED"
+  },
+  "network_objc_class_references": {
+   "detail": "no undefined _OBJC_CLASS_$_ reference to NSURLSession/NSURLConnection/NSStream/WK*/NSXPC*/Network classes",
+   "status": "NONE"
+  },
+  "network_symbol_imports": {
+   "detail": "no undefined socket/DNS/CFNetwork/CFStream/Network.framework/xpc/NSURLSession symbol in any app image",
+   "status": "NONE"
+  },
+  "xctest_infrastructure": {
+   "detail": "Apple XCTest runtime injected into Debug/test products only (the Release build excludes it, see ios-release check); it talks to testmanagerd over XPC for UI automation and is part of the measured environment, not app capability: Frameworks/Testing.framework/Testing, Frameworks/XCTAutomationSupport.framework/XCTAutomationSupport, Frameworks/XCTest.framework/XCTest, Frameworks/XCTestCore.framework/XCTestCore, Frameworks/XCTestSupport.framework/XCTestSupport, Frameworks/XCUIAutomation.framework/XCUIAutomation, Frameworks/XCUnit.framework/XCUnit, Frameworks/libXCTestBundleInject.dylib, Frameworks/libXCTestSwiftSupport.dylib, PlugIns/iosAppTests.xctest/iosAppTests",
+   "status": "DISPOSITIONED"
+  },
+  "xpc_networking_entry": {
+   "detail": "no xpc_*/NSXPCConnection/bootstrap_look_up import in app images (libswiftXPC appears only as a weak autolink force-load symbol, if at all)",
+   "status": "NONE"
+  }
+ },
+ "exit": 0,
+ "images": [
+  {
+   "archs": "x86_64 arm64",
+   "bytes": 2939488,
+   "linked_libs": 4,
+   "owner": "app",
+   "path": "Frameworks/SQLCipher.framework/SQLCipher",
+   "sha256": "9cc510870b9b5ddbc798a7fccb353ce326b10ce31e57cdb3031f69080f7d7172",
+   "undefined_symbols": 115
+  },
+  {
+   "archs": "x86_64 arm64",
+   "bytes": 6920688,
+   "owner": "test-infrastructure",
+   "path": "Frameworks/Testing.framework/Testing",
+   "sha256": "c04e7121a4b6118cc3a9a38781c78b1fff92d74bf1e6e0b40b5523bb97e0c508"
+  },
+  {
+   "archs": "x86_64 arm64",
+   "bytes": 1553216,
+   "owner": "test-infrastructure",
+   "path": "Frameworks/XCTAutomationSupport.framework/XCTAutomationSupport",
+   "sha256": "1fd74c9f8b0b08affa42b3c5eded9efb33f313b44346ed6786310028c38339c1"
+  },
+  {
+   "archs": "x86_64 arm64",
+   "bytes": 208400,
+   "owner": "test-infrastructure",
+   "path": "Frameworks/XCTest.framework/XCTest",
+   "sha256": "578b607affe4ef1197772b3b232abd9ce0c096b94973248a7581832255b41cc7"
+  },
+  {
+   "archs": "x86_64 arm64",
+   "bytes": 4089904,
+   "owner": "test-infrastructure",
+   "path": "Frameworks/XCTestCore.framework/XCTestCore",
+   "sha256": "879980abbaaedfc7718ac7172fdc5792158831587dcc0e9f0a3da6ad147ba764"
+  },
+  {
+   "archs": "x86_64 arm64",
+   "bytes": 224912,
+   "owner": "test-infrastructure",
+   "path": "Frameworks/XCTestSupport.framework/XCTestSupport",
+   "sha256": "bb73fc5408ab7ba9b365a55413c013e8f892a6ec2d8b67adef15ea6e912fe526"
+  },
+  {
+   "archs": "x86_64 arm64",
+   "bytes": 3643712,
+   "owner": "test-infrastructure",
+   "path": "Frameworks/XCUIAutomation.framework/XCUIAutomation",
+   "sha256": "0662513c917aaff46ed2cf1143739bdd5ab12298eba9c51a0cae810ddc22a224"
+  },
+  {
+   "archs": "x86_64 arm64",
+   "bytes": 100640,
+   "owner": "test-infrastructure",
+   "path": "Frameworks/XCUnit.framework/XCUnit",
+   "sha256": "6897a93d5cc7715fae8e395b5111c32016af18dadbc228afa728665d5707d5c7"
+  },
+  {
+   "archs": "x86_64 arm64",
+   "bytes": 139824,
+   "owner": "test-infrastructure",
+   "path": "Frameworks/libXCTestBundleInject.dylib",
+   "sha256": "2af2639b576ccdc7b6066504361d4eaa62f4aeb0816463bdd9d6418c5e2a1795"
+  },
+  {
+   "archs": "x86_64 arm64",
+   "bytes": 2052560,
+   "owner": "test-infrastructure",
+   "path": "Frameworks/libXCTestSwiftSupport.dylib",
+   "sha256": "1fbdba630c27aacfa3b29efeedcd85f4d809538105da48b4509653e3f9907a0d"
+  },
+  {
+   "archs": "x86_64",
+   "bytes": 308336,
+   "owner": "test-infrastructure",
+   "path": "PlugIns/iosAppTests.xctest/iosAppTests",
+   "sha256": "fd91646c5340bf4d95cde3407ad835ad781dec44d2b6b13c5a6d6ddc93158bbb"
+  },
+  {
+   "archs": "x86_64",
+   "bytes": 22512,
+   "linked_libs": 2,
+   "owner": "app",
+   "path": "__preview.dylib",
+   "sha256": "4f1f6795be490b356b735c7bcda3b3de97536902f11082c19fbcdf1eddc1e421",
+   "undefined_symbols": 0
+  },
+  {
+   "archs": "x86_64",
+   "bytes": 44000,
+   "linked_libs": 2,
+   "owner": "app",
+   "path": "iosApp",
+   "sha256": "be06691094b0cc1e78b0a602186e8c9601601b7d3fe9c0c5c3fe892550c7c837",
+   "undefined_symbols": 31
+  },
+  {
+   "archs": "x86_64",
+   "bytes": 61960528,
+   "linked_libs": 33,
+   "owner": "app",
+   "path": "iosApp.debug.dylib",
+   "sha256": "d697c3d73033d35e36ab70b4bc6ee4f4f5b44ba1fa21107c578a6b16d92bcb84",
+   "undefined_symbols": 922
+  }
+ ],
+ "residuals": []
+}

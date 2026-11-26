@@ -1,0 +1,14 @@
+verified 8 files against the archive
+PASS  normal cache: exit 0, slice printed, framework bytes unchanged
+PASS  normal cache: the check really read the archive (reports verified files)
+PASS  framework executable tampered (marker+header intact): bytes restored from the verified archive or refused
+PASS  header tampered: restored or refused
+PASS  LICENSE.md tampered: restored or refused
+PASS  extra file in the slice: removed or refused
+PASS  framework executable deleted: restored or refused
+PASS  framework executable bit cleared: restored or refused
+PASS  cached archive tampered (good source available): archive replaced and tampered framework restored
+PASS  cached archive tampered and no good source: refused (extracted cache is not trusted)
+PASS  wrong archive on an empty cache: refused
+PASS  tampered cache that cannot be repaired: non-zero exit
+sqlcipher setup negative controls: 12/12 passed

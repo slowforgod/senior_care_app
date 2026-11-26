@@ -1,0 +1,50 @@
+{
+  "time_utc": "2026-11-25T15:32:03.549402+00:00",
+  "precheck": "7/7 exit0 skip0; prior output310 unchanged",
+  "original_candidate_sha256": "7771e4df41d8ab9bb31f5b864555e3b274da38c1417f3c4f299a86c30a92b3f2",
+  "files": [
+    {
+      "path": "candidate-manifest.json",
+      "preserved": "attempt1-preserved/candidate-manifest.json",
+      "sha256": "7771e4df41d8ab9bb31f5b864555e3b274da38c1417f3c4f299a86c30a92b3f2",
+      "bytes": 61498
+    },
+    {
+      "path": "final-validation.json",
+      "preserved": "attempt1-preserved/final-validation.json",
+      "sha256": "09ceef887d22a77ec9e00e8a4c7bb5346a08123cce31586234957172fa1a1d28",
+      "bytes": 1242
+    },
+    {
+      "path": "design.md",
+      "preserved": "attempt1-preserved/design.md",
+      "sha256": "776e6929603ff63d71b181453018d9c9f51bfcc5b7df4c76f6569e3dac71883b",
+      "bytes": 45611
+    },
+    {
+      "path": "dependency-evidence.md",
+      "preserved": "attempt1-preserved/dependency-evidence.md",
+      "sha256": "20b6a7666cb0ed4eb8ac1e2e99c4669d4b28585a416af649e4fce24a00977cb6",
+      "bytes": 7024
+    },
+    {
+      "path": "handoff.md",
+      "preserved": "attempt1-preserved/handoff.md",
+      "sha256": "062db2bbb5c850e920a2fb9bea4da3ee751808cb005361f99e7b96e0ae412838",
+      "bytes": 5455
+    },
+    {
+      "path": "freeze_outputs.py",
+      "preserved": "attempt1-preserved/freeze_outputs.py",
+      "sha256": "dd15176903b7849dd6bc0c551e3318c377920f92938903db6152e7800239c896",
+      "bytes": 1642
+    },
+    {
+      "path": "validate_architecture.py",
+      "preserved": "attempt1-preserved/validate_architecture.py",
+      "sha256": "0f577a355b370ca65ffe63ad2b7cc5bb56bc9b15bd7c54fa4247f9311793854a",
+      "bytes": 3962
+    }
+  ],
+  "other_original_files": "Retained in place unchanged; previous manifest remains the original authority."
+}

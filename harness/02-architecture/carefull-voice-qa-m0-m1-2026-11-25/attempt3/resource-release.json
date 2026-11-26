@@ -1,0 +1,53 @@
+{
+  "owned_device": "9E85D8D4-D3D5-4144-A866-968906E9B3EC",
+  "owned_set": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/simulator-devices",
+  "owned_app_terminated": true,
+  "shutdown_exit": 0,
+  "delete_exit": 0,
+  "no_owned_processes": true,
+  "process_check_exit": 1,
+  "processes": "",
+  "commands": [
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "--set",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/simulator-devices",
+        "terminate",
+        "9E85D8D4-D3D5-4144-A866-968906E9B3EC",
+        "org.carefull.architecture.coreml.attempt3"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "--set",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/simulator-devices",
+        "shutdown",
+        "9E85D8D4-D3D5-4144-A866-968906E9B3EC"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "--set",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/simulator-devices",
+        "delete",
+        "9E85D8D4-D3D5-4144-A866-968906E9B3EC"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "existing_user_devices_modified": false
+}

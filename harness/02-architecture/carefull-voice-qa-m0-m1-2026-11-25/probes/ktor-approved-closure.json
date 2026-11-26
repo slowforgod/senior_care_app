@@ -1,0 +1,461 @@
+{
+  "classification": "official Maven module metadata; no Gradle resolution or binary execution",
+  "modules": [
+    {
+      "module": "ktor-client-core",
+      "version": "3.3.3",
+      "module_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-client-core/3.3.3/ktor-client-core-3.3.3.module",
+      "module_sha256": "ea2be4038f41c7edab10440b3cb5d98c4035daf3184e2ea00208d9e43f2723fc",
+      "files": [
+        {
+          "name": "ktor-client-core-metadata-3.3.3.jar",
+          "url": "ktor-client-core-3.3.3.jar",
+          "size": 91387,
+          "sha512": "8720a6d83efdb9b026f5450c24e710f0b03e5eaff27c7dba88d63d3ded7f835e927fc2ba0b1ffa7b9d8dd149237bbf2ae0d3f26788a2d0ecedf3a87d366a8844",
+          "sha256": "5985f38f5bc796b8f82300e15217c85eaa7337649aac40f72eb0d51fdb147820",
+          "sha1": "8ac932c50f4040cf96ac15c670ac3fee69b2e26a",
+          "md5": "ccc30f34f4437f0c3e27df69fa67a4e5"
+        }
+      ],
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.10.2"
+          }
+        },
+        {
+          "group": "io.ktor",
+          "module": "ktor-http",
+          "version": {
+            "requires": "3.3.3"
+          }
+        },
+        {
+          "group": "io.ktor",
+          "module": "ktor-http-cio",
+          "version": {
+            "requires": "3.3.3"
+          }
+        },
+        {
+          "group": "io.ktor",
+          "module": "ktor-events",
+          "version": {
+            "requires": "3.3.3"
+          }
+        },
+        {
+          "group": "io.ktor",
+          "module": "ktor-websocket-serialization",
+          "version": {
+            "requires": "3.3.3"
+          }
+        },
+        {
+          "group": "io.ktor",
+          "module": "ktor-sse",
+          "version": {
+            "requires": "3.3.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.21"
+          }
+        }
+      ]
+    },
+    {
+      "module": "ktor-events",
+      "version": "3.3.3",
+      "module_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-events/3.3.3/ktor-events-3.3.3.module",
+      "module_sha256": "cd68b79e0016f18268ed3624c6e322ad5f9856a422be7bf2a1321aba8a2f1d8a",
+      "files": [
+        {
+          "name": "ktor-events-metadata-3.3.3.jar",
+          "url": "ktor-events-3.3.3.jar",
+          "size": 3144,
+          "sha512": "c78c33b604d8f21920a85b2fabe0f8c5953f5143ce75027d7b99a665e2986e0f60dae9b41a0163952c19f829fb9f9269954bd2b5284e4c117cf685b7f6fd060c",
+          "sha256": "60ed0a319cfd713110130841e1a9dbc9683e1302779c7f49ba6a7519f39ff045",
+          "sha1": "f7120c74112a2119b382bb1eac8dce1f65e941f9",
+          "md5": "33010bf770f68954a3d34c3f53bfeee1"
+        }
+      ],
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.10.2"
+          }
+        },
+        {
+          "group": "io.ktor",
+          "module": "ktor-utils",
+          "version": {
+            "requires": "3.3.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.21"
+          }
+        }
+      ]
+    },
+    {
+      "module": "ktor-http",
+      "version": "3.3.3",
+      "module_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http/3.3.3/ktor-http-3.3.3.module",
+      "module_sha256": "07dd06fd16448b0f8e5eea14a733a257c840bcb6d9da04da64b1c07cfecb13f7",
+      "files": [
+        {
+          "name": "ktor-http-metadata-3.3.3.jar",
+          "url": "ktor-http-3.3.3.jar",
+          "size": 51630,
+          "sha512": "642435e3c1ca21da75fa7c8d3cf293ce048c79e26637cae929c595a3b5572f5a204beebfe79a69ad83e75bf56b9163e09090dfc64d48771aacfc8f84652c8dfb",
+          "sha256": "cd40d91f1b5350522d3e05a1d8c4f9fc17865242bdeab299f736663840caaccc",
+          "sha1": "1f2d4e08b39bad04b4189dbd99ad56d7a16aa9fb",
+          "md5": "e256e8a3930a9cd91d1b78d3a29745bb"
+        }
+      ],
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.10.2"
+          }
+        },
+        {
+          "group": "io.ktor",
+          "module": "ktor-utils",
+          "version": {
+            "requires": "3.3.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-core",
+          "version": {
+            "requires": "1.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.21"
+          }
+        }
+      ]
+    },
+    {
+      "module": "ktor-http-cio",
+      "version": "3.3.3",
+      "module_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-http-cio/3.3.3/ktor-http-cio-3.3.3.module",
+      "module_sha256": "0a9ba962a264a80b279aacc6358d7abebec8a32b66c50c6b47c5644af2df7ef8",
+      "files": [
+        {
+          "name": "ktor-http-cio-metadata-3.3.3.jar",
+          "url": "ktor-http-cio-3.3.3.jar",
+          "size": 21713,
+          "sha512": "db71bf92d39577aaf50fa315f53bd61d549b3ef67acbafffd17e644d55ee2ba428ccadea8b8eefc9c8c2db6405b38bf481830f8b57e4a5f848125b97492c2e6f",
+          "sha256": "07faed0295638f78157b4a651b95d874fc5b1a526f0838a26e17ea95ca8023c5",
+          "sha1": "e92ed941a202279eb92d66173c1302279aecdc39",
+          "md5": "733f034ca703313427bd50d945af0c3b"
+        }
+      ],
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.10.2"
+          }
+        },
+        {
+          "group": "io.ktor",
+          "module": "ktor-http",
+          "version": {
+            "requires": "3.3.3"
+          }
+        },
+        {
+          "group": "io.ktor",
+          "module": "ktor-io",
+          "version": {
+            "requires": "3.3.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.21"
+          }
+        }
+      ]
+    },
+    {
+      "module": "ktor-io",
+      "version": "3.3.3",
+      "module_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-io/3.3.3/ktor-io-3.3.3.module",
+      "module_sha256": "52b01a1a74f2a2b396cd58d38fe05c9dc3c72750c6754823a6dbcfa314b4e11b",
+      "files": [
+        {
+          "name": "ktor-io-metadata-3.3.3.jar",
+          "url": "ktor-io-3.3.3.jar",
+          "size": 102290,
+          "sha512": "c37a3be456a6e552857a28cddac044ba633f61cc24fb2659cb4f83e6599d071789608c5421ea79ff97cefe47f1441b853f256affa4ae8f56107c75af78e7d8b7",
+          "sha256": "10a3caac759b1e7a65731e0d96fa4b64bccac102ad66f66941592160537a00e8",
+          "sha1": "680f198f3e509d2dbf6629713fe91c24028c540e",
+          "md5": "8520810abe2fe8439878e0e884717623"
+        }
+      ],
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.10.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-io-core",
+          "version": {
+            "requires": "0.8.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.21"
+          }
+        }
+      ]
+    },
+    {
+      "module": "ktor-serialization",
+      "version": "3.3.3",
+      "module_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-serialization/3.3.3/ktor-serialization-3.3.3.module",
+      "module_sha256": "671765d3989a47e48b3c1e2a60c6ec68e114d47903202a02755bbeee15ab5eb3",
+      "files": [
+        {
+          "name": "ktor-serialization-metadata-3.3.3.jar",
+          "url": "ktor-serialization-3.3.3.jar",
+          "size": 4404,
+          "sha512": "058c84704fcbdfef560956fc370fa63d77b10d0a8d8b7f9178a63a1fe5cae6537e40cd1ea27c1511c4c79c6d1398ae39939e764120bbff6ee842466fda6a132c",
+          "sha256": "12aa77ca51d0fde93502e56e137a637b4954714c5059ec49a39ecffd7db741b2",
+          "sha1": "3a9b69c47604cbf70966130d3b484310033d385c",
+          "md5": "60d973c164f339b652649122fb758ec1"
+        }
+      ],
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.10.2"
+          }
+        },
+        {
+          "group": "io.ktor",
+          "module": "ktor-websockets",
+          "version": {
+            "requires": "3.3.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.21"
+          }
+        }
+      ]
+    },
+    {
+      "module": "ktor-sse",
+      "version": "3.3.3",
+      "module_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-sse/3.3.3/ktor-sse-3.3.3.module",
+      "module_sha256": "994d7b67cab91e1ea15749bf1f4a263ec8acca912dbd130380c188f98c277629",
+      "files": [
+        {
+          "name": "ktor-sse-metadata-3.3.3.jar",
+          "url": "ktor-sse-3.3.3.jar",
+          "size": 3374,
+          "sha512": "1d3c421a4147a56559de9ede48d16882a43df9af0b31cd3f5bb792bff99beada89d2f8638d80e765e45605a83412002f25a5ac333b0af147a0ee5988af275aec",
+          "sha256": "790a16ab4471ea2bf97e50c306ff1cf3e02561bb1d1091e267373edd5bdc6bc8",
+          "sha1": "4c18e42e95496987e04818d56bf28871ff2059bd",
+          "md5": "ed073ec8c5f01b52cf6859ae130da53e"
+        }
+      ],
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.10.2"
+          }
+        },
+        {
+          "group": "io.ktor",
+          "module": "ktor-utils",
+          "version": {
+            "requires": "3.3.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.21"
+          }
+        }
+      ]
+    },
+    {
+      "module": "ktor-utils",
+      "version": "3.3.3",
+      "module_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-utils/3.3.3/ktor-utils-3.3.3.module",
+      "module_sha256": "043617c7c2517344f779886699e65699cda99368f2e80607eeff407a9c018cc1",
+      "files": [
+        {
+          "name": "ktor-utils-metadata-3.3.3.jar",
+          "url": "ktor-utils-3.3.3.jar",
+          "size": 81821,
+          "sha512": "f4894dbce722924f88b28f526e0fd3988ed756693e3bc576887803e66a542b4bd41b09b7db23fea172f0a199a01221761fb864fe6618142163616dc248cabf80",
+          "sha256": "1217db56159ace2643e2df130603c0b77dbeef22120d393b2efd7d01cd9c5269",
+          "sha1": "8fdad423185116e4d470933b5cd486ad2973c62c",
+          "md5": "72d3bf5c9907c521b66fb08c18a9b48f"
+        }
+      ],
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.10.2"
+          }
+        },
+        {
+          "group": "io.ktor",
+          "module": "ktor-io",
+          "version": {
+            "requires": "3.3.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-core",
+          "version": {
+            "requires": "1.9.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.21"
+          }
+        }
+      ]
+    },
+    {
+      "module": "ktor-websocket-serialization",
+      "version": "3.3.3",
+      "module_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websocket-serialization/3.3.3/ktor-websocket-serialization-3.3.3.module",
+      "module_sha256": "aef26c71da98fb712047ed213f1f541dda76e1341d1ff1786b6ed48ba3aea802",
+      "files": [
+        {
+          "name": "ktor-websocket-serialization-metadata-3.3.3.jar",
+          "url": "ktor-websocket-serialization-3.3.3.jar",
+          "size": 3055,
+          "sha512": "b7736ff5fe29f2921d776066904bedf83907239b472629c64467b0295fcabdffe2dcc688e35068fd55b8d88869aa7fec3000a13d687525fa922275482df3ab19",
+          "sha256": "a01e06765cc3b5d332e54eaf4ec9ca1696ba2996588b4c8763831efe9828bd1f",
+          "sha1": "ca1e24e3ce3569a7522f6e93d84321586ccbda31",
+          "md5": "45b3c0a72a2783faaedc5990a2433582"
+        }
+      ],
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.10.2"
+          }
+        },
+        {
+          "group": "io.ktor",
+          "module": "ktor-serialization",
+          "version": {
+            "requires": "3.3.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.21"
+          }
+        }
+      ]
+    },
+    {
+      "module": "ktor-websockets",
+      "version": "3.3.3",
+      "module_url": "https://repo.maven.apache.org/maven2/io/ktor/ktor-websockets/3.3.3/ktor-websockets-3.3.3.module",
+      "module_sha256": "d91bd795073fa2e9510a379592107feec2b4f422b0ea242041b257bb5750fdbb",
+      "files": [
+        {
+          "name": "ktor-websockets-metadata-3.3.3.jar",
+          "url": "ktor-websockets-3.3.3.jar",
+          "size": 17573,
+          "sha512": "7bbeb42fa7bc34262ce78c2e40b3c06c67d0b0ab1213eadc4b5f5648643fcdbdf266db8b71ef42d6684cd0175cd07dd01a725c6472d66aee56e4f65c83f70054",
+          "sha256": "a42b75cd5d6585234cc8fbe6ede33d1c377b1c494f9b9859dcb50846040c38ed",
+          "sha1": "4bb378dfc1c2afb1a4ab563c7656c194000b74c6",
+          "md5": "4ff1952282d24e047418db2c22e6dc09"
+        }
+      ],
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.10.2"
+          }
+        },
+        {
+          "group": "io.ktor",
+          "module": "ktor-utils",
+          "version": {
+            "requires": "3.3.3"
+          }
+        },
+        {
+          "group": "io.ktor",
+          "module": "ktor-http",
+          "version": {
+            "requires": "3.3.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.21"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2564 @@
+{
+  "summary": {
+    "kind": "architecture numerical probe, not product verification",
+    "backend": "Core ML Intel iOS Simulator CPU",
+    "expected": 138,
+    "inferred": 12,
+    "not_run": 126,
+    "skipped": 0,
+    "passed": 4,
+    "failed": 8,
+    "cosine_passed": 8,
+    "e5_order_passed": 4,
+    "rrf_order_passed": 11,
+    "e5_score_passed": 6,
+    "min_cosine": 0.9974244236946106,
+    "max_e5_score_abs": 0.00660000000000005,
+    "max_rrf_score_abs": 0.000449999999999999,
+    "failed_keys": [
+      "kdca-diabetes-v1/B01",
+      "kdca-diabetes-v1/B02",
+      "kdca-diabetes-v1/B05",
+      "kdca-diabetes-v1/B06",
+      "kdca-diabetes-v1/B07",
+      "kdca-diabetes-v1/B08",
+      "kdca-diabetes-v1/B10",
+      "kdca-diabetes-v1/B11",
+      "kdca-diabetes-v1/B13",
+      "kdca-diabetes-v1/B14",
+      "kdca-diabetes-v1/B15",
+      "kdca-diabetes-v1/B16",
+      "kdca-diabetes-v1/B17",
+      "kdca-diabetes-v1/B18",
+      "kdca-diabetes-v1/B19",
+      "kdca-diabetes-v1/B20",
+      "kdca-diabetes-v1/B21",
+      "kdca-diabetes-v1/B22",
+      "kdca-diabetes-v1/B23",
+      "kdca-diabetes-v1/B24",
+      "kdca-diabetes-v1/B25",
+      "kdca-diabetes-v1/X02",
+      "kdca-diabetes-v1/BN01",
+      "kdca-diabetes-v1/BN02",
+      "kdca-diabetes-v1/BR01",
+      "kdca-diabetes-v1/BR02",
+      "kdca-diabetes-v1/BR03",
+      "kdca-dyslipidemia-v1/L01",
+      "kdca-dyslipidemia-v1/L02",
+      "kdca-dyslipidemia-v1/L03",
+      "kdca-dyslipidemia-v1/L04",
+      "kdca-dyslipidemia-v1/L05",
+      "kdca-dyslipidemia-v1/L06",
+      "kdca-dyslipidemia-v1/L07",
+      "kdca-dyslipidemia-v1/L08",
+      "kdca-dyslipidemia-v1/L09",
+      "kdca-dyslipidemia-v1/L10",
+      "kdca-dyslipidemia-v1/L11",
+      "kdca-dyslipidemia-v1/L12",
+      "kdca-dyslipidemia-v1/L13",
+      "kdca-dyslipidemia-v1/L14",
+      "kdca-dyslipidemia-v1/L15",
+      "kdca-dyslipidemia-v1/LN01",
+      "kdca-dyslipidemia-v1/LN02",
+      "kdca-dyslipidemia-v1/LR01",
+      "kdca-dyslipidemia-v1/LR02",
+      "kdca-hypertension-v1/E01",
+      "kdca-hypertension-v1/E02",
+      "kdca-hypertension-v1/E03",
+      "kdca-hypertension-v1/E04",
+      "kdca-hypertension-v1/E05",
+      "kdca-hypertension-v1/E06",
+      "kdca-hypertension-v1/E07",
+      "kdca-hypertension-v1/E08",
+      "kdca-hypertension-v1/E09",
+      "kdca-hypertension-v1/E10",
+      "kdca-hypertension-v1/D01",
+      "kdca-hypertension-v1/D02",
+      "kdca-hypertension-v1/D03",
+      "kdca-hypertension-v1/D04",
+      "kdca-hypertension-v1/D05",
+      "kdca-hypertension-v1/D06",
+      "kdca-hypertension-v1/D07",
+      "kdca-hypertension-v1/D08",
+      "kdca-hypertension-v1/D09",
+      "kdca-hypertension-v1/D10",
+      "kdca-hypertension-v1/D12",
+      "kdca-hypertension-v1/D13",
+      "kdca-hypertension-v1/G01",
+      "kdca-hypertension-v1/G02",
+      "kdca-hypertension-v1/G03",
+      "kdca-hypertension-v1/G04",
+      "kdca-hypertension-v1/G05",
+      "kdca-hypertension-v1/G06",
+      "kdca-hypertension-v1/G07",
+      "kdca-hypertension-v1/G08",
+      "kdca-hypertension-v1/G09",
+      "kdca-hypertension-v1/G10",
+      "kdca-hypertension-v1/G11",
+      "kdca-hypertension-v1/G12",
+      "kdca-hypertension-v1/N01",
+      "kdca-hypertension-v1/N02",
+      "kdca-hypertension-v1/N03",
+      "kdca-hypertension-v1/R01",
+      "kdca-hypertension-v1/R02",
+      "kdca-hypertension-v1/R03",
+      "kdca-hypertension-v1/R04",
+      "kdca-hypertension-v1/R05",
+      "kdca-hypertension-v1/R06",
+      "kdca-osteoporosis-v1/O01",
+      "kdca-osteoporosis-v1/O02",
+      "kdca-osteoporosis-v1/O03",
+      "kdca-osteoporosis-v1/O04",
+      "kdca-osteoporosis-v1/O05",
+      "kdca-osteoporosis-v1/O06",
+      "kdca-osteoporosis-v1/O07",
+      "kdca-osteoporosis-v1/O08",
+      "kdca-osteoporosis-v1/O09",
+      "kdca-osteoporosis-v1/ON01",
+      "kdca-osteoporosis-v1/ON02",
+      "kdca-osteoporosis-v1/OR01",
+      "kdca-osteoporosis-v1/OR02",
+      "kdca-osteoporosis-v1/OR03",
+      "kdca-stroke-v1/S01",
+      "kdca-stroke-v1/S02",
+      "kdca-stroke-v1/S03",
+      "kdca-stroke-v1/S04",
+      "kdca-stroke-v1/S06",
+      "kdca-stroke-v1/S07",
+      "kdca-stroke-v1/S08",
+      "kdca-stroke-v1/S09",
+      "kdca-stroke-v1/S10",
+      "kdca-stroke-v1/S11",
+      "kdca-stroke-v1/S12",
+      "kdca-stroke-v1/S13",
+      "kdca-stroke-v1/S14",
+      "kdca-stroke-v1/S15",
+      "kdca-stroke-v1/X01",
+      "kdca-stroke-v1/SN01",
+      "kdca-stroke-v1/SN02",
+      "kdca-stroke-v1/SR01",
+      "kdca-stroke-v1/SR02",
+      "kdca-tonsillitis-v1/T01",
+      "kdca-tonsillitis-v1/T02",
+      "kdca-tonsillitis-v1/T03",
+      "kdca-tonsillitis-v1/T04",
+      "kdca-tonsillitis-v1/T08",
+      "kdca-tonsillitis-v1/T09",
+      "kdca-tonsillitis-v1/T10",
+      "kdca-tonsillitis-v1/T11",
+      "kdca-tonsillitis-v1/TN01",
+      "kdca-tonsillitis-v1/TN02",
+      "kdca-tonsillitis-v1/TR01",
+      "kdca-tonsillitis-v1/TR02"
+    ]
+  },
+  "items": [
+    {
+      "key": "kdca-diabetes-v1/B01",
+      "cosine": 0.9985016584396362,
+      "vector_max_abs": 0.007608652114868164,
+      "e5_ids_equal": false,
+      "e5_score_max_abs": 0.0027000000000000357,
+      "rrf_ids_equal": false,
+      "rrf_score_max_abs": 0.0,
+      "status": "FAIL",
+      "seconds": 5.042317032814026,
+      "e5_actual": [
+        [
+          "kdca:5305#2",
+          0.9296
+        ],
+        [
+          "kdca:5305#3",
+          0.9269
+        ],
+        [
+          "kdca:5305#1",
+          0.9107
+        ],
+        [
+          "kdca:5305#4",
+          0.9101
+        ],
+        [
+          "kdca:5305#14",
+          0.9088
+        ],
+        [
+          "kdca:5305#10",
+          0.9086
+        ],
+        [
+          "kdca:5305#21",
+          0.9083
+        ],
+        [
+          "kdca:5305#5",
+          0.9074
+        ],
+        [
+          "kdca:5305#13",
+          0.9031
+        ],
+        [
+          "kdca:5305#6",
+          0.9009
+        ],
+        [
+          "kdca:5305#7",
+          0.8979
+        ],
+        [
+          "kdca:5305#9",
+          0.8977
+        ],
+        [
+          "kdca:5305#78",
+          0.897
+        ],
+        [
+          "kdca:5305#15",
+          0.8959
+        ],
+        [
+          "kdca:5305#8",
+          0.8957
+        ],
+        [
+          "kdca:5306#1",
+          0.8951
+        ],
+        [
+          "kdca:5305#18",
+          0.8949
+        ],
+        [
+          "kdca:3388#1",
+          0.8948
+        ],
+        [
+          "kdca:5305#56",
+          0.8947
+        ],
+        [
+          "kdca:5305#55",
+          0.8947
+        ],
+        [
+          "kdca:5305#76",
+          0.8941
+        ],
+        [
+          "kdca:5306#2",
+          0.8932
+        ],
+        [
+          "kdca:5305#64",
+          0.8931
+        ],
+        [
+          "kdca:5305#79",
+          0.893
+        ],
+        [
+          "kdca:3388#2",
+          0.8929
+        ],
+        [
+          "kdca:5305#57",
+          0.8913
+        ],
+        [
+          "kdca:5305#72",
+          0.8908
+        ],
+        [
+          "kdca:5305#17",
+          0.8894
+        ],
+        [
+          "kdca:5305#52",
+          0.8889
+        ],
+        [
+          "kdca:5305#73",
+          0.8885
+        ],
+        [
+          "kdca:5305#61",
+          0.887
+        ],
+        [
+          "kdca:3388#26",
+          0.8869
+        ],
+        [
+          "kdca:6966#4",
+          0.8867
+        ],
+        [
+          "kdca:5306#3",
+          0.8864
+        ],
+        [
+          "kdca:5306#4",
+          0.886
+        ],
+        [
+          "kdca:5305#28",
+          0.8855
+        ],
+        [
+          "kdca:5305#22",
+          0.8852
+        ],
+        [
+          "kdca:5305#11",
+          0.8849
+        ],
+        [
+          "kdca:5305#77",
+          0.8846
+        ],
+        [
+          "kdca:5305#62",
+          0.8843
+        ],
+        [
+          "kdca:5305#45",
+          0.8843
+        ],
+        [
+          "kdca:5305#30",
+          0.884
+        ],
+        [
+          "kdca:6966#1",
+          0.8838
+        ],
+        [
+          "kdca:5305#23",
+          0.8837
+        ],
+        [
+          "kdca:5305#33",
+          0.8831
+        ],
+        [
+          "kdca:6966#2",
+          0.8826
+        ],
+        [
+          "kdca:5305#75",
+          0.8821
+        ],
+        [
+          "kdca:6966#3",
+          0.8816
+        ],
+        [
+          "kdca:5305#31",
+          0.8814
+        ],
+        [
+          "kdca:5305#46",
+          0.8807
+        ]
+      ],
+      "rrf_actual": [
+        [
+          "kdca:5305#2",
+          0.0311
+        ],
+        [
+          "kdca:5305#7",
+          0.03048
+        ],
+        [
+          "kdca:5305#6",
+          0.03041
+        ]
+      ]
+    },
+    {
+      "key": "kdca-diabetes-v1/B02",
+      "cosine": 0.9990682601928711,
+      "vector_max_abs": 0.00624422263354063,
+      "e5_ids_equal": false,
+      "e5_score_max_abs": 0.0022999999999999687,
+      "rrf_ids_equal": true,
+      "rrf_score_max_abs": 0.00023999999999999716,
+      "status": "FAIL",
+      "seconds": 5.143746018409729,
+      "e5_actual": [
+        [
+          "kdca:5305#13",
+          0.9214
+        ],
+        [
+          "kdca:5305#14",
+          0.9109
+        ],
+        [
+          "kdca:5305#56",
+          0.9068
+        ],
+        [
+          "kdca:5305#15",
+          0.9022
+        ],
+        [
+          "kdca:5305#16",
+          0.9015
+        ],
+        [
+          "kdca:5305#2",
+          0.9009
+        ],
+        [
+          "kdca:5305#3",
+          0.898
+        ],
+        [
+          "kdca:5305#4",
+          0.8969
+        ],
+        [
+          "kdca:5305#1",
+          0.8956
+        ],
+        [
+          "kdca:5305#5",
+          0.8901
+        ],
+        [
+          "kdca:5305#7",
+          0.889
+        ],
+        [
+          "kdca:6966#10",
+          0.8849
+        ],
+        [
+          "kdca:5305#55",
+          0.8841
+        ],
+        [
+          "kdca:6966#4",
+          0.8835
+        ],
+        [
+          "kdca:5305#57",
+          0.8832
+        ],
+        [
+          "kdca:5305#6",
+          0.8828
+        ],
+        [
+          "kdca:5305#9",
+          0.8824
+        ],
+        [
+          "kdca:5305#52",
+          0.8818
+        ],
+        [
+          "kdca:5305#42",
+          0.8817
+        ],
+        [
+          "kdca:5306#3",
+          0.8811
+        ],
+        [
+          "kdca:3388#26",
+          0.8784
+        ],
+        [
+          "kdca:5305#18",
+          0.8775
+        ],
+        [
+          "kdca:5305#41",
+          0.8767
+        ],
+        [
+          "kdca:5305#8",
+          0.8767
+        ],
+        [
+          "kdca:6966#5",
+          0.8766
+        ],
+        [
+          "kdca:5305#76",
+          0.8755
+        ],
+        [
+          "kdca:3388#1",
+          0.8748
+        ],
+        [
+          "kdca:5305#64",
+          0.8744
+        ],
+        [
+          "kdca:6966#3",
+          0.874
+        ],
+        [
+          "kdca:5305#17",
+          0.8722
+        ],
+        [
+          "kdca:5305#40",
+          0.8722
+        ],
+        [
+          "kdca:3388#8",
+          0.8718
+        ],
+        [
+          "kdca:3388#3",
+          0.8709
+        ],
+        [
+          "kdca:5305#21",
+          0.8709
+        ],
+        [
+          "kdca:5305#73",
+          0.8706
+        ],
+        [
+          "kdca:6966#1",
+          0.8703
+        ],
+        [
+          "kdca:5305#60",
+          0.8699
+        ],
+        [
+          "kdca:6966#12",
+          0.8697
+        ],
+        [
+          "kdca:5306#2",
+          0.8695
+        ],
+        [
+          "kdca:5305#78",
+          0.8688
+        ],
+        [
+          "kdca:3388#11",
+          0.8688
+        ],
+        [
+          "kdca:3388#2",
+          0.8683
+        ],
+        [
+          "kdca:5305#77",
+          0.8682
+        ],
+        [
+          "kdca:5305#72",
+          0.8681
+        ],
+        [
+          "kdca:5305#28",
+          0.868
+        ],
+        [
+          "kdca:5305#62",
+          0.8668
+        ],
+        [
+          "kdca:5305#61",
+          0.8666
+        ],
+        [
+          "kdca:5305#75",
+          0.8665
+        ],
+        [
+          "kdca:5305#19",
+          0.8664
+        ],
+        [
+          "kdca:5305#10",
+          0.8662
+        ]
+      ],
+      "rrf_actual": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B03",
+      "cosine": 1.0000001192092896,
+      "vector_max_abs": 5.289912223815918e-07,
+      "e5_ids_equal": true,
+      "e5_score_max_abs": 0.0,
+      "rrf_ids_equal": true,
+      "rrf_score_max_abs": 0.0,
+      "status": "PASS",
+      "seconds": 5.404600024223328,
+      "e5_actual": null,
+      "rrf_actual": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B04",
+      "cosine": 0.9999998807907104,
+      "vector_max_abs": 2.3692846298217773e-06,
+      "e5_ids_equal": true,
+      "e5_score_max_abs": 0.0,
+      "rrf_ids_equal": true,
+      "rrf_score_max_abs": 0.0,
+      "status": "PASS",
+      "seconds": 0.9169999361038208,
+      "e5_actual": null,
+      "rrf_actual": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B05",
+      "cosine": 0.9987107515335083,
+      "vector_max_abs": 0.008576516062021255,
+      "e5_ids_equal": false,
+      "e5_score_max_abs": 0.0020999999999999908,
+      "rrf_ids_equal": true,
+      "rrf_score_max_abs": 0.0,
+      "status": "FAIL",
+      "seconds": 6.132138967514038,
+      "e5_actual": [
+        [
+          "kdca:5305#46",
+          0.9051
+        ],
+        [
+          "kdca:5305#22",
+          0.8957
+        ],
+        [
+          "kdca:5305#32",
+          0.889
+        ],
+        [
+          "kdca:5305#39",
+          0.8886
+        ],
+        [
+          "kdca:5305#47",
+          0.8818
+        ],
+        [
+          "kdca:5305#38",
+          0.8809
+        ],
+        [
+          "kdca:5305#33",
+          0.8804
+        ],
+        [
+          "kdca:5305#30",
+          0.8799
+        ],
+        [
+          "kdca:5306#6",
+          0.8789
+        ],
+        [
+          "kdca:5305#42",
+          0.8788
+        ],
+        [
+          "kdca:5305#43",
+          0.8776
+        ],
+        [
+          "kdca:5305#21",
+          0.8775
+        ],
+        [
+          "kdca:5305#76",
+          0.8773
+        ],
+        [
+          "kdca:5305#31",
+          0.8749
+        ],
+        [
+          "kdca:5305#45",
+          0.8709
+        ],
+        [
+          "kdca:5305#79",
+          0.8705
+        ],
+        [
+          "kdca:5305#41",
+          0.8702
+        ],
+        [
+          "kdca:5305#70",
+          0.8683
+        ],
+        [
+          "kdca:5305#34",
+          0.8663
+        ],
+        [
+          "kdca:5305#62",
+          0.8659
+        ],
+        [
+          "kdca:5305#77",
+          0.8651
+        ],
+        [
+          "kdca:5305#53",
+          0.8648
+        ],
+        [
+          "kdca:5305#20",
+          0.8643
+        ],
+        [
+          "kdca:5305#69",
+          0.8633
+        ],
+        [
+          "kdca:5305#73",
+          0.8613
+        ],
+        [
+          "kdca:5305#18",
+          0.8597
+        ],
+        [
+          "kdca:5305#37",
+          0.8595
+        ],
+        [
+          "kdca:5305#36",
+          0.8595
+        ],
+        [
+          "kdca:5305#74",
+          0.8587
+        ],
+        [
+          "kdca:5305#23",
+          0.8586
+        ],
+        [
+          "kdca:5305#11",
+          0.8584
+        ],
+        [
+          "kdca:5306#10",
+          0.8584
+        ],
+        [
+          "kdca:5305#67",
+          0.8581
+        ],
+        [
+          "kdca:5305#68",
+          0.8581
+        ],
+        [
+          "kdca:5305#24",
+          0.8581
+        ],
+        [
+          "kdca:5305#57",
+          0.858
+        ],
+        [
+          "kdca:5305#78",
+          0.8576
+        ],
+        [
+          "kdca:5305#17",
+          0.8571
+        ],
+        [
+          "kdca:5305#64",
+          0.8567
+        ],
+        [
+          "kdca:5305#35",
+          0.8563
+        ],
+        [
+          "kdca:5305#40",
+          0.8561
+        ],
+        [
+          "kdca:6966#2",
+          0.8555
+        ],
+        [
+          "kdca:5305#10",
+          0.8553
+        ],
+        [
+          "kdca:5306#9",
+          0.8549
+        ],
+        [
+          "kdca:5305#9",
+          0.8545
+        ],
+        [
+          "kdca:6966#10",
+          0.8539
+        ],
+        [
+          "kdca:5305#60",
+          0.8538
+        ],
+        [
+          "kdca:5305#65",
+          0.8537
+        ],
+        [
+          "kdca:5305#48",
+          0.8535
+        ],
+        [
+          "kdca:5305#72",
+          0.8531
+        ]
+      ],
+      "rrf_actual": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B06",
+      "cosine": 0.9974244236946106,
+      "vector_max_abs": 0.011050127446651459,
+      "e5_ids_equal": false,
+      "e5_score_max_abs": 0.0026000000000000467,
+      "rrf_ids_equal": true,
+      "rrf_score_max_abs": 0.000449999999999999,
+      "status": "FAIL",
+      "seconds": 5.621238946914673,
+      "e5_actual": [
+        [
+          "kdca:5305#46",
+          0.8674
+        ],
+        [
+          "kdca:6966#12",
+          0.8616
+        ],
+        [
+          "kdca:3388#15",
+          0.8604
+        ],
+        [
+          "kdca:5305#40",
+          0.8592
+        ],
+        [
+          "kdca:5305#35",
+          0.8537
+        ],
+        [
+          "kdca:5305#39",
+          0.8525
+        ],
+        [
+          "kdca:5305#33",
+          0.8524
+        ],
+        [
+          "kdca:5305#42",
+          0.8523
+        ],
+        [
+          "kdca:5305#18",
+          0.8509
+        ],
+        [
+          "kdca:5305#45",
+          0.8507
+        ],
+        [
+          "kdca:5305#47",
+          0.8482
+        ],
+        [
+          "kdca:3388#14",
+          0.8474
+        ],
+        [
+          "kdca:5305#30",
+          0.8469
+        ],
+        [
+          "kdca:6966#13",
+          0.8461
+        ],
+        [
+          "kdca:5305#41",
+          0.8453
+        ],
+        [
+          "kdca:5305#38",
+          0.8434
+        ],
+        [
+          "kdca:5305#17",
+          0.8424
+        ],
+        [
+          "kdca:5305#34",
+          0.8421
+        ],
+        [
+          "kdca:3388#17",
+          0.8419
+        ],
+        [
+          "kdca:3388#12",
+          0.8412
+        ],
+        [
+          "kdca:5305#71",
+          0.8406
+        ],
+        [
+          "kdca:3388#4",
+          0.8392
+        ],
+        [
+          "kdca:5306#6",
+          0.8389
+        ],
+        [
+          "kdca:3388#27",
+          0.8389
+        ],
+        [
+          "kdca:3388#8",
+          0.8388
+        ],
+        [
+          "kdca:6966#2",
+          0.8385
+        ],
+        [
+          "kdca:5305#32",
+          0.838
+        ],
+        [
+          "kdca:5305#9",
+          0.8379
+        ],
+        [
+          "kdca:5305#69",
+          0.8379
+        ],
+        [
+          "kdca:5305#77",
+          0.837
+        ],
+        [
+          "kdca:5305#31",
+          0.8368
+        ],
+        [
+          "kdca:5305#3",
+          0.8366
+        ],
+        [
+          "kdca:6966#10",
+          0.8364
+        ],
+        [
+          "kdca:5305#70",
+          0.8361
+        ],
+        [
+          "kdca:5305#43",
+          0.8359
+        ],
+        [
+          "kdca:5305#2",
+          0.8357
+        ],
+        [
+          "kdca:3388#16",
+          0.8352
+        ],
+        [
+          "kdca:6966#4",
+          0.8348
+        ],
+        [
+          "kdca:5305#22",
+          0.8348
+        ],
+        [
+          "kdca:3388#22",
+          0.8346
+        ],
+        [
+          "kdca:3388#11",
+          0.8344
+        ],
+        [
+          "kdca:5305#11",
+          0.8336
+        ],
+        [
+          "kdca:5305#21",
+          0.8332
+        ],
+        [
+          "kdca:5305#73",
+          0.8325
+        ],
+        [
+          "kdca:3388#23",
+          0.8318
+        ],
+        [
+          "kdca:5306#9",
+          0.8317
+        ],
+        [
+          "kdca:5305#48",
+          0.8315
+        ],
+        [
+          "kdca:5305#57",
+          0.8313
+        ],
+        [
+          "kdca:5305#37",
+          0.8312
+        ],
+        [
+          "kdca:5305#66",
+          0.8311
+        ]
+      ],
+      "rrf_actual": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B07",
+      "cosine": 0.9999059438705444,
+      "vector_max_abs": 0.002366236411035061,
+      "e5_ids_equal": false,
+      "e5_score_max_abs": 0.0007000000000000339,
+      "rrf_ids_equal": true,
+      "rrf_score_max_abs": 0.0,
+      "status": "FAIL",
+      "seconds": 5.2713669538497925,
+      "e5_actual": [
+        [
+          "kdca:3388#15",
+          0.9109
+        ],
+        [
+          "kdca:5305#40",
+          0.9041
+        ],
+        [
+          "kdca:5305#42",
+          0.8901
+        ],
+        [
+          "kdca:5305#41",
+          0.8897
+        ],
+        [
+          "kdca:5305#33",
+          0.8845
+        ],
+        [
+          "kdca:3388#8",
+          0.8808
+        ],
+        [
+          "kdca:5305#35",
+          0.8806
+        ],
+        [
+          "kdca:6966#12",
+          0.8798
+        ],
+        [
+          "kdca:5306#6",
+          0.8788
+        ],
+        [
+          "kdca:5305#45",
+          0.8783
+        ],
+        [
+          "kdca:5305#46",
+          0.8777
+        ],
+        [
+          "kdca:6966#10",
+          0.8775
+        ],
+        [
+          "kdca:6966#4",
+          0.876
+        ],
+        [
+          "kdca:5305#57",
+          0.8758
+        ],
+        [
+          "kdca:6966#13",
+          0.8757
+        ],
+        [
+          "kdca:5305#30",
+          0.8747
+        ],
+        [
+          "kdca:3388#3",
+          0.8743
+        ],
+        [
+          "kdca:3388#12",
+          0.873
+        ],
+        [
+          "kdca:5305#18",
+          0.8728
+        ],
+        [
+          "kdca:5305#39",
+          0.8725
+        ],
+        [
+          "kdca:3388#5",
+          0.8723
+        ],
+        [
+          "kdca:5305#34",
+          0.8719
+        ],
+        [
+          "kdca:5305#73",
+          0.8704
+        ],
+        [
+          "kdca:3388#4",
+          0.8702
+        ],
+        [
+          "kdca:5305#70",
+          0.8702
+        ],
+        [
+          "kdca:6966#2",
+          0.87
+        ],
+        [
+          "kdca:3388#14",
+          0.8698
+        ],
+        [
+          "kdca:5306#9",
+          0.8697
+        ],
+        [
+          "kdca:3388#22",
+          0.8689
+        ],
+        [
+          "kdca:5305#59",
+          0.8681
+        ],
+        [
+          "kdca:3388#16",
+          0.8681
+        ],
+        [
+          "kdca:5306#7",
+          0.8675
+        ],
+        [
+          "kdca:5305#77",
+          0.8674
+        ],
+        [
+          "kdca:5305#23",
+          0.8673
+        ],
+        [
+          "kdca:5305#47",
+          0.8671
+        ],
+        [
+          "kdca:3388#25",
+          0.8665
+        ],
+        [
+          "kdca:5305#37",
+          0.8664
+        ],
+        [
+          "kdca:5305#22",
+          0.8662
+        ],
+        [
+          "kdca:3388#2",
+          0.866
+        ],
+        [
+          "kdca:5305#21",
+          0.8657
+        ],
+        [
+          "kdca:5305#51",
+          0.8654
+        ],
+        [
+          "kdca:5305#71",
+          0.865
+        ],
+        [
+          "kdca:5305#38",
+          0.8649
+        ],
+        [
+          "kdca:3388#11",
+          0.8648
+        ],
+        [
+          "kdca:5305#56",
+          0.8647
+        ],
+        [
+          "kdca:5305#44",
+          0.8647
+        ],
+        [
+          "kdca:5305#9",
+          0.8643
+        ],
+        [
+          "kdca:3388#26",
+          0.8639
+        ],
+        [
+          "kdca:3388#23",
+          0.8635
+        ],
+        [
+          "kdca:5305#36",
+          0.8627
+        ]
+      ],
+      "rrf_actual": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B08",
+      "cosine": 0.9999275207519531,
+      "vector_max_abs": 0.0022536441683769226,
+      "e5_ids_equal": false,
+      "e5_score_max_abs": 0.000500000000000056,
+      "rrf_ids_equal": true,
+      "rrf_score_max_abs": 0.00022999999999999757,
+      "status": "FAIL",
+      "seconds": 6.032257914543152,
+      "e5_actual": [
+        [
+          "kdca:3388#15",
+          0.9091
+        ],
+        [
+          "kdca:5305#40",
+          0.9059
+        ],
+        [
+          "kdca:5305#33",
+          0.8931
+        ],
+        [
+          "kdca:5305#46",
+          0.8909
+        ],
+        [
+          "kdca:5305#39",
+          0.8863
+        ],
+        [
+          "kdca:5305#41",
+          0.8841
+        ],
+        [
+          "kdca:5305#18",
+          0.8839
+        ],
+        [
+          "kdca:6966#12",
+          0.8824
+        ],
+        [
+          "kdca:5305#45",
+          0.8821
+        ],
+        [
+          "kdca:5305#35",
+          0.8817
+        ],
+        [
+          "kdca:5305#42",
+          0.8811
+        ],
+        [
+          "kdca:5305#30",
+          0.8805
+        ],
+        [
+          "kdca:3388#12",
+          0.8804
+        ],
+        [
+          "kdca:5305#32",
+          0.8745
+        ],
+        [
+          "kdca:5305#57",
+          0.8744
+        ],
+        [
+          "kdca:6966#4",
+          0.873
+        ],
+        [
+          "kdca:5306#6",
+          0.8721
+        ],
+        [
+          "kdca:5305#17",
+          0.872
+        ],
+        [
+          "kdca:5305#47",
+          0.8717
+        ],
+        [
+          "kdca:6966#2",
+          0.8715
+        ],
+        [
+          "kdca:3388#22",
+          0.8712
+        ],
+        [
+          "kdca:3388#8",
+          0.8711
+        ],
+        [
+          "kdca:5305#38",
+          0.8711
+        ],
+        [
+          "kdca:5305#34",
+          0.8708
+        ],
+        [
+          "kdca:5305#77",
+          0.8707
+        ],
+        [
+          "kdca:3388#3",
+          0.8704
+        ],
+        [
+          "kdca:5305#21",
+          0.8703
+        ],
+        [
+          "kdca:5305#70",
+          0.8697
+        ],
+        [
+          "kdca:3388#14",
+          0.8692
+        ],
+        [
+          "kdca:5305#22",
+          0.8689
+        ],
+        [
+          "kdca:5305#11",
+          0.8684
+        ],
+        [
+          "kdca:6966#10",
+          0.8681
+        ],
+        [
+          "kdca:3388#2",
+          0.8674
+        ],
+        [
+          "kdca:5305#73",
+          0.8672
+        ],
+        [
+          "kdca:5305#31",
+          0.8667
+        ],
+        [
+          "kdca:3388#4",
+          0.8666
+        ],
+        [
+          "kdca:5305#2",
+          0.8665
+        ],
+        [
+          "kdca:5305#9",
+          0.8658
+        ],
+        [
+          "kdca:5305#37",
+          0.8657
+        ],
+        [
+          "kdca:3388#11",
+          0.8651
+        ],
+        [
+          "kdca:5305#51",
+          0.865
+        ],
+        [
+          "kdca:5305#48",
+          0.8648
+        ],
+        [
+          "kdca:5305#3",
+          0.8642
+        ],
+        [
+          "kdca:5305#71",
+          0.8637
+        ],
+        [
+          "kdca:5305#79",
+          0.8631
+        ],
+        [
+          "kdca:3388#26",
+          0.8631
+        ],
+        [
+          "kdca:5305#23",
+          0.8626
+        ],
+        [
+          "kdca:3388#17",
+          0.8622
+        ],
+        [
+          "kdca:5306#9",
+          0.8619
+        ],
+        [
+          "kdca:5305#20",
+          0.8614
+        ]
+      ],
+      "rrf_actual": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B09",
+      "cosine": 1.0,
+      "vector_max_abs": 5.21540641784668e-07,
+      "e5_ids_equal": true,
+      "e5_score_max_abs": 0.0,
+      "rrf_ids_equal": true,
+      "rrf_score_max_abs": 0.0,
+      "status": "PASS",
+      "seconds": 5.922823905944824,
+      "e5_actual": null,
+      "rrf_actual": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B10",
+      "cosine": 0.9991723299026489,
+      "vector_max_abs": 0.006050247699022293,
+      "e5_ids_equal": false,
+      "e5_score_max_abs": 0.0031999999999999806,
+      "rrf_ids_equal": true,
+      "rrf_score_max_abs": 0.0,
+      "status": "FAIL",
+      "seconds": 5.634721994400024,
+      "e5_actual": [
+        [
+          "kdca:6966#8",
+          0.8712
+        ],
+        [
+          "kdca:5305#74",
+          0.8605
+        ],
+        [
+          "kdca:3388#25",
+          0.8603
+        ],
+        [
+          "kdca:5306#11",
+          0.8585
+        ],
+        [
+          "kdca:6966#7",
+          0.8576
+        ],
+        [
+          "kdca:6966#2",
+          0.8568
+        ],
+        [
+          "kdca:6966#6",
+          0.8522
+        ],
+        [
+          "kdca:6966#3",
+          0.8508
+        ],
+        [
+          "kdca:6966#1",
+          0.8507
+        ],
+        [
+          "kdca:3388#24",
+          0.8496
+        ],
+        [
+          "kdca:6966#13",
+          0.8482
+        ],
+        [
+          "kdca:3388#22",
+          0.8472
+        ],
+        [
+          "kdca:6966#12",
+          0.8471
+        ],
+        [
+          "kdca:6966#4",
+          0.8453
+        ],
+        [
+          "kdca:3388#23",
+          0.8416
+        ],
+        [
+          "kdca:6966#10",
+          0.8409
+        ],
+        [
+          "kdca:3388#26",
+          0.8407
+        ],
+        [
+          "kdca:5305#75",
+          0.8395
+        ],
+        [
+          "kdca:6966#9",
+          0.8347
+        ],
+        [
+          "kdca:6966#5",
+          0.8339
+        ],
+        [
+          "kdca:5305#72",
+          0.8321
+        ],
+        [
+          "kdca:5305#73",
+          0.8305
+        ],
+        [
+          "kdca:5305#42",
+          0.8301
+        ],
+        [
+          "kdca:3388#2",
+          0.828
+        ],
+        [
+          "kdca:5306#9",
+          0.8268
+        ],
+        [
+          "kdca:5305#68",
+          0.8265
+        ],
+        [
+          "kdca:6966#11",
+          0.8264
+        ],
+        [
+          "kdca:5305#59",
+          0.8262
+        ],
+        [
+          "kdca:5305#57",
+          0.8253
+        ],
+        [
+          "kdca:5305#41",
+          0.8251
+        ],
+        [
+          "kdca:3388#6",
+          0.8244
+        ],
+        [
+          "kdca:5305#65",
+          0.8237
+        ],
+        [
+          "kdca:3388#5",
+          0.8228
+        ],
+        [
+          "kdca:3388#13",
+          0.8226
+        ],
+        [
+          "kdca:3388#14",
+          0.8226
+        ],
+        [
+          "kdca:5305#51",
+          0.8218
+        ],
+        [
+          "kdca:5305#70",
+          0.8213
+        ],
+        [
+          "kdca:5305#38",
+          0.8207
+        ],
+        [
+          "kdca:5305#82",
+          0.8203
+        ],
+        [
+          "kdca:5305#15",
+          0.8202
+        ],
+        [
+          "kdca:5305#66",
+          0.8194
+        ],
+        [
+          "kdca:5305#48",
+          0.8191
+        ],
+        [
+          "kdca:5305#40",
+          0.8191
+        ],
+        [
+          "kdca:5305#81",
+          0.8189
+        ],
+        [
+          "kdca:5305#23",
+          0.8181
+        ],
+        [
+          "kdca:3388#17",
+          0.818
+        ],
+        [
+          "kdca:5305#21",
+          0.8178
+        ],
+        [
+          "kdca:3388#4",
+          0.817
+        ],
+        [
+          "kdca:5306#1",
+          0.8167
+        ],
+        [
+          "kdca:3388#19",
+          0.8167
+        ]
+      ],
+      "rrf_actual": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B11",
+      "cosine": 0.9974390864372253,
+      "vector_max_abs": 0.009940940886735916,
+      "e5_ids_equal": false,
+      "e5_score_max_abs": 0.00660000000000005,
+      "rrf_ids_equal": true,
+      "rrf_score_max_abs": 0.0002500000000000002,
+      "status": "FAIL",
+      "seconds": 5.916831970214844,
+      "e5_actual": [
+        [
+          "kdca:6966#2",
+          0.859
+        ],
+        [
+          "kdca:6966#12",
+          0.8574
+        ],
+        [
+          "kdca:3388#23",
+          0.8569
+        ],
+        [
+          "kdca:6966#8",
+          0.8526
+        ],
+        [
+          "kdca:3388#22",
+          0.852
+        ],
+        [
+          "kdca:3388#25",
+          0.8469
+        ],
+        [
+          "kdca:3388#14",
+          0.8461
+        ],
+        [
+          "kdca:5306#9",
+          0.8453
+        ],
+        [
+          "kdca:6966#10",
+          0.8438
+        ],
+        [
+          "kdca:5305#73",
+          0.8407
+        ],
+        [
+          "kdca:6966#4",
+          0.8393
+        ],
+        [
+          "kdca:3388#5",
+          0.8383
+        ],
+        [
+          "kdca:5305#74",
+          0.8381
+        ],
+        [
+          "kdca:6966#3",
+          0.8371
+        ],
+        [
+          "kdca:3388#13",
+          0.8367
+        ],
+        [
+          "kdca:3388#12",
+          0.8362
+        ],
+        [
+          "kdca:3388#26",
+          0.8356
+        ],
+        [
+          "kdca:5306#11",
+          0.8334
+        ],
+        [
+          "kdca:3388#6",
+          0.8327
+        ],
+        [
+          "kdca:6966#13",
+          0.8324
+        ],
+        [
+          "kdca:5305#72",
+          0.8309
+        ],
+        [
+          "kdca:6966#7",
+          0.8298
+        ],
+        [
+          "kdca:3388#3",
+          0.8295
+        ],
+        [
+          "kdca:6966#1",
+          0.8283
+        ],
+        [
+          "kdca:5305#75",
+          0.828
+        ],
+        [
+          "kdca:5305#41",
+          0.8261
+        ],
+        [
+          "kdca:3388#2",
+          0.8257
+        ],
+        [
+          "kdca:3388#17",
+          0.8245
+        ],
+        [
+          "kdca:3388#11",
+          0.8238
+        ],
+        [
+          "kdca:5305#42",
+          0.8236
+        ],
+        [
+          "kdca:5305#11",
+          0.8228
+        ],
+        [
+          "kdca:6966#11",
+          0.8224
+        ],
+        [
+          "kdca:5305#35",
+          0.8222
+        ],
+        [
+          "kdca:5305#68",
+          0.8215
+        ],
+        [
+          "kdca:6966#5",
+          0.8208
+        ],
+        [
+          "kdca:6966#6",
+          0.8202
+        ],
+        [
+          "kdca:5305#37",
+          0.8194
+        ],
+        [
+          "kdca:3388#24",
+          0.8191
+        ],
+        [
+          "kdca:5305#49",
+          0.8191
+        ],
+        [
+          "kdca:5305#40",
+          0.8187
+        ],
+        [
+          "kdca:5305#7",
+          0.8184
+        ],
+        [
+          "kdca:3388#21",
+          0.8168
+        ],
+        [
+          "kdca:5305#77",
+          0.8166
+        ],
+        [
+          "kdca:5305#66",
+          0.8162
+        ],
+        [
+          "kdca:6966#9",
+          0.8156
+        ],
+        [
+          "kdca:5305#59",
+          0.8155
+        ],
+        [
+          "kdca:3388#4",
+          0.8153
+        ],
+        [
+          "kdca:5305#18",
+          0.8147
+        ],
+        [
+          "kdca:5305#48",
+          0.8138
+        ],
+        [
+          "kdca:5305#57",
+          0.8133
+        ]
+      ],
+      "rrf_actual": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B12",
+      "cosine": 1.0,
+      "vector_max_abs": 5.4351985454559326e-05,
+      "e5_ids_equal": true,
+      "e5_score_max_abs": 9.999999999998899e-05,
+      "rrf_ids_equal": true,
+      "rrf_score_max_abs": 0.0,
+      "status": "PASS",
+      "seconds": 5.569242000579834,
+      "e5_actual": null,
+      "rrf_actual": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B13",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B14",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B15",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B16",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B17",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B18",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B19",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B20",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B21",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B22",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B23",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B24",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/B25",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/X02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/BN01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/BN02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/BR01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/BR02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-diabetes-v1/BR03",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L03",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L04",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L05",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L06",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L07",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L08",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L09",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L10",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L11",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L12",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L13",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L14",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L15",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/LN01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/LN02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/LR01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/LR02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/E01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/E02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/E03",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/E04",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/E05",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/E06",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/E07",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/E08",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/E09",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/E10",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/D01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/D02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/D03",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/D04",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/D05",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/D06",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/D07",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/D08",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/D09",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/D10",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/D12",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/D13",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/G01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/G02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/G03",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/G04",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/G05",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/G06",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/G07",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/G08",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/G09",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/G10",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/G11",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/G12",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/N01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/N02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/N03",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/R01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/R02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/R03",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/R04",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/R05",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-hypertension-v1/R06",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O03",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O04",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O05",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O06",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O07",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O08",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O09",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-osteoporosis-v1/ON01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-osteoporosis-v1/ON02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-osteoporosis-v1/OR01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-osteoporosis-v1/OR02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-osteoporosis-v1/OR03",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/S01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/S02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/S03",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/S04",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/S06",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/S07",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/S08",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/S09",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/S10",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/S11",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/S12",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/S13",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/S14",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/S15",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/X01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/SN01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/SN02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/SR01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-stroke-v1/SR02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-tonsillitis-v1/T01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-tonsillitis-v1/T02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-tonsillitis-v1/T03",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-tonsillitis-v1/T04",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-tonsillitis-v1/T08",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-tonsillitis-v1/T09",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-tonsillitis-v1/T10",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-tonsillitis-v1/T11",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-tonsillitis-v1/TN01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-tonsillitis-v1/TN02",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-tonsillitis-v1/TR01",
+      "status": "NOT_INFERRED",
+      "error": null
+    },
+    {
+      "key": "kdca-tonsillitis-v1/TR02",
+      "status": "NOT_INFERRED",
+      "error": null
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "kind": "Planning artifacts and current product document, not executable product candidate",
+  "head": "1dfb70f2fa446a392947d31b2fb445b20bdd8b4a",
+  "baseline": "baseline-manifest.json",
+  "read_only_source_supplement": [
+    "scripts/build-rag-bundle.py"
+  ],
+  "files": [
+    {
+      "path": "product/MVP-요구사항.md",
+      "bytes": 33361,
+      "sha256": "264497f779b0b2ca6028e363f658d1201653f04a52ce24e9a8c3a1508ce67ed2"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/MVP-요구사항.before.md",
+      "bytes": 30639,
+      "sha256": "d92582a3d9dcb019b8211a9d95162d2a8d559e99eac7e70bc966b4a492ba0039"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/MVP-요구사항.diff",
+      "bytes": 19142,
+      "sha256": "4b27fb4e3d6c1ae8c375aa617861369aa55fad595119006d05729fac3268c903"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/baseline-manifest.json",
+      "bytes": 5511,
+      "sha256": "0cc65e85da845dca3fe319e20be8fb7450cfa0f325c7e8985608f0b7aee797cf"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/baseline-status.txt",
+      "bytes": 876269,
+      "sha256": "9fd6a944c168cf6cd4a25b61a45cf72146e13a07109a95a2d66561919b0b52c0"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/input-inspection.attempt1.json",
+      "bytes": 5824,
+      "sha256": "48504eca9a1cbee121df2d28186ca8b1fbdcfd45eef4da7e6511c7f3529bf1bb"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/input-inspection.json",
+      "bytes": 6082,
+      "sha256": "b999a6c71944c3b9135be6672074abc052f39ce3a568459408813f9c7a305aaf"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/inspect_inputs.py",
+      "bytes": 4322,
+      "sha256": "5b8608b069661043ed4e6a8e548adbb215e4572d6144aa550087b6cc7fe2e2fc"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/planning-validation.attempt1.json",
+      "bytes": 1193,
+      "sha256": "6fc19e3d8c62a767d91b2bb2325787c234e2f6c48e2aa8c117ca99cc6ab796c0"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/planning-validation.json",
+      "bytes": 1282,
+      "sha256": "3f5a89d1fbb358d57fb1769c88bcc964b0e78ce1cdd123a7a2d868230b19a32f"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/scope.md",
+      "bytes": 23048,
+      "sha256": "6684fabe00d3ca753dcccee28d68f74d1b62fddfc6c64d7fb7dcfcda0f811719"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/validate_planning.py",
+      "bytes": 2926,
+      "sha256": "d460a0731cffb93009787dcb825868bd2584ccd7eec508971cbea942ca8f384b"
+    },
+    {
+      "path": "scripts/build-rag-bundle.py",
+      "bytes": 7907,
+      "sha256": "0978b60b8ff8a8933655592b70f6bdd40d3314626284d91d57c291e9230874bf"
+    }
+  ]
+}

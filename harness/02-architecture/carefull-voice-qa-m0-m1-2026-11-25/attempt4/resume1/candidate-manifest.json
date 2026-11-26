@@ -1,0 +1,2325 @@
+{
+  "kind": "Architecture attempt4 resumed feasibility probe; NOT product candidate",
+  "task": "carefull-voice-qa-m0-m1-2026-11-25",
+  "stage": "M0 Architecture",
+  "attempt": 4,
+  "resume": 1,
+  "agent": "/root/coreml_architecture_resume",
+  "prior_agent": "/root/coreml_architecture",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "status": "NEEDS_CHANGES",
+  "planning_manifest_sha256": "d0b443916d4e052bd9dd2e42c1b26dd576daffc810c4ad266a85d9d9980d632b",
+  "prior_attempt3_manifest_sha256": "65da4ca36c6c1e5454eac5e3114561eff8ebbff7d455bbb911c778e64a04139f",
+  "excluded": [
+    "module-cache-simulator",
+    "module-cache-device",
+    "simulator-devices",
+    "resume1/candidate-manifest.json",
+    "resume1/final-validation.json",
+    "resume1/candidate-sha256.txt",
+    "__pycache__"
+  ],
+  "files": [
+    {
+      "path": ".codex/agents/carefull_architecture.toml",
+      "bytes": 1280,
+      "sha256": "4606cc6ada3e1e4202b6fd451b785a54a1c953c915767ed8314f6d248c2afcc7"
+    },
+    {
+      "path": ".codex/config.toml",
+      "bytes": 286,
+      "sha256": "87c04821cfe80694ebdeb85bf1de7251260dbdd0dc8a015009f8e92f560ef5dd"
+    },
+    {
+      "path": ".venv/lib/python3.11/site-packages/numpy-2.4.6.dist-info/METADATA",
+      "bytes": 6608,
+      "sha256": "b082c52ccbe3b880bae177c35171b52ed6c947f3ad71e3762f2723f60a411de0"
+    },
+    {
+      "path": ".venv/lib/python3.11/site-packages/onnx-1.23.2.dist-info/METADATA",
+      "bytes": 8652,
+      "sha256": "65823abddbbfc93f52ed50f41a80f705eff466f3068d1709babdbb37303544b9"
+    },
+    {
+      "path": ".venv/lib/python3.11/site-packages/onnxruntime-1.23.2.dist-info/METADATA",
+      "bytes": 5051,
+      "sha256": "0681c4f873cc6fdd4f27591efa63e630b79d09f0a00f4a211a1463b7c4893f23"
+    },
+    {
+      "path": ".venv/lib/python3.11/site-packages/tokenizers-0.23.3.dist-info/METADATA",
+      "bytes": 9830,
+      "sha256": "87032ea29ec14be956ce0f15d164a8f436d6f1adbe19b261d6c179d9184f5cba"
+    },
+    {
+      "path": "build.gradle.kts",
+      "bytes": 232,
+      "sha256": "a7dea234206a809372fa5fa6c30f67470fc1ec77526c83fa1b5341acc5c57043"
+    },
+    {
+      "path": "build/app-assets/rag-golden.json",
+      "bytes": 824482,
+      "sha256": "216595634606c33b6a749343b948753e4cefd0993e48b3a12f8a1dbc4782e7d3"
+    },
+    {
+      "path": "build/app-assets/rag/kdca-topics.json",
+      "bytes": 1467,
+      "sha256": "de9589b40af4bc55c1431e796cf95c0e18237d66b0eb584961e365d099c036c0"
+    },
+    {
+      "path": "build/app-assets/rag/kdca_bm25.json",
+      "bytes": 477397,
+      "sha256": "eebf44d107cd458aa18f1d32570d3ce6d896732890a95fab316d3afce55fc8fc"
+    },
+    {
+      "path": "build/app-assets/rag/kdca_chunks.jsonl",
+      "bytes": 496370,
+      "sha256": "bdede4eab4254f7e3e5fb639e7ef1db1c84daf1dd2dac96c0af7ba70560df590"
+    },
+    {
+      "path": "build/app-assets/rag/kdca_e5.f32",
+      "bytes": 497664,
+      "sha256": "f969a66eff0d8592bb5765a9da020e9b3a3b691c76685cbfa6a4e98961126c0c"
+    },
+    {
+      "path": "build/app-assets/rag/manifest.json",
+      "bytes": 1782,
+      "sha256": "a763b44d588f7de48de34fcf8943064d12d114f8a0a40d6986f96505ea28c1d7"
+    },
+    {
+      "path": "build/app-assets/rag/model_int8_pc.onnx",
+      "bytes": 118308811,
+      "sha256": "739c8f25bbe6d8a6001cd2f048701da9879140cc67d4e9327716111e869dd717"
+    },
+    {
+      "path": "build/app-assets/rag/tokenizer.json",
+      "bytes": 17082730,
+      "sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"
+    },
+    {
+      "path": "build/models/multilingual-e5-small/model.onnx",
+      "bytes": 470268510,
+      "sha256": "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665"
+    },
+    {
+      "path": "composeApp/build.gradle.kts",
+      "bytes": 3910,
+      "sha256": "6a485f936b7f80744f86516670dce584304a84c44da27aef8a53dde1986c574d"
+    },
+    {
+      "path": "composeApp/src/androidDebug/kotlin/carefull/DebugLaunchOptions.kt",
+      "bytes": 1606,
+      "sha256": "1d4f0f4062e5fa229e2b66fcff5886bb5d8b0015f7357d90b82746c2f27bd71f"
+    },
+    {
+      "path": "composeApp/src/androidInstrumentedTest/kotlin/carefull/platform/PersistenceSecurityTest.kt",
+      "bytes": 13670,
+      "sha256": "da8efb667d3279c8b45c793c92b2a61f9effeb1eca3f7e1786dc3dca4a6fdbb6"
+    },
+    {
+      "path": "composeApp/src/androidInstrumentedTest/kotlin/carefull/platform/SqlCareStoreContractTest.kt",
+      "bytes": 4701,
+      "sha256": "3392cbe436bb8621e1386e9e505a0953ed260edeeb97b7dec769407e45253237"
+    },
+    {
+      "path": "composeApp/src/androidInstrumentedTest/kotlin/carefull/ui/AccessibilityTreeTest.kt",
+      "bytes": 3676,
+      "sha256": "887cc1a078b2221e5e4137978cf777c5db922f0157958818a53c51326595ccea"
+    },
+    {
+      "path": "composeApp/src/androidInstrumentedTest/kotlin/carefull/ui/SystemBarsTest.kt",
+      "bytes": 2043,
+      "sha256": "c9fc776a9250e028716cfea0fd6435fcfee5e4499c0113035b888a655748fbc8"
+    },
+    {
+      "path": "composeApp/src/androidMain/AndroidManifest.xml",
+      "bytes": 744,
+      "sha256": "f9b14fe4ea5c482efeefc51df065ce710df6c1c70f1dbb4a50a0fd751d82c923"
+    },
+    {
+      "path": "composeApp/src/androidMain/kotlin/carefull/MainActivity.kt",
+      "bytes": 1897,
+      "sha256": "e82463976ee162fe1764c45a795f3674a6e115351cc3c5f67b10c919d87a5e60"
+    },
+    {
+      "path": "composeApp/src/androidMain/kotlin/carefull/SystemAppClock.android.kt",
+      "bytes": 287,
+      "sha256": "183bb7293426fb65cb97a63ca2928224399a564a7a4e6d7ffec71de90fc65cb2"
+    },
+    {
+      "path": "composeApp/src/androidMain/kotlin/carefull/platform/AndroidSecureKeyProvider.kt",
+      "bytes": 6205,
+      "sha256": "308a4976bdc17038159c676adec902635ef87c71cbea30967a32a740029f06a9"
+    },
+    {
+      "path": "composeApp/src/androidMain/kotlin/carefull/platform/AndroidSqlSession.kt",
+      "bytes": 2599,
+      "sha256": "5e13c469d354c3077cd18b4613187fbbbff11595bedab3a3bf5de86df269e4d7"
+    },
+    {
+      "path": "composeApp/src/androidMain/kotlin/carefull/platform/AndroidStorage.kt",
+      "bytes": 2389,
+      "sha256": "125917bf5dd95b81811eb4bdd87660ed7b4a0c095cea08746cd2431763b25698"
+    },
+    {
+      "path": "composeApp/src/androidMain/kotlin/carefull/platform/EncryptedPersistence.kt",
+      "bytes": 4362,
+      "sha256": "764c4e126c7630c7368e735a0fd9fe71c4809ebb0202b8ae8748c9325920f5ff"
+    },
+    {
+      "path": "composeApp/src/androidMain/res/xml/backup_rules.xml",
+      "bytes": 739,
+      "sha256": "9b451901c5739cb34d78895e0bbc476e2a95d7344a37b018adcae1759a52cb12"
+    },
+    {
+      "path": "composeApp/src/androidMain/res/xml/data_extraction_rules.xml",
+      "bytes": 683,
+      "sha256": "86f81f56b597c496f75f9a5944c4691a717cac2e9c3a1e4214b27b25c4514e93"
+    },
+    {
+      "path": "composeApp/src/androidRelease/kotlin/carefull/DebugLaunchOptions.kt",
+      "bytes": 434,
+      "sha256": "16778bec58815237a904b3a908c14c9b973ae053683d4a58f55577ca472027d4"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/app/App.kt",
+      "bytes": 3360,
+      "sha256": "6aa6e77f0cd0b464808dbc78ce2841cbada70790034d1951404880743d224315"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/app/AppContainer.kt",
+      "bytes": 2997,
+      "sha256": "6a9484d854c0fdbc50cb1a10682f149e09586bbc3371818b751c4d4d93dcf189"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/app/StorageHolder.kt",
+      "bytes": 3295,
+      "sha256": "63aeb43162bf5c0c10c6e6d112a9c7f08e60ebe8d0c2f53ba571e646b78dc602"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/app/StorageOpenResult.kt",
+      "bytes": 870,
+      "sha256": "0c808f1416241174f56936ee9344319469ee73a3ac3665a2c59b7a77fe8a4888"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/app/StorageOwners.kt",
+      "bytes": 2542,
+      "sha256": "a08fe3cd53a7376e2e9c816c42adf17432be7743a78658af3715b102ab053dae"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/app/StorageRegistry.kt",
+      "bytes": 798,
+      "sha256": "0c597bf59a98bfb758b30ffdb390bcf676a3fbce5a6d00658383a9ec0d5d8011"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/contract/SyncEvent.kt",
+      "bytes": 15946,
+      "sha256": "272a0a88c8bab858e5b0861769d58c865813a208e8f4b3f834b5d3f678c50441"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/core/hash/Sha256.kt",
+      "bytes": 3125,
+      "sha256": "7354e4c08689a2d4f48914bcda94c5ad2324137a36c0d96e266dc41a70be4cb3"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/core/json/StrictJson.kt",
+      "bytes": 8116,
+      "sha256": "40b61621e36b3c68b99c2b314864538285ffec969af35f1937d6a3e2fe7c75bc"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/core/time/AppClock.kt",
+      "bytes": 433,
+      "sha256": "99a5a36bfdafea5e366831ca466f64ade6764f38f1ea9decb5b0a9b8fa5960ba"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/data/CareRepository.kt",
+      "bytes": 1489,
+      "sha256": "60b6c30a0521909bebc8ec7e6ea81343a36d9e8ad4868f76a264c62b87cca0c0"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/data/engine/CareEngine.kt",
+      "bytes": 15120,
+      "sha256": "d569270557bf5ae2d5d35497d90c9411cb87936c00abdcb2c99db96b42525282"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/data/engine/CareState.kt",
+      "bytes": 2269,
+      "sha256": "33aa7f0cebd4852d9bf8d5a7b99f4fdcf25d3234304faf494a43bfead4287b32"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/data/memory/InMemoryCareStore.kt",
+      "bytes": 2592,
+      "sha256": "a5d17cc41f0466c0994e27912101be9299924a0d8f7a8d7837c9bba5eb50eea4"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/data/sql/SqlCareStore.kt",
+      "bytes": 7178,
+      "sha256": "dd3d8b6b97b1cce37225becf54890f4695306dfb462c42b486790f665c44cfd5"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/data/sql/SqlSession.kt",
+      "bytes": 1031,
+      "sha256": "65d67c507a11007e19895fd374231ac1786a2669e72527bfd78c4ab470e86c86"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/data/sql/SqlStateCodec.kt",
+      "bytes": 27652,
+      "sha256": "a8522242702234a085e58f53d92bc7124a8c7ed191561bc89623fd9bcb5fab0e"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/data/sql/SqlStoreBootstrap.kt",
+      "bytes": 3680,
+      "sha256": "ea97306b8215b001c786b09c455eb0b46fab567e33dd047fdcb28d18f95f7bb7"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/data/sql/StorageExceptions.kt",
+      "bytes": 1057,
+      "sha256": "ffa4ffcfa15d8e84e1ebf0b7aa66b11276bb1e7147672a6d584137fc1047a229"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/domain/alarm/AlarmCalculator.kt",
+      "bytes": 3963,
+      "sha256": "83046b0c597f6025db844fbdb21a81564b4bc028da2788c3355b3ee7427ed051"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/domain/care/CareModel.kt",
+      "bytes": 4223,
+      "sha256": "9392f149e4584c6e022181635d67d5ca3062e77a2e3d6177aea9a903a4b83bc8"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/feature/medication/MedicationFlowScreen.kt",
+      "bytes": 12054,
+      "sha256": "8103a84aa33c6b5e5bbd51ff6610b819ace8c44d8c12f12a1549661168d9bd95"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/feature/medication/MedicationFlowViewModel.kt",
+      "bytes": 13426,
+      "sha256": "769c86c071106b3f720fc1d1c891c87eebe5c4103cd6a0502cf484a2314d139b"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/platform/PersistenceTypes.kt",
+      "bytes": 683,
+      "sha256": "96bab7cd721c6ed432fb4c8e89769e723fee8c1520690d4c60d73aad32f18542"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/carefull/platform/StorageFaultInjector.kt",
+      "bytes": 1695,
+      "sha256": "f3f86d46a9ba88532b0830b898e0b317c2c291444a25be570d885f0497db8a97"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/SmokeTest.kt",
+      "bytes": 169,
+      "sha256": "28919bbc20aa34ddc268c274db540dbce1b0f6807d32bd24ff6a4678172439d8"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/app/StorageOwnershipTest.kt",
+      "bytes": 8158,
+      "sha256": "823841b56916435490841faebdbffd629f0f8c3c012b8defb0296e190c6986a6"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/contract/ContractFixtureTest.kt",
+      "bytes": 5883,
+      "sha256": "988ffa42fb53cba03c249f01c3a2c2daad89ee57dab9bf52aa57e98cffea469c"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/core/Sha256Test.kt",
+      "bytes": 1131,
+      "sha256": "9aa9ef30e4ba7ac737e86492858f643acfe40ec269be0abb97fe18bee4cf1ad2"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/data/CareStoreContract.kt",
+      "bytes": 17557,
+      "sha256": "5c326e647d7abfe4952ed301c43416934a6220a728d910b834059c1126f84017"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/data/InMemoryCareStoreTest.kt",
+      "bytes": 3458,
+      "sha256": "81c59153e681d979813a51f0fd22607f0409992e8f2cf2f150b0464bb16e19d0"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/data/engine/CareEngineRevisionTest.kt",
+      "bytes": 3588,
+      "sha256": "c233fd1db5daad73b86ff04727466afaafdaf662a85db1893d6f690acb851f9b"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/data/sql/SqlContractStore.kt",
+      "bytes": 2406,
+      "sha256": "f93bdfabc45c106fc85d303cc55c808eeb3073c204d8b17d33fe07d52123ec4a"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/data/sql/SqlNativeSuite.kt",
+      "bytes": 29236,
+      "sha256": "9b4e955c2045b21a8064cfc1debfecc047c5836ffca2cb6b6f836973ccf68134"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/data/sql/SqlStateCodecPlanTest.kt",
+      "bytes": 11281,
+      "sha256": "6431b4a37aebaf4700f16def375b9499661421b327a1a33ea18bcfa467bbdf87"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/data/sql/SqlTestFixtures.kt",
+      "bytes": 4756,
+      "sha256": "5af0467adfb08fa0c1c15a01f3797e18f99d2e8a26ab4f0542fa85c8ae8ac129"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/data/sql/StorageOwnerLifecycleSuite.kt",
+      "bytes": 5629,
+      "sha256": "38b7ac64bca3a05d7ac13709dbbf962a1aa60e5d96d49f5da579c184013d4e3b"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/domain/AlarmCalculatorTest.kt",
+      "bytes": 5797,
+      "sha256": "3233657bf43de9736615a395326ce281185906c875cfa45663c83cc78ad04796"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/feature/medication/MedicationFlowHydrationTest.kt",
+      "bytes": 7817,
+      "sha256": "beede3d9a672298faf9e82dabfa2150760b9cfa62f801510a2eff9e48dee30fc"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/feature/medication/MedicationFlowStorageStateTest.kt",
+      "bytes": 9088,
+      "sha256": "43304c6a291a5c7854de15599c2c18f429811e93a60d9ed3842077c002f093cb"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/feature/medication/MedicationFlowViewModelTest.kt",
+      "bytes": 7336,
+      "sha256": "c5a7c59ed09b9685437c506dcd7ee2ad3a7b09f7da2653570ad712adb343c495"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/fixtures/DomainFixtures.kt",
+      "bytes": 1235,
+      "sha256": "6957ec170bb43373b2436885eae18247165d8ce90643f092a0027255fdd79ad9"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/fixtures/DomainFixturesTest.kt",
+      "bytes": 754,
+      "sha256": "a4a20d499ba0d3a5f159e7905cb0588f8d4a9720be9bee5e6b4567adc519ca8d"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/fixtures/FixedAppClock.kt",
+      "bytes": 257,
+      "sha256": "37d7affea13af7e9633fca10c8604573dee52a4e4e582693acbecaecf9748f62"
+    },
+    {
+      "path": "composeApp/src/commonTest/kotlin/carefull/fixtures/GeneratedContractFixtures.kt",
+      "bytes": 26397,
+      "sha256": "fd5d107d0d8193049188acdb8f3ce6ccfe71d4cf2c87cb33aa249ce5d4b597ef"
+    },
+    {
+      "path": "composeApp/src/iosMain/kotlin/carefull/MainViewController.kt",
+      "bytes": 1124,
+      "sha256": "e2d15d6a358e6ecad07df40ef00969647bc28bf631e0d5f439eca15494a36c26"
+    },
+    {
+      "path": "composeApp/src/iosMain/kotlin/carefull/SystemAppClock.ios.kt",
+      "bytes": 394,
+      "sha256": "93a744896b4f9adfc3f6bd2aa8f83bf5de1488c742de67d812eeb4cf048cb472"
+    },
+    {
+      "path": "composeApp/src/iosMain/kotlin/carefull/platform/IosBackupExclusion.kt",
+      "bytes": 4625,
+      "sha256": "6287422c448145bd67f493715af57f27fcb416011aaca90faa8c2ba17622aa60"
+    },
+    {
+      "path": "composeApp/src/iosMain/kotlin/carefull/platform/IosEncryptedPersistence.kt",
+      "bytes": 4180,
+      "sha256": "dac8d05e09e953a1dbe6ef52c14bdcc4ccb84cfe9518a954fd8d969496acac5c"
+    },
+    {
+      "path": "composeApp/src/iosMain/kotlin/carefull/platform/IosSecureKeyProvider.kt",
+      "bytes": 11006,
+      "sha256": "c41ce7f22fb63306082ac7269f7c1bb9516c5024b9ddbfeb87729aaa15af41e0"
+    },
+    {
+      "path": "composeApp/src/iosMain/kotlin/carefull/platform/IosSqlSession.kt",
+      "bytes": 7631,
+      "sha256": "503f06d314d75c3754e076d54f4c72da0d1dba2302cac1dd1b87ba46620d060b"
+    },
+    {
+      "path": "composeApp/src/iosMain/kotlin/carefull/platform/IosStorage.kt",
+      "bytes": 2497,
+      "sha256": "a4a84792f1c9b43dea7fdbd2cda18872fc79079f21e683d90cda9801c1738d9b"
+    },
+    {
+      "path": "composeApp/src/iosTest/kotlin/carefull/platform/IosBackupExclusionTest.kt",
+      "bytes": 2814,
+      "sha256": "9083d3f60c952e7277df1134fd4182bcc60f6694e1a5473876617383002e8e19"
+    },
+    {
+      "path": "composeApp/src/iosTest/kotlin/carefull/platform/IosSqlNativeEnv.kt",
+      "bytes": 4660,
+      "sha256": "eb42e869e342932ccd3fa06d595c8fb3b66ed5c37eea182233422eb05170df4e"
+    },
+    {
+      "path": "composeApp/src/iosTest/kotlin/carefull/platform/IosStoreFileSecurityTest.kt",
+      "bytes": 9088,
+      "sha256": "92a9b7c53377e0604c5e4cb100747571a8b0ace7105bf8d03860963820ae845e"
+    },
+    {
+      "path": "composeApp/src/nativeInterop/cinterop/sqlcipher.def",
+      "bytes": 100,
+      "sha256": "0dd2e365ebdf99d565d1717a2944d1dc6057c73f10a2930bac662bb53c1c7bb2"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/01-enum-meal-slot.json",
+      "bytes": 351,
+      "sha256": "261a004e95494d2d0613f07faf32710bb66db6e7af1d2c670fb1d278cacddb09"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/02-enum-alarm-type.json",
+      "bytes": 390,
+      "sha256": "462e9336611ae29b5a4ed859234c59642d739d18173ce3785e7fecfb4ed352f1"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/03-enum-operation.json",
+      "bytes": 354,
+      "sha256": "0fc9ccf6b6662c356d8c77dc70bc6d4b19befa317160efdea67818fcfc96e03a"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/04-enum-system-status.json",
+      "bytes": 350,
+      "sha256": "313e0220830cbafe71e8dc26aae85e83f09708e77610148841a21f89202c2de4"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/05-enum-user-result.json",
+      "bytes": 381,
+      "sha256": "4b91efc92d841a59998a57dd327d6a80eeb4d6b1f7933a7cf05a3e114860f304"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/06-enum-payload-type.json",
+      "bytes": 355,
+      "sha256": "e991048879081b202853bc2b864ed2fd84a95ec9cf5e004b9105fd105781987e"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/07-unknown-envelope-key.json",
+      "bytes": 370,
+      "sha256": "94238c90ccfec93d446633e62abd37feff878b6cb6fbfe874f433159fa743c14"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/08-unknown-payload-key.json",
+      "bytes": 371,
+      "sha256": "2308ecec473e17fc2c4deab960dca6b345b3217130639c14e7e6f3d0500cc734"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/09-responded-missing-user-result.json",
+      "bytes": 352,
+      "sha256": "3c23ee0fcbc08d47ba57879e0b58858c019c17989c43e3df85072186c346b652"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/10-responded-null-user-result.json",
+      "bytes": 377,
+      "sha256": "c2d033c53090d4b9ae747243b4558a77aac55890096c3dc5129c8d8577425b14"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/11-scheduled-with-user-result.json",
+      "bytes": 380,
+      "sha256": "4ee838b85e1e092703d055509de8685fb952dd67d0ac9453107c0f6d5700da13"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/12-scheduled-null-user-result.json",
+      "bytes": 377,
+      "sha256": "42f714d2ed8be6140330444ea89415abffc6f1b103496cd5292ee781271d0f65"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/13-no-response-with-user-result.json",
+      "bytes": 384,
+      "sha256": "e05c97be848f9ffd5e715f9156c90b1cef3569266fff42a216f06b128b801290"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/14-notification-failed-with-user-result.json",
+      "bytes": 391,
+      "sha256": "e25de9d7b201afac349d5b554189a2be7f5b7741c7ce638c49b4d95de794442e"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/15-bad-schema-version.json",
+      "bytes": 354,
+      "sha256": "92992c03c8e4ffbb5527a876549907f1ab4ce63100a40c8f5c10396abbc7bace"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/16-bad-event-id.json",
+      "bytes": 322,
+      "sha256": "76d9eea15b9598364ce14a24b2368d1917744e4ad9091f1a31cba3d5d9a4d1a5"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/17-bad-record-id.json",
+      "bytes": 349,
+      "sha256": "4f6bf9f9fa7fb320227a5b5f0aaca6a650c1e1ca65a888ab101f5e8ee205961b"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/18-revision-zero.json",
+      "bytes": 354,
+      "sha256": "867be5fad1ad29035374d4b6dc683f075938589bd9901e9654b1e23c0ea59ac4"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/19-revision-too-large.json",
+      "bytes": 369,
+      "sha256": "972b6d21519775d61bb2ae958a35498b4a3e353dc76ee624cfd903dfca3a256b"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/20-revision-string.json",
+      "bytes": 356,
+      "sha256": "d56675bdb6760d27c3d382ade5ee3c2fe664ab385bc27679d5b36501e2a9797d"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/21-occurred-at-no-zone.json",
+      "bytes": 353,
+      "sha256": "56282b525d04ec727a4af94ad783b578f7aaedd43db8370710c884e929dd3e33"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/22-occurred-at-bad-date.json",
+      "bytes": 354,
+      "sha256": "78bfa05104b968addf05b2295db837d3aeca20b7b72489a7b821dec6010f3b3a"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/23-scheduled-at-no-zone.json",
+      "bytes": 351,
+      "sha256": "a91a2747cdf19a6b24195783c1bfee633e93a0ab76dd049b133faf0500be75a7"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/24-alarm-relative-with-local-time.json",
+      "bytes": 417,
+      "sha256": "7fbf3f789aff0ce1aab74fb4c6f864d3e371a47f7f49c4f68504328d437ee27f"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/25-alarm-fixed-with-meal-slot.json",
+      "bytes": 390,
+      "sha256": "5fe191c23eb02cf406e5fbe5bbf41eddc47445417734495e356b097078cbbcf8"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/26-alarm-fixed-with-offset.json",
+      "bytes": 386,
+      "sha256": "dd9b8beb2e6285793da7fc216c69d070f2bfa9d48f4abdb7f05620fa5f73a720"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/27-alarm-relative-offset-zero.json",
+      "bytes": 389,
+      "sha256": "60b9c223c0a10ef21ce2b63db206223b505a46e2ac744d3a7976ec7cf96a633e"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/28-alarm-relative-offset-negative.json",
+      "bytes": 391,
+      "sha256": "d8064c1568a1a1d8db23cea0134b1b3439d5b553c764139402a286223a27db04"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/29-alarm-relative-missing-slot.json",
+      "bytes": 360,
+      "sha256": "1d2c09c02e942146c7b7d55b1c2d35c6dce6c7f7e9d9934f4243ff06ac9658f0"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/30-local-time-24.json",
+      "bytes": 354,
+      "sha256": "4eeac8493e5c165d32a52d2a796e07d8a26ce527d53e36c7eccdbd87b3d6f416"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/31-local-time-no-pad.json",
+      "bytes": 353,
+      "sha256": "fd6fd3af8680cd15e251e2c8066353de37be3c2062f9250ee9d7277ef7e9f1b4"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/32-time-zone-unknown.json",
+      "bytes": 353,
+      "sha256": "be62a0e4047f96c874cd4517ddfc56a19a2da29909e5eebe3c25a4442b7da2cf"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/33-time-zone-abbreviation.json",
+      "bytes": 347,
+      "sha256": "f2f5dcd88cbbe9f55eb406d5d2d6a70cfacc25d524ad828b079ded62b3b17797"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/34-time-zone-missing.json",
+      "bytes": 323,
+      "sha256": "97e10f6ad75caa939adeb72847fba8e758d624671906b3e2b5c52c2c3c1ed976"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/35-tombstone-with-payload.json",
+      "bytes": 364,
+      "sha256": "7c78973ed8aba05213a6d99f1122788fd5a44c00176797305c3663373a9d7b65"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/36-tombstone-with-original-text.json",
+      "bytes": 301,
+      "sha256": "1510f05e9f6c81a029430deedbc1ecab9da841d410417f3e5a892ffc338f1b76"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/37-upsert-null-payload.json",
+      "bytes": 241,
+      "sha256": "1643f57794772584bf7f1ed37b1eb2a864640492f09911bfca65a386f1f11e3f"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/38-later-type-disease-selection.json",
+      "bytes": 306,
+      "sha256": "64d64fa8126d32924bc68f29bcb7afe1567d28674613322ca1d17516dcfeb862"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/39-later-type-delivery-event.json",
+      "bytes": 294,
+      "sha256": "cd90b993704435fd5f1b57fc5f627ea12a7f416b78eaaea49d3aec655fa456c1"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/40-missing-field-record-id.json",
+      "bytes": 299,
+      "sha256": "298dd7aebc98cbd01c55ff301cf444237d7c3807b71df32f0c85d848e05644d3"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/41-free-memo-in-result.json",
+      "bytes": 377,
+      "sha256": "94b509cb27e2726d839c892ad62008234912acdd0e5cfbf7215660ec99f7771c"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/42-duplicate-key.json",
+      "bytes": 328,
+      "sha256": "f9eaa30b3f5f70bc37a221b9babbc578b2f0aaddbbde64569f39951f5a4be4b2"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/43-revision-float.json",
+      "bytes": 307,
+      "sha256": "4baf973b774c1f2686882d461d4dc07fbe2d1b3cc057ad2218979b8f8927c2be"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/44-top-level-array.json",
+      "bytes": 3,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/invalid/45-not-json.json",
+      "bytes": 20,
+      "sha256": "27f53e7d332797c5d4602605badd672210bbaacbc2ee6c292e75eccaaf395ce7"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/valid/01-meal-time-breakfast.json",
+      "bytes": 354,
+      "sha256": "6e09a9c03fe427fdf13cee543398ec0475fc84a4f4c1523b3937a7b193feb723"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/valid/02-meal-time-lunch-utc.json",
+      "bytes": 343,
+      "sha256": "1565631cf8720872d5579097673a2c5bb6dc17c6042474271c033a226deaf2b9"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/valid/03-alarm-before-meal.json",
+      "bytes": 390,
+      "sha256": "ca2c208931e0588f788b64ae3098a76f4715bea282bc4a3377d2ab9385abaf97"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/valid/04-alarm-after-meal.json",
+      "bytes": 389,
+      "sha256": "749b8d50667f26a2823a5ab8e17f459f85f2f25720f3184ef12e25699637b11b"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/valid/05-alarm-fixed-time.json",
+      "bytes": 360,
+      "sha256": "c79a9afcebf6552c8b9c69fca6a3f284d333158ed2e87c637a4ba5d9396daa08"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/valid/06-medication-scheduled.json",
+      "bytes": 352,
+      "sha256": "7901662eda8c4549e5cec107478b6ff6ae076aa1675807f577e16d81c92f5f65"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/valid/07-medication-responded-taken.json",
+      "bytes": 380,
+      "sha256": "11b4dbb40d7aae1df80f718e2c39e5d22d473d3e9a849768c7268176260b53de"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/valid/08-medication-responded-skipped.json",
+      "bytes": 382,
+      "sha256": "28cf29d279b14750ac282ca6e1a39d9efd150d73c58e8a8552ba6e9194c0e84f"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/valid/09-medication-responded-unsure.json",
+      "bytes": 381,
+      "sha256": "3cf31d79780076a4b362031a3deee8c5eab15e80170cae1b6878031cd98ffd6e"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/valid/10-medication-no-response.json",
+      "bytes": 354,
+      "sha256": "6dd85fb88d24c88d925ec4902a27f0fbd0ec6edb248c9c9748c3b3f76f1888d9"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/valid/11-medication-notification-failed.json",
+      "bytes": 362,
+      "sha256": "09d4ff5040bb06342b60ce19126e87ee48553a51a519d1bc102472405b1e8d90"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/valid/12-delete-tombstone.json",
+      "bytes": 251,
+      "sha256": "ca2d0e6eb00855a44ff17468c867f3460f56a539985303b26bf9562f2d47b27d"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/valid/13-timestamp-offset-fraction.json",
+      "bytes": 374,
+      "sha256": "27d06026e800386e8544f23a98a4b2d6e9355075bafe76b0e6599c1efd8d1a8a"
+    },
+    {
+      "path": "contracts/mvp-v1/fixtures/valid/14-revision-max-safe.json",
+      "bytes": 369,
+      "sha256": "cd558c08aa593ffea592412f7fa6a566f73b8820a808c685a60cb5d7fa57c2d4"
+    },
+    {
+      "path": "contracts/mvp-v1/sync-event.schema.json",
+      "bytes": 4281,
+      "sha256": "f9a9b78c866dde0babd69b9b98f52960707d34d9e8215466c4f477f5a45d6844"
+    },
+    {
+      "path": "data/kdca-topics.json",
+      "bytes": 1467,
+      "sha256": "de9589b40af4bc55c1431e796cf95c0e18237d66b0eb584961e365d099c036c0"
+    },
+    {
+      "path": "docs/third-party-notices.md",
+      "bytes": 1839,
+      "sha256": "a68ecbc9b38b53159f9fe6921de5fe896356c4d7d48b40d98aa52d3e173a414f"
+    },
+    {
+      "path": "docs/third-party/SQLCipher.swift-4.10.0-LICENSE.md",
+      "bytes": 23086,
+      "sha256": "930857b664903eef7d8ee4f110c111aa6f97acebf96f162669f4bf62722c2b31"
+    },
+    {
+      "path": "docs/third-party/sqlcipher-android-4.9.0-LICENSE.txt",
+      "bytes": 1468,
+      "sha256": "09e4af560ce2e3c9c2aa6b564e35947b03db7d1ae345f22a32793ed46542cc14"
+    },
+    {
+      "path": "docs/voice-qa-pipeline-spec.md",
+      "bytes": 48558,
+      "sha256": "dddc4d70d81f25e7e8151f921b67346db86e9e4164bbee2f9b0ef1a93f924e04"
+    },
+    {
+      "path": "gradle.properties",
+      "bytes": 231,
+      "sha256": "99ab0769334cf5334f38bfb5317a92be7f98f2e7a687a122cb3792080584628e"
+    },
+    {
+      "path": "gradle/libs.versions.toml",
+      "bytes": 1566,
+      "sha256": "4f6b0bd6c83c61965cdcfe1e72550cd5ee39222e1562b11d1a35d8b6aaad94e5"
+    },
+    {
+      "path": "gradle/wrapper/gradle-wrapper.jar",
+      "bytes": 43764,
+      "sha256": "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172"
+    },
+    {
+      "path": "gradle/wrapper/gradle-wrapper.properties",
+      "bytes": 253,
+      "sha256": "cc9996e1b641176fded450c88cecacbb1c06bb7c4e111d2f11f0164af143cfbe"
+    },
+    {
+      "path": "gradlew",
+      "bytes": 8733,
+      "sha256": "b187b4c52e749f5760afdd6fadc31b2a98ad35fb249bf0dff03b72650f320409"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/MVP-\uc694\uad6c\uc0ac\ud56d.attempt2.diff",
+      "bytes": 1980,
+      "sha256": "9e0905f0a8cb6b8f6c8bf68da4be2f67c49bcb928e8142ebe2c6b72e071428d1"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/MVP-\uc694\uad6c\uc0ac\ud56d.before.attempt2.md",
+      "bytes": 33361,
+      "sha256": "264497f779b0b2ca6028e363f658d1201653f04a52ce24e9a8c3a1508ce67ed2"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/MVP-\uc694\uad6c\uc0ac\ud56d.before.md",
+      "bytes": 30639,
+      "sha256": "d92582a3d9dcb019b8211a9d95162d2a8d559e99eac7e70bc966b4a492ba0039"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/MVP-\uc694\uad6c\uc0ac\ud56d.diff",
+      "bytes": 19142,
+      "sha256": "4b27fb4e3d6c1ae8c375aa617861369aa55fad595119006d05729fac3268c903"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/approved-changes.attempt2.json",
+      "bytes": 4949,
+      "sha256": "51d2cf69b62b740640f8e7601a2b9b4c5f8f74ad0df0adff8d158a9551cac3fe"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/approved-changes.attempt3.json",
+      "bytes": 11024,
+      "sha256": "dfb4ab0bf3972f489feca9509337711a6c59afff8573f10413b7a4324b471e7a"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt2-precheck.json",
+      "bytes": 124,
+      "sha256": "d3b28d0c29989c7c18d7ce0f49237ace8e79a1cd333dcf5c77e179fffe0b49f1"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-precheck.json",
+      "bytes": 4608,
+      "sha256": "13da09846889034ad767cfd00f572e5c9b95075b629d83d7db84d37ed45125c8"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/MVP.before.md",
+      "bytes": 33712,
+      "sha256": "a35a14b878b23b1feac94521a2a91a2023465f38b42c7726abf6409702cc760b"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/architecture/candidate-manifest.json",
+      "bytes": 63974,
+      "sha256": "9fb654e06a9f92ed74571beca90c6ff2369ee69d4eaba3ced87e6c5ceddc95e8"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/architecture/design.md",
+      "bytes": 48591,
+      "sha256": "ed93695009ccb0012e2b75030cceed4eb386e6140ad24587a6014132c2bc45d5"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/architecture/final-validation.json",
+      "bytes": 1460,
+      "sha256": "a3ff65bef1914742fa27c335ec03c36926ffb30894cacb20b421bc189802ea4b"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/architecture/handoff.md",
+      "bytes": 6883,
+      "sha256": "38dbffab445970ac6033c815d7fcec3a9ec98c97e8dca91e5411c100d99ea015"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/git-status.txt",
+      "bytes": 919842,
+      "sha256": "575dacca1823b9642100babbbb1c9677792778a763d97994f9c195a334e93b82"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/planning/candidate-manifest.json",
+      "bytes": 5865,
+      "sha256": "e1af48ba61e5c4c386bb361b0c389c30d39c6c28e610773fde82234a1403cb78"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/planning/planning-validation.json",
+      "bytes": 2269,
+      "sha256": "45116fb9321cb986615db905ddf43d5c8237f6bb7e51a557f24551629530836c"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/planning/scope.md",
+      "bytes": 25660,
+      "sha256": "31736da6610c518a3503f67e632689763ebbf7fa79ce28d6d2f2315eda3d209e"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/attempt3-prior/spec.before.md",
+      "bytes": 44714,
+      "sha256": "124fc8e4236c4d188614fd8734d475f311a14a359f14ef315ec11120fe527018"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/baseline-manifest.json",
+      "bytes": 5511,
+      "sha256": "0cc65e85da845dca3fe319e20be8fb7450cfa0f325c7e8985608f0b7aee797cf"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/baseline-status.txt",
+      "bytes": 876269,
+      "sha256": "9fd6a944c168cf6cd4a25b61a45cf72146e13a07109a95a2d66561919b0b52c0"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/candidate-manifest.attempt1.json",
+      "bytes": 2944,
+      "sha256": "dfdf3fad0aa91f71932028902869b64400aedceee4fc977a80f136c72d07197a"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/candidate-manifest.json",
+      "bytes": 15142,
+      "sha256": "d0b443916d4e052bd9dd2e42c1b26dd576daffc810c4ad266a85d9d9980d632b"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/input-inspection.attempt1.json",
+      "bytes": 5824,
+      "sha256": "48504eca9a1cbee121df2d28186ca8b1fbdcfd45eef4da7e6511c7f3529bf1bb"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/input-inspection.json",
+      "bytes": 6082,
+      "sha256": "b999a6c71944c3b9135be6672074abc052f39ce3a568459408813f9c7a305aaf"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/inspect_inputs.py",
+      "bytes": 4322,
+      "sha256": "5b8608b069661043ed4e6a8e548adbb215e4572d6144aa550087b6cc7fe2e2fc"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/planning-validation.attempt1.final.json",
+      "bytes": 1282,
+      "sha256": "3f5a89d1fbb358d57fb1769c88bcc964b0e78ce1cdd123a7a2d868230b19a32f"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/planning-validation.attempt1.json",
+      "bytes": 1193,
+      "sha256": "6fc19e3d8c62a767d91b2bb2325787c234e2f6c48e2aa8c117ca99cc6ab796c0"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/planning-validation.attempt2.initial.json",
+      "bytes": 2444,
+      "sha256": "4a0f3f6ac8a31188bbfcb34208344bff473fa681402a1bf06133e7e8c916c22d"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/planning-validation.json",
+      "bytes": 2269,
+      "sha256": "45116fb9321cb986615db905ddf43d5c8237f6bb7e51a557f24551629530836c"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/revise_attempt3.py",
+      "bytes": 27465,
+      "sha256": "ecb8a12ffec4ac05502ef94a958193878282e6ed04efae6ce759de6a798cad1e"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/scope.attempt1.md",
+      "bytes": 23048,
+      "sha256": "6684fabe00d3ca753dcccee28d68f74d1b62fddfc6c64d7fb7dcfcda0f811719"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/scope.attempt3.diff",
+      "bytes": 34050,
+      "sha256": "b969feddcb25d2b01a56f33ca85853de5c7592230d34302072bf04e30f392df6"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/scope.md",
+      "bytes": 28661,
+      "sha256": "0e220ed879e89d9f551837527d849bedc6951b9e3a2faf91fe7b6075163c6eeb"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/spec.attempt2.diff",
+      "bytes": 4032,
+      "sha256": "d293d1fd2d6e46fbfce6077ddce0db953ab5c13cc549d4ee3ea6b7d04a3e3e07"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/spec.attempt3.diff",
+      "bytes": 14764,
+      "sha256": "ec3bff0804c0c66edb399092987a672003649acdf76abcd770bf59854c442940"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/spec.before.attempt2.md",
+      "bytes": 43602,
+      "sha256": "5f990e0c3da1920ecb51a5214f9fc629c16d47c71103536e715958ff50822cb0"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/validate_attempt3.py",
+      "bytes": 7684,
+      "sha256": "86505233f94e151f1035fc3bc366936e1a22cfb6b86136a2434ca2a662b8f230"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/validate_planning.attempt1.py",
+      "bytes": 2926,
+      "sha256": "d460a0731cffb93009787dcb825868bd2584ccd7eec508971cbea942ca8f384b"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/validate_planning.py",
+      "bytes": 3570,
+      "sha256": "a9d645d18d019f9d32f01aafe732bb5f88c90b9ed1ab6c11365a60505b512e05"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/validate_resume.py",
+      "bytes": 4973,
+      "sha256": "9b6521d3f9b9d40d9a5042b2d0c2271b6cefc8cb2312227c1a371d01a0604865"
+    },
+    {
+      "path": "harness/02-architecture/SKILL.md",
+      "bytes": 5551,
+      "sha256": "e8e565252825129b8fb932264922ec7022922193a4a6e8acff013264fae83d0b"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/CoreMLProbe-arm64",
+      "bytes": 174432,
+      "sha256": "3017ca413ddf161e0d0ba656fd38b3b953bbfcbe2e1aef57445eb81335c3c4c2"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/CoreMLProbe.app/CoreMLProbe",
+      "bytes": 148832,
+      "sha256": "964016e686961f527f64c520a335a29187df8b920e9e17c1b8d483c198ca6db4"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/CoreMLProbe.app/Info.plist",
+      "bytes": 647,
+      "sha256": "f0943292e150729f21dbc7b18434cdf1469b92e50bc20531e95f572877b72d05"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/CoreMLProbe.app/_CodeSignature/CodeResources",
+      "bytes": 3352,
+      "sha256": "181ab828b935f5fd5152e35b046e7fff15b2a43a1e5332e0867b569029a5e6ca"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/CoreMLProbe.app/e5-exact-graph.mlmodelc/analytics/coremldata.bin",
+      "bytes": 243,
+      "sha256": "8fd0dea4df482e76ab9b63be03db2c3e9082978c8b240a8664a1e74aaf3eded5"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/CoreMLProbe.app/e5-exact-graph.mlmodelc/coremldata.bin",
+      "bytes": 425,
+      "sha256": "f474d2678aa137bb938d5caf6c8434394a37ce2ec5b5c2ee81aecd0d99fdf5cf"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/CoreMLProbe.app/e5-exact-graph.mlmodelc/metadata.json",
+      "bytes": 3026,
+      "sha256": "5c6b26e2efd835ae022c609f21b0c7275b7e32dcf2932882fc388ab8c4188e65"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/CoreMLProbe.app/e5-exact-graph.mlmodelc/model.mil",
+      "bytes": 410390,
+      "sha256": "43ffbb89152f645ff39ab4f4a786af4bad543af1b135f269a37f926c7791cfd2"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/CoreMLProbe.app/e5-exact-graph.mlmodelc/weights/weight.bin",
+      "bytes": 470206848,
+      "sha256": "6d70fef0e7bafe72dffaf1f1665f10c50134001c38e2abc5018482e66d94a9bf"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/CoreMLProbe.app/probe-inputs.json",
+      "bytes": 31206,
+      "sha256": "8632c4e5ccfb61cd138ba605bd9f13b723a7aff8f47740a7dccb161e9e1ff0e8"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/Probe.swift",
+      "bytes": 4704,
+      "sha256": "6ccdde1f9aafcb5106fca19c46328c4ef71a829abda0f11bb2c904f5dac7c8e4"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/arch-probe",
+      "bytes": 8608,
+      "sha256": "44e9114bfc241ffc15a0ea31ccdf19112173da5c293645e4f38e44507f6b411c"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/arch-probe-build.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/arch_probe.c",
+      "bytes": 141,
+      "sha256": "c07e5c9298caca6415af786970a9c042c972ea60ab1aa5409b64b5bd48c57f2a"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/baseline-comparison.json",
+      "bytes": 50387,
+      "sha256": "5d1114bf20cab5a7bccf8c958956cd2f05b10535c6eddcca56e2f233875e8a3a"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/baseline-comparison.log",
+      "bytes": 429,
+      "sha256": "85f26e9ba59ff3d0ebb3e762a3d5d3c6dd38bf3bfcdcbb4633783753764d8629"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/baseline-vectors.json",
+      "bytes": 1168022,
+      "sha256": "9aee7c0d1db379d17a022598615f7719c1e43bb3542f059118d6b7a7e0dae2ee"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/candidate-manifest.initial.json",
+      "bytes": 72236,
+      "sha256": "8e89351cb82d504c6919a398285e95e28a7b092ac9346d81a6bd510e2498f968"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/codesign-probe.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/commands.md",
+      "bytes": 6882,
+      "sha256": "866a2d7c9c2a9c22fd460a2a651432d5c37c1faaebf049860651a8e182135a86"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/compare_vectors.py",
+      "bytes": 5410,
+      "sha256": "02691561ce03e5bf5ca3d5ac5a0b14240b24591e742325aeb0d8c1a54566cb3d"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion.1.log",
+      "bytes": 4351,
+      "sha256": "fa31b7d7ab70283361c614a0725c3c5514dcf390daa9d2091f25bbd35f16f3cf"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion.2.log",
+      "bytes": 4351,
+      "sha256": "e55a674349a45fcc5a39adc0f1220c55339c569e33762f060924aa0777e453e7"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion.3.log",
+      "bytes": 5399,
+      "sha256": "8d6971db0900a98243f79a4ad273f77268a1c33275ec3c564145391092d14fc2"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/convert_exact_graph.py",
+      "bytes": 7756,
+      "sha256": "f71250247fcadf77f7e45179aeb462c5e9af27cf4354dae2ede5bc636505274a"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/convert_exact_graph.v3.py",
+      "bytes": 7756,
+      "sha256": "f71250247fcadf77f7e45179aeb462c5e9af27cf4354dae2ede5bc636505274a"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/converter-lock.json",
+      "bytes": 6237,
+      "sha256": "45d9df23ddd6999fdf176e72c99d00adf73159cd1869a6f76cc9b28ab9b2bbe1"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/coreml-comparison.json",
+      "bytes": 446867,
+      "sha256": "b5cc238d64a349dea3351b87014e3a5a7ba230c3a3070c6ccf65ce99581f345e"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/coreml-comparison.log",
+      "bytes": 4652,
+      "sha256": "e21b071047d2edae8135e7dceb906a3cf4d5af82a54de4fee8e9775a11ec382a"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/coreml-compile.log",
+      "bytes": 160,
+      "sha256": "99c931db376798760eaef9db9c9a581fb1f4503ed643ffb9bb256f0da7bd6f08"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/coremlcompiler-compile-help.log",
+      "bytes": 3607,
+      "sha256": "1c65a911480369d8de68754ed43b874764a3697bcf59f64558fc7aba97863ea2"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/coremlcompiler-help.log",
+      "bytes": 151,
+      "sha256": "f32f1c6bddf0f942043a514f92471e190b99194149fd76cb07ba25a21cb5ce46"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/coremltools-metadata.json",
+      "bytes": 20949,
+      "sha256": "092f2591b65e1986f78e90591c329d2acfc169dbf12ddac0683bc0838e6894ca"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/derived-manifest.json",
+      "bytes": 1991,
+      "sha256": "3639bb5c0e5ea396d727e96c57a634d73a246926ef30020e5ce0af92bc22fac2"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/design.md",
+      "bytes": 29304,
+      "sha256": "aea45c79840152bbb7f8293dd2eeef6832a0b352f1239fbb290e36ebd5d465bc"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/diagnose_integer_kernel.py",
+      "bytes": 2165,
+      "sha256": "cb541de13a37e8466b86925090575b0b9a15bc611a40973e7d84cd3669dcae16"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/diagnose_integer_lowering.py",
+      "bytes": 2660,
+      "sha256": "b92e13c679a48aed31a2183cea475138996824c27260b5cc5c36bc2cf559c0a2"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/diagnostic-float-integer.onnx",
+      "bytes": 118333459,
+      "sha256": "b75fdb9ef808b495b1fe0d4115ce1f45a3789f109d7dab260bd37f0b0ae491ed"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/diagnostic-matmul-kernel.onnx",
+      "bytes": 148010,
+      "sha256": "dfef371a8e9bac607d3378aa76a9ad0ee95335d57c39fd2d5f5ddb04e76b7010"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/e5-exact-graph.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+      "bytes": 332399,
+      "sha256": "e78eb3cb3f6ae2060f9abc56dcd891459e70b7a0b490caccae99e0b27152927c"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/e5-exact-graph.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+      "bytes": 470206848,
+      "sha256": "6d70fef0e7bafe72dffaf1f1665f10c50134001c38e2abc5018482e66d94a9bf"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/e5-exact-graph.mlpackage/Manifest.json",
+      "bytes": 617,
+      "sha256": "c266c911e0c11761ba62e31a9e4ce726489da819c5479184387e3b946e5950a8"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/execution-environment.json",
+      "bytes": 531,
+      "sha256": "9bc1db33cbb27c0071643b0da9648d0797c7cf1d880ef1560e0befbf403a44b0"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/final-validation.initial.json",
+      "bytes": 2218,
+      "sha256": "c149b418f608b48a025ae3d921084e93a90e3b7460bab803f92e87af64ec2c8c"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/freeze_validate.py",
+      "bytes": 7770,
+      "sha256": "1b2ef52e393d1d8391d271777676e12563e4026bcc6104475d96c199535efbb1"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/handoff.md",
+      "bytes": 6664,
+      "sha256": "202b70598a5ac137d88442c13a774a19e40d4991854a807b803d284c2b1830bc"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/hf-model-metadata.json",
+      "bytes": 1067300,
+      "sha256": "94054e0f4005dff5370c916b7f5ea0ca4237ff4015694b5a47f25fc1051449c6"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/input-inspection.json",
+      "bytes": 4039,
+      "sha256": "5200d3d0414b82994204f86e6902418f5afe6cf328bb32ddac39f1dfdfa3e40f"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/input-manifest.json",
+      "bytes": 50365,
+      "sha256": "65bd09b6e6177abbe97019fc8dc447f44d6c96930b10bc3360e9dd4eb2e5cf54"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/integer-kernel-diagnostic.json",
+      "bytes": 3125,
+      "sha256": "5cb13bc2f84b785624af100055913d8fc48d07f8683ce08c2ccfb96f646dcaa7"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/integer-kernel-replay.json",
+      "bytes": 235,
+      "sha256": "c0922c1bb9107be1ac3f19467b773bd60eac1d687e80302f97d9082fdfc138fe"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/integer-kernel-replay.log",
+      "bytes": 235,
+      "sha256": "c0922c1bb9107be1ac3f19467b773bd60eac1d687e80302f97d9082fdfc138fe"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/integer-lowering-diagnostic.json",
+      "bytes": 1055,
+      "sha256": "c8bf45aa19b746c13459396186bebcac55489c67b2adcfc15988bba0d0a5b98d"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/integer-lowering-diagnostic.log",
+      "bytes": 1056,
+      "sha256": "7fcc134ab2faf73398f8a47ead95ff0fb086cf08180d640da2cad1eddb5148fe"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/lowering-summary.json",
+      "bytes": 329,
+      "sha256": "68679d70ec3bf4fc457220b633619a360aed8ddc899a88dc52beaa8e990646f5"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/native-binary-inspection.log",
+      "bytes": 2537,
+      "sha256": "77ea5b918aa3f09c95e17b4d05dc848fa72ee2469d1a92c52bb569ba8cddef00"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/official-provenance.json",
+      "bytes": 2111,
+      "sha256": "f60c5a4bcc3a2d7ca630bf80b7e86d63940191067a12f51bf80d88d3b91c92e9"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/outcome.json",
+      "bytes": 5300,
+      "sha256": "f28b3bcb1b19f177d27f9d7415395b57f1d82d56fe3146a46b7545ed95b47fe7"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/own-probe-processes.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/pip-index-escalated.log",
+      "bytes": 377,
+      "sha256": "b1244fe588b8575a86540600d84160136abbc27263ddf17ce4a28db54a606cbf"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/pip-index.log",
+      "bytes": 2082,
+      "sha256": "45fbfbd99174a99ad3db7b0cec70650ce9418b3ffa0c89c5d709998cd2de0ee6"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/pip-install-report.json",
+      "bytes": 87926,
+      "sha256": "6375631bcdf3f191356dfa6a86913a57849625e0598c60f67c2e7c5c195e5f03"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/pip-install.log",
+      "bytes": 9045,
+      "sha256": "dc4acead1b1648f7d30ea55b70c702dd326fe1bafe7ad9c7019ef64753a6b7b2"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/pip-isolation-report.json",
+      "bytes": 153135,
+      "sha256": "c1a789c356062cc08217ac8a1d3a711fcb8c105bbc86cb924708c14b57e8254d"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/pip-isolation.log",
+      "bytes": 5679,
+      "sha256": "e53ec872b1ae11742be5053c801409d0320f462fbd28d2583dba30b4d65b4839"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/prior-candidate-manifest.json",
+      "bytes": 63974,
+      "sha256": "9fb654e06a9f92ed74571beca90c6ff2369ee69d4eaba3ced87e6c5ceddc95e8"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/prior-design.md",
+      "bytes": 48591,
+      "sha256": "ed93695009ccb0012e2b75030cceed4eb386e6140ad24587a6014132c2bc45d5"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/prior-final-validation.json",
+      "bytes": 1460,
+      "sha256": "a3ff65bef1914742fa27c335ec03c36926ffb30894cacb20b421bc189802ea4b"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/prior-handoff.md",
+      "bytes": 6883,
+      "sha256": "38dbffab445970ac6033c815d7fcec3a9ec98c97e8dca91e5411c100d99ea015"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/probe-data-path.txt",
+      "bytes": 230,
+      "sha256": "b5486d331c2f2730be388ed8fdc6073587037899857a50588f646482d816d55d"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/probe-device-id.txt",
+      "bytes": 37,
+      "sha256": "edca9c5727f8b8e73d9001d9d23bd76762d0fce442ae36e1d9255d4db95c73fa"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/probe-inputs.json",
+      "bytes": 31206,
+      "sha256": "8632c4e5ccfb61cd138ba605bd9f13b723a7aff8f47740a7dccb161e9e1ff0e8"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/probe-running-processes.log",
+      "bytes": 1779,
+      "sha256": "89602b1d2630cd2e0019b02225b13a5df95004a99ff106e745c58e541c386aba"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/probe-sample.log",
+      "bytes": 260,
+      "sha256": "d9fc60bcaf8da81dc6d9215f62897a9822902192f0391fb1abdf4e49890a5a6c"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/probe-sample.txt",
+      "bytes": 189822,
+      "sha256": "f652630ef4c1d0ab61de0383deb50f1edf0f3c93a82b608c1a857356ec0db8e6"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/processes.log",
+      "bytes": 2767,
+      "sha256": "ea10a09bda333679f9501f45bf3d0527c89d0580b4f37992458e01df1618bc32"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/release_resources.py",
+      "bytes": 1330,
+      "sha256": "a95c8eba4b13e48bea2154c99b68cc3b0a662e9180c5d6fbb3d13d4fb923f739"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/resource-release.json",
+      "bytes": 1516,
+      "sha256": "e307719abc490989a5580face4ad41f4cb1d1b6228cfdc775d9a4927d9cb841a"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/resource-release.log",
+      "bytes": 395,
+      "sha256": "1de1157a4e5a45ffa5592e4ccf03fb1749501a863706d140428a356537fd8895"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/runtimes.json",
+      "bytes": 77611,
+      "sha256": "8c9219049e7c2227659e23d0eae10b32699947d3f2f7f17be6f6a054b81c44e5"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/simulator-arch.log",
+      "bytes": 7,
+      "sha256": "aaf631698ae5160ceb04a97681a14887fdcab47cd6e0f163c87485b3b1340b62"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/simulator-boot-exit.json",
+      "bytes": 11,
+      "sha256": "bfdedf06596faa2042b0fedd9653ec1023d2e96ed56dc40b607985bc8438c1d5"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/simulator-boot.log",
+      "bytes": 19740,
+      "sha256": "579d20e7de1fffef2d1b239ee3434567b57541692b1e448a39ce295b35193f49"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/simulator-create.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/simulator-create.log.v1",
+      "bytes": 157,
+      "sha256": "87e7c32a355eb24d1524661becc71aa4ca897c0d9e72e5d0f26bdf333130accf"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/simulator-install-exit.json",
+      "bytes": 11,
+      "sha256": "bfdedf06596faa2042b0fedd9653ec1023d2e96ed56dc40b607985bc8438c1d5"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/simulator-install.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/simulator-inventory.json",
+      "bytes": 14261,
+      "sha256": "438d644ad9083f8e46150351c53e238b5a472285c71d30457f87f7b03bd8aec2"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/simulator-launch.log",
+      "bytes": 49,
+      "sha256": "2f6293ab963a2e0844e13faab95683c0e51da3a52a64112074454285c77ea3b2"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/simulator-results.json",
+      "bytes": 1177806,
+      "sha256": "d7c5094d3d60094a22d10a97e8569908c2db90bef41788488a764c53252ab933"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/source-drift.json",
+      "bytes": 890,
+      "sha256": "4bac4237c9f7e883a301dbd11e70464e63b2561f9df898747ff78e5127eb7503"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/swift-device-exit.json",
+      "bytes": 44,
+      "sha256": "9f1f1a39127b4511ee8600206183f88d89fac156c5d3099366f2bda78041eb06"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/swift-device-exit.json.v1",
+      "bytes": 44,
+      "sha256": "6311fb6c140a070ba9bcdbbe44efbd931bb98754c5303eb3db85182320709ddf"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/swift-device-link.log",
+      "bytes": 91,
+      "sha256": "13a6a8607d67669799fcfee156355243194185af660169a0120f2b74d8ad6774"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/swift-device-link.log.v1",
+      "bytes": 1256,
+      "sha256": "da496f9b4ee23b92e577d2a8c5e0a634b7c1c77496f75a5e074db53e16e573f4"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/swift-simulator-exit.json",
+      "bytes": 55,
+      "sha256": "c7cfdbf698782afebefbe459ebee115e8ce2d528accedd7ff9b674a0abf84d7a"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/swift-simulator-exit.json.v1",
+      "bytes": 55,
+      "sha256": "ff3c44e155d47cf29e949a60314a2866d14e9947659d8812df01ad6ceb1b8743"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/swift-simulator-link.log",
+      "bytes": 91,
+      "sha256": "13a6a8607d67669799fcfee156355243194185af660169a0120f2b74d8ad6774"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/swift-simulator-link.log.v1",
+      "bytes": 1256,
+      "sha256": "4071b527618772115eb9f2309a4839ac5fbeb541d363e506cc2d745a55eb2095"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/weight-source-relationship.json",
+      "bytes": 16029,
+      "sha256": "c222174e0a1889e58c43f68d351beca5b7c60c08fd19c1ceab2f7dc1e89e96e4"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/booted-before.json",
+      "bytes": 271,
+      "sha256": "62bf2204ce785590383c15fdb9d4f844dfa380abf07da71389098c856b374ced"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/conversion.1.exit.json",
+      "bytes": 11,
+      "sha256": "bfdedf06596faa2042b0fedd9653ec1023d2e96ed56dc40b607985bc8438c1d5"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/conversion.1.log",
+      "bytes": 10535,
+      "sha256": "42229ad2080d5710f2714168abfe44141e61d1bbf2617ec2c45ea7c8fd78cde1"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/convert_saturated_graph.py",
+      "bytes": 9510,
+      "sha256": "99c33cffd376a2495f1a613cdd2803ad5de72682dd5ccd6776f6e1cd0ac5f2fc"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/dynamic-quantization-diagnostic.json",
+      "bytes": 4875,
+      "sha256": "7c6883bb4e68a464da4fc981a371dd87ae60a415a80ddabf925e36fb8a5704b9"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/dynamic-quantization-probe.onnx",
+      "bytes": 136,
+      "sha256": "0dd84b8a313318610ce9c85bbafe782419fd079390f26302aba2c780f5342dcb"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/e5-saturated-graph.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+      "bytes": 1794452,
+      "sha256": "6ce5f07a71d1b268ba5a8832af7272f46cd8e5e4cfd6b535916fc2026d407e12"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/e5-saturated-graph.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+      "bytes": 470243712,
+      "sha256": "f224a75e38ddc5aa8dbac434aab9da06a906290823e8aee5f202601a4e3d6562"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/e5-saturated-graph.mlpackage/Manifest.json",
+      "bytes": 617,
+      "sha256": "6b247e217be2f93d6f6c82eb8aab41136e96f03fd1840dd756aded091242b127"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/kernel-source-provenance.json",
+      "bytes": 714,
+      "sha256": "85651623da83263d53bf6dbbce93db873700f39d8f8b32849c45f877cb6eb6bc"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/lowering-summary.json",
+      "bytes": 325,
+      "sha256": "172901be2165c38c8562eaf9700aea3b2b77c8c4aaa147d50f78e0ec5ff263df"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/precheck.json",
+      "bytes": 367,
+      "sha256": "877d1bc1c495cf04fe6c89dac45df41bb35f6b02018afaea94d9bb57a28abfe8"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/prior-candidate-manifest.json",
+      "bytes": 73182,
+      "sha256": "65da4ca36c6c1e5454eac5e3114561eff8ebbff7d455bbb911c778e64a04139f"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/prior-design.md",
+      "bytes": 1620,
+      "sha256": "a50951d7c35ee1346a119a369b5fb29fa90c32c1e7215748aa9b475293bf2fd5"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/prior-final-validation.json",
+      "bytes": 2100,
+      "sha256": "1b3db904254b79373137a2f314b8387b929ed6b92125060c620b8637dfcaef27"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/prior-handoff.md",
+      "bytes": 6664,
+      "sha256": "202b70598a5ac137d88442c13a774a19e40d4991854a807b803d284c2b1830bc"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resources-before.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/CoreMLProbe-arm64",
+      "bytes": 174432,
+      "sha256": "df603718785e15822976c4781571e1448e39f6d452d3ddaed7126563c42ebbb2"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/CoreMLProbe.app/CoreMLProbe",
+      "bytes": 148848,
+      "sha256": "3aacf75196f0870957826441b89dc3965b0b4e9cb8e081469e9a68e7f858a8c7"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/CoreMLProbe.app/Info.plist",
+      "bytes": 655,
+      "sha256": "15b8d375d3207536ae8b54094e5650a98e4272dd73e99decd03fba6a7fbffe98"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/CoreMLProbe.app/_CodeSignature/CodeResources",
+      "bytes": 3392,
+      "sha256": "d546300fe77a74dba62dc689dcbd15c14484d5ff18b9d5bc09704058f3703b18"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/CoreMLProbe.app/e5-saturated-graph.mlmodelc/analytics/coremldata.bin",
+      "bytes": 243,
+      "sha256": "038170668da48664b46499e57ff679da6e1ebb6b4a4715ec080b4da7b6c773cc"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/CoreMLProbe.app/e5-saturated-graph.mlmodelc/coremldata.bin",
+      "bytes": 425,
+      "sha256": "b7ff5f43736cbae2bea8b9e41e368f33cc236a05048f0d7df6e6c243f1b96a26"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/CoreMLProbe.app/e5-saturated-graph.mlmodelc/metadata.json",
+      "bytes": 3069,
+      "sha256": "6cf0758684a7f98ea00930a0a2b2c89a0f3991b932a89d9d47ebf648af663475"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/CoreMLProbe.app/e5-saturated-graph.mlmodelc/model.mil",
+      "bytes": 2003637,
+      "sha256": "d8c1f573eb6dcb156efb4809ac277c184869e02f2f66f5c7a3a7c8692e2e6bbe"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/CoreMLProbe.app/e5-saturated-graph.mlmodelc/weights/weight.bin",
+      "bytes": 470243712,
+      "sha256": "f224a75e38ddc5aa8dbac434aab9da06a906290823e8aee5f202601a4e3d6562"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/CoreMLProbe.app/probe-inputs.json",
+      "bytes": 31206,
+      "sha256": "8632c4e5ccfb61cd138ba605bd9f13b723a7aff8f47740a7dccb161e9e1ff0e8"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/Probe.swift",
+      "bytes": 4708,
+      "sha256": "cfab5ddfa2cafc90cff1fd7af0e5816f29dcd23656e99d463c3528fded59d28b"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/ac-matrix.md",
+      "bytes": 1745,
+      "sha256": "dfc9db7fec4ad5031e2aad3fe1b77a98da8b0c83741ccbd05fa16315e1a3b939"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/additional-source-notes.json",
+      "bytes": 918,
+      "sha256": "15f2cce696b8188cb0d3bc77a8e5cb6dfa511a0f52b049ce0997f89e992eead1"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/arch-probe",
+      "bytes": 8608,
+      "sha256": "44e9114bfc241ffc15a0ea31ccdf19112173da5c293645e4f38e44507f6b411c"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/binary-targets.log",
+      "bytes": 756,
+      "sha256": "3a7af2d468b4ba39f4d96321d81a7b8a14fd7f7327e8d8e5cbcb98ac2e27ed82"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/boot.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/bootstatus.log",
+      "bytes": 14509,
+      "sha256": "64b670a4558df936fd8b1710fae96beec6c40221a8a27c62b99919c9615c4822"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/build-driver.log",
+      "bytes": 1436,
+      "sha256": "1a84cc6ee74cf72e71de481fbfee8168e7999097013328c7f556efc6d25f0b57"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/build-followup-results.json",
+      "bytes": 1067,
+      "sha256": "4b07d80147e5ffc36ca9fe35e0671c1cebef422db25f44e77ee647c06aa959e0"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/build-results.json",
+      "bytes": 2626,
+      "sha256": "6bfb232676d701628beb51d1e861169c2fca708f531e9c3f8602fd7082716d71"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/build_probe.py",
+      "bytes": 1442,
+      "sha256": "4ae8467938aaf08e3c0c135ba57108784cd89e1d55d7579fc72719b3bf7fa699"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/capture_installed.py",
+      "bytes": 1100,
+      "sha256": "f2a61cc8bca741c34aa5f64749d05f137762ef393f8a6c349aa4bd11cad823c0"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/codesign.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/compare_frozen_baseline.py",
+      "bytes": 1379,
+      "sha256": "f6d02399342adfa7de1562e7e5901bb87af9d9af25f85b729bb007d6ed233a1c"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/comparison-exit.json",
+      "bytes": 11,
+      "sha256": "3fcf365c70bf262b9592ec1998f4c4609c36c75d846b67c5e86d7c9f03f07176"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/compiled-output-equivalence.json",
+      "bytes": 1170,
+      "sha256": "f519bc3252a4e8c333fd5cc8ca7076468ad9474c8ccd0ad7ac8680d13e420c2b"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/compiled-verified/e5-saturated-graph.mlmodelc/analytics/coremldata.bin",
+      "bytes": 243,
+      "sha256": "038170668da48664b46499e57ff679da6e1ebb6b4a4715ec080b4da7b6c773cc"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/compiled-verified/e5-saturated-graph.mlmodelc/coremldata.bin",
+      "bytes": 425,
+      "sha256": "c6e7cce9f53a8180555c3cad9b8d650ffe4c907376b9c40116a792e80a81a962"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/compiled-verified/e5-saturated-graph.mlmodelc/metadata.json",
+      "bytes": 3069,
+      "sha256": "6cf0758684a7f98ea00930a0a2b2c89a0f3991b932a89d9d47ebf648af663475"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/compiled-verified/e5-saturated-graph.mlmodelc/model.mil",
+      "bytes": 2003637,
+      "sha256": "d8c1f573eb6dcb156efb4809ac277c184869e02f2f66f5c7a3a7c8692e2e6bbe"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/compiled-verified/e5-saturated-graph.mlmodelc/weights/weight.bin",
+      "bytes": 470243712,
+      "sha256": "f224a75e38ddc5aa8dbac434aab9da06a906290823e8aee5f202601a4e3d6562"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/container-path.txt",
+      "bytes": 237,
+      "sha256": "efbbdbd9202f32e2876d1ecdd664e195d795f12bb724f03fd7858b8588c835b8"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/container.log",
+      "bytes": 238,
+      "sha256": "02cb725f8f335c1ebdf6f46741c2deec0edcbe13285792ecd2ba869af6436d45"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/contracts-and-test-plan.md",
+      "bytes": 17750,
+      "sha256": "8831bb8e960c1200db26bf985afa0011f36a33f3f7123f7fc6ce0e1ce04ee8b5"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/coreml-comparison.json",
+      "bytes": 301070,
+      "sha256": "e9d1176604ea43aece601d83ca569109e39bba604bc5cbb033a1dd52f181ff73"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/coreml-comparison.log",
+      "bytes": 3165,
+      "sha256": "b3bab885c98c0503581ca10c5d0b4f14ff00f5e8af40e37bfb184aca341bfb24"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/coreml-compile-verified.log",
+      "bytes": 174,
+      "sha256": "6f4cca835754b8dd73e57ee5114ebc698c20785074828bb0bcf9608a5acd2e8d"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/coreml-compile.log",
+      "bytes": 172,
+      "sha256": "9e695f753180ed10ab94d7125d0902c359e4103fafd92ccaada1ed6c2649a63c"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/create.log",
+      "bytes": 37,
+      "sha256": "6396f417ad80bfa5966ec356d390a590d2507fef626b020641a4d3c44ff45c9b"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/derived-manifest.json",
+      "bytes": 1665,
+      "sha256": "e4c115f7b2393db16058afb5bd29ba5df70f9b4540f0602208ae47ce85c6cfbd"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/design.md",
+      "bytes": 9742,
+      "sha256": "215823c09aa6c1aa58aac38c8686efba441b29b68d39f6aaca366391f22b5390"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/device-id.txt",
+      "bytes": 36,
+      "sha256": "81490fb5f9b75ec24cd4e659c2d918891efb2e9de59d8cd4c79bed17626639fa"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/diagnose_ort_fusions.py",
+      "bytes": 1574,
+      "sha256": "1a730af3ca5b2ff6a0ec70816b9d7c4150ff5773cca80f9f36a5bf8d826a648a"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/diagnose_ort_optimizations.py",
+      "bytes": 1568,
+      "sha256": "9811810f0656181826fc19eada64b7c4aaf746c74214b7327bb416e9744ba02a"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/diagnostic-optimized-all.onnx",
+      "bytes": 118091148,
+      "sha256": "cea44aa35be24a4a86eb732267c0c2b090fefd81cb6c043a7cc32f63af34e202"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/diagnostic-optimized-basic.onnx",
+      "bytes": 118218123,
+      "sha256": "c24108def1b9673b506ae70f5abef4196bb396e2b2c364f017ea1a98d51d0a16"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/diagnostic-optimized-disabled.onnx",
+      "bytes": 118288305,
+      "sha256": "e4a2904f7abbbf2c819b82edb5b836ffbf502b0e137e5a0f34d4e25987ced8ba"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/diagnostic-optimized-extended.onnx",
+      "bytes": 118091148,
+      "sha256": "cea44aa35be24a4a86eb732267c0c2b090fefd81cb6c043a7cc32f63af34e202"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/fixed-input-validation.json",
+      "bytes": 596,
+      "sha256": "3be4099c48d771076bde4052e241240b59896cdf55c790e404e4892a754c2784"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/freeze_validate.py",
+      "bytes": 6966,
+      "sha256": "471d64ff506a578b2a0aad8eb877bc5cc2284d89b12a3d6f85a647780d3caeb7"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/frozen-baseline-comparison.json",
+      "bytes": 22375,
+      "sha256": "11ca84a95c67bfcfb0bc8bce58f84119841504bce9e9c7c93115c362ca633534"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/frozen-baseline-comparison.log",
+      "bytes": 445,
+      "sha256": "3290a50f045f51ee8393c35fa208aa228746bd183da28b1655179b3cc22b8e8e"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/handoff.md",
+      "bytes": 6313,
+      "sha256": "1b9752b93682785cb472f54bdbdfe5c16e9f8981430f3a942d6c752107aebb17"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/harness-defects.json",
+      "bytes": 699,
+      "sha256": "f2bc3065612b410f79e43f6ee75cf2ecac66dee09afd3d67eb9de98520745f0c"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/inference-exit.json",
+      "bytes": 755,
+      "sha256": "8c9cf7aa0e640ed99d1eaf329e202adb50237663d2276d42d219dfae6a93ab9a"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/install.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/installed-asset-manifest.json",
+      "bytes": 2066,
+      "sha256": "1ef76908d0ec0fe414848454c3961256880d5591585513e1ee0e35e32cb36454"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/launch.log",
+      "bytes": 57,
+      "sha256": "c81ce39530d0e31115cc3bc099846a2341e09162248f1eff7bfbc13b08f1c1bb"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/linkage.log",
+      "bytes": 2039,
+      "sha256": "b63722b1682852bdf27787ef7d3abdd30fe135755c341893dab6c5a13d1ab410"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/optimized-fusions.json",
+      "bytes": 52053,
+      "sha256": "ffa2ff17224cc5d238dfa06faa7166463b440d13e6128dea5e499aa3964c3672"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/ort-fusion-diagnostic.json",
+      "bytes": 9461,
+      "sha256": "45bcdcfc3f1a3285969714bacf21303c76659487b48ad585202308eea3365fbe"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/ort-fusion-diagnostic.log",
+      "bytes": 8632,
+      "sha256": "8a8f7ad2968d328dede6e4ecb7ec6b347df424e6953bdd7f9ff35d84c11f858e"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/ort-optimization-diagnostic.json",
+      "bytes": 7430,
+      "sha256": "95c7e17b7e1c0c9394ecb4e19873791d9dbd454651d56681e5b80768beb84541"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/ort-optimization-diagnostic.log",
+      "bytes": 7138,
+      "sha256": "008eba417e6e9bf6cbdc8f485e1c7e0810e636e77267e64d218c97ffaf9cdeaf"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/owned-app-termination.log",
+      "bytes": 274513,
+      "sha256": "8a8c90a9664172b15dd94638c02145fd1c849b3f13be6dbb6e54198243826e29"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/partial-comparison.json",
+      "bytes": 48309,
+      "sha256": "44be2ad691a03a3e1861094ad4dff0ea3b304a1ce3bd31323c091978ad931f06"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/partial-comparison.log",
+      "bytes": 4539,
+      "sha256": "371b8fdb50f7f0f9e353aa6c60af48f58ada690002b8146a9f1523d9b84a7cea"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/release_finalize.py",
+      "bytes": 1707,
+      "sha256": "081f90506858981cd0427ad74ca1756e2114eb18303b9362e1f8cc6520e4d90b"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/release_resources.py",
+      "bytes": 997,
+      "sha256": "b4390fb44e68de37a7b668c6da97d769ea821d743bb04cd9269001dad1fd6724"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/resource-release.initial.json",
+      "bytes": 518,
+      "sha256": "c283cb6a8e01338c53829caef6314517891498175d3e41877cbe5747ae0f5af8"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/resource-release.json",
+      "bytes": 1164,
+      "sha256": "b3c7d7bf873fdb556068d648661a79fc6fceeae0fca5a8e4d4b9bf3114bd4040"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/resource-release.partial.json",
+      "bytes": 664,
+      "sha256": "2b13a1c73b96f31271bdae0e7dc7a7febd24116d2d6ccbacbb9bd9c4db82bcad"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/resume-precheck.json",
+      "bytes": 5287,
+      "sha256": "207f051cb012362d66dbbf033b52c4ab808b5bb2cb82cfc1f39695185a1b76c3"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/run_simulator.py",
+      "bytes": 2091,
+      "sha256": "910d99c86b6bcafc66e1788268847f0bffc481010a79261e8df5db8231fc2f38"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/runtime-arch.log",
+      "bytes": 7,
+      "sha256": "aaf631698ae5160ceb04a97681a14887fdcab47cd6e0f163c87485b3b1340b62"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/shape512-sample.log",
+      "bytes": 271,
+      "sha256": "3bce748464a8efdb013315b74e4e274290773af3b0c43ed7e6539fcf07794719"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/shape512-sample.txt",
+      "bytes": 70769,
+      "sha256": "b5d5f55788718a0579ab84a5e1f2bb6530f0d9c79bbab8519d243f746dda989b"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/simulator-commands.json",
+      "bytes": 2768,
+      "sha256": "edba8c489192257f7cb8fb89699a6e21daf3d4c481bfb9beba7371a80a724eb2"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/simulator-driver.log",
+      "bytes": 1907,
+      "sha256": "5f3739e2dbfcb920fc1d27e7fba48addd5bd8f46198e700c9bb0fa2174612ac6"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/simulator-results.json",
+      "bytes": 1161286,
+      "sha256": "772f65b701699f3f4c3064996b09d749f1a84b4c428ec7f1db51ba812da0d450"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/simulator-results.partial.json",
+      "bytes": 1161286,
+      "sha256": "772f65b701699f3f4c3064996b09d749f1a84b4c428ec7f1db51ba812da0d450"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/swift-device.log",
+      "bytes": 91,
+      "sha256": "13a6a8607d67669799fcfee156355243194185af660169a0120f2b74d8ad6774"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/swift-simulator.log",
+      "bytes": 771,
+      "sha256": "aab3668f8e68768048be6d55fe67857cb9dc2825a3c4a4371550f787dd3b61de"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/target-device.log",
+      "bytes": 274,
+      "sha256": "d7d17f64250bea596bc502ed7fc1d8474658f30c90d641efddc0e716b320e782"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/target-simulator.log",
+      "bytes": 293,
+      "sha256": "0f6e3b21945a7177808697aecd2b0123e9d1fd8c659533b477ef054953f5d2bb"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt4/resume1/write_handoff.py",
+      "bytes": 9084,
+      "sha256": "9852c4b33ad18a58f1541f0f82a1a612c106d70c3b7d63ba46c109c29f8231ec"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/design.md",
+      "bytes": 1620,
+      "sha256": "a50951d7c35ee1346a119a369b5fb29fa90c32c1e7215748aa9b475293bf2fd5"
+    },
+    {
+      "path": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/handoff.md",
+      "bytes": 6664,
+      "sha256": "202b70598a5ac137d88442c13a774a19e40d4991854a807b803d284c2b1830bc"
+    },
+    {
+      "path": "harness/02-architecture/sections/review-sections.md",
+      "bytes": 7404,
+      "sha256": "cbfd552ca820ba2b5e318b4608367f28d8c3c71af37d811d764bdbaa57d06762"
+    },
+    {
+      "path": "harness/codex-workflow.md",
+      "bytes": 15791,
+      "sha256": "3c5242e9cf0ec15f7cf74deec846a467abb4aa917235ba290181853623cb3b48"
+    },
+    {
+      "path": "iosApp/iosApp.xcodeproj/project.pbxproj",
+      "bytes": 27533,
+      "sha256": "edba1a7f38e0d8a7a9bf9b869f5ae5499f683135654117c06ed4d80812238f1b"
+    },
+    {
+      "path": "iosApp/iosApp.xcodeproj/xcshareddata/xcschemes/iosApp.xcscheme",
+      "bytes": 4043,
+      "sha256": "9e90a3103692ffd17732b4b50b5c1af16209f272aae394f2f3b93a61fe3f76cb"
+    },
+    {
+      "path": "iosApp/iosApp/ContentView.swift",
+      "bytes": 481,
+      "sha256": "b07b1895d344fd5cd88426a0f2fb92a2abee05b3218d32888b2afac6f7291687"
+    },
+    {
+      "path": "iosApp/iosApp/DebugLaunch.swift",
+      "bytes": 2617,
+      "sha256": "ee2efc078e81b53230f336dc85bfb3288a0c12efa52c3f2fd7253155b967eee0"
+    },
+    {
+      "path": "iosApp/iosApp/Info.plist",
+      "bytes": 363,
+      "sha256": "e193b7bdbffe7f0c8a5d8a00a2fdd0388f8d2b6ca7da2df1f0c89e66e3e14593"
+    },
+    {
+      "path": "iosApp/iosApp/iOSApp.swift",
+      "bytes": 180,
+      "sha256": "76ca8e28b4675d4a4d999e0ae4db6251a82e94628b512b0c5fa91d3d57264733"
+    },
+    {
+      "path": "iosApp/iosAppTests/EncryptedStoreHostedTests.swift",
+      "bytes": 11067,
+      "sha256": "667404a2e23ef1558bc426931f30f9a20d501eb7089215ae62f2a3cba643c9e7"
+    },
+    {
+      "path": "iosApp/iosAppTests/KeychainBackupTests.swift",
+      "bytes": 7028,
+      "sha256": "05aa1e83c39cf138ba10bcda12de3a69d6d87fb0d6a5ebd1ba66f9225d3a9892"
+    },
+    {
+      "path": "iosApp/iosAppTests/NetworkControlHostedTests.swift",
+      "bytes": 3747,
+      "sha256": "46cbdbdd7fd5686d5718a3c1c1e52d1fd527633fcaf5ba0259655560396b9757"
+    },
+    {
+      "path": "iosApp/iosAppUITests/CarefullFlowUITests.swift",
+      "bytes": 22415,
+      "sha256": "c410faf3709b81473b69acb61ca167c98affd71f5a32887adef119519568e860"
+    },
+    {
+      "path": "product/MVP-\uc694\uad6c\uc0ac\ud56d.md",
+      "bytes": 33712,
+      "sha256": "a35a14b878b23b1feac94521a2a91a2023465f38b42c7726abf6409702cc760b"
+    },
+    {
+      "path": "research/\ub370\uc774\ud130-\ubaa8\ub378-RAG-\uc2e4\ud5d8-\uad6c\ud604-\uc21c\uc11c.md",
+      "bytes": 18163,
+      "sha256": "5a88f2d1b660cdc2b9e923572bd5690f097897137c5394005fbecd4068bc11a0"
+    },
+    {
+      "path": "research/\uc5f0\uad6c\uc724\ub9ac-\ubc0f-\ub3d9\uc758-\uc808\ucc28.md",
+      "bytes": 11783,
+      "sha256": "da86a627530a21980d24d77355b801f6fb2aded35cfdaa5e6692cf1938673c3d"
+    },
+    {
+      "path": "research/\uc815\ubcf4-\ucd9c\ucc98-\ub808\uc9c0\uc2a4\ud2b8\ub9ac.md",
+      "bytes": 16898,
+      "sha256": "6f1c35fedbe05087498f4d1132eff6c786f694fa233cba3db00349ab173cf080"
+    },
+    {
+      "path": "scripts/android_installed_flow.py",
+      "bytes": 22129,
+      "sha256": "b4addad9b65063df00956e3d21daa8ca0f93a1d1e3991f7e8cade504eacd02df"
+    },
+    {
+      "path": "scripts/build-rag-bundle.py",
+      "bytes": 7907,
+      "sha256": "0978b60b8ff8a8933655592b70f6bdd40d3314626284d91d57c291e9230874bf"
+    },
+    {
+      "path": "scripts/check-backup-rules.sh",
+      "bytes": 2873,
+      "sha256": "af2ea73ad3de67820b3f436e576c6d9b6b7d7ccd120ca6b055c3abd76a0bf7fa"
+    },
+    {
+      "path": "scripts/check-license-pin.sh",
+      "bytes": 1914,
+      "sha256": "6a84ab4490f50bd5d09dff89f77b18c7ea112e875f6b7c8af84c67c77f93393b"
+    },
+    {
+      "path": "scripts/check-network-capability.sh",
+      "bytes": 8937,
+      "sha256": "fad2c12868409693632fb6b5b9d6502769d5ac33b4f44986ad47c9270d52e698"
+    },
+    {
+      "path": "scripts/compare-retrieval.py",
+      "bytes": 7400,
+      "sha256": "f9146403309507b4dbf03cf855d3511319005aa65d59904aad4b538d8cd18b3c"
+    },
+    {
+      "path": "scripts/content_ingest/__init__.py",
+      "bytes": 257,
+      "sha256": "b367b60e6e333a726542cb596164d966fe4be8c63bbaaf84f8100a18e8956552"
+    },
+    {
+      "path": "scripts/content_ingest/bm25.py",
+      "bytes": 2865,
+      "sha256": "56f014f6699641e3bf4475cfafad12cf73645a9f158858c78d50621fe1c22abe"
+    },
+    {
+      "path": "scripts/content_ingest/dense.py",
+      "bytes": 4960,
+      "sha256": "5d6a74d8ff5a1dabd4210adf652106d543a98d90c8ea73e6221e8b16a0126b94"
+    },
+    {
+      "path": "scripts/content_ingest/kdca.py",
+      "bytes": 14479,
+      "sha256": "9c415e298660aef6ce8e37527b29ada0ee1eb7a3ab279b32a7528ea3b12b3b90"
+    },
+    {
+      "path": "scripts/content_ingest/nutrition.py",
+      "bytes": 9264,
+      "sha256": "10ab20ac3f96acb9c5dfbd02fe029670469ba921226f42e94bb7ee2d7b290339"
+    },
+    {
+      "path": "scripts/content_ingest/retrieve.py",
+      "bytes": 3340,
+      "sha256": "ef1e8e613648e8bc464abe2dcb41f125f33e7c4137a5753592ba393932790890"
+    },
+    {
+      "path": "scripts/content_ingest/scope.py",
+      "bytes": 1552,
+      "sha256": "2029eebafdf6064a4ee28150c11968611d6a1275068878743a6d49f8fb9c339f"
+    },
+    {
+      "path": "scripts/content_ingest/text.py",
+      "bytes": 4702,
+      "sha256": "ff11081e05c7abb5fc007a449dbaff578224c4f582c9bbc49a0c96b4b65d2602"
+    },
+    {
+      "path": "scripts/gen-ios-project.rb",
+      "bytes": 5621,
+      "sha256": "9580c23c95b9b7c4f524f43c5e7452eb37a5a30e52a14f5b08c4c63321d73de2"
+    },
+    {
+      "path": "scripts/ingest-content.py",
+      "bytes": 18683,
+      "sha256": "75591de4c114e4e450692827e364c91270d7a678042025a6bff83adedcef255d"
+    },
+    {
+      "path": "scripts/ios_ac05_session.py",
+      "bytes": 47684,
+      "sha256": "cb6da4a5a1b54a219eb9ddabfb95a70ac7bd0cdd9667165e18abc0f7e356ea49"
+    },
+    {
+      "path": "scripts/ios_dyn_callers.py",
+      "bytes": 4656,
+      "sha256": "3ac77c75894439dc3bc53c80c900f6c36619cb3f3b70d737c5ca186a9df41e14"
+    },
+    {
+      "path": "scripts/ios_network_audit.py",
+      "bytes": 30073,
+      "sha256": "e07bacde3fc3de97bd162903b1f7bcefab08317f609cf1d3062cbde2bc444c7d"
+    },
+    {
+      "path": "scripts/ios_pktap_collector.py",
+      "bytes": 9376,
+      "sha256": "ea41e8e242e06f707fecd6f7d2a50f8ea84b5707053c1fd154f5c271cc5364ad"
+    },
+    {
+      "path": "scripts/qualify-verification.py",
+      "bytes": 2149,
+      "sha256": "b5a314d96340b55990f7fc57339ea50c517e42391d32cb1f4f74a5147ad9bf64"
+    },
+    {
+      "path": "scripts/requirements-contracts.txt",
+      "bytes": 19,
+      "sha256": "49026b67905a6c42bd426e6f8b3d2d08dc24ec6fe51cb2f706aea0a3fb5f8e08"
+    },
+    {
+      "path": "scripts/setup-sqlcipher-ios.sh",
+      "bytes": 5904,
+      "sha256": "98d521ecfb0ca599f2b3032b7f6179f765fb76d4cc0ac3c8a232ccffa529fc75"
+    },
+    {
+      "path": "scripts/test_ac05_harness.py",
+      "bytes": 51466,
+      "sha256": "2174e6b0b0ad4c1ca977f5efcd5493cba418d0e7eb0c2ef148863242342547e8"
+    },
+    {
+      "path": "scripts/test_android_verification_adapter.py",
+      "bytes": 2340,
+      "sha256": "7b4685b50b39ad687555461d848d54ec92597e07bdd79e3f882925648a519f8b"
+    },
+    {
+      "path": "scripts/test_content_ingest.py",
+      "bytes": 22443,
+      "sha256": "d3a5daa4913913d782ba6dbacba9997757ee18a2e56033a314a3d81753360c50"
+    },
+    {
+      "path": "scripts/test_qualification.py",
+      "bytes": 6077,
+      "sha256": "a55fd5604d054d33234dd4db78f97270662cbedf93bebe768b2ee3d8fa3c267f"
+    },
+    {
+      "path": "scripts/test_qualify_verification.py",
+      "bytes": 1642,
+      "sha256": "637ec71156d3bfbf1fb2e200afc991dcd05619ff0518b837a8d7edbaf1ac0273"
+    },
+    {
+      "path": "scripts/test_setup_sqlcipher.sh",
+      "bytes": 5222,
+      "sha256": "a88471bd1a306219370a29da62dfa0d948511b2a99f15bebb7162996a0060e89"
+    },
+    {
+      "path": "scripts/test_verification.py",
+      "bytes": 59517,
+      "sha256": "1e74af733d48db3c134805fd36f4a1131a2b85d7a095c64d699387d0c92d1f4c"
+    },
+    {
+      "path": "scripts/verification/__init__.py",
+      "bytes": 28,
+      "sha256": "4404503db6cd7d7aad67843af9bfa78437f927aebedfadce0c858161622ac183"
+    },
+    {
+      "path": "scripts/verification/cli.py",
+      "bytes": 25760,
+      "sha256": "81e9a64d1a18154439177a43cc4ab3bd5a5d68eaf7e12b216f7af42065d422e7"
+    },
+    {
+      "path": "scripts/verification/evidence.py",
+      "bytes": 42231,
+      "sha256": "ab8beb360174b6113c8a7623d0fbfb761f2cfd2808789ec2a611252a384fbd15"
+    },
+    {
+      "path": "scripts/verification/qualification.py",
+      "bytes": 14086,
+      "sha256": "53476658a1c31a58e610a41cbe0bee096fdf005504e0e56eae25142ae309ac45"
+    },
+    {
+      "path": "scripts/verification/stages.py",
+      "bytes": 33830,
+      "sha256": "4947458ae135728ec0ada9cc3054afd099db9cc43bda6e91ab5c581f00ca7d2c"
+    },
+    {
+      "path": "scripts/verification/supervisor.py",
+      "bytes": 2310,
+      "sha256": "a43709a92a945a5ec0308e93b46f93e4fd65fc96ca50cd8ea18354bfefeb02b5"
+    },
+    {
+      "path": "scripts/verify-contracts.py",
+      "bytes": 5042,
+      "sha256": "9115ac2b2bf03878fc2fc3aef44a19864c7a67a2b45d91b6001b733b0ab012a6"
+    },
+    {
+      "path": "scripts/verify-local.sh",
+      "bytes": 11992,
+      "sha256": "161d510e5c5970d57986e7b9ec0a60b8c1199ceb898f152bf696c0cbd72d405a"
+    },
+    {
+      "path": "scripts/verify.py",
+      "bytes": 238,
+      "sha256": "b3b2f6cf9999600980e264c9928970f08e7c5fdf917154132bca88e8e979ef97"
+    },
+    {
+      "path": "settings.gradle.kts",
+      "bytes": 270,
+      "sha256": "ea2c635b4acf41ddb1938293b0514e92acee7982e02e711ab12737350e357fb7"
+    }
+  ]
+}

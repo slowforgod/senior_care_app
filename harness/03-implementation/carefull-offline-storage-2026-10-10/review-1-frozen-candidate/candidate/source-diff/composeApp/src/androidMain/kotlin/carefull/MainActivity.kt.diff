@@ -1,0 +1,47 @@
+--- a/composeApp/src/androidMain/kotlin/carefull/MainActivity.kt
++++ b/composeApp/src/androidMain/kotlin/carefull/MainActivity.kt
+@@ -2,11 +2,17 @@
+ 
+ import android.graphics.Color
+ import android.os.Bundle
++import android.util.Log
+ import androidx.activity.ComponentActivity
+ import androidx.activity.SystemBarStyle
+ import androidx.activity.compose.setContent
+ import androidx.activity.enableEdgeToEdge
+ import carefull.app.App
++import carefull.platform.AndroidStorage
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.GlobalScope
++import kotlinx.coroutines.launch
++import kotlinx.coroutines.withContext
+ 
+ class MainActivity : ComponentActivity() {
+     override fun onCreate(savedInstanceState: Bundle?) {
+@@ -17,6 +23,25 @@
+             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+         )
+-        setContent { App() }
++        // Debug builds may select an isolated test namespace and arm a storage fault from the launch intent; the
++        // Release variant's DebugLaunchOptions always returns nothing.
++        val options = DebugLaunchOptions.from(intent)
++        val holder = AndroidStorage.holder(applicationContext, options.namespace, options.faults)
++        setContent {
++            App(
++                openStorage = { withContext(Dispatchers.IO) { holder.get() } },
++                log = { marker -> Log.i("CarefullGraph", marker) },
++            )
++        }
+     }
++
++    override fun onDestroy() {
++        super.onDestroy()
++        // A rotation keeps the process-wide connection; a finished activity closes it (serialized against writers).
++        if (isFinishing) {
++            val holders = AndroidStorage.releaseAll()
++            @Suppress("OPT_IN_USAGE")
++            GlobalScope.launch(Dispatchers.IO) { holders.forEach { it.close() } }
++        }
++    }
+ }

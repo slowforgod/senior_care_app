@@ -1,0 +1,31 @@
+--- review-1/composeApp/src/commonMain/kotlin/carefull/app/App.kt
++++ fixed/composeApp/src/commonMain/kotlin/carefull/app/App.kt
+@@ -8,6 +8,7 @@
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+@@ -32,16 +33,19 @@
+ /**
+  * The installed app. [openStorage] is the platform's encrypted-store opener; it is awaited once and its outcome is the
+  * only graph: Ready -> the existing flow on the encrypted repository, Unavailable -> the same flow with every control
+- * disabled. There is no memory or plaintext fallback anywhere in this composition.
++ * disabled. There is no memory or plaintext fallback anywhere in this composition. [releaseStorage] runs when this
++ * composition is disposed so the platform owner can end its claim on the store.
+  */
+ @Composable
+ fun App(
+     openStorage: suspend () -> StorageOpenResult,
+     log: (String) -> Unit = {},
++    releaseStorage: () -> Unit = {},
+     clock: AppClock = remember { SystemAppClock() },
+     ids: IdGenerator = RandomIdGenerator,
+ ) {
+     val scope = rememberCoroutineScope()
++    DisposableEffect(Unit) { onDispose(releaseStorage) }
+     var phase by remember { mutableStateOf<AppPhase>(AppPhase.Opening) }
+     LaunchedEffect(Unit) {
+         phase = when (val result = openStorage()) {

@@ -1,0 +1,5 @@
+command: ['/usr/bin/sw_vers']
+exit: 0
+ProductName:		macOS
+ProductVersion:		26.6.2
+BuildVersion:		25G83

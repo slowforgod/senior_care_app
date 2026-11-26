@@ -1,0 +1,21 @@
+{
+  "baseline": "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/input-manifest.json",
+  "total": 216,
+  "drift": [
+    {
+      "path": "docs/voice-qa-pipeline-spec.md",
+      "old": "124fc8e4236c4d188614fd8734d475f311a14a359f14ef315ec11120fe527018",
+      "current": "dddc4d70d81f25e7e8151f921b67346db86e9e4164bbee2f9b0ef1a93f924e04"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/candidate-manifest.json",
+      "old": "e1af48ba61e5c4c386bb361b0c389c30d39c6c28e610773fde82234a1403cb78",
+      "current": "d0b443916d4e052bd9dd2e42c1b26dd576daffc810c4ad266a85d9d9980d632b"
+    },
+    {
+      "path": "harness/01-planning/carefull-voice-qa-m0-m1-2026-11-25/scope.md",
+      "old": "31736da6610c518a3503f67e632689763ebbf7fa79ce28d6d2f2315eda3d209e",
+      "current": "0e220ed879e89d9f551837527d849bedc6951b9e3a2faf91fe7b6075163c6eeb"
+    }
+  ]
+}

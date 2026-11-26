@@ -1,0 +1,2 @@
+ea41e8e242e06f707fecd6f7d2a50f8ea84b5707053c1fd154f5c271cc5364ad  scripts/ios_pktap_collector.py
+161d510e5c5970d57986e7b9ec0a60b8c1199ceb898f152bf696c0cbd72d405a  scripts/verify-local.sh

@@ -1,0 +1,90 @@
+{
+  "kind": "Architecture evidence/integrity verification, not numerical/product PASS",
+  "stage_status": "NEEDS_CHANGES",
+  "checks": [
+    {
+      "name": "Planning manifest pin",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "Planning 72 immutable inputs",
+      "status": "FAIL",
+      "detail": [
+        "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/design.md",
+        "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/handoff.md"
+      ]
+    },
+    {
+      "name": "Prior attempt2 originals preserved",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "Prior product/source files unchanged",
+      "status": "PASS",
+      "detail": []
+    },
+    {
+      "name": "Exact source/int8 weight relationship",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "Frozen Python baseline 138/138",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "CoreML probe all 138 accounted without skips",
+      "status": "PASS",
+      "detail": "This checks evidence completeness, not numerical success"
+    },
+    {
+      "name": "Actual simulator Intel architecture",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "Simulator compile/link exit0",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "Device cross compile/link exit0",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "Actual Mach-O platforms/minOS",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "Derived/compiled asset file hashes",
+      "status": "PASS",
+      "detail": []
+    },
+    {
+      "name": "Owned simulator/process resources released",
+      "status": "PASS",
+      "detail": null
+    },
+    {
+      "name": "Frozen candidate file manifest matches",
+      "status": "FAIL",
+      "detail": {
+        "files": 353,
+        "drift": [
+          "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/candidate-manifest.json"
+        ]
+      }
+    }
+  ],
+  "total": 14,
+  "passed": 12,
+  "failed": 2,
+  "skipped": 0,
+  "candidate_manifest_sha256": "8e89351cb82d504c6919a398285e95e28a7b092ac9346d81a6bd510e2498f968",
+  "exit_code": 1
+}

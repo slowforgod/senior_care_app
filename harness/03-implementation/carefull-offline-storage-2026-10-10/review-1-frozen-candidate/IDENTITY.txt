@@ -1,0 +1,8 @@
+Immutable review-1 identity (copied before any repair edit, 2026-10-12T11:48:39Z)
+task carefull-offline-storage-2026-10-10; implementation task_6dae6e41ee92; review task_12c8d134ba20; repair task task_a4e2ffc64dbb; run run_c2861e351585
+review.md sha256 84b9c7852f79c0478ce7ab78d7774f62ceb37025c6f0684fcf40e1f0a32cfa8d
+candidate-sha256.txt sha256 159cff84cc233e266c1ea74eb43ddd336e173f4bdf072163121a9298e21e9b32 (165 paths)
+baseline archive sha256 dcbb6ad2a3efd4ba1329158a31ee0751b47f40770e688c0032b5bdd2f31c480f
+HEAD 1dfb70f2fa446a392947d31b2fb445b20bdd8b4a main
+Do not edit. Snapshot contains candidate/ (manifest, changed-files, source-diff, baseline-originals, preservation, status) and review-1.md.
+4ba430f32f427b49d61235e0583e5b72b0baf1e76a602f36fe761f32324e9e9b  harness/03-implementation/carefull-offline-storage-2026-10-10/review-1-frozen-candidate/review-1-source-snapshot.tar.gz

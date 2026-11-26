@@ -1,0 +1,8 @@
+# image sha256 be06691094b0cc1e78b0a602186e8c9601601b7d3fe9c0c5c3fe892550c7c837
+# method: llvm-objdump --indirect-symbols slots ['_dlopen', '_dlsym']; E8/E9 rel32 to stub and rip-relative to GOT in __text; llvm-nm -n symbolization; direct references only
+   1 ___debug_blank_executor_main:	_dlsym
+   1 ___debug_blank_executor_run_user_entry_point:	_dlsym
+   1 _assertDebugDylibStatus:	_dlsym
+   5 _getDebugDylibEntryPoint:	_dlsym
+   1 _getDebugDylibHandle:	_dlopen
+   1 _lookupMainFuncAddressInDebugDylibMachHeader:	_dlsym

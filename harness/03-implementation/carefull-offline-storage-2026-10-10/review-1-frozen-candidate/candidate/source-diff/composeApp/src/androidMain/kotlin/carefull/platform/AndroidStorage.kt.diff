@@ -1,0 +1,45 @@
+--- a/composeApp/src/androidMain/kotlin/carefull/platform/AndroidStorage.kt
++++ b/composeApp/src/androidMain/kotlin/carefull/platform/AndroidStorage.kt
+@@ -0,0 +1,42 @@
++package carefull.platform
++
++import android.content.Context
++import carefull.app.StorageHolder
++import carefull.app.StorageOpenResult
++import carefull.data.sql.SqlStoreHooks
++import java.io.File
++
++/**
++ * Process-wide owner of the encrypted device store (one connection per process and namespace). The default namespace
++ * is the real data; a [namespace] (debug/test launches only) isolates a separate database, envelope and Keystore alias.
++ */
++object AndroidStorage {
++    private val namespaceShape = Regex("^[A-Za-z0-9-]{1,40}$")
++    private val holders = HashMap<String, StorageHolder>()
++
++    @Synchronized
++    fun holder(context: Context, namespace: String?, faults: StorageFaultInjector?): StorageHolder {
++        val key = namespace ?: ""
++        return holders.getOrPut(key) { StorageHolder { openNow(context.applicationContext, namespace, faults) } }
++    }
++
++    @Synchronized
++    fun releaseAll(): List<StorageHolder> = holders.values.toList().also { holders.clear() }
++
++    private fun openNow(context: Context, namespace: String?, faults: StorageFaultInjector?): StorageOpenResult {
++        require(namespace == null || namespaceShape.matches(namespace)) { "invalid storage namespace" }
++        val suffix = namespace?.let { "-$it" } ?: ""
++        val persistence = EncryptedPersistence(
++            EncryptedPersistence.databaseFile(context, "carefull$suffix.db"),
++            AndroidSecureKeyProvider(
++                File(context.noBackupFilesDir, "carefull/key/db-key$suffix.envelope"),
++                AndroidSecureKeyProvider.DEFAULT_ALIAS + suffix.replace('-', '_'),
++            ),
++            injectedHooks(SqlStoreHooks.None, faults),
++        )
++        return when (val r = persistence.open()) {
++            is PersistenceOpen.Ready -> StorageOpenResult.Ready(r.store, r.cipherVersion) { r.close() }
++            is PersistenceOpen.Failed -> StorageOpenResult.Unavailable(r.failure)
++        }
++    }
++}

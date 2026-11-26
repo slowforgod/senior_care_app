@@ -1,0 +1,60 @@
+{
+  "status": "numerical candidate, not approved product",
+  "source_model_sha256": "739c8f25bbe6d8a6001cd2f048701da9879140cc67d4e9327716111e869dd717",
+  "derived": [
+    {
+      "root": "e5-exact-graph.mlpackage",
+      "bytes": 470539864,
+      "files": [
+        {
+          "path": "Data/com.apple.CoreML/model.mlmodel",
+          "bytes": 332399,
+          "sha256": "e78eb3cb3f6ae2060f9abc56dcd891459e70b7a0b490caccae99e0b27152927c"
+        },
+        {
+          "path": "Data/com.apple.CoreML/weights/weight.bin",
+          "bytes": 470206848,
+          "sha256": "6d70fef0e7bafe72dffaf1f1665f10c50134001c38e2abc5018482e66d94a9bf"
+        },
+        {
+          "path": "Manifest.json",
+          "bytes": 617,
+          "sha256": "c266c911e0c11761ba62e31a9e4ce726489da819c5479184387e3b946e5950a8"
+        }
+      ],
+      "tree_sha256": "1aebe29673178c37a909b8c4cdf4f8b4cc610a57217424d76853fceea7197eb6"
+    },
+    {
+      "root": "CoreMLProbe.app/e5-exact-graph.mlmodelc",
+      "bytes": 470620932,
+      "files": [
+        {
+          "path": "analytics/coremldata.bin",
+          "bytes": 243,
+          "sha256": "8fd0dea4df482e76ab9b63be03db2c3e9082978c8b240a8664a1e74aaf3eded5"
+        },
+        {
+          "path": "coremldata.bin",
+          "bytes": 425,
+          "sha256": "f474d2678aa137bb938d5caf6c8434394a37ce2ec5b5c2ee81aecd0d99fdf5cf"
+        },
+        {
+          "path": "metadata.json",
+          "bytes": 3026,
+          "sha256": "5c6b26e2efd835ae022c609f21b0c7275b7e32dcf2932882fc388ab8c4188e65"
+        },
+        {
+          "path": "model.mil",
+          "bytes": 410390,
+          "sha256": "43ffbb89152f645ff39ab4f4a786af4bad543af1b135f269a37f926c7791cfd2"
+        },
+        {
+          "path": "weights/weight.bin",
+          "bytes": 470206848,
+          "sha256": "6d70fef0e7bafe72dffaf1f1665f10c50134001c38e2abc5018482e66d94a9bf"
+        }
+      ],
+      "tree_sha256": "eecd36dc9c0386550b5608971dc537ab543f335fd7f0fb1bf36cbc748d73d8a2"
+    }
+  ]
+}

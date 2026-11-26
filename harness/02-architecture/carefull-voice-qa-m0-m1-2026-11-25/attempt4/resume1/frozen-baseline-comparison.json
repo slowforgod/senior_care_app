@@ -1,0 +1,842 @@
+{
+  "summary": {
+    "kind": "direct comparison to unchanged attempt3 ONNX CPU baseline vectors; not regeneration",
+    "source_sha256": "9aee7c0d1db379d17a022598615f7719c1e43bb3542f059118d6b7a7e0dae2ee",
+    "count": 138,
+    "inferred": 138,
+    "cosine_passed": 85,
+    "min_cosine": 0.9967651963233948,
+    "max_vector_abs": 0.014877323061227798,
+    "unchanged_golden_criteria": "canonical numerical/ranking acceptance is coreml-comparison.json; direct baseline does not replace golden"
+  },
+  "items": [
+    {
+      "key": "kdca-diabetes-v1/B01",
+      "cosine": 0.9985017776489258,
+      "vector_max_abs": 0.0076083652675151825,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-diabetes-v1/B02",
+      "cosine": 0.9990682601928711,
+      "vector_max_abs": 0.006244395859539509,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/B03",
+      "cosine": 1.0000001192092896,
+      "vector_max_abs": 8.940696716308594e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/B04",
+      "cosine": 1.0,
+      "vector_max_abs": 2.1345913410186768e-06,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/B05",
+      "cosine": 0.9987107515335083,
+      "vector_max_abs": 0.00857660174369812,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-diabetes-v1/B06",
+      "cosine": 0.9974244832992554,
+      "vector_max_abs": 0.011050272732973099,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-diabetes-v1/B07",
+      "cosine": 0.9999060034751892,
+      "vector_max_abs": 0.002366689033806324,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/B08",
+      "cosine": 0.9999275803565979,
+      "vector_max_abs": 0.0022534653544425964,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/B09",
+      "cosine": 1.0,
+      "vector_max_abs": 4.470348358154297e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/B10",
+      "cosine": 0.9991722702980042,
+      "vector_max_abs": 0.006050135940313339,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/B11",
+      "cosine": 0.9974390268325806,
+      "vector_max_abs": 0.009940989315509796,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-diabetes-v1/B12",
+      "cosine": 0.9999999403953552,
+      "vector_max_abs": 5.482509732246399e-05,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/B13",
+      "cosine": 0.9989861845970154,
+      "vector_max_abs": 0.009122926741838455,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-diabetes-v1/B14",
+      "cosine": 1.0000001192092896,
+      "vector_max_abs": 3.0681490898132324e-05,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/B15",
+      "cosine": 1.0,
+      "vector_max_abs": 3.3527612686157227e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/B16",
+      "cosine": 0.999596357345581,
+      "vector_max_abs": 0.004272882826626301,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/B17",
+      "cosine": 0.9999244213104248,
+      "vector_max_abs": 0.002227950841188431,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/B18",
+      "cosine": 1.0000001192092896,
+      "vector_max_abs": 2.9802322387695312e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/B19",
+      "cosine": 0.9984471201896667,
+      "vector_max_abs": 0.008353585377335548,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-diabetes-v1/B20",
+      "cosine": 1.0,
+      "vector_max_abs": 2.2351741790771484e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/B21",
+      "cosine": 1.0000001192092896,
+      "vector_max_abs": 2.9802322387695312e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/B22",
+      "cosine": 0.9999523758888245,
+      "vector_max_abs": 0.0018877536058425903,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/B23",
+      "cosine": 0.998467206954956,
+      "vector_max_abs": 0.009630221873521805,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-diabetes-v1/B24",
+      "cosine": 1.0,
+      "vector_max_abs": 4.470348358154297e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/B25",
+      "cosine": 0.9995055794715881,
+      "vector_max_abs": 0.004470210522413254,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/X02",
+      "cosine": 1.0,
+      "vector_max_abs": 5.6274235248565674e-05,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/BN01",
+      "cosine": 0.9978786110877991,
+      "vector_max_abs": 0.012229625135660172,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-diabetes-v1/BN02",
+      "cosine": 0.9989650249481201,
+      "vector_max_abs": 0.006293932441622019,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-diabetes-v1/BR01",
+      "cosine": 0.9999967813491821,
+      "vector_max_abs": 0.00043633952736854553,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-diabetes-v1/BR02",
+      "cosine": 0.9980453252792358,
+      "vector_max_abs": 0.009294245392084122,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-diabetes-v1/BR03",
+      "cosine": 0.9989047050476074,
+      "vector_max_abs": 0.010298691689968109,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L01",
+      "cosine": 0.9999996423721313,
+      "vector_max_abs": 0.00014942139387130737,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L02",
+      "cosine": 0.9989803433418274,
+      "vector_max_abs": 0.00739705003798008,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L03",
+      "cosine": 0.9981972575187683,
+      "vector_max_abs": 0.011104419827461243,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L04",
+      "cosine": 1.0,
+      "vector_max_abs": 4.1961669921875e-05,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L05",
+      "cosine": 0.999998927116394,
+      "vector_max_abs": 0.00026995688676834106,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L06",
+      "cosine": 0.9997313618659973,
+      "vector_max_abs": 0.003971688449382782,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L07",
+      "cosine": 0.9994003772735596,
+      "vector_max_abs": 0.005451425909996033,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L08",
+      "cosine": 0.9980798959732056,
+      "vector_max_abs": 0.009308974258601665,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L09",
+      "cosine": 0.9979023337364197,
+      "vector_max_abs": 0.009821921586990356,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L10",
+      "cosine": 0.9989444613456726,
+      "vector_max_abs": 0.006266415119171143,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L11",
+      "cosine": 1.0,
+      "vector_max_abs": 7.82310962677002e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L12",
+      "cosine": 0.9974386096000671,
+      "vector_max_abs": 0.012655526399612427,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L13",
+      "cosine": 1.0000001192092896,
+      "vector_max_abs": 4.470348358154297e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L14",
+      "cosine": 0.9981498718261719,
+      "vector_max_abs": 0.012138210237026215,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/L15",
+      "cosine": 0.9999997615814209,
+      "vector_max_abs": 0.00018611177802085876,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/LN01",
+      "cosine": 1.0000001192092896,
+      "vector_max_abs": 3.725290298461914e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/LN02",
+      "cosine": 0.9984280467033386,
+      "vector_max_abs": 0.008564520627260208,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/LR01",
+      "cosine": 0.9999991655349731,
+      "vector_max_abs": 0.00024803727865219116,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-dyslipidemia-v1/LR02",
+      "cosine": 0.9991247057914734,
+      "vector_max_abs": 0.005579796619713306,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/E01",
+      "cosine": 0.9995655417442322,
+      "vector_max_abs": 0.004963688552379608,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/E02",
+      "cosine": 0.999939501285553,
+      "vector_max_abs": 0.001799166202545166,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/E03",
+      "cosine": 0.9996941089630127,
+      "vector_max_abs": 0.0041718631982803345,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/E04",
+      "cosine": 0.9967651963233948,
+      "vector_max_abs": 0.014877323061227798,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-hypertension-v1/E05",
+      "cosine": 0.9999284744262695,
+      "vector_max_abs": 0.001994773745536804,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/E06",
+      "cosine": 0.9990426301956177,
+      "vector_max_abs": 0.008188899606466293,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/E07",
+      "cosine": 1.0,
+      "vector_max_abs": 6.966292858123779e-07,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/E08",
+      "cosine": 0.9996914267539978,
+      "vector_max_abs": 0.003583816811442375,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/E09",
+      "cosine": 0.9991036057472229,
+      "vector_max_abs": 0.006509493105113506,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/E10",
+      "cosine": 0.9997653365135193,
+      "vector_max_abs": 0.003520773723721504,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/D01",
+      "cosine": 1.0000001192092896,
+      "vector_max_abs": 4.470348358154297e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/D02",
+      "cosine": 1.0,
+      "vector_max_abs": 4.470348358154297e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/D03",
+      "cosine": 0.9999998807907104,
+      "vector_max_abs": 3.3527612686157227e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/D04",
+      "cosine": 0.9999698400497437,
+      "vector_max_abs": 0.001224050298333168,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/D05",
+      "cosine": 1.0000001192092896,
+      "vector_max_abs": 1.043081283569336e-07,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/D06",
+      "cosine": 0.9973700642585754,
+      "vector_max_abs": 0.01097095012664795,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-hypertension-v1/D07",
+      "cosine": 0.9999463558197021,
+      "vector_max_abs": 0.0019763894379138947,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/D08",
+      "cosine": 0.9996805191040039,
+      "vector_max_abs": 0.004011310636997223,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/D09",
+      "cosine": 1.0,
+      "vector_max_abs": 3.078579902648926e-05,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/D10",
+      "cosine": 0.9999600648880005,
+      "vector_max_abs": 0.0013855993747711182,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/D12",
+      "cosine": 0.9981063008308411,
+      "vector_max_abs": 0.010430119931697845,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-hypertension-v1/D13",
+      "cosine": 0.9986311197280884,
+      "vector_max_abs": 0.009076379239559174,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-hypertension-v1/G01",
+      "cosine": 0.9991056323051453,
+      "vector_max_abs": 0.0066043920814991,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/G02",
+      "cosine": 0.9994950294494629,
+      "vector_max_abs": 0.004547625780105591,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/G03",
+      "cosine": 0.9998762011528015,
+      "vector_max_abs": 0.0026645176112651825,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/G04",
+      "cosine": 0.9989611506462097,
+      "vector_max_abs": 0.007324473932385445,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-hypertension-v1/G05",
+      "cosine": 1.0000001192092896,
+      "vector_max_abs": 5.21540641784668e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/G06",
+      "cosine": 0.9995326995849609,
+      "vector_max_abs": 0.004863766022026539,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/G07",
+      "cosine": 1.0000001192092896,
+      "vector_max_abs": 3.725290298461914e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/G08",
+      "cosine": 0.9988500475883484,
+      "vector_max_abs": 0.006771668791770935,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-hypertension-v1/G09",
+      "cosine": 0.9999996423721313,
+      "vector_max_abs": 0.00017842929810285568,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/G10",
+      "cosine": 0.9974100589752197,
+      "vector_max_abs": 0.010442297905683517,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-hypertension-v1/G11",
+      "cosine": 1.0,
+      "vector_max_abs": 4.470348358154297e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/G12",
+      "cosine": 1.0,
+      "vector_max_abs": 3.725290298461914e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/N01",
+      "cosine": 0.9989686012268066,
+      "vector_max_abs": 0.006746254395693541,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-hypertension-v1/N02",
+      "cosine": 0.9989465475082397,
+      "vector_max_abs": 0.008124731481075287,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-hypertension-v1/N03",
+      "cosine": 0.9984339475631714,
+      "vector_max_abs": 0.010512806475162506,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-hypertension-v1/R01",
+      "cosine": 0.9992053508758545,
+      "vector_max_abs": 0.0055586062371730804,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/R02",
+      "cosine": 1.0,
+      "vector_max_abs": 5.960464477539063e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/R03",
+      "cosine": 0.9988486766815186,
+      "vector_max_abs": 0.0074334098026156425,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-hypertension-v1/R04",
+      "cosine": 1.0,
+      "vector_max_abs": 2.997368574142456e-05,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/R05",
+      "cosine": 1.0,
+      "vector_max_abs": 4.470348358154297e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-hypertension-v1/R06",
+      "cosine": 1.0000001192092896,
+      "vector_max_abs": 3.725290298461914e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O01",
+      "cosine": 0.9976572394371033,
+      "vector_max_abs": 0.010156683623790741,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O02",
+      "cosine": 1.0,
+      "vector_max_abs": 5.21540641784668e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O03",
+      "cosine": 0.9984152913093567,
+      "vector_max_abs": 0.009795598685741425,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O04",
+      "cosine": 0.9982356429100037,
+      "vector_max_abs": 0.009717732667922974,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O05",
+      "cosine": 0.9986476302146912,
+      "vector_max_abs": 0.00801248848438263,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O06",
+      "cosine": 1.0,
+      "vector_max_abs": 4.8857182264328e-05,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O07",
+      "cosine": 0.9978422522544861,
+      "vector_max_abs": 0.012866046279668808,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O08",
+      "cosine": 1.0000001192092896,
+      "vector_max_abs": 1.1175870895385742e-07,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-osteoporosis-v1/O09",
+      "cosine": 0.9975916743278503,
+      "vector_max_abs": 0.012159734964370728,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-osteoporosis-v1/ON01",
+      "cosine": 0.998574435710907,
+      "vector_max_abs": 0.008496496826410294,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-osteoporosis-v1/ON02",
+      "cosine": 1.0,
+      "vector_max_abs": 4.470348358154297e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-osteoporosis-v1/OR01",
+      "cosine": 0.9984256029129028,
+      "vector_max_abs": 0.00966250617057085,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-osteoporosis-v1/OR02",
+      "cosine": 0.9999997019767761,
+      "vector_max_abs": 0.00011716783046722412,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-osteoporosis-v1/OR03",
+      "cosine": 0.9989932775497437,
+      "vector_max_abs": 0.007265936583280563,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-stroke-v1/S01",
+      "cosine": 0.9999999403953552,
+      "vector_max_abs": 5.21540641784668e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-stroke-v1/S02",
+      "cosine": 0.9999998211860657,
+      "vector_max_abs": 0.000112093985080719,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-stroke-v1/S03",
+      "cosine": 0.9980918765068054,
+      "vector_max_abs": 0.011690832674503326,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-stroke-v1/S04",
+      "cosine": 0.9987011551856995,
+      "vector_max_abs": 0.0097891204059124,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-stroke-v1/S06",
+      "cosine": 0.9981688857078552,
+      "vector_max_abs": 0.00823305919766426,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-stroke-v1/S07",
+      "cosine": 1.0,
+      "vector_max_abs": 6.137043237686157e-05,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-stroke-v1/S08",
+      "cosine": 0.9997289180755615,
+      "vector_max_abs": 0.0038048774003982544,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-stroke-v1/S09",
+      "cosine": 0.9982209801673889,
+      "vector_max_abs": 0.008902985602617264,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-stroke-v1/S10",
+      "cosine": 1.0,
+      "vector_max_abs": 1.8835067749023438e-05,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-stroke-v1/S11",
+      "cosine": 0.9980586171150208,
+      "vector_max_abs": 0.008776494301855564,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-stroke-v1/S12",
+      "cosine": 0.9994759559631348,
+      "vector_max_abs": 0.005414754152297974,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-stroke-v1/S13",
+      "cosine": 0.9978523850440979,
+      "vector_max_abs": 0.010911261662840843,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-stroke-v1/S14",
+      "cosine": 0.9971033334732056,
+      "vector_max_abs": 0.012039311230182648,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-stroke-v1/S15",
+      "cosine": 0.9980171322822571,
+      "vector_max_abs": 0.010600399225950241,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-stroke-v1/X01",
+      "cosine": 0.9984415173530579,
+      "vector_max_abs": 0.007689666002988815,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-stroke-v1/SN01",
+      "cosine": 1.0000001192092896,
+      "vector_max_abs": 2.4691224098205566e-05,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-stroke-v1/SN02",
+      "cosine": 1.0,
+      "vector_max_abs": 1.6391277313232422e-07,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-stroke-v1/SR01",
+      "cosine": 1.0,
+      "vector_max_abs": 4.470348358154297e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-stroke-v1/SR02",
+      "cosine": 1.0000001192092896,
+      "vector_max_abs": 7.450580596923828e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-tonsillitis-v1/T01",
+      "cosine": 1.0,
+      "vector_max_abs": 3.725290298461914e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-tonsillitis-v1/T02",
+      "cosine": 0.99974125623703,
+      "vector_max_abs": 0.004963569343090057,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-tonsillitis-v1/T03",
+      "cosine": 0.9983439445495605,
+      "vector_max_abs": 0.008896127343177795,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-tonsillitis-v1/T04",
+      "cosine": 1.0,
+      "vector_max_abs": 6.0070306062698364e-05,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-tonsillitis-v1/T08",
+      "cosine": 0.9999991655349731,
+      "vector_max_abs": 0.00021996349096298218,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-tonsillitis-v1/T09",
+      "cosine": 0.9980946779251099,
+      "vector_max_abs": 0.011805370450019836,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-tonsillitis-v1/T10",
+      "cosine": 0.9988941550254822,
+      "vector_max_abs": 0.007035333663225174,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-tonsillitis-v1/T11",
+      "cosine": 0.9992880821228027,
+      "vector_max_abs": 0.006016924977302551,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-tonsillitis-v1/TN01",
+      "cosine": 1.0000001192092896,
+      "vector_max_abs": 5.21540641784668e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-tonsillitis-v1/TN02",
+      "cosine": 0.9983904361724854,
+      "vector_max_abs": 0.00846889242529869,
+      "cosine_pass": false
+    },
+    {
+      "key": "kdca-tonsillitis-v1/TR01",
+      "cosine": 1.0000001192092896,
+      "vector_max_abs": 8.940696716308594e-08,
+      "cosine_pass": true
+    },
+    {
+      "key": "kdca-tonsillitis-v1/TR02",
+      "cosine": 0.998544454574585,
+      "vector_max_abs": 0.008867273107171059,
+      "cosine_pass": false
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+--- review-1/composeApp/src/androidMain/kotlin/carefull/MainActivity.kt
++++ fixed/composeApp/src/androidMain/kotlin/carefull/MainActivity.kt
+@@ -8,13 +8,12 @@
+ import androidx.activity.compose.setContent
+ import androidx.activity.enableEdgeToEdge
+ import carefull.app.App
++import carefull.app.StorageHolder
+ import carefull.platform.AndroidStorage
+-import kotlinx.coroutines.Dispatchers
+-import kotlinx.coroutines.GlobalScope
+-import kotlinx.coroutines.launch
+-import kotlinx.coroutines.withContext
+ 
+ class MainActivity : ComponentActivity() {
++    private lateinit var lease: StorageHolder.Lease
++
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
+         // The app has one fixed light color scheme, so the system bars must stay light-background/dark-icon even when
+@@ -26,10 +25,11 @@
+         // Debug builds may select an isolated test namespace and arm a storage fault from the launch intent; the
+         // Release variant's DebugLaunchOptions always returns nothing.
+         val options = DebugLaunchOptions.from(intent)
+-        val holder = AndroidStorage.holder(applicationContext, options.namespace, options.faults)
++        lease = AndroidStorage.lease(applicationContext, options.namespace, options.faults)
++        val storage = lease
+         setContent {
+             App(
+-                openStorage = { withContext(Dispatchers.IO) { holder.get() } },
++                openStorage = { storage.get() },
+                 log = { marker -> Log.i("CarefullGraph", marker) },
+             )
+         }
+@@ -37,11 +37,8 @@
+ 
+     override fun onDestroy() {
+         super.onDestroy()
+-        // A rotation keeps the process-wide connection; a finished activity closes it (serialized against writers).
+-        if (isFinishing) {
+-            val holders = AndroidStorage.releaseAll()
+-            @Suppress("OPT_IN_USAGE")
+-            GlobalScope.launch(Dispatchers.IO) { holders.forEach { it.close() } }
+-        }
++        // Every instance (rotation included) ends its own claim; the process-wide store closes, serialized against
++        // writers and against any open, only after the last claim is gone, so a recreated activity never overlaps it.
++        AndroidStorage.release(lease)
+     }
+ }

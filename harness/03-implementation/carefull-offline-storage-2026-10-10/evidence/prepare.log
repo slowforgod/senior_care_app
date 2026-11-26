@@ -1,0 +1,11 @@
+collector syntax: OK
+collector sha256: ea41e8e242e06f707fecd6f7d2a50f8ea84b5707053c1fd154f5c271cc5364ad
+python used by the human command: /usr/bin/python3 = Python 3.9.6
+build-for-testing rc=0
+AUDIT_RESULT exit=0
+audited built identity: {"iosApp": "e9236a62db0eff82", "iosApp.debug.dylib": "e2911ffed03189f7", "__preview.dylib": "4f1f6795be490b35", "Frameworks/SQLCipher.framework/SQLCipher": "9cc510870b9b5ddb", "xctestrun": "d2862699983365ea"}
+
+HUMAN STEP (own Terminal, once; type the password there):
+  echo 'ea41e8e242e06f707fecd6f7d2a50f8ea84b5707053c1fd154f5c271cc5364ad  /Users/user/Desktop/harness/carefull/scripts/ios_pktap_collector.py' | shasum -a 256 -c - && sudo /usr/bin/python3 -I -B /Users/user/Desktop/harness/carefull/scripts/ios_pktap_collector.py
+  leave it running; it prints READY when armed and exits by itself after the verifier STOP (or 15 minutes).
+EXIT=0

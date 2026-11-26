@@ -1,0 +1,21 @@
+99a41a3d838a3365982b7e300b326917951e5bb4e8b0d0a862b4137fd5692c98  sqlcipher-archive(pinned 99a41a3d...)  build/third-party/SQLCipher.swift-4.10.0.tar.gz
+c780b2718b0b398bc44f0bf34bd8c0c9ae2462dfa14819628c73bddd2c87deeb  sqlcipher-slice-input  build/third-party/SQLCipher.swift-4.10.0/Sources/SQLCipher/SQLCipher.xcframework/ios-arm64_x86_64-simulator/SQLCipher.framework/Info.plist
+9362796ba800a7b4169834eff8bde990866f40114ff7baac002b8bae543e8dd1  sqlcipher-slice-input  build/third-party/SQLCipher.swift-4.10.0/Sources/SQLCipher/SQLCipher.xcframework/ios-arm64_x86_64-simulator/SQLCipher.framework/PrivacyInfo.xcprivacy
+d7787d21f45aa78d6a7c8b236ecfde0a1a62b0596771687842df3682c8599e15  sqlcipher-slice-input  build/third-party/SQLCipher.swift-4.10.0/Sources/SQLCipher/SQLCipher.xcframework/ios-arm64_x86_64-simulator/SQLCipher.framework/SQLCipher
+bbf549dd8f214a134abb474e7d426d947ab3861079b07464ba89b7700aaa9d66  sqlcipher-slice-input  build/third-party/SQLCipher.swift-4.10.0/Sources/SQLCipher/SQLCipher.xcframework/ios-arm64_x86_64-simulator/SQLCipher.framework/Headers/SQLCipher.h
+d02f73fba63a21a6f5df9f2eef5df8bff5d7bace10aba54910ee28050f7eb573  sqlcipher-slice-input  build/third-party/SQLCipher.swift-4.10.0/Sources/SQLCipher/SQLCipher.xcframework/ios-arm64_x86_64-simulator/SQLCipher.framework/Headers/sqlite3.h
+24d34e0fb33463a5f32ef5228d4f554bb374a6df1f0b74b560fe60fd71f6bea2  sqlcipher-slice-input  build/third-party/SQLCipher.swift-4.10.0/Sources/SQLCipher/SQLCipher.xcframework/ios-arm64_x86_64-simulator/SQLCipher.framework/Modules/module.modulemap
+7923d414b61a68fc23188106e6fda5271310ecdb13efd52a0d071d2dd4d5a138  sqlcipher-slice-input  build/third-party/SQLCipher.swift-4.10.0/Sources/SQLCipher/SQLCipher.xcframework/ios-arm64_x86_64-simulator/SQLCipher.framework/_CodeSignature/CodeResources
+930857b664903eef7d8ee4f110c111aa6f97acebf96f162669f4bf62722c2b31  sqlcipher-license  build/third-party/SQLCipher.swift-4.10.0/LICENSE.md
+6a485f936b7f80744f86516670dce584304a84c44da27aef8a53dde1986c574d  build-config  composeApp/build.gradle.kts
+4f6b0bd6c83c61965cdcfe1e72550cd5ee39222e1562b11d1a35d8b6aaad94e5  build-config  gradle/libs.versions.toml
+cc9996e1b641176fded450c88cecacbb1c06bb7c4e111d2f11f0164af143cfbe  build-config  gradle/wrapper/gradle-wrapper.properties
+edba1a7f38e0d8a7a9bf9b869f5ae5499f683135654117c06ed4d80812238f1b  build-config  iosApp/iosApp.xcodeproj/project.pbxproj
+0dd2e365ebdf99d565d1717a2944d1dc6057c73f10a2930bac662bb53c1c7bb2  build-config  composeApp/src/nativeInterop/cinterop/sqlcipher.def
+f9b14fe4ea5c482efeefc51df065ce710df6c1c70f1dbb4a50a0fd751d82c923  build-config  composeApp/src/androidMain/AndroidManifest.xml
+be06691094b0cc1e78b0a602186e8c9601601b7d3fe9c0c5c3fe892550c7c837  ios-built-image  build/ios-derived/Build/Products/Debug-iphonesimulator/iosApp.app/iosApp
+d697c3d73033d35e36ab70b4bc6ee4f4f5b44ba1fa21107c578a6b16d92bcb84  ios-built-image  build/ios-derived/Build/Products/Debug-iphonesimulator/iosApp.app/iosApp.debug.dylib
+4f1f6795be490b356b735c7bcda3b3de97536902f11082c19fbcdf1eddc1e421  ios-built-image  build/ios-derived/Build/Products/Debug-iphonesimulator/iosApp.app/__preview.dylib
+9cc510870b9b5ddbc798a7fccb353ce326b10ce31e57cdb3031f69080f7d7172  ios-built-image  build/ios-derived/Build/Products/Debug-iphonesimulator/iosApp.app/Frameworks/SQLCipher.framework/SQLCipher
+a3b748fa363061fcfda60cca38cd3dd3e220ae41c7b0cead16efd68f55db6a1d  android-debug-apk  composeApp/build/outputs/apk/debug/composeApp-debug.apk
+0f30de7c7c270130e1a585c85a4b16082e572769d48c4309d5c6bf19aec43d17  android-release-apk  composeApp/build/outputs/apk/release/composeApp-release-unsigned.apk

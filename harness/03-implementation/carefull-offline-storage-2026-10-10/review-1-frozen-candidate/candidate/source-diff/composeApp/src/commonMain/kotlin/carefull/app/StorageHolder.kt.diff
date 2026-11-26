@@ -1,0 +1,24 @@
+--- a/composeApp/src/commonMain/kotlin/carefull/app/StorageHolder.kt
++++ b/composeApp/src/commonMain/kotlin/carefull/app/StorageHolder.kt
+@@ -0,0 +1,21 @@
++package carefull.app
++
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.withLock
++
++/**
++ * Opens the device store at most once per process and hands the same result to every composition (configuration
++ * change, view controller re-creation), so two connections never write the same database. [close] ends the owner's
++ * lifetime; a later [get] opens again.
++ */
++class StorageHolder(private val opener: suspend () -> StorageOpenResult) {
++    private val mutex = Mutex()
++    private var result: StorageOpenResult? = null
++
++    suspend fun get(): StorageOpenResult = mutex.withLock { result ?: opener().also { result = it } }
++
++    suspend fun close() = mutex.withLock {
++        (result as? StorageOpenResult.Ready)?.close?.invoke()
++        result = null
++    }
++}

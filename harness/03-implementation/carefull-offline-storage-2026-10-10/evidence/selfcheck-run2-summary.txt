@@ -1,0 +1,146 @@
+== summary
+PASS restart
+PASS failure
+PASS postcommit
+PASS lostkey
+PASS delete
+== installed Android app in airplane mode (AC-05): restart + delete flows
+OBSERVED before: airplane_mode_on=0 connectivity=('1 packets transmitted, 0 received, 100% packet loss, time 0ms', 'Active default network: 103')
+OBSERVED after enable: airplane_mode_on=1 connectivity=('no output', 'Active default network: none')
+EXPECT ok: airplane mode is on
+== scenario restart (airplane mode)
+EXPECT ok: am start (cold) --es carefull.namespace <ns>
+EXPECT ok: first launch renders
+EXPECT ok: save success message shown
+EXPECT ok: occurrence 08:30 scheduled
+EXPECT ok: occurrence 12:30 scheduled
+EXPECT ok: occurrence 18:30 scheduled
+EXPECT ok: result success message
+EXPECT ok: 08:30 shown as taken
+OBSERVED databases/carefull after writes:
+total 376
+drwx------ 2 u0_a219 u0_a219  4096 2026-10-11 20:41 .
+drwxrwx--x 3 u0_a219 u0_a219  4096 2026-10-11 20:30 ..
+-rw------- 1 u0_a219 u0_a219 57344 2026-10-11 20:39 carefull-and-01647dacb7ac.db
+-rw------- 1 u0_a219 u0_a219 57344 2026-10-11 20:34 carefull-and-051d009ed730.db
+-rw------- 1 u0_a219 u0_a219 57344 2026-10-11 20:35 carefull-and-32a42fa7b005.db
+-rw------- 1 u0_a219 u0_a219 57344 2026-10-11 20:41 carefull-and-32bc9b845527.db
+-rw------- 1 u0_a219 u0_a219 57344 2026-10-11 20:32 carefull-and-598a023cf4e8.db
+-rw------- 1 u0_a219 u0_a219 57344 2026-10-11 20:36 carefull-and-d026bd1ee870.db
+
+OBSERVED no_backup/carefull/key after writes:
+total 56
+drwx------ 2 u0_a219 u0_a219 4096 2026-10-11 20:40 .
+drwx------ 3 u0_a219 u0_a219 4096 2026-10-11 20:30 ..
+-rw------- 1 u0_a219 u0_a219   61 2026-10-11 20:37 db-key-and-01647dacb7ac.envelope
+-rw------- 1 u0_a219 u0_a219   61 2026-10-11 20:32 db-key-and-051d009ed730.envelope
+-rw------- 1 u0_a219 u0_a219   61 2026-10-11 20:34 db-key-and-32a42fa7b005.envelope
+-rw------- 1 u0_a219 u0_a219   61 2026-10-11 20:40 db-key-and-32bc9b845527.envelope
+-rw------- 1 u0_a219 u0_a219   61 2026-10-11 20:30 db-key-and-598a023cf4e8.envelope
+
+EXPECT ok: database file created in databases/carefull
+EXPECT ok: no sidecar remains after commits
+EXPECT ok: key envelope in no_backup, no .tmp left
+EXPECT ok: app process is gone after force-stop
+EXPECT ok: am start (warm) --es carefull.namespace <ns>
+EXPECT ok: EditText for '아침 식사 시간' found in the accessibility tree
+EXPECT ok: breakfast input restored after force-stop
+EXPECT ok: EditText for '점심 식사 시간' found in the accessibility tree
+EXPECT ok: lunch input restored
+EXPECT ok: EditText for '저녁 식사 시간' found in the accessibility tree
+EXPECT ok: dinner input restored
+EXPECT ok: EditText for '식사 몇 분' found in the accessibility tree
+EXPECT ok: alarm offset restored
+EXPECT ok: taken result survives restart
+OBSERVED today lines after restart: 12:30 -> '12:30 · 예정 | 12:30 예정'; 18:30 -> '18:30 · 예정 | 18:30 예정'
+EXPECT ok: unanswered occurrences stay scheduled
+EXPECT ok: unopened occurrences have no result
+EXPECT ok: second result recorded
+EXPECT ok: app process is gone after force-stop
+EXPECT ok: am start (warm) --es carefull.namespace <ns>
+EXPECT ok: latest result (skipped) wins after restart
+== scenario delete (airplane mode)
+EXPECT ok: am start (cold) --es carefull.namespace <ns>
+EXPECT ok: save success message shown
+EXPECT ok: occurrence 08:30 scheduled
+EXPECT ok: occurrence 12:30 scheduled
+EXPECT ok: occurrence 18:30 scheduled
+EXPECT ok: result recorded
+EXPECT ok: app process is gone after force-stop
+EXPECT ok: am start (warm) --es carefull.namespace <ns>
+EXPECT ok: EditText for '아침 식사 시간' found in the accessibility tree
+EXPECT ok: cancelled delete keeps the data across restart
+EXPECT ok: delete confirmed
+EXPECT ok: app process is gone after force-stop
+EXPECT ok: am start (warm) --es carefull.namespace <ns>
+EXPECT ok: empty after delete + restart
+EXPECT ok: EditText for '아침 식사 시간' found in the accessibility tree
+EXPECT ok: meal draft empty after delete + restart
+EXPECT ok: EditText for '식사 몇 분' found in the accessibility tree
+EXPECT ok: alarm draft back to default
+EXPECT ok: no results after delete
+OBSERVED generated files:
+./databases/carefull/carefull-and-01647dacb7ac.db
+./databases/carefull/carefull-and-051d009ed730.db
+./databases/carefull/carefull-and-32a42fa7b005.db
+./databases/carefull/carefull-and-32bc9b845527.db
+./databases/carefull/carefull-and-598a023cf4e8.db
+./databases/carefull/carefull-and-7ea6bec1837a.db
+./databases/carefull/carefull-and-d026bd1ee870.db
+./files/profileInstalled
+./no_backup/carefull/key/db-key-and-01647dacb7ac.envelope
+./no_backup/carefull/key/db-key-and-051d009ed730.envelope
+./no_backup/carefull/key/db-key-and-32a42fa7b005.envelope
+./no_backup/carefull/key/db-key-and-32bc9b845527.envelope
+./no_backup/carefull/key/db-key-and-598a023cf4e8.envelope
+./no_backup/carefull/key/db-key-and-7ea6bec1837a.envelope
+EXPECT ok: every generated file is covered by an exclude rule or the no-backup directory (uncovered: [])
+EXPECT ok: no journal/WAL/SHM file left among generated files
+EXPECT ok: database bytes read from the installed app (57344 bytes)
+EXPECT ok: database does not start with the plain SQLite header
+EXPECT ok: database lacks plaintext b'Asia/Seoul'
+EXPECT ok: database lacks plaintext b'meal_time'
+EXPECT ok: database lacks plaintext b'breakfast'
+EXPECT ok: database lacks plaintext b'medication_result'
+EXPECT ok: logcat lacks 'Asia/Seoul'
+EXPECT ok: logcat lacks 'meal_time'
+EXPECT ok: logcat lacks 'medication_result'
+EXPECT ok: logcat carries the EncryptedDevice graph marker
+OBSERVED graph marker cipher=4.9.0
+== summary
+PASS restart [airplane]
+PASS delete [airplane]
+
+== summary
+PASS         sync-event schema vs golden fixtures (AC-02)
+PASS         SQLCipher 4.10.0 Community archive: pinned hash verifies, framework slice extracted
+PASS         SQLCipher pin negative control: a wrong archive is refused (non-zero)
+PASS         license pin: complete official license texts + notices present and unchanged
+PASS         host unit tests (commonTest on Android JVM)
+PASS         host test count>0, no skips, SQL plan/engine/viewmodel suites ran
+PASS         iosX64 tests (commonTest + real SQLCipher store suites on Kotlin/Native)
+PASS         iosX64 test count>0, no skips, real iOS SQL suites ran
+PASS         Android debug + release APK
+PASS         Android backup rules wired in both APKs and exclude the store domains (AC-14 static; restore NOT_RUN)
+PASS         Android lint (debug)
+PASS         iOS framework link (iosX64)
+PASS         Android merged manifests (debug+release) request no network permission (AC-05/15)
+PASS         no network client in app sources or dependencies (AC-05/15)
+PASS         debug-only fault injection/namespace is absent from the Release APK (AC-08)
+PASS         no system clock reads outside the Clock adapter (AC-06)
+PASS         git diff --check
+PASS         Xcode Simulator build (Debug)
+PASS         app Info.plist has CADisableMinimumFrameDurationOnPhone=true
+PASS         iOS app embeds SQLCipher.framework and does not link the system SQLite (AC-01)
+PASS         Simulator XCTest: hosted Keychain/backup/encrypted-store checks + XCUITest (launch, flow, restart, failure, lost key, delete)
+PASS         Simulator XCTest count>0, no skips
+PASS         iOS app + hosted XCTest both report the SQLCipher cipher_version (AC-01)
+PASS         iOS installed app, process-attributed runtime network observation during restart flow (AC-05; observer validated by a synthetic attempt)
+PASS         iOS Release build excludes the debug-only injection (AC-08)
+PASS         Android emulator available (boot if needed)
+PASS         Android emulator instrumentation (shared SQL suites, SQLCipher/Keystore/contract, security, UI)
+PASS         Android instrumentation count>0, no skips, required suites ran
+PASS         install debug APK
+PASS         installed Android app: restart/failure/post-commit/lost-key/delete flows after force-stop + raw-file checks
+PASS         installed Android app in airplane mode (AC-05): restart + delete flows
+EXIT=0

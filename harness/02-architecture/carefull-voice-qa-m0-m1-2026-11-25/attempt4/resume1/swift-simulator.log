@@ -1,0 +1,5 @@
+2026-11-26 14:58:06.727 xcodebuild[19261:90572]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-11-26 14:58:07.227 xcodebuild[19261:90570] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+2026-11-26 14:58:08.668 xcodebuild[19264:90629]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-11-26 14:58:09.160 xcodebuild[19264:90628] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+clang: warning: using sysroot for 'MacOSX' but targeting 'iPhone' [-Wincompatible-sysroot]

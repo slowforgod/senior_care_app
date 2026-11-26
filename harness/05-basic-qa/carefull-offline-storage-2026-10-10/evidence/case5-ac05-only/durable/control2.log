@@ -1,0 +1,34 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test-without-building -xctestrun /Users/user/Desktop/harness/carefull/build/ios-derived/Build/Products/iosApp_iphonesimulator26.5-x86_64.xctestrun -destination "platform=iOS Simulator,id=CEB78CCC-1804-44BB-83EB-3436F44A5E8A" "-only-testing:iosAppTests/NetworkControlHostedTests/testSendsSyntheticLoopbackPacketsFromTheAppProcess"
+
+2026-10-13 16:20:48.833 xcodebuild[61529:2348615] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+2026-10-13 16:20:48.846 xcodebuild[61529:2348615] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+2026-10-13 16:20:49.385 xcodebuild[61529:2348615] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+2026-10-13 16:20:49.535 xcodebuild[61529:2348615] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+Test Suite 'Selected tests' started at 2026-10-13 16:20:55.756.
+Test Suite 'iosAppTests.xctest' started at 2026-10-13 16:20:55.757.
+Test Suite 'NetworkControlHostedTests' started at 2026-10-13 16:20:55.758.
+Test Case '-[iosAppTests.NetworkControlHostedTests testSendsSyntheticLoopbackPacketsFromTheAppProcess]' started.
+2026-10-13 16:20:55.767440+0900 iosApp[61719:2349341] AC05_CONTROL begin pid=61719
+2026-10-13 16:20:55.767877+0900 iosApp[61719:2349341] AC05_CONTROL sent kind=udp4 pid=61719 port=59259
+2026-10-13 16:20:56.468320+0900 iosApp[61719:2349341] AC05_CONTROL sent kind=udp6 pid=61719 port=62763
+2026-10-13 16:20:57.168911+0900 iosApp[61719:2349341] AC05_CONTROL sent kind=tcp4 pid=61719 port=56153
+2026-10-13 16:20:58.169235+0900 iosApp[61719:2349341] AC05_CONTROL end pid=61719
+Test Case '-[iosAppTests.NetworkControlHostedTests testSendsSyntheticLoopbackPacketsFromTheAppProcess]' passed (2.410 seconds).
+Test Suite 'NetworkControlHostedTests' passed at 2026-10-13 16:20:58.172.
+	 Executed 1 test, with 0 failures (0 unexpected) in 2.410 (2.414) seconds
+Test Suite 'iosAppTests.xctest' passed at 2026-10-13 16:20:58.173.
+	 Executed 1 test, with 0 failures (0 unexpected) in 2.410 (2.415) seconds
+Test Suite 'Selected tests' passed at 2026-10-13 16:20:58.173.
+	 Executed 1 test, with 0 failures (0 unexpected) in 2.410 (2.418) seconds
+2026-10-13 16:20:58.176368+0900 iosApp[61719:2349341] GRAPH_MARKER mode=EncryptedDevice schema=1 cipher=4.10.0 community
+2026-10-13 16:20:58.636 xcodebuild[61529:2348615] [MT] IDETestOperationsObserverDebug: 9.096 elapsed -- Testing started completed.
+2026-10-13 16:20:58.636 xcodebuild[61529:2348615] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-10-13 16:20:58.636 xcodebuild[61529:2348615] [MT] IDETestOperationsObserverDebug: 9.096 sec, +9.096 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/user/Library/Developer/Xcode/DerivedData/iosApp-fuocsclbvrdgzgcaozplyjgiwkfc/Logs/Test/Test-iosApp-2026.10.13_16-20-48-+0900.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started

@@ -1,0 +1,138 @@
+{
+  "classification": "ARCHITECTURE_PACKAGING_PROBE_NOT_PRODUCT_VERIFICATION",
+  "checks": [
+    {
+      "name": "Reject official prebuilt deployment floor arm64",
+      "passed": true,
+      "detail": {
+        "sha256": "417a800699b20c1c909b5681ddcdc28e7b6f651fb4bc0739e4f99a7c03a16b61",
+        "required_floor": "16.0"
+      }
+    },
+    {
+      "name": "Official prebuilt has CoreML arm64",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Reject official prebuilt deployment floor x86_64",
+      "passed": true,
+      "detail": {
+        "sha256": "09e014eae74a8e0676e37000c380eac89b7c2645fb16abe20bb7684ee66b91a7",
+        "required_floor": "16.0"
+      }
+    },
+    {
+      "name": "Official prebuilt has CoreML x86_64",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Source-built two-slice XCFramework packaging",
+      "passed": true,
+      "detail": {}
+    },
+    {
+      "name": "Exactly approved device/simulator slices",
+      "passed": true,
+      "detail": [
+        {
+          "BinaryPath": "libwhisper-arm64.a",
+          "HeadersPath": "Headers",
+          "LibraryIdentifier": "ios-arm64",
+          "LibraryPath": "libwhisper-arm64.a",
+          "SupportedArchitectures": [
+            "arm64"
+          ],
+          "SupportedPlatform": "ios"
+        },
+        {
+          "BinaryPath": "libwhisper-x64.a",
+          "HeadersPath": "Headers",
+          "LibraryIdentifier": "ios-x86_64-simulator",
+          "LibraryPath": "libwhisper-x64.a",
+          "SupportedArchitectures": [
+            "x86_64"
+          ],
+          "SupportedPlatform": "ios",
+          "SupportedPlatformVariant": "simulator"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "argv": [
+        "xcrun",
+        "vtool",
+        "-arch",
+        "arm64",
+        "-show-build",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/prebuilt-arm64"
+      ],
+      "exit": 0,
+      "stdout": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/prebuilt-arm64 (architecture arm64):\nLoad command 22\n      cmd LC_BUILD_VERSION\n  cmdsize 24\n platform IOS\n    minos 16.4\n      sdk 16.4\n   ntools 0\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "otool",
+        "-arch",
+        "arm64",
+        "-L",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/prebuilt-arm64"
+      ],
+      "exit": 0,
+      "stdout": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/prebuilt-arm64:\n\t@rpath/whisper.framework/whisper (compatibility version 0.0.0, current version 0.0.0)\n\t/System/Library/Frameworks/Foundation.framework/Foundation (compatibility version 300.0.0, current version 3502.0.0)\n\t/System/Library/Frameworks/Metal.framework/Metal (compatibility version 1.0.0, current version 368.12.0)\n\t/System/Library/Frameworks/Accelerate.framework/Accelerate (compatibility version 1.0.0, current version 4.0.0)\n\t/System/Library/Frameworks/CoreML.framework/CoreML (compatibility version 1.0.0, current version 1.0.0)\n\t/usr/lib/libc++.1.dylib (compatibility version 1.0.0, current version 1900.180.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1351.0.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation (compatibility version 150.0.0, current version 3502.0.0)\n\t/usr/lib/libobjc.A.dylib (compatibility version 1.0.0, current version 228.0.0)\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "xcrun",
+        "vtool",
+        "-arch",
+        "x86_64",
+        "-show-build",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/prebuilt-x86_64"
+      ],
+      "exit": 0,
+      "stdout": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/prebuilt-x86_64 (architecture x86_64):\nLoad command 10\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform IOSSIMULATOR\n    minos 16.4\n      sdk 18.5\n   ntools 1\n     tool LD\n  version 1167.5\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "otool",
+        "-arch",
+        "x86_64",
+        "-L",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/prebuilt-x86_64"
+      ],
+      "exit": 0,
+      "stdout": "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/prebuilt-x86_64:\n\t@rpath/whisper.framework/whisper (compatibility version 0.0.0, current version 0.0.0)\n\t/System/Library/Frameworks/Foundation.framework/Foundation (compatibility version 300.0.0, current version 3502.0.0)\n\t/System/Library/Frameworks/Metal.framework/Metal (compatibility version 1.0.0, current version 368.12.0)\n\t/System/Library/Frameworks/Accelerate.framework/Accelerate (compatibility version 1.0.0, current version 4.0.0)\n\t/System/Library/Frameworks/CoreML.framework/CoreML (compatibility version 1.0.0, current version 1.0.0)\n\t/usr/lib/libc++.1.dylib (compatibility version 1.0.0, current version 1900.180.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1351.0.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation (compatibility version 150.0.0, current version 3502.0.0)\n\t/usr/lib/libobjc.A.dylib (compatibility version 1.0.0, current version 228.0.0)\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "xcodebuild",
+        "-create-xcframework",
+        "-library",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/libwhisper-arm64.a",
+        "-headers",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-probe-headers",
+        "-library",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/libwhisper-x64.a",
+        "-headers",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-probe-headers",
+        "-output",
+        "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-source-16.0.xcframework"
+      ],
+      "exit": 0,
+      "stdout": "xcframework successfully written out to: /Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/probes/whisper-source-16.0.xcframework\n",
+      "stderr": "2026-11-26 00:13:33.245 xcodebuild[12968:871221]  DVTFilePathFSEvents: Failed to start fs event stream.\n2026-11-26 00:13:34.015 xcodebuild[12968:871220] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 \"Input/output error\". Using NSCachesDirectory instead.\n2026-11-26 00:13:35.505 xcodebuild[12968:871437] CoreSimulatorService connection became invalid.  Simulator services will no longer be available.\n2026-11-26 00:13:35.541 xcodebuild[12968:871439] Logging connecton invalid: <OS_xpc_error: <dictionary: 0x7ff849a14d80> { count = 1, transaction: 0, voucher = 0x0, contents =\n\t\"XPCErrorDescription\" => <string: 0x7ff849a14ef0> { string cache = 0x0, length = 18, contents = \"Connection invalid\" }\n}>\n2026-11-26 00:13:35.541 xcodebuild[12968:871439] Error opening log file (/Users/user/Library/Logs/CoreSimulator/CoreSimulator.com.apple.dt.xcodebuild.log): Operation not permitted\n[-[SimServiceContext sendRequest:]:1751] ERROR : Unable to deliver request ({\n    \"developer_dir\" = \"/Applications/Xcode.app/Contents/Developer\";\n    request = \"set_developer_dir\";\n}) because we are not connected to CoreSimulatorService.\n[-[SimDeviceType initWithBundle:error:]:241] ERROR : Error Domain=com.apple.CoreSimulator.SimError Code=402 \"Unable to determine supported architectures for device type (/Library/Developer/CoreSimulator/Profiles/DeviceTypes/Apple Vision Pro (at 2732x2048).simdevicetype/Contents/Resources/profile.plist)\" UserInfo={NSLocalizedDescription=Unable to determine supported architectures for device type (/Library/Developer/CoreSimulator/Profiles/DeviceTypes/Apple Vision Pro (at 2732x2048).simdevicetype/Contents/Resources/profile.plist)}\n"
+    }
+  ],
+  "total": 6,
+  "passed": 6,
+  "skipped": 0,
+  "exit": 0
+}

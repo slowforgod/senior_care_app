@@ -1,0 +1,49 @@
+Requirement already satisfied: coremltools==9.0 in ./harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages (9.0)
+Requirement already satisfied: onnx==1.23.2 in ./harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages (1.23.2)
+Requirement already satisfied: onnxruntime==1.23.2 in ./harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages (1.23.2)
+Collecting numpy==1.26.4
+  Obtaining dependency information for numpy==1.26.4 from https://files.pythonhosted.org/packages/11/57/baae43d14fe163fa0e4c47f307b6b2511ab8d7d30177c491960504252053/numpy-1.26.4-cp311-cp311-macosx_10_9_x86_64.whl.metadata
+  Downloading numpy-1.26.4-cp311-cp311-macosx_10_9_x86_64.whl.metadata (61 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 61.1/61.1 kB 1.6 MB/s eta 0:00:00
+Requirement already satisfied: protobuf>=3.1.0 in ./harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages (from coremltools==9.0) (7.36.2)
+Collecting sympy (from coremltools==9.0)
+  Obtaining dependency information for sympy from https://files.pythonhosted.org/packages/a2/09/77d55d46fd61b4a135c444fc97158ef34a095e5681d0a6c10b75bf356191/sympy-1.14.0-py3-none-any.whl.metadata
+  Using cached sympy-1.14.0-py3-none-any.whl.metadata (12 kB)
+Collecting tqdm (from coremltools==9.0)
+  Obtaining dependency information for tqdm from https://files.pythonhosted.org/packages/a7/03/921a3d3c75785aca9ebfbfcabfbc3a1be12e2ab5265deb026d55a5a3f83e/tqdm-4.70.1-py3-none-any.whl.metadata
+  Using cached tqdm-4.70.1-py3-none-any.whl.metadata (57 kB)
+Collecting packaging (from coremltools==9.0)
+  Obtaining dependency information for packaging from https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl.metadata
+  Using cached packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+Requirement already satisfied: attrs>=21.3.0 in ./harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages (from coremltools==9.0) (26.1.0)
+Requirement already satisfied: cattrs in ./harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages (from coremltools==9.0) (26.2.1)
+Requirement already satisfied: pyaml in ./harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages (from coremltools==9.0) (26.7.0)
+Collecting typing_extensions>=4.7.1 (from onnx==1.23.2)
+  Obtaining dependency information for typing_extensions>=4.7.1 from https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl.metadata
+  Using cached typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+Requirement already satisfied: ml_dtypes>=0.5.4 in ./harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages (from onnx==1.23.2) (0.5.4)
+Requirement already satisfied: coloredlogs in ./harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages (from onnxruntime==1.23.2) (15.0.1)
+Collecting flatbuffers (from onnxruntime==1.23.2)
+  Obtaining dependency information for flatbuffers from https://files.pythonhosted.org/packages/e8/2d/d2a548598be01649e2d46231d151a6c56d10b964d94043a335ae56ea2d92/flatbuffers-25.12.19-py2.py3-none-any.whl.metadata
+  Using cached flatbuffers-25.12.19-py2.py3-none-any.whl.metadata (1.0 kB)
+Requirement already satisfied: humanfriendly>=9.1 in ./harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages (from coloredlogs->onnxruntime==1.23.2) (10.0)
+Collecting PyYAML (from pyaml->coremltools==9.0)
+  Obtaining dependency information for PyYAML from https://files.pythonhosted.org/packages/e1/ba/fb2aad330bc4f31041f989630ceae5f32e307d3ba9819573d35b71e078fa/pyyaml-6.0.4-cp311-cp311-macosx_10_15_x86_64.whl.metadata
+  Using cached pyyaml-6.0.4-cp311-cp311-macosx_10_15_x86_64.whl.metadata (2.3 kB)
+Collecting mpmath<1.4,>=1.1.0 (from sympy->coremltools==9.0)
+  Obtaining dependency information for mpmath<1.4,>=1.1.0 from https://files.pythonhosted.org/packages/43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl.metadata
+  Using cached mpmath-1.3.0-py3-none-any.whl.metadata (8.6 kB)
+Downloading numpy-1.26.4-cp311-cp311-macosx_10_9_x86_64.whl (20.6 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 20.6/20.6 MB 32.7 MB/s eta 0:00:00
+Using cached typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Using cached flatbuffers-25.12.19-py2.py3-none-any.whl (26 kB)
+Using cached packaging-26.4-py3-none-any.whl (140 kB)
+Using cached sympy-1.14.0-py3-none-any.whl (6.3 MB)
+Using cached tqdm-4.70.1-py3-none-any.whl (80 kB)
+Using cached mpmath-1.3.0-py3-none-any.whl (536 kB)
+Using cached pyyaml-6.0.4-cp311-cp311-macosx_10_15_x86_64.whl (190 kB)
+Installing collected packages: mpmath, flatbuffers, typing_extensions, tqdm, sympy, PyYAML, packaging, numpy
+Successfully installed PyYAML-6.0.4 flatbuffers-25.12.19 mpmath-1.3.0 numpy-1.26.4 packaging-26.4 sympy-1.14.0 tqdm-4.70.1 typing_extensions-4.16.0
+
+[notice] A new release of pip is available: 23.2.1 -> 26.3
+[notice] To update, run: python -m pip install --upgrade pip
