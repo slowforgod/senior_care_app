@@ -1,0 +1,55 @@
+{
+ "format": "carefull-rag/1",
+ "built": "2026-11-25T01:42:00+00:00",
+ "files": {
+  "model": "model_int8_pc.onnx",
+  "tokenizer": "tokenizer.json",
+  "chunks": "kdca_chunks.jsonl",
+  "bm25": "kdca_bm25.json",
+  "vectors": "kdca_e5.f32",
+  "topics": "kdca-topics.json"
+ },
+ "sha256": {
+  "model": "739c8f25bbe6d8a6001cd2f048701da9879140cc67d4e9327716111e869dd717",
+  "tokenizer": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+  "chunks": "bdede4eab4254f7e3e5fb639e7ef1db1c84daf1dd2dac96c0af7ba70560df590",
+  "bm25": "eebf44d107cd458aa18f1d32570d3ce6d896732890a95fab316d3afce55fc8fc",
+  "vectors": "f969a66eff0d8592bb5765a9da020e9b3a3b691c76685cbfa6a4e98961126c0c",
+  "topics": "de9589b40af4bc55c1431e796cf95c0e18237d66b0eb584961e365d099c036c0"
+ },
+ "bytes": {
+  "model": 118308811,
+  "tokenizer": 17082730,
+  "chunks": 496370,
+  "bm25": 477397,
+  "vectors": 497664,
+  "topics": 1467
+ },
+ "chunks": 324,
+ "vectors": {
+  "dim": 384,
+  "dtype": "float32 little-endian, row-major, chunk order",
+  "normalized": true,
+  "passage_prefix": "passage: ",
+  "query_prefix": "query: ",
+  "pooling": "mean over attention mask",
+  "max_tokens": 512,
+  "passage_text": "title + \" \" + section + \" \" + text (bm25.indexed_text)"
+ },
+ "retrieval": {
+  "pool": 50,
+  "fusion": "reciprocal rank fusion",
+  "rrf_c": 60,
+  "top": 3,
+  "scope": "user conditions + conditions named in the question"
+ },
+ "bm25": {
+  "tokenizer": "hangul-bigram+latin-word",
+  "k1": 1.2,
+  "b": 0.75
+ },
+ "licenses": {
+  "model": "intfloat/multilingual-e5-small, MIT (int8 per-channel quantized copy)",
+  "content": "KDCA 국가건강정보포털, 공공누리 제4유형(출처표시·상업적 이용금지·변경금지). Text is split only, never rewritten; show source with every answer."
+ }
+}

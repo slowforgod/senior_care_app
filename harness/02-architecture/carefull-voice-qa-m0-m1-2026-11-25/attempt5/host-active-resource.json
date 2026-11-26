@@ -1,0 +1,10 @@
+{
+  "status": "FINISHED",
+  "pid": 54133,
+  "resources": "host CoreML CPU only; no Simulator",
+  "command": [
+    "harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt5/run_host_prefix.py"
+  ],
+  "exit": 1,
+  "published": 12
+}
