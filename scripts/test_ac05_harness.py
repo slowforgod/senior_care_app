@@ -538,6 +538,15 @@ exec {real} "$@"
                 self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
         self.assertEqual(self.run_script("sources", gradle=ok + '; echo "+--- com.squareup.okhttp3:okhttp:4"').returncode, 1)
 
+    def test_sources_allow_list_only_admits_the_ktor_client(self):
+        ok = 'echo "debugRuntimeClasspath - Runtime classpath"; echo "+--- org.jetbrains.kotlin:kotlin-stdlib:2.3.10"'
+        ktor = ok + '; echo "+--- io.ktor:ktor-client-core:3.4.3"; echo "+--- io.ktor:ktor-client-okhttp:3.4.3"; echo "|    +--- com.squareup.okhttp3:okhttp:4.12.0"'
+        self.assertEqual(self.run_script("sources", gradle=ktor).returncode, 0)
+        for extra in ("com.squareup.retrofit2:retrofit:2", "com.squareup.okhttp3:logging-interceptor:4", "org.chromium.net:cronet-api:1",
+                      "io.grpc:grpc-okhttp:1"):
+            with self.subTest(extra=extra):
+                self.assertEqual(self.run_script("sources", gradle=ktor + f'; echo "+--- {extra}"').returncode, 1)
+
     def test_release_apk_read_failure_is_unknown_even_when_the_debug_positive_control_reads(self):
         self.assertEqual(self.run_script("release-apk").returncode, 0)
         for tool in ("unzip", "strings"):

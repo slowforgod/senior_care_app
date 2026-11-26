@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "796155A4F5ED3291CDD292D1"
+               BlueprintIdentifier = "9463EFAFA33B30C91DC5108D"
                BuildableName = "iosApp.app"
                BlueprintName = "iosApp"
                ReferencedContainer = "container:iosApp.xcodeproj">
@@ -30,7 +30,7 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "796155A4F5ED3291CDD292D1"
+            BlueprintIdentifier = "9463EFAFA33B30C91DC5108D"
             BuildableName = "iosApp.app"
             BlueprintName = "iosApp"
             ReferencedContainer = "container:iosApp.xcodeproj">
@@ -41,7 +41,7 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "0C89C3C7401F3EEB50632844"
+               BlueprintIdentifier = "D39D6F743234574D4200191D"
                BuildableName = "iosAppTests.xctest"
                BlueprintName = "iosAppTests"
                ReferencedContainer = "container:iosApp.xcodeproj">
@@ -51,7 +51,7 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "FC929AC33C692D2FB75C24CC"
+               BlueprintIdentifier = "88AEC01B5ED705CABCBFEC27"
                BuildableName = "iosAppUITests.xctest"
                BlueprintName = "iosAppUITests"
                ReferencedContainer = "container:iosApp.xcodeproj">
@@ -73,7 +73,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "796155A4F5ED3291CDD292D1"
+            BlueprintIdentifier = "9463EFAFA33B30C91DC5108D"
             BuildableName = "iosApp.app"
             BlueprintName = "iosApp"
             ReferencedContainer = "container:iosApp.xcodeproj">
@@ -90,7 +90,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "796155A4F5ED3291CDD292D1"
+            BlueprintIdentifier = "9463EFAFA33B30C91DC5108D"
             BuildableName = "iosApp.app"
             BlueprintName = "iosApp"
             ReferencedContainer = "container:iosApp.xcodeproj">

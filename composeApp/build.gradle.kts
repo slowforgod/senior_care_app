@@ -24,6 +24,30 @@ val setupSqlcipherIos by tasks.registering(Exec::class) {
     outputs.upToDateWhen { false }
 }
 
+// iOS whisper.cpp (spec §10.4, M4): scripts/setup-whisper-ios.sh builds a hash-pinned static libwhisper.a xcframework and
+// headers into build/third-party/whisper. Wired only once the M4 files (cinterop def, setup script) are present, so this
+// branch builds before the M4 branch is merged.
+val whisperDef = project.file("src/nativeInterop/cinterop/whisper.def")
+val whisperEnabled = whisperDef.exists() && rootProject.file("scripts/setup-whisper-ios.sh").exists()
+val whisperRoot = rootProject.layout.projectDirectory.dir("build/third-party/whisper").asFile.path
+val whisperHeaders = "$whisperRoot/headers"
+val whisperSlices = mapOf("iosX64" to "$whisperRoot/whisper.xcframework/ios-x86_64-simulator",
+    "iosArm64" to "$whisperRoot/whisper.xcframework/ios-arm64")
+val whisperLinkerOpts = listOf("-lwhisper", "-framework", "Foundation", "-framework", "Metal", "-framework", "Accelerate", "-lc++")
+val setupWhisperIos by tasks.registering(Exec::class) {
+    description = "Build/verify the pinned whisper.cpp v1.8.2 xcframework and ggml-small-q5_1 model (fails on hash mismatch)."
+    enabled = whisperEnabled
+    workingDir = rootProject.projectDir
+    commandLine("bash", "scripts/setup-whisper-ios.sh")
+    outputs.upToDateWhen { false }
+}
+val makeWhisperFixture by tasks.registering(Exec::class) {
+    description = "Synthetic Korean test question for WhisperSpeechToTextTest (git-ignored build/test-fixtures)."
+    enabled = whisperEnabled
+    workingDir = rootProject.projectDir
+    commandLine("bash", "scripts/make-whisper-fixture.sh")
+}
+
 kotlin {
     androidTarget {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
@@ -38,6 +62,14 @@ kotlin {
         }
         // The Kotlin/Native test executables dlopen the framework from the verified build directory; the app embeds it.
         target.binaries.getTest("DEBUG").linkerOpts("-F$slice", "-framework", "SQLCipher", "-rpath", slice)
+        if (whisperEnabled) {
+            target.compilations.getByName("main").cinterops.create("whisper") {
+                defFile(whisperDef)
+                compilerOpts("-I$whisperHeaders")
+            }
+            // Static archive: linked into executables (tests here, the app in Xcode), never into the static framework.
+            target.binaries.getTest("DEBUG").linkerOpts(listOf("-L${whisperSlices.getValue(target.name)}") + whisperLinkerOpts)
+        }
         target.binaries.framework {
             baseName = "ComposeApp"
             isStatic = true
@@ -52,11 +84,21 @@ kotlin {
             implementation(compose.ui)
             implementation(libs.kotlinx.datetime)
             implementation(libs.kotlinx.coroutines.core)
+            // Approved HTTP client, used only by carefull/qa/llm (allow-list in scripts/check-network-capability.sh).
+            implementation(libs.ktor.client.core)
+        }
+        if (whisperEnabled) {
+            iosMain.get().kotlin.srcDir("src/iosWhisper/kotlin")
+            iosTest.get().kotlin.srcDir("src/iosWhisperTest/kotlin")
+        }
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin)
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
             implementation(libs.sqlcipher.android)
             implementation(libs.androidx.sqlite)
+            implementation(libs.ktor.client.okhttp)
         }
         // The shared adapter contract suite (commonTest) must also run on the emulator against the encrypted store.
         // A srcDir is used instead of dependsOn(): a manual dependsOn disables the default source-set hierarchy and
@@ -71,11 +113,14 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.ktor.client.mock)
         }
     }
 }
 
 tasks.matching { it.name.startsWith("cinteropSqlcipher") }.configureEach { dependsOn(setupSqlcipherIos) }
+tasks.matching { it.name.startsWith("cinteropWhisper") }.configureEach { dependsOn(setupWhisperIos) }
+tasks.matching { it.name == "iosX64Test" }.configureEach { if (whisperEnabled) dependsOn(makeWhisperFixture) }
 
 // The Core ML embedder test reads build/app-assets (scripts/build-rag-bundle.py, scripts/build-coreml-e5.py) from the
 // repository; the Simulator test process gets the path through the SIMCTL_CHILD_ environment.

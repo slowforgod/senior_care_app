@@ -37,14 +37,25 @@ android-manifest)
   done
   echo "no network permission in merged debug/release manifests" ;;
 sources)
+  # Allow-list (spec §12.3, MVP §11-15): one approved HTTP client (Ktor) used only by the relay client code in
+  # carefull/qa/llm/, at most one approved host, no other network API anywhere (recording/STT/storage included).
   pat='URLSession|NSURLSession|NSURLConnection|CFNetwork|NWConnection|NWPathMonitor|Alamofire|HttpURLConnection|OkHttp|okhttp3|java\.net\.(URL|Socket)|java\.net\.http|ktor|Retrofit|WebSocket|InetAddress|NSStream'
+  allowed='^composeApp/src/(commonMain|iosMain|androidMain|commonTest)/kotlin/carefull/qa/llm/'
   hits=$(grep -rnE "$pat" composeApp/src iosApp/iosApp iosApp/iosAppTests 2>/dev/null | grep -v "^composeApp/src/androidInstrumentedTest" | grep -v "scripts/")
-  [ -z "$hits" ] || { echo "$hits"; fail "network client symbol in app sources"; }
-  echo "app sources: no network client symbol ($pat)"
+  bad=$(echo "$hits" | grep -vE "$allowed" | grep -v '^$')
+  [ -z "$bad" ] || { echo "$bad"; fail "network client symbol outside the approved relay client (carefull/qa/llm)"; }
+  echo "app sources: network client symbols only in carefull/qa/llm ($(echo "$hits" | grep -c . | tr -d ' ') allowed hits)"
+  hosts=$(grep -rhoE 'https?://[A-Za-z0-9.-]+' composeApp/src/commonMain composeApp/src/iosMain composeApp/src/androidMain 2>/dev/null | grep -v 'schemas.android.com' | sort -u)
+  outside=$(grep -rlE 'https?://[A-Za-z0-9.-]+' composeApp/src/commonMain composeApp/src/iosMain composeApp/src/androidMain 2>/dev/null | grep -v 'AndroidManifest.xml' | grep -vE "$allowed")
+  [ -z "$outside" ] || { echo "$outside"; fail "URL literal outside carefull/qa/llm"; }
+  [ "$(echo "$hosts" | grep -c .)" -le 1 ] || { echo "$hosts"; fail "more than one approved host"; }
+  echo "approved hosts in app sources: ${hosts:-<none yet>}"
   inspect "Gradle dependency resolution (debugRuntimeClasspath)" $GRADLEW --no-daemon -q :composeApp:dependencies --configuration debugRuntimeClasspath
   grep -q 'debugRuntimeClasspath' "$OUTF" && grep -q 'kotlin-stdlib' "$OUTF" || unknown "Gradle dependency output does not look like the debugRuntimeClasspath tree"
-  grep -iE 'okhttp|ktor|retrofit|volley|cronet|httpclient|grpc' "$OUTF" && fail "network library in Android runtime classpath"
-  echo "Android runtime classpath: no network library" ;;
+  grep -iE 'retrofit|volley|cronet|httpclient|grpc|logging-interceptor|mockwebserver' "$OUTF" && fail "unapproved network library in Android runtime classpath"
+  # OkHttp/Okio are allowed only as the engine of the approved Ktor client
+  if grep -qiE 'okhttp' "$OUTF" && ! grep -q 'io.ktor:ktor-client-okhttp' "$OUTF"; then fail "OkHttp in the Android runtime classpath without the approved Ktor engine"; fi
+  echo "Android runtime classpath: network libraries only from the approved Ktor client: $(grep -oE 'io\.ktor:[a-z0-9-]+|com\.squareup\.okhttp3:[a-z0-9-]+' "$OUTF" | sort -u | tr '\n' ' ')" ;;
 release-apk)
   rel="${CAREFULL_RELEASE_APK:-$(ls composeApp/build/outputs/apk/release/*.apk 2>/dev/null | head -1)}"; dbg="${CAREFULL_DEBUG_APK:-$(ls composeApp/build/outputs/apk/debug/*.apk 2>/dev/null | head -1)}"
   [ -n "$rel" ] && [ -n "$dbg" ] || fail "missing APKs (assembleDebug/assembleRelease first)"
@@ -81,13 +92,17 @@ $(cat "$OUTF")"
 ios-symbols)
   app="$IOS_APP"
   [ -d "$app" ] || fail "no built app"
-  pat='_(socket|connect|connectx|getaddrinfo|gethostbyname|sendto|recvfrom|CFStream[A-Za-z]*|CFSocket[A-Za-z]*|CFHTTP[A-Za-z]*|nw_[a-z_]+)$|NSURLSession|NSURLConnection|NWConnection|NWPathMonitor|CFNetwork'
+  # Socket-level and Network.framework imports are never allowed. NSURLSession is the transport of the approved Ktor
+  # Darwin engine (spec §12.3), so it is allowed in the app images (Kotlin code) but never in SQLCipher.
+  pat='_(socket|connect|connectx|getaddrinfo|gethostbyname|sendto|recvfrom|CFStream[A-Za-z]*|CFSocket[A-Za-z]*|CFHTTP[A-Za-z]*|nw_[a-z_]+)$|NSURLConnection|NWConnection|NWPathMonitor|CFNetwork'
+  sqlpat="$pat|NSURLSession"
   # all three target images must be inspected, each by its own successful, well-formed `nm -u`; a missing target is UNKNOWN too
   for f in "$app/iosApp" "$app/iosApp.debug.dylib" "$app/Frameworks/SQLCipher.framework/SQLCipher"; do
     [ -f "$f" ] || unknown "target image $f is missing; it cannot be reported as free of network imports"
     inspect "nm -u $(basename "$f")" nm -u -arch x86_64 "$f"
     require_symbol_lines "nm -u $(basename "$f")"
-    syms=$(grep -E "$pat" "$OUTF" || true)
+    p="$pat"; case "$f" in *SQLCipher*) p="$sqlpat";; esac
+    syms=$(grep -E "$p" "$OUTF" || true)
     [ -z "$syms" ] || { echo "$f: $syms"; fail "network symbol imported by $f"; }
     echo "$f: undefined network imports: none ($(grep -c . "$OUTF" | tr -d ' ') undefined symbols scanned)"
   done

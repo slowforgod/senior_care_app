@@ -1,4 +1,4 @@
-# Third-party notices (encrypted local storage)
+# Third-party notices
 
 Both dependencies are the **free Community editions** (BSD-style Zetetic license plus the bundled public-domain SQLite
 notice). No commercial or trial edition, account, purchase or paid runtime is involved. A developer-time dependency
@@ -11,7 +11,22 @@ download is not an app network capability.
 
 iOS build: `scripts/setup-sqlcipher-ios.sh` downloads (or copies from `SQLCIPHER_ARCHIVE_SOURCE`) the archive into the
 git-ignored `build/third-party/`, **fails with a non-zero exit when the SHA-256 differs**, and never falls back to the
-system SQLite. The Xcode app embeds `SQLCipher.framework` (simulator slice `ios-arm64_x86_64-simulator`); only the
-`x86_64` slice is exercised here (arm64 execution and physical devices are NOT_RUN).
+system SQLite. The Xcode app references the whole `SQLCipher.xcframework` and embeds the matching slice: simulator
+`ios-arm64_x86_64-simulator` (x86_64 exercised here) and device `ios-arm64` (iosArm64, 2026-11-26; built, physical-device
+execution NOT_RUN). Both slices are hash-verified against the archive.
 
 Redistribution (e.g. a future TestFlight/Play build) must ship the two license texts above with the product.
+
+## Voice Q&A (spec docs/voice-qa-pipeline-spec.md, added 2026-11-26)
+
+| Component | Platform | Version / source | Integrity pin | License |
+|---|---|---|---|---|
+| multilingual-e5-small (intfloat) | iOS (Core ML), Android later (ONNX) | `build/models/multilingual-e5-small/model.onnx` (fp32 ONNX); iOS ships the Core ML conversion `e5-emb16` made by `scripts/build-coreml-e5.py` | source SHA-256 in `build/app-assets/rag/manifest.json`; converted files in `build/app-assets/coreml/coreml-manifest.json` | MIT (model card) |
+| Ktor client (`ktor-client-core`, `-darwin`, `-okhttp`; `-mock` tests only) | iOS, Android | Maven Central `3.4.3` (`gradle/libs.versions.toml`) | Gradle dependency resolution | Apache-2.0 |
+| OkHttp / Okio (Ktor Android engine) | Android | transitive from `ktor-client-okhttp` 3.4.3 | Gradle dependency resolution | Apache-2.0 |
+| whisper.cpp | iOS | `v1.8.2` official source archive, built by `scripts/setup-whisper-ios.sh` (M4) | archive SHA-256 `bcee25589bb8052d9e155369f6759a05729a2022d2a8085c1aa4345108523077` | MIT (upstream LICENSE copied to `build/third-party/whisper/LICENSE`) |
+| OpenAI Whisper small weights, ggml q5_1 (`ggml-small-q5_1.bin`) | iOS | Hugging Face `ggerganov/whisper.cpp` revision `5359861c739e955e79d9a303bcbc70fb988958b1` | SHA-256 `ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb`, 190,085,487 bytes | MIT |
+
+Development-only tools (never shipped, never app dependencies): coremltools 9.0, ONNX, ONNX Runtime 1.23.2 (Python
+reference and conversion). Ktor is the single approved network client (spec §12.3); `scripts/check-network-capability.sh`
+allows it only in `carefull/qa/llm`.

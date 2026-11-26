@@ -58,6 +58,22 @@ coreml_ref.path = '../build/app-assets/coreml/e5-emb16.mlpackage'
 coreml_ref.last_known_file_type = 'folder.mlpackage'
 app.source_build_phase.add_file_reference(coreml_ref)
 
+# whisper.cpp (spec §10.4, M4): static libwhisper.a per SDK slice and the bundled ggml-small-q5_1 model, from
+# scripts/setup-whisper-ios.sh. Wired only when the M4 setup script exists in this checkout.
+WHISPER = File.exist?(File.join(root, 'scripts/setup-whisper-ios.sh'))
+if WHISPER
+  wfetch = app.new_shell_script_build_phase('Fetch and verify whisper.cpp')
+  wfetch.always_out_of_date = '1'
+  wfetch.shell_script = %(bash "$SRCROOT/../scripts/setup-whisper-ios.sh" >/dev/null || { echo "error: pinned whisper.cpp/model missing or hash mismatch" >&2; exit 1; }\n)
+  app.build_phases.delete(wfetch)
+  app.build_phases.insert(1, wfetch)
+  wmodel = proj.main_group.new_reference('../build/app-assets/whisper')
+  wmodel.source_tree = 'SOURCE_ROOT'
+  wmodel.path = '../build/app-assets/whisper'
+  wmodel.last_known_file_type = 'folder'
+  app.resources_build_phase.add_file_reference(wmodel)
+end
+
 script = app.new_shell_script_build_phase('Build Kotlin framework')
 script.shell_script = <<~SH
   if [ "YES" = "$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED" ]; then
@@ -84,6 +100,12 @@ app.build_configurations.each do |c|
   s['FRAMEWORK_SEARCH_PATHS'] = ['$(inherited)', '$(SRCROOT)/../composeApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)']
   s['OTHER_LDFLAGS'] = ['$(inherited)', '-framework', 'ComposeApp']
   s['COREML_CODEGEN_LANGUAGE'] = 'None'
+  if WHISPER
+    s['LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]'] = ['$(inherited)', '$(SRCROOT)/../build/third-party/whisper/whisper.xcframework/ios-x86_64-simulator']
+    s['LIBRARY_SEARCH_PATHS[sdk=iphoneos*]'] = ['$(inherited)', '$(SRCROOT)/../build/third-party/whisper/whisper.xcframework/ios-arm64']
+    s['OTHER_LDFLAGS'] += ['-lwhisper', '-framework', 'Metal', '-framework', 'Accelerate', '-lc++']
+    s['INFOPLIST_KEY_NSMicrophoneUsageDescription'] = '질문을 기기 안에서 글자로 바꾸는 데만 씁니다. 녹음은 저장하거나 보내지 않습니다.'
+  end
   s['LD_RUNPATH_SEARCH_PATHS'] = ['$(inherited)', '@executable_path/Frameworks']
 end
 
