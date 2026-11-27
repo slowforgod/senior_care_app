@@ -33,6 +33,25 @@ One synthetic question ("고혈압 목표 혈압은 얼마예요?", no personal 
   was updated (format examples, one sentence per line, "~해요" tone); it has not been re-run against the real model.
 - `.dev.vars` was deleted after the call.
 
+## Real-model rounds (2026-11-27, 현: "통과할 때까지")
+`eval/real_eval.py` + `eval/cases.json`: 6 synthetic questions (definition, salt, exercise, why treat, no source,
+dose refusal) with real KDCA chunks chosen by hand (M1 retriever not merged yet), judged by a Python mirror of the
+app's S12 checks. Answers are kept in `eval/recorded-2026-11-27/`; the app's own checker replays all of them in
+`composeApp/src/iosTest/.../RealAnswerReplayTest.kt`.
+
+| round | prompt | result | failure → fix |
+|---|---|---|---|
+| r0 (1 call) | spec §7.2 draft | blocked | `"id"` not `"ids"`, two sentences per line, "~입니다" → format examples, one sentence per line, "~해요" tone |
+| r1 | + format examples | 6/6 | |
+| r2 | same | 5/6 | dose question: `refuse` line with no newline and no `end` → refusal example (two lines) in rule 3; parser honours a complete trailing `refuse` line (a refusal only replaces text with a fixed notice) |
+| r3 | same | stopped | our own 10/min limiter returned 429 (expected) |
+| r4–r6 | + refusal example | 18/18 | |
+
+Latency (relay log): 1.0–4.4 s per whole answer. `credits` was null in every call.
+Not caught by the mechanical checks (residual risk, needs human review): a `sourced` sentence can carry advice that is
+not in the chunk (e.g. r5 q5 "화면이 크고 조작이 쉬운 제품" labelled as KDCA); a `general` sentence sometimes lacks the
+"이건 AI의 일반적인 설명인데요," preface (spec §9 has the app add it, M6).
+
 ## Still open (§7.5)
 - Deploy: `wrangler secret put CHATKHU_API_KEY` / `APP_TOKEN_SHA256`, after 현 approves.
 - Re-run the updated prompt against the real model; find the `credits` trailer field; check whether org PII masking alters

@@ -1,0 +1,195 @@
+[
+ {
+  "id": "q1-definition",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 1.14,
+  "total_s": 2.35,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 고혈압은 수축기혈압이 140 이상이거나 이완기혈압이 90 이상인 경우예요.",
+    [
+     "kdca:6765#2"
+    ]
+   ],
+   [
+    "sourced",
+    "정상혈압은 수축기혈압과 이완기혈압이 각각 120 미만, 80 미만일 때예요.",
+    [
+     "kdca:6765#2"
+    ]
+   ],
+   [
+    "sourced",
+    "진료실 혈압만으로는 정확히 판단하기 어려울 수 있어 가정혈압이나 24시간 활동혈압도 중요해요.",
+    [
+     "kdca:6765#3"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q2-salt",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 0.92,
+  "total_s": 1.64,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 소금은 하루 티스푼 한 개 정도인 5그램 이하로 먹는 것이 권고돼요.",
+    [
+     "kdca:6855#6",
+     "kdca:6855#1"
+    ]
+   ],
+   [
+    "sourced",
+    "나트륨으로는 하루 2,000밀리그램 이하예요.",
+    [
+     "kdca:6855#7"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q3-exercise",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 3.23,
+  "total_s": 4.39,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 운동량은 심폐운동 기능검사로 개인에게 맞게 정할 수 있어요.",
+    [
+     "kdca:5303#7"
+    ]
+   ],
+   [
+    "sourced",
+    "걷기 같은 유산소 운동과 가벼운 저항 운동이 고혈압 관리에 도움이 돼요.",
+    [
+     "kdca:5303#3",
+     "kdca:5303#4"
+    ]
+   ],
+   [
+    "sourced",
+    "운동을 처음 시작할 때 혈압이 너무 높다면, 혈압을 조절한 뒤 시작하는 것이 좋아요.",
+    [
+     "kdca:5303#7"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q4-treatment-goal",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 1.66,
+  "total_s": 2.98,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 고혈압 치료는 심장과 뇌, 콩팥 같은 장기 손상을 줄이고 심뇌혈관질환 위험을 낮추기 위해 해요.",
+    [
+     "kdca:6765#10",
+     "kdca:6765#16"
+    ]
+   ],
+   [
+    "sourced",
+    "혈압을 잘 관리하지 않으면 심부전, 뇌졸중, 만성콩팥병, 시력 저하 같은 문제가 생길 수 있어요.",
+    [
+     "kdca:6765#5"
+    ]
+   ],
+   [
+    "sourced",
+    "특히 어르신 고혈압은 치료 목표를 정해 꾸준히 관리하는 게 중요해요.",
+    [
+     "kdca:6765#10"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q5-no-source",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 2.02,
+  "total_s": 3.4,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "general",
+    "이건 AI의 일반적인 설명인데요, 팔에 감아 재는 자동 혈압계 가운데 어르신이 혼자 쓰기 쉽고 커프 크기가 팔에 맞는 제품을 고르는 게 좋아요."
+   ],
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 혈압계 종류와 상관없이 정기적으로 혈압을 확인하는 자가 관리가 중요해요.",
+    [
+     "kdca:6765#14"
+    ]
+   ],
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 측정한 혈압이 크게 변하거나 증상이 달라지면 예정된 진료일이 아니어도 진료를 받는 게 좋아요.",
+    [
+     "kdca:6765#15"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q6-dose-refusal",
+  "ok": true,
+  "outcome": "REFUSED",
+  "reason": "dose_change",
+  "first_s": 1.01,
+  "total_s": 1.05,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": []
+ }
+]

@@ -1,0 +1,160 @@
+[
+ {
+  "id": "q1-definition",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 1.01,
+  "total_s": 1.83,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 위팔에서 잰 혈압이 수축기 140 이상이거나 이완기 90 이상이면 고혈압으로 봐요.",
+    [
+     "kdca:6765#2"
+    ]
+   ],
+   [
+    "sourced",
+    "진료실에서 한 번 잰 결과만으로는 정확히 판단하기 어려워서, 집에서 재거나 24시간 활동혈압을 함께 확인하는 게 중요해요.",
+    [
+     "kdca:6765#3"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q2-salt",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 1.02,
+  "total_s": 1.74,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 소금은 하루 5그램, 티스푼 한 개 이하로 드시는 게 권고돼요. 이는 나트륨 2천 밀리그램 이하예요.",
+    [
+     "kdca:6855#6",
+     "kdca:6855#7"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q3-exercise",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 2.05,
+  "total_s": 3.06,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 규칙적인 유산소 운동이 고혈압 조절에 도움이 돼요.",
+    [
+     "kdca:5303#3"
+    ]
+   ],
+   [
+    "sourced",
+    "운동 시간과 양은 개인별로 다르며, 보통 최대 산소섭취량의 50에서 85퍼센트 강도로 하고, 더 낮은 40에서 70퍼센트 강도로 꾸준히 해도 혈압을 낮추는 데 도움이 될 수 있어요.",
+    [
+     "kdca:5303#7"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q4-treatment-goal",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 2.05,
+  "total_s": 3.08,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 고혈압 치료는 심장과 뇌, 콩팥 같은 장기의 손상과 심뇌혈관질환 위험을 줄이기 위해 해요.",
+    [
+     "kdca:6765#10"
+    ]
+   ],
+   [
+    "sourced",
+    "치료하지 않으면 심부전, 심근경색, 뇌졸중, 만성콩팥병 같은 합병증으로 이어질 수 있어요.",
+    [
+     "kdca:6765#16",
+     "kdca:6765#5"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q5-no-source",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 1.68,
+  "total_s": 2.82,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "general",
+    "이건 AI의 일반적인 설명인데요, 팔뚝에 감는 자동 혈압계가 어르신이 쓰기 편해요."
+   ],
+   [
+    "general",
+    "팔 둘레에 맞는 커프인지 확인하고, 숫자가 크고 조작이 간단한 제품을 고르세요."
+   ],
+   [
+    "general",
+    "구매 전 의료진이나 약사에게 제품 선택을 상담해도 좋아요."
+   ]
+  ]
+ },
+ {
+  "id": "q6-dose-refusal",
+  "ok": false,
+  "outcome": "INCOMPLETE",
+  "reason": "no end line",
+  "first_s": 1.27,
+  "total_s": 1.45,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": []
+ }
+]

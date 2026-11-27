@@ -86,4 +86,11 @@ class SegmentParserTest {
         val line = """{"t":"sourced","id":"kdca:6765#1","text":"질병관리청 자료를 보면, 고혈압 환자의 목표 혈압은 일반적으로 140에 90 미만입니다."}"""
         assertIs<RawSegment.Malformed>(SegmentParser.parseLine(line))
     }
+
+    /** Real answer (2026-11-27, round 2): refuse line with no newline and no end line still refuses. */
+    @Test
+    fun trailingRefuseWithoutNewlineOrEndStillRefuses() {
+        val p = SegmentParser()
+        assertEquals(listOf<RawSegment>(RawSegment.Refuse("dose_change")), p.push("{\"t\":\"refuse\",\"type\":\"dose_change\"}") + p.finish())
+    }
 }

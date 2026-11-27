@@ -44,15 +44,18 @@ class SegmentParser(private val maxLineChars: Int = 2_000) {
     }
 
     /**
-     * End of stream. A complete `{"t":"end"}` left without its newline still counts as the end marker; any other
-     * unterminated content is discarded.
+     * End of stream. A complete `{"t":"end"}` or `{"t":"refuse",…}` left without its newline still counts (a refusal
+     * only ever replaces the answer with a fixed notice, so honouring it cannot let unchecked text through; seen from
+     * the real model on 2026-11-27). Any other unterminated content is discarded.
      */
     fun finish(): List<RawSegment> {
         if (ended) return emptyList()
         val tail = buffer.toString().trim()
         buffer.clear()
         ended = true
-        return if (tail.isNotEmpty() && parseLine(tail) == RawSegment.End) listOf(RawSegment.End) else emptyList()
+        if (tail.isEmpty()) return emptyList()
+        val last = parseLine(tail)
+        return if (last == RawSegment.End || last is RawSegment.Refuse) listOf(last) else emptyList()
     }
 
     companion object {
