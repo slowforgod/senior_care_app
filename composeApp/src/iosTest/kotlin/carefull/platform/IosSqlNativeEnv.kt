@@ -127,3 +127,7 @@ class IosSqlNativeSuiteTest : SqlNativeSuite() {
 class IosStorageOwnerLifecycleTest : carefull.data.sql.StorageOwnerLifecycleSuite() {
     override fun newEnv(): SqlNativeEnv = IosSqlNativeEnv()
 }
+
+class IosSqlQaHistoryTest : carefull.data.sql.SqlQaHistorySuite() {
+    override fun newEnv(): SqlNativeEnv = IosSqlNativeEnv()
+}

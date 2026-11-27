@@ -1,0 +1,292 @@
+package carefull.qa.ui
+
+import carefull.core.time.AppClock
+import carefull.feature.medication.IdGenerator
+import carefull.qa.history.QaHistoryStore
+import carefull.qa.history.QaInput
+import carefull.qa.history.QaTurn
+import carefull.qa.history.StoredSegment
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.time.ExperimentalTime
+
+/** Spec §11 states. */
+enum class QaPhase {
+    Idle, Recording, Transcribing, Confirming, Checking,
+    Refused, Emergency, OutOfScope,
+    Retrieving, Waiting, Answering,
+    Done, Blocked, Error,
+}
+
+/** Message kinds; the screen maps them to Korean text. */
+enum class QaMessage { Offline, MicDenied, SayAgain, HistorySaveFailed }
+
+data class ShownLine(val text: String, val label: String?, val kind: Kind) {
+    enum class Kind { Sourced, General, Notice }
+}
+
+data class QaUiState(
+    val phase: QaPhase = QaPhase.Idle,
+    /** Confirm/edit field (S3) and the typed-question field. */
+    val draft: String = "",
+    /** Whether the draft came from speech (voice answers are read automatically). */
+    val draftFromVoice: Boolean = false,
+    /** The confirmed question being answered. */
+    val question: String? = null,
+    val lines: List<ShownLine> = emptyList(),
+    val canRead: Boolean = false,
+    val readingEnabled: Boolean = true,
+    /** Microphone denied: only text input is offered. */
+    val textOnly: Boolean = false,
+    val message: QaMessage? = null,
+) {
+    val busy: Boolean get() = phase in BUSY
+    val showEmergencyCall: Boolean get() = phase == QaPhase.Emergency
+    val finished: Boolean get() = phase in FINISHED
+
+    companion object {
+        private val BUSY = setOf(QaPhase.Recording, QaPhase.Transcribing, QaPhase.Checking, QaPhase.Retrieving, QaPhase.Waiting, QaPhase.Answering)
+        private val FINISHED = setOf(QaPhase.Refused, QaPhase.Emergency, QaPhase.OutOfScope, QaPhase.Done, QaPhase.Blocked, QaPhase.Error)
+    }
+}
+
+/**
+ * The Q&A screen state machine (spec §11):
+ * `Idle → Recording → Transcribing → Confirming → Checking → (Refused | Emergency | OutOfScope | Retrieving) →
+ * Waiting → Answering → Done | Blocked | Error`. Cancel works in every state: recording stops and the audio is wiped,
+ * the request is cancelled, reading stops. Every finished question is saved once (S14); a save failure keeps the answer
+ * on screen and only shows "기록 저장 실패".
+ */
+@OptIn(ExperimentalTime::class)
+class QaViewModel(
+    private val voice: QaVoiceInput,
+    private val engine: QaAnswerEngine,
+    private val readouts: QaReadoutFactory,
+    private val history: QaHistoryStore,
+    private val clock: AppClock,
+    private val ids: IdGenerator,
+    private val scope: CoroutineScope,
+    readingEnabled: Boolean = true,
+) {
+    private val mutable = MutableStateFlow(QaUiState(readingEnabled = readingEnabled))
+    val state: StateFlow<QaUiState> = mutable.asStateFlow()
+
+    private var job: Job? = null
+    private var readout: QaReadout? = null
+    private var pendingAudio: RecordedAudio? = null
+    private val sessionTurns = mutableListOf<QaTurn>()
+
+    // ---- voice ----------------------------------------------------------------------------------------------
+
+    /** Microphone button: starts recording, or ends it on the second tap. */
+    fun onMicTapped() {
+        when (mutable.value.phase) {
+            QaPhase.Recording -> voice.stopRecording()
+            QaPhase.Idle, QaPhase.Confirming, in FINISHED_PHASES -> startRecording()
+            else -> Unit
+        }
+    }
+
+    private fun startRecording() {
+        if (!engine.isOnline()) {
+            mutable.update { it.copy(message = QaMessage.Offline) }
+            return
+        }
+        stopActive()
+        mutable.update { QaUiState(readingEnabled = it.readingEnabled, textOnly = it.textOnly, phase = QaPhase.Recording) }
+        job = scope.launch {
+            if (!voice.requestPermission()) {
+                mutable.update { it.copy(phase = QaPhase.Idle, textOnly = true, message = QaMessage.MicDenied) }
+                return@launch
+            }
+            try {
+                val audio = voice.record().also { pendingAudio = it }
+                mutable.update { it.copy(phase = QaPhase.Transcribing) }
+                val text = voice.transcribe(audio)
+                mutable.update { it.copy(phase = QaPhase.Confirming, draft = text, draftFromVoice = true) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Model missing, decode error, empty text, or a capture failure: say again or type.
+                mutable.update { it.copy(phase = QaPhase.Idle, draft = "", message = QaMessage.SayAgain) }
+            } finally {
+                pendingAudio?.wipe()
+                pendingAudio = null
+            }
+        }
+    }
+
+    // ---- confirm / text -------------------------------------------------------------------------------------
+
+    fun onDraftChanged(text: String) {
+        mutable.update { it.copy(draft = text) }
+    }
+
+    /** S3 confirm (voice) or send (typed). The confirmation step cannot be skipped for voice: only this starts S4. */
+    fun onSubmit() {
+        val s = mutable.value
+        if (s.busy) return
+        val question = s.draft.trim()
+        if (question.isEmpty()) return
+        ask(question, if (s.draftFromVoice) QaInput.VOICE else QaInput.TEXT)
+    }
+
+    private fun ask(question: String, input: QaInput) {
+        stopActive()
+        val r = readouts.create(input, mutable.value.readingEnabled)
+        readout = r
+        mutable.update {
+            QaUiState(readingEnabled = it.readingEnabled, textOnly = it.textOnly, phase = QaPhase.Checking, question = question, canRead = r.canRead)
+        }
+        if (!engine.isOnline()) {
+            finish(question, input, emptyList(), engine.unavailableNotice().let { listOf(it) }, QaPhase.Error, "unavailable", message = QaMessage.Offline)
+            return
+        }
+        val recent = sessionTurns.takeLast(2)
+        job = scope.launch {
+            val shown = mutableListOf<AnswerLine>()
+            var topics = emptyList<String>()
+            try {
+                engine.ask(question, recent).collect { event ->
+                    when (event) {
+                        QaEvent.Checking -> phase(QaPhase.Checking)
+                        QaEvent.Retrieving -> phase(QaPhase.Retrieving)
+                        is QaEvent.Retrieved -> { topics = event.topics; phase(QaPhase.Waiting) }
+                        is QaEvent.Append -> {
+                            val line = when (val l = event.line) {
+                                is AnswerLine.Notice -> l.also { r.acceptFixed(it.text, replaceAll = false) }
+                                is AnswerLine.Sourced -> l.copy(text = r.accept(l))
+                                is AnswerLine.General -> l.copy(text = r.accept(l))
+                            }
+                            shown += line
+                            mutable.update { it.copy(phase = QaPhase.Answering, lines = shown.map(::toShown)) }
+                        }
+                        is QaEvent.ReplaceAll -> {
+                            r.acceptFixed(event.notice.text, replaceAll = true)
+                            shown.clear()
+                            shown += event.notice
+                            mutable.update { it.copy(phase = QaPhase.Answering, lines = shown.map(::toShown)) }
+                        }
+                        is QaEvent.Stopped -> {
+                            val notice = event.notice
+                            if (event.kind == StopKind.EMPTY || notice == null) {
+                                mutable.update { it.copy(phase = QaPhase.Idle, question = null) }
+                                return@collect
+                            }
+                            r.acceptFixed(notice.text, replaceAll = true)
+                            val (phase, outcome) = when (event.kind) {
+                                StopKind.EMERGENCY -> QaPhase.Emergency to "emergency"
+                                StopKind.REFUSED -> QaPhase.Refused to "refused"
+                                else -> QaPhase.OutOfScope to "out_of_scope"
+                            }
+                            finish(question, input, emptyList(), listOf(notice), phase, outcome)
+                        }
+                        is QaEvent.Finished -> {
+                            val phase = when (event.outcome) {
+                                "completed", "truncated", "refused" -> QaPhase.Done
+                                "blocked", "incomplete" -> QaPhase.Blocked
+                                else -> QaPhase.Error
+                            }
+                            if (phase == QaPhase.Error && shown.isEmpty()) {
+                                val n = engine.unavailableNotice()
+                                r.acceptFixed(n.text, replaceAll = true)
+                                shown += n
+                            }
+                            finish(question, input, topics, shown.toList(), phase, event.outcome)
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // fail-closed: whatever went wrong, show the fixed "지금은 답할 수 없어요" and nothing unchecked
+                val n = engine.unavailableNotice()
+                r.acceptFixed(n.text, replaceAll = true)
+                finish(question, input, emptyList(), listOf(n), QaPhase.Error, "unavailable")
+            }
+        }
+    }
+
+    private fun finish(
+        question: String, input: QaInput, topics: List<String>, lines: List<AnswerLine>, phase: QaPhase, outcome: String,
+        message: QaMessage? = null,
+    ) {
+        mutable.update { it.copy(phase = phase, lines = lines.map(::toShown), message = message) }
+        val turn = QaTurn(
+            id = ids.newId(), createdAt = clock.now(), question = question, input = input, segments = lines.map(::toStored),
+            outcome = outcome, rulesVersion = engine.rulesVersion, bundleSha256 = engine.bundleSha256,
+        )
+        sessionTurns += turn
+        scope.launch {
+            try {
+                history.saveTurn(turn, topics)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                mutable.update { it.copy(message = QaMessage.HistorySaveFailed) }
+            }
+        }
+    }
+
+    // ---- reading / cancel -----------------------------------------------------------------------------------
+
+    /** Read button (text answers, or again). */
+    fun onReadAloud() {
+        readout?.readAll()
+    }
+
+    /** "그만": stops reading, keeps the answer. */
+    fun onStopReading() {
+        readout?.stop()
+    }
+
+    fun onReadingEnabledChanged(enabled: Boolean) {
+        if (!enabled) readout?.stop()
+        mutable.update { it.copy(readingEnabled = enabled) }
+    }
+
+    /** Cancel from any state: stop recording and wipe audio, cancel the request, stop reading, back to Idle. */
+    fun onCancel() {
+        stopActive()
+        mutable.update { QaUiState(readingEnabled = it.readingEnabled, textOnly = it.textOnly) }
+    }
+
+    fun onMessageShown() {
+        mutable.update { it.copy(message = null) }
+    }
+
+    private fun stopActive() {
+        job?.cancel()
+        job = null
+        voice.stopRecording()
+        pendingAudio?.wipe()
+        pendingAudio = null
+        readout?.stop()
+    }
+
+    private fun phase(p: QaPhase) = mutable.update { it.copy(phase = p) }
+
+    private companion object {
+        val FINISHED_PHASES = setOf(QaPhase.Refused, QaPhase.Emergency, QaPhase.OutOfScope, QaPhase.Done, QaPhase.Blocked, QaPhase.Error)
+
+        fun toShown(l: AnswerLine) = when (l) {
+            is AnswerLine.Sourced -> ShownLine(l.text, l.sourceLabel, ShownLine.Kind.Sourced)
+            is AnswerLine.General -> ShownLine(l.text, GENERAL_LABEL, ShownLine.Kind.General)
+            is AnswerLine.Notice -> ShownLine(l.text, null, ShownLine.Kind.Notice)
+        }
+
+        fun toStored(l: AnswerLine): StoredSegment = when (l) {
+            is AnswerLine.Sourced -> StoredSegment.Sourced(l.text, l.chunkIds, l.sourceLabel)
+            is AnswerLine.General -> StoredSegment.General(l.text)
+            is AnswerLine.Notice -> StoredSegment.Fixed(l.code)
+        }
+    }
+}
+
+const val GENERAL_LABEL = "AI 일반 지식"

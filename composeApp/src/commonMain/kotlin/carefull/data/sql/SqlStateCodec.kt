@@ -25,7 +25,8 @@ import kotlinx.datetime.TimeZone
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
-internal const val SQL_SCHEMA_VERSION = 1
+/** v2 (2026-11-27) adds the Q&A tables of [SqlQaCodec]; a v1 store is migrated by [SqlStateCodec.migrateV1ToV2]. */
+internal const val SQL_SCHEMA_VERSION = 2
 
 /** One bound statement and the number of rows it must change; a different count is a failed write. */
 internal class SqlStatement(val sql: String, val args: List<Any?>, val expectedChanges: Int)
@@ -34,7 +35,8 @@ internal class SqlStatement(val sql: String, val args: List<Any?>, val expectedC
 internal class SqlPhase(val table: String, val statements: List<SqlStatement>)
 
 /**
- * Typed seven-table v1 representation of [CareState] (no JSON blobs, no free text), shared by both native drivers.
+ * Typed seven-table representation of [CareState] (no JSON blobs, no free text), shared by both native drivers.
+ * Schema v2 adds the separate Q&A tables of [SqlQaCodec] next to them.
  * Load is strict (anything unexpected rejects the whole store); persistence is an incremental diff of two immutable
  * states computed *before* BEGIN.
  */
@@ -50,7 +52,7 @@ internal object SqlStateCodec {
     private val HISTORY_COLUMNS = listOf("id", "record_id", "revision") + PAYLOAD_COLUMNS + listOf("actor", "at")
     private val OUTBOX_COLUMNS = listOf("seq", "event_id", "record_id", "revision", "operation", "occurred_at") + PAYLOAD_COLUMNS
 
-    private val EXPECTED_COLUMNS: Map<String, List<String>> = mapOf(
+    private val CARE_COLUMNS: Map<String, List<String>> = mapOf(
         "record_current" to CURRENT_COLUMNS,
         "record_history" to HISTORY_COLUMNS,
         "event_receipt" to listOf("event_id", "fingerprint", "record_id", "revision"),
@@ -60,12 +62,15 @@ internal object SqlStateCodec {
         "store_meta" to listOf("id", "generation", "schema_version"),
     )
 
+    private fun expectedColumns(version: Int): Map<String, List<String>> =
+        if (version >= 2) CARE_COLUMNS + SqlQaCodec.EXPECTED_COLUMNS else CARE_COLUMNS
+
     private const val PAYLOAD_NOT_NULL = "kind TEXT NOT NULL, meal_slot TEXT, local_time TEXT, time_zone TEXT, alarm_type TEXT, " +
         "offset_minutes INTEGER, scheduled_at TEXT, system_status TEXT, user_result TEXT"
     private const val PAYLOAD_NULLABLE = "kind TEXT, meal_slot TEXT, local_time TEXT, time_zone TEXT, alarm_type TEXT, " +
         "offset_minutes INTEGER, scheduled_at TEXT, system_status TEXT, user_result TEXT"
 
-    private val CREATE = listOf(
+    private val CREATE_CARE = listOf(
         "CREATE TABLE record_current(record_id TEXT PRIMARY KEY, revision INTEGER NOT NULL, $PAYLOAD_NOT_NULL, logical_key TEXT, " +
             "meta_alarm_key TEXT, meta_meal_date TEXT, meta_zone TEXT, updated_at TEXT NOT NULL)",
         "CREATE TABLE record_history(id INTEGER PRIMARY KEY AUTOINCREMENT, record_id TEXT NOT NULL, revision INTEGER NOT NULL, $PAYLOAD_NOT_NULL, actor TEXT NOT NULL, at TEXT NOT NULL)",
@@ -86,7 +91,7 @@ internal object SqlStateCodec {
     fun createSchema(session: SqlSession, beforeCommit: () -> Unit = {}) {
         session.begin()
         try {
-            CREATE.forEach { session.execute(it) }
+            (CREATE_CARE + SqlQaCodec.CREATE).forEach { session.execute(it) }
             check(session.execute("INSERT INTO store_meta(id, generation, schema_version) VALUES (1, 0, ?)", listOf(SQL_SCHEMA_VERSION.toLong())) == 1)
             session.execute("PRAGMA user_version = $SQL_SCHEMA_VERSION")
             beforeCommit() // the rollback journal exists now: file-security checks run before the schema becomes durable
@@ -98,14 +103,15 @@ internal object SqlStateCodec {
     }
 
     /** Version witnesses and the exact table/column set of an existing store. Reads only; never alters anything. */
-    fun verifyExistingSchema(session: SqlSession) {
+    fun verifyExistingSchema(session: SqlSession, version: Int = SQL_SCHEMA_VERSION) {
+        val expectedColumns = expectedColumns(version)
         val userVersion = session.query("PRAGMA user_version") { c -> if (c.next()) c.integer("user_version") else 0L }
-        if (userVersion != SQL_SCHEMA_VERSION.toLong()) throw SqlStoreException(PersistenceFailure.UnsupportedSchema, "user_version")
+        if (userVersion != version.toLong()) throw SqlStoreException(PersistenceFailure.UnsupportedSchema, "user_version")
         val tables = session.query("SELECT name FROM sqlite_master WHERE type = 'table'") { c ->
             buildList { while (c.next()) add(c.text("name")) }
         }.toSet() - "sqlite_sequence"
-        if (tables != EXPECTED_COLUMNS.keys) throw SqlStoreException(PersistenceFailure.UnsupportedSchema, "tables")
-        for ((table, expected) in EXPECTED_COLUMNS) {
+        if (tables != expectedColumns.keys) throw SqlStoreException(PersistenceFailure.UnsupportedSchema, "tables")
+        for ((table, expected) in expectedColumns) {
             val actual = session.query("PRAGMA table_info($table)") { c -> buildList { while (c.next()) add(c.text("name")) } }
             if (actual != expected) throw SqlStoreException(PersistenceFailure.UnsupportedSchema, "columns")
         }
@@ -113,10 +119,33 @@ internal object SqlStateCodec {
             buildList { while (c.next()) add(Triple(c.integer("id"), c.integer("generation"), c.integer("schema_version"))) }
         }
         val only = meta.singleOrNull() ?: throw SqlStoreException(PersistenceFailure.DatabaseReadFailed, "store_meta")
-        if (only.first != 1L || only.third != SQL_SCHEMA_VERSION.toLong()) {
+        if (only.first != 1L || only.third != version.toLong()) {
             throw SqlStoreException(PersistenceFailure.UnsupportedSchema, "store_meta_version")
         }
         if (only.second < 0) throw SqlStoreException(PersistenceFailure.DatabaseReadFailed, "generation")
+    }
+
+    /** Reads the version witness only (no other checks). */
+    fun userVersion(session: SqlSession): Long =
+        session.query("PRAGMA user_version") { c -> if (c.next()) c.integer("user_version") else 0L }
+
+    /**
+     * The only migration: an exact v1 store gains the empty Q&A tables in one transaction. Anything that is not an
+     * exact v1 store is rejected by [verifyExistingSchema] before a byte is written. Care rows are not touched.
+     */
+    fun migrateV1ToV2(session: SqlSession, beforeCommit: () -> Unit = {}) {
+        verifyExistingSchema(session, version = 1)
+        session.begin()
+        try {
+            SqlQaCodec.CREATE.forEach { session.execute(it) }
+            check(session.execute("UPDATE store_meta SET schema_version = 2 WHERE id = 1") == 1)
+            session.execute("PRAGMA user_version = 2")
+            beforeCommit()
+            session.commit()
+        } catch (e: Throwable) {
+            runCatching { session.rollback() }
+            throw SqlStoreException(PersistenceFailure.DatabaseReadFailed, "migrate_v2", e)
+        }
     }
 
     // ---- load -----------------------------------------------------------------------------------------------
