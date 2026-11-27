@@ -11,6 +11,8 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else HERE
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 BASE = "최종보고서_carefull"
 FIG_PNG = os.path.join(OUT, "fig1_pipeline.png")
+# 그림 키 → (파일명, 가로 px, 세로 px)
+FIGS = {"pipeline": ("fig1_pipeline.png", 640, 300), "screens": ("fig2_screens.png", 2400, 2020)}
 SVG = open(os.path.join(HERE, "pipeline.svg"), encoding="utf-8").read()
 
 
@@ -39,13 +41,14 @@ def build_html():
             h.append(f'<div class="tbl"><div class="cap">{html.escape(cap)}</div>'
                      f"<table><colgroup>{cols}</colgroup>{trs}</table></div>")
         elif k == "fig":
-            h.append(f'<div class="fig">{SVG}<div class="cap">{html.escape(b[2])}</div></div>')
+            inner = SVG if b[1] == "pipeline" else f'<img src="{FIGS[b[1]][0]}" style="width:100%">'
+            h.append(f'<div class="fig">{inner}<div class="cap">{html.escape(b[2])}</div></div>')
     refs = "".join(f"<li><span>[{i}]</span> {html.escape(r)}</li>" for i, r in enumerate(C.REFERENCES, 1))
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{html.escape(C.TITLE_KO)}</title>
 <style>
 @page {{ size: A4; margin: 30mm 10mm 20mm 10mm; }}
-body {{ margin:0; font-family: "AppleMyungjo","Batang","Nanum Myeongjo",serif; font-size: 9.5pt; line-height: 1.5;
-        color:#000; text-align: justify; word-break: keep-all; }}
+body {{ margin:0; font-family: "AppleMyungjo","Batang","Nanum Myeongjo",serif; font-size: 9pt; line-height: 1.48;
+        color:#000; text-align: justify; word-break: normal; line-break: normal; }}
 .head {{ text-align:center; }}
 .head h1 {{ font-size: 16pt; margin: 0 0 5pt; line-height:1.35; }}
 .head .en {{ font-family: "Times New Roman", serif; font-size: 13pt; margin: 8pt 0 4pt; line-height:1.3; }}
@@ -84,18 +87,23 @@ th {{ background:#eee; text-align:center; }}
 FONT = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="바탕" w:cs="Times New Roman"/>'
 
 
-def run(text, sz=19, bold=False, font=FONT):
+def run(text, sz=18, bold=False, font=FONT):
     b = "<w:b/>" if bold else ""
     return (f'<w:r><w:rPr>{font}{b}<w:sz w:val="{sz}"/><w:szCs w:val="{sz}"/></w:rPr>'
             f'<w:t xml:space="preserve">{escape(text)}</w:t></w:r>')
 
 
-def para(text="", sz=19, bold=False, jc="both", indent=True, before=0, after=40, keep=False, extra="", runs=None):
+def para(text="", sz=18, bold=False, jc="both", indent=True, before=0, after=40, keep=False, extra="", runs=None):
     ind = '<w:ind w:firstLine="190"/>' if indent else ""
     kn = "<w:keepNext/>" if keep else ""
     body = runs if runs is not None else run(text, sz, bold)
-    return (f'<w:p><w:pPr>{kn}<w:spacing w:before="{before}" w:after="{after}" w:line="276" w:lineRule="auto"/>'
-            f'{ind}<w:jc w:val="{jc}"/>{extra}</w:pPr>{body}</w:p>')
+    # pPr 자식 순서는 스키마 순서(keepNext → wordWrap → spacing → ind → jc)를 따른다.
+    # wordWrap=0: 한글을 음절 단위로 줄바꿈해 양쪽 정렬 시 단어 사이가 벌어지지 않게 한다.
+    if extra:
+        ind = extra
+    return (f'<w:p><w:pPr>{kn}<w:wordWrap w:val="0"/>'
+            f'<w:spacing w:before="{before}" w:after="{after}" w:line="276" w:lineRule="auto"/>'
+            f'{ind}<w:jc w:val="{jc}"/></w:pPr>{body}</w:p>')
 
 
 def table(rows, widths, total=5100):
@@ -117,14 +125,14 @@ def table(rows, widths, total=5100):
             + "".join(trs) + "</w:tbl>")
 
 
-def image_para(rid, cx_mm, cy_mm):
+def image_para(rid, cx_mm, cy_mm, n=1):
     cx, cy = int(cx_mm * 36000), int(cy_mm * 36000)
     return (f'<w:p><w:pPr><w:keepNext/><w:spacing w:before="80" w:after="0"/><w:jc w:val="center"/></w:pPr><w:r><w:drawing>'
             f'<wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="{cx}" cy="{cy}"/>'
-            f'<wp:docPr id="1" name="그림 1"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+            f'<wp:docPr id="{n}" name="그림 {n}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
             f'<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
             f'<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
-            f'<pic:nvPicPr><pic:cNvPr id="1" name="fig1.png"/><pic:cNvPicPr/></pic:nvPicPr>'
+            f'<pic:nvPicPr><pic:cNvPr id="{n}" name="fig{n}.png"/><pic:cNvPicPr/></pic:nvPicPr>'
             f'<pic:blipFill><a:blip r:embed="{rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
             f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
             f'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>'
@@ -164,7 +172,10 @@ def build_docx(path):
             x.append(table(rows, widths))
             x.append(para("", sz=8, indent=False, after=60))
         elif k == "fig":
-            x.append(image_para("rIdImg1", 88, 88 * 300 / 640))
+            n = list(FIGS).index(b[1]) + 1
+            _, w, hgt = FIGS[b[1]]
+            width = 88 if b[1] == "pipeline" else 80
+            x.append(image_para(f"rIdImg{n}", width, width * hgt / w, n))
             x.append(para(b[2], sz=18, jc="center", indent=False, before=40, after=100))
     x.append(para("참고문헌", sz=22, bold=True, jc="left", indent=False, before=160, after=60, keep=True))
     for i, r in enumerate(C.REFERENCES, 1):
@@ -193,12 +204,14 @@ def build_docx(path):
     drels = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
              '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
              '<Relationship Id="rIdImg1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
-             'Target="media/fig1.png"/><Relationship Id="rIdSt" '
+             'Target="media/fig1.png"/><Relationship Id="rIdImg2" '
+             'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
+             'Target="media/fig2.png"/><Relationship Id="rIdSt" '
              'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
              '</Relationships>')
     styles = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
               '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-              f'<w:docDefaults><w:rPrDefault><w:rPr>{FONT}<w:sz w:val="19"/><w:lang w:val="en-US" w:eastAsia="ko-KR"/>'
+              f'<w:docDefaults><w:rPrDefault><w:rPr>{FONT}<w:sz w:val="18"/><w:lang w:val="en-US" w:eastAsia="ko-KR"/>'
               '</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0"/></w:pPr></w:pPrDefault></w:docDefaults>'
               '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>')
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
@@ -208,6 +221,7 @@ def build_docx(path):
         z.writestr("word/_rels/document.xml.rels", drels)
         z.writestr("word/styles.xml", styles)
         z.write(FIG_PNG, "word/media/fig1.png")
+        z.write(os.path.join(HERE, FIGS["screens"][0]), "word/media/fig2.png")
 
 
 if __name__ == "__main__":
