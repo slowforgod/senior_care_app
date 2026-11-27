@@ -17,14 +17,14 @@
 - 검증: `./gradlew :composeApp:iosX64Test` (Intel Simulator, G1) 가 통과해야 한다. 기존 156개 테스트 회귀 금지.
 - **사용량 규칙: 남은 사용량이 10% 아래로 떨어지면 새 작업을 시작하지 말고 이 HANDOFF.md의 "현재 상태"를 정확히 갱신한다**(끝난 것, 하던 것과 멈춘 지점, 바뀐 파일, 마지막 테스트 명령과 결과, 다음 단계, 미해결 질문). 갱신 전에 실행 중인 빌드·시뮬레이터를 정리한다.
 
-## 현재 상태 (마지막 갱신: 2026-11-26 19시 30분 KST, Ktor 전송 포함 iosX64 통과, 커밋 전)
+## 현재 상태 (마지막 갱신: 2026-11-27 11시 KST, 커밋 de5b1b6, Android 컴파일·네트워크 검사 통과)
 - **끝난 것**
   - M3b `relay/`: `src/contract.ts`(§7.4 요청 검증, 추가 키 거부), `src/upstream.ts`(ChatKHU 본문 조립·SSE 변환·상태 매핑), `src/worker.ts`(인증 sha256 비교·호출 수 제한·30초 상류 제한·로그 1줄), `src/index.ts`, `wrangler.toml`(키 없음, 배포 안 함), `README.md`. `npm test` 17/17, `npm run typecheck` 통과. 실제 ChatKHU 호출·배포 없음.
   - M3 앱 `composeApp/src/commonMain/kotlin/carefull/qa/`: `model/RetrievedChunk.kt`, `model/AnswerSegment.kt`(spec §6 + `FixedKind`), `llm/PromptBuilder.kt`(§7.3, `Deidentifier` 포트 — M2가 구현), `llm/SystemPrompt.kt`, `llm/RelayClient.kt`(`RelayTransport` 인터페이스, SSE, 첫 delta 8초·전체 30초), `llm/SegmentParser.kt`(§7.1a), `llm/OutputChecker.kt`(§8, `AnswerTextRules` 포트 + 기본 규칙), `llm/LlmAnswerer.kt`(S11~S12 묶음, fail-closed).
   - `composeApp/src/commonMain/resources/qa-rules/system-prompt.ko.txt`: spec §7.2 초안 그대로. `iosTest/.../SystemPromptFileTest`가 Kotlin 사본과 같은지 확인.
   - 테스트: commonTest `qa/llm/*` (FakeRelayServer, T-OUT-1~4, T-LLM-1 포함) 41개 + iosTest 1개.
 - **마지막 검증**: 아래 Ktor 항목 참고(201개 통과). `cd relay && npm test && npm run typecheck` → 17 통과, tsc 0.
-- **Ktor (2026-11-26 갱신)**: M0 커밋 a4afdf8(Ktor 3.4.3 + 네트워크 허용 목록 검사)을 `git merge --ff-only voice-qa-m0`로 이 브랜치에 가져왔다(내 작업은 여전히 미커밋, HANDOFF.md는 M0 내용 위에 M3 내용으로 덮어 둠). 추가한 파일: `commonMain/.../qa/llm/KtorRelayTransport.kt`(`KtorRelayTransport`, `relayHttpClient(engine)` 리다이렉트 끔, `expect relayHttpEngine()`), `iosMain/.../qa/llm/RelayHttpClient.ios.kt`(Darwin), `androidMain/.../qa/llm/RelayHttpClient.android.kt`(OkHttp), `commonTest/.../qa/llm/KtorRelayTransportTest.kt`(MockEngine 3개). MockEngine 테스트가 실제 버그를 잡음: Ktor `execute{}` 블록은 엔진 디스패처에서 돌아 `flow{}`의 emit이 flow invariant를 깨뜨림 → `channelFlow`/`send`로 고침. **검증(2026-11-26)**: `./gradlew :composeApp:iosX64Test` BUILD SUCCESSFUL, 201개(기존 156 + M3 45) 실패 0. 네트워크 허용 목록 검사의 정적 부분(소스 패턴 24건 모두 `carefull/qa/llm/` 안, main 소스에 URL 문자열 없음) 수동 확인 통과. **안 한 것**: Android 컴파일(`:composeApp:compileDebugKotlinAndroid`)과 `check-network-capability.sh sources`의 Gradle 의존성 단계 — 디스크 여유가 650MB까지 떨어져 실행하지 않음. 디스크가 확보되면 이 둘을 돌린다.
+- **Ktor (2026-11-26 갱신)**: M0 커밋 a4afdf8(Ktor 3.4.3 + 네트워크 허용 목록 검사)을 `git merge --ff-only voice-qa-m0`로 이 브랜치에 가져왔다(HANDOFF.md는 M0 내용 위에 M3 내용으로 덮어 둠). 2026-11-27 현 승인으로 커밋 de5b1b6. 추가한 파일: `commonMain/.../qa/llm/KtorRelayTransport.kt`(`KtorRelayTransport`, `relayHttpClient(engine)` 리다이렉트 끔, `expect relayHttpEngine()`), `iosMain/.../qa/llm/RelayHttpClient.ios.kt`(Darwin), `androidMain/.../qa/llm/RelayHttpClient.android.kt`(OkHttp), `commonTest/.../qa/llm/KtorRelayTransportTest.kt`(MockEngine 3개). MockEngine 테스트가 실제 버그를 잡음: Ktor `execute{}` 블록은 엔진 디스패처에서 돌아 `flow{}`의 emit이 flow invariant를 깨뜨림 → `channelFlow`/`send`로 고침. **검증(2026-11-26)**: `./gradlew :composeApp:iosX64Test` BUILD SUCCESSFUL, 201개(기존 156 + M3 45) 실패 0. 네트워크 허용 목록 검사의 정적 부분(소스 패턴 24건 모두 `carefull/qa/llm/` 안, main 소스에 URL 문자열 없음) 수동 확인 통과. **추가 검증(2026-11-27)**: `ANDROID_HOME=~/Library/Android/sdk ./gradlew :composeApp:compileDebugKotlinAndroid` 통과, `scripts/check-network-capability.sh sources` 통과(exit 0, 네트워크 심볼 24건 모두 qa/llm, 승인 호스트 아직 없음, Android 클래스패스는 Ktor/OkHttp만).
 - **네트워크 검사**: M0가 허용 목록 방식(Ktor는 `carefull/qa/llm/`에서만, 호스트 1개)으로 바꿨다. M3 commonMain에는 URL 문자열이 없다(중계 주소는 `RelayConfig`로 주입).
 - **M2와 겹칠 수 있는 곳**: `qa/model/*`(spec §6 그대로 작성), 출력 쪽 표현·용량 규칙(`DefaultAnswerTextRules`, M2 JSON 규칙으로 교체 가능), S9 `Deidentifier` 인터페이스(M2가 구현). 합칠 때 이름 맞추기.
 - **spec과 다르게 정한 것(검토 필요)**
@@ -33,4 +33,4 @@
   - 수치 대조는 숫자(아라비아 숫자)만 본다. "백사십" 같은 한글 수사는 검사하지 못한다. `general`로 강등된 문장의 숫자는 검사하지 않는다(spec대로).
   - 중계 서버: 중계 자체 오류(401/429/400/503)는 HTTP 상태 + JSON, 상류 오류는 200 SSE 안의 error 이벤트로 준다.
 - **안 한 것 / 다음 단계**: §9 출처 머리말 자동 보충(S13, M6), Ktor 전송의 빌드·테스트 확인, 실제 ChatKHU 호출 1건(§7.5 TODO + 현 승인), wrangler 설치·배포, AGENTS.md 파이프라인의 별도 Code Review·QA agent 검토(이 작업은 한 Claude 스레드에서 구현만 함).
-- **미해결 질문**: 커밋 여부(현).
+- **미해결 질문**: 없음(커밋 승인됨). 실제 ChatKHU 호출·배포는 여전히 현 승인 필요.
