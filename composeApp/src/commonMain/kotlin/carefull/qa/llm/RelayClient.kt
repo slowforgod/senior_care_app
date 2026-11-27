@@ -1,0 +1,214 @@
+package carefull.qa.llm
+
+import carefull.core.json.JsonValue
+import carefull.core.json.StrictJson
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/** One POST to the relay. The only HTTP request shape the app ever makes (spec §7.4, §10.7). */
+data class RelayHttpRequest(val url: String, val headers: Map<String, String>, val body: String)
+
+/**
+ * HTTP boundary. Production: [KtorRelayTransport]; tests use a fake relay server.
+ *
+ * Contract: for a 2xx response, emit the response body as decoded UTF-8 text in arbitrary pieces, completing when the
+ * body ends. For any other status throw [RelayHttpStatusException] carrying at most the small JSON error body.
+ * Connection failures throw any other exception.
+ */
+fun interface RelayTransport {
+    fun postEventStream(request: RelayHttpRequest): Flow<String>
+}
+
+class RelayHttpStatusException(val status: Int, val body: String?) : Exception("relay HTTP $status")
+
+enum class LlmFailureReason { NETWORK, TIMEOUT, UNAUTHORIZED, RATE_LIMITED, BAD_REQUEST, UPSTREAM, PROTOCOL }
+
+class LlmException(val reason: LlmFailureReason, cause: Throwable? = null) : Exception(reason.name, cause)
+
+data class RelayConfig(val baseUrl: String, val installToken: String) {
+    init {
+        require(baseUrl.startsWith("https://")) { "relay must be HTTPS" }
+        require(installToken.isNotBlank()) { "install token missing" }
+    }
+
+    val chatUrl: String get() = baseUrl.trimEnd('/') + "/v1/chat"
+
+    override fun toString() = "RelayConfig(baseUrl=$baseUrl, installToken=***)"
+}
+
+/**
+ * S11 (spec §7.4). Sends one [LlmRequest] and yields the text deltas in order. Completes normally only after the
+ * relay's `done` event; every other ending throws [LlmException] (fail-closed). Timeouts: first delta 8 s, whole
+ * answer 30 s (spec §3).
+ */
+class RelayClient(
+    private val config: RelayConfig,
+    private val transport: RelayTransport,
+    private val newRequestId: () -> String,
+    private val firstDeltaTimeout: Duration = 8.seconds,
+    private val totalTimeout: Duration = 30.seconds,
+) {
+    fun stream(request: LlmRequest): Flow<String> = channelFlow {
+        val http = RelayHttpRequest(
+            url = config.chatUrl,
+            headers = mapOf(
+                "Authorization" to "Bearer ${config.installToken}",
+                "Content-Type" to "application/json",
+                "Accept" to "text/event-stream",
+            ),
+            body = requestBody(newRequestId(), request),
+        )
+        val firstDelta = CompletableDeferred<Unit>()
+        val watchdog = launch {
+            delay(firstDeltaTimeout)
+            if (!firstDelta.isCompleted) throw LlmException(LlmFailureReason.TIMEOUT)
+        }
+        try {
+            withTimeout(totalTimeout) {
+                val sse = SseParser()
+                var done = false
+                suspend fun handle(payloads: List<String>) {
+                    for (payload in payloads) {
+                        if (done) return
+                        when (val event = parseRelayEvent(payload)) {
+                            is RelayEvent.Delta -> {
+                                firstDelta.complete(Unit)
+                                send(event.text)
+                            }
+                            RelayEvent.Done -> done = true
+                            is RelayEvent.Error -> throw LlmException(mapErrorCode(event.code))
+                        }
+                    }
+                }
+                transport.postEventStream(http).collect { piece -> handle(sse.push(piece)) }
+                handle(sse.finish())
+                if (!done) throw LlmException(LlmFailureReason.PROTOCOL)
+            }
+        } catch (e: TimeoutCancellationException) {
+            throw LlmException(LlmFailureReason.TIMEOUT, e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: LlmException) {
+            throw e
+        } catch (e: RelayHttpStatusException) {
+            throw LlmException(mapStatus(e.status, e.body), e)
+        } catch (e: Exception) {
+            throw LlmException(LlmFailureReason.NETWORK, e)
+        } finally {
+            watchdog.cancel()
+        }
+    }
+
+    private sealed interface RelayEvent {
+        data class Delta(val text: String) : RelayEvent
+        data object Done : RelayEvent
+        data class Error(val code: String) : RelayEvent
+    }
+
+    private fun parseRelayEvent(payload: String): RelayEvent {
+        val parsed: JsonValue? = try {
+            StrictJson.parse(payload)
+        } catch (e: Exception) {
+            null
+        }
+        val obj = parsed as? JsonValue.JObject ?: throw LlmException(LlmFailureReason.PROTOCOL)
+        val m = obj.members
+        (m["delta"] as? JsonValue.JString)?.let { return RelayEvent.Delta(it.value) }
+        if (m["done"] == JsonValue.JBool(true)) return RelayEvent.Done
+        val error = m["error"] as? JsonValue.JObject
+        if (error != null) return RelayEvent.Error((error.members["code"] as? JsonValue.JString)?.value ?: "")
+        throw LlmException(LlmFailureReason.PROTOCOL)
+    }
+
+    private fun mapErrorCode(code: String) = when (code) {
+        "upstream_timeout" -> LlmFailureReason.TIMEOUT
+        "rate_limited" -> LlmFailureReason.RATE_LIMITED
+        "bad_request" -> LlmFailureReason.BAD_REQUEST
+        "unauthorized" -> LlmFailureReason.UNAUTHORIZED
+        else -> LlmFailureReason.UPSTREAM
+    }
+
+    private fun mapStatus(status: Int, body: String?): LlmFailureReason {
+        val code = body?.let {
+            runCatching {
+                ((StrictJson.parse(it) as JsonValue.JObject).members["error"] as JsonValue.JObject).members["code"] as JsonValue.JString
+            }.getOrNull()?.value
+        }
+        if (code != null) return mapErrorCode(code)
+        return when (status) {
+            400 -> LlmFailureReason.BAD_REQUEST
+            401, 403 -> LlmFailureReason.UNAUTHORIZED
+            429 -> LlmFailureReason.RATE_LIMITED
+            else -> LlmFailureReason.UPSTREAM
+        }
+    }
+
+    companion object {
+        /** `{"request_id","messages","stream":true}` and nothing else (the relay rejects extra keys). */
+        fun requestBody(requestId: String, request: LlmRequest): String = StrictJson.write(
+            JsonValue.JObject(
+                linkedMapOf(
+                    "request_id" to JsonValue.JString(requestId),
+                    "messages" to JsonValue.JArray(
+                        request.messages.map {
+                            JsonValue.JObject(
+                                linkedMapOf(
+                                    "role" to JsonValue.JString(it.role.wire),
+                                    "content" to JsonValue.JString(it.content),
+                                ),
+                            )
+                        },
+                    ),
+                    "stream" to JsonValue.JBool(true),
+                ),
+            ),
+        )
+    }
+}
+
+/** Incremental `text/event-stream` parser; returns each event's joined `data:` payload. */
+class SseParser {
+    private val buffer = StringBuilder()
+    private val data = ArrayList<String>()
+
+    fun push(text: String): List<String> {
+        buffer.append(text)
+        val out = ArrayList<String>()
+        while (true) {
+            val nl = buffer.indexOf("\n")
+            if (nl < 0) break
+            var line = buffer.substring(0, nl)
+            buffer.deleteRange(0, nl + 1)
+            if (line.endsWith("\r")) line = line.dropLast(1)
+            when {
+                line.isEmpty() -> {
+                    if (data.isNotEmpty()) out += data.joinToString("\n")
+                    data.clear()
+                }
+                line.startsWith("data:") -> data += line.removePrefix("data:").removePrefix(" ")
+                else -> Unit // comments and other fields are ignored
+            }
+        }
+        if (buffer.length > MAX_LINE) throw LlmException(LlmFailureReason.PROTOCOL)
+        return out
+    }
+
+    fun finish(): List<String> {
+        val out = push("\n").toMutableList()
+        if (data.isNotEmpty()) out += data.joinToString("\n")
+        data.clear()
+        return out
+    }
+
+    private companion object {
+        const val MAX_LINE = 64 * 1024
+    }
+}

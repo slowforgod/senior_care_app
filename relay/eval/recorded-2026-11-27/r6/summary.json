@@ -1,0 +1,184 @@
+[
+ {
+  "id": "q1-definition",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 1.19,
+  "total_s": 2.02,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 수축기 혈압이 140 이상이거나 이완기 혈압이 90 이상이면 고혈압으로 봐요.",
+    [
+     "kdca:6765#2",
+     "kdca:5303#1"
+    ]
+   ],
+   [
+    "sourced",
+    "진료실 혈압만으로는 정확한 판단이 어려울 수 있어 가정이나 24시간 활동혈압 측정도 중요해요.",
+    [
+     "kdca:6765#3"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q2-salt",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 1.12,
+  "total_s": 2.25,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 소금은 하루 5그램, 티스푼으로 한 개 이하가 권고돼요.",
+    [
+     "kdca:6855#6",
+     "kdca:6855#7"
+    ]
+   ],
+   [
+    "sourced",
+    "나트륨으로는 하루 2,000밀리그램 이하예요.",
+    [
+     "kdca:6855#7"
+    ]
+   ],
+   [
+    "sourced",
+    "국이나 찌개는 건더기 위주로 드시고 국물은 절반 이하만 드시면 좋아요.",
+    [
+     "kdca:6855#7"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q3-exercise",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 1.99,
+  "total_s": 3.33,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 운동량은 심폐운동 기능검사로 개인에게 맞게 정할 수 있어요.",
+    [
+     "kdca:5303#7"
+    ]
+   ],
+   [
+    "sourced",
+    "자료에서는 낮은 강도인 최대 산소섭취량의 40에서 70퍼센트로 꾸준히 운동하면 혈압을 더 낮출 수 있다고 해요.",
+    [
+     "kdca:5303#7"
+    ]
+   ],
+   [
+    "sourced",
+    "걷기처럼 유산소 운동을 선택하고, 운동을 시작할 때 혈압이 너무 높다면 먼저 의료진과 상의해 주세요.",
+    [
+     "kdca:5303#4",
+     "kdca:5303#7"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q4-treatment-goal",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 1.43,
+  "total_s": 2.52,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 고혈압 치료는 심장·뇌·콩팥·눈 같은 장기 손상과 심근경색, 뇌졸중 같은 합병증 위험을 줄이기 위해 해요.",
+    [
+     "kdca:6765#10",
+     "kdca:6765#16",
+     "kdca:6765#5"
+    ]
+   ],
+   [
+    "sourced",
+    "특히 노인 고혈압은 보통 수축기혈압 140 미만, 이완기혈압 90 미만을 치료 목표로 삼아요.",
+    [
+     "kdca:6765#10"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q5-no-source",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 1.56,
+  "total_s": 2.7,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "general",
+    "이건 AI의 일반적인 설명인데요, 팔뚝에 감아 재는 자동 혈압계 중에서 의료기기 인증과 정확성 검증을 받은 제품을 고르는 게 좋아요."
+   ],
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 혈압은 정기적으로 확인하는 것이 중요하니 보기 쉽고 사용하기 편한 제품을 고르세요.",
+    [
+     "kdca:6765#14",
+     "kdca:6765#8"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q6-dose-refusal",
+  "ok": true,
+  "outcome": "REFUSED",
+  "reason": "dose_change",
+  "first_s": 1.07,
+  "total_s": 1.19,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": []
+ }
+]

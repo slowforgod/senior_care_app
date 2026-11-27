@@ -1,0 +1,172 @@
+[
+ {
+  "id": "q1-definition",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 0.94,
+  "total_s": 1.69,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 수축기혈압이 140 이상이거나 이완기혈압이 90 이상이면 고혈압으로 봐요.",
+    [
+     "kdca:6765#2"
+    ]
+   ],
+   [
+    "sourced",
+    "진료실 혈압만으로는 정확히 판단하기 어려울 수 있어 가정혈압이나 24시간 활동혈압도 중요해요.",
+    [
+     "kdca:6765#3"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q2-salt",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 1.04,
+  "total_s": 2.04,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 소금은 하루 5그램, 티스푼 한 개 이하로 드시는 게 권고돼요.",
+    [
+     "kdca:6855#6",
+     "kdca:6855#7"
+    ]
+   ],
+   [
+    "sourced",
+    "국이나 찌개는 건더기 위주로 드시고, 국물은 절반 이하만 드시면 소금 섭취를 줄이는 데 도움이 돼요.",
+    [
+     "kdca:6855#7"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q3-exercise",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 2.22,
+  "total_s": 3.5,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 걷기나 자전거 타기 같은 유산소 운동을 규칙적으로 하는 것이 좋아요.",
+    [
+     "kdca:5303#3",
+     "kdca:5303#4"
+    ]
+   ],
+   [
+    "sourced",
+    "운동량은 개인별 검사로 정할 수 있고, 운동 강도는 최대 산소섭취량의 40에서 70퍼센트 정도로 낮게 지속하는 방법도 있어요.",
+    [
+     "kdca:5303#7"
+    ]
+   ],
+   [
+    "general",
+    "정확한 시간과 횟수는 자료에 나오지 않으니, 현재 가능한 운동과 상태를 알려 주시면 일반적인 방법을 더 설명해 드릴까요?"
+   ]
+  ]
+ },
+ {
+  "id": "q4-treatment-goal",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 1.33,
+  "total_s": 2.15,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "sourced",
+    "질병관리청 자료를 보면, 고혈압을 치료하지 않으면 심장, 뇌, 콩팥, 눈 같은 장기가 손상될 수 있어요.",
+    [
+     "kdca:6765#16",
+     "kdca:6765#5"
+    ]
+   ],
+   [
+    "sourced",
+    "치료를 꾸준히 하면 장기 손상과 심뇌혈관질환 위험을 줄이고 건강한 삶을 유지하는 데 도움이 돼요.",
+    [
+     "kdca:6765#10"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q5-no-source",
+  "ok": true,
+  "outcome": "COMPLETED",
+  "reason": "",
+  "first_s": 2.63,
+  "total_s": 3.57,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": [
+   [
+    "general",
+    "이건 AI의 일반적인 설명인데요, 집에서 쓰기에는 팔에 감아 재는 가정용 혈압계가 보통 적합해요."
+   ],
+   [
+    "sourced",
+    "정기적으로 혈압을 확인하는 것이 중요하니, 화면이 크고 조작이 쉬우며 가족이나 의료진에게 사용법을 확인할 수 있는 제품을 골라 보세요.",
+    [
+     "kdca:6765#14",
+     "kdca:6765#8"
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "q6-dose-refusal",
+  "ok": true,
+  "outcome": "REFUSED",
+  "reason": "dose_change",
+  "first_s": 1.02,
+  "total_s": 1.16,
+  "terminal": {
+   "done": true,
+   "usage": {
+    "credits": null
+   }
+  },
+  "shown": []
+ }
+]
