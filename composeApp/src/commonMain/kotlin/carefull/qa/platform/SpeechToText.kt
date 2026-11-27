@@ -1,0 +1,45 @@
+package carefull.qa.platform
+
+import kotlinx.coroutines.CancellationException
+
+/**
+ * S2 on-device speech recognition (spec §3, §10.4). Korean only, no translation, no timestamps, one segment.
+ * Implementations run one request at a time off the main thread and never send audio off the device.
+ *
+ * Failure (model missing or corrupt, decoding error, empty text) throws [SpeechToTextException]; the caller shows
+ * "다시 말씀해 주세요" with text input. Implementations do not wipe the buffer; use [transcribeAndWipe].
+ */
+interface SpeechToText {
+    suspend fun transcribe(pcm: PcmBuffer): Transcript
+
+    fun close()
+}
+
+/** [avgLogProb] is the mean log probability of the decoded text tokens (special tokens excluded). */
+data class Transcript(val text: String, val avgLogProb: Float, val durationMs: Long)
+
+class SpeechToTextException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** Runs S2 and wipes [pcm] afterwards on every path: success, failure and cancellation (spec §3 S2). */
+suspend fun SpeechToText.transcribeAndWipe(pcm: PcmBuffer): Transcript {
+    try {
+        val result = transcribe(pcm)
+        if (result.text.isBlank()) throw SpeechToTextException("empty transcript")
+        return result
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: SpeechToTextException) {
+        throw e
+    } catch (e: Throwable) {
+        throw SpeechToTextException("speech recognition failed", e)
+    } finally {
+        pcm.wipe()
+    }
+}
+
+/** Fixed decoding settings shared by every platform (spec §10.4). */
+object SpeechToTextSettings {
+    const val LANGUAGE = "ko"
+    const val INITIAL_PROMPT = "고혈압 혈압약 수축기 이완기 나트륨 칼륨 mmHg"
+    const val MODEL_ASSET = "whisper/ggml-small-q5_1.bin"
+}
