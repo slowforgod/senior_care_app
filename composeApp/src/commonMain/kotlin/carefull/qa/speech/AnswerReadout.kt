@@ -27,7 +27,6 @@ class AnswerReadout(
     val canRead: Boolean get() = tts.isAvailable
 
     private val shown = mutableListOf<String>()
-    private var sourcedSeen = false
     private var generalSeen = false
 
     /** Display text of the sentences so far, in order. */
@@ -67,11 +66,8 @@ class AnswerReadout(
     fun stop() = tts.stop()
 
     private fun withSourceMention(source: SentenceSource, text: String): String = when (source) {
-        SentenceSource.SOURCED -> {
-            val first = !sourcedSeen
-            sourcedSeen = true
-            if (first && !text.startsWith(KDCA_MARK)) "$SOURCED_PREAMBLE $text" else text
-        }
+        // 2026-11-27 현: no "질병관리청 자료를 보면," preface; the source label under the sentence says it.
+        SentenceSource.SOURCED -> text.removePrefix(SOURCED_PREAMBLE).trimStart().ifEmpty { text }
         SentenceSource.GENERAL -> {
             val first = !generalSeen
             generalSeen = true
@@ -80,9 +76,9 @@ class AnswerReadout(
     }
 
     companion object {
+        /** Removed from sourced sentences when the model still writes it (2026-11-27). */
         const val SOURCED_PREAMBLE = "질병관리청 자료를 보면,"
         const val GENERAL_PREAMBLE = "이건 AI의 일반적인 설명인데요,"
-        private const val KDCA_MARK = "질병관리청"
         private const val GENERAL_MARK = "AI"
         private const val GENERAL_MARK_WINDOW = 20
     }

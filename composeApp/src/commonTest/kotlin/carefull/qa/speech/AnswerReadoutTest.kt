@@ -11,8 +11,8 @@ class AnswerReadoutTest {
         val tts = FakeTextToSpeech()
         val readout = AnswerReadout(tts, QuestionInput.VOICE, readingEnabled = true)
         assertTrue(readout.readsAutomatically)
-        readout.accept(SentenceSource.SOURCED, "질병관리청 자료를 보면, 목표는 140/90 아래예요.")
-        assertEquals(listOf("질병관리청 자료를 보면, 목표는 140에 90 아래예요."), tts.spoken)
+        readout.accept(SentenceSource.SOURCED, "목표는 140/90 아래예요.")
+        assertEquals(listOf("목표는 140에 90 아래예요."), tts.spoken)
         readout.accept(SentenceSource.SOURCED, "당뇨가 있으면 130에 80 아래를 권해요.")
         assertEquals(2, tts.spoken.size)
     }
@@ -47,11 +47,11 @@ class AnswerReadoutTest {
     }
 
     @Test
-    fun addsTheMissingSourceMentionOnlyToTheFirstSentenceOfEachKind() {
+    fun sourcedHasNoSpokenPrefaceAndGeneralGetsTheMissingOne() {
         val tts = FakeTextToSpeech()
         val readout = AnswerReadout(tts, QuestionInput.VOICE, readingEnabled = true)
-        assertEquals("질병관리청 자료를 보면, 목표는 140에 90 아래예요.", readout.accept(SentenceSource.SOURCED, "목표는 140에 90 아래예요."))
-        assertEquals("당뇨가 있으면 더 낮춰요.", readout.accept(SentenceSource.SOURCED, "당뇨가 있으면 더 낮춰요."))
+        assertEquals("목표는 140에 90 아래예요.", readout.accept(SentenceSource.SOURCED, "목표는 140에 90 아래예요."))
+        assertEquals("당뇨가 있으면 더 낮춰요.", readout.accept(SentenceSource.SOURCED, "질병관리청 자료를 보면, 당뇨가 있으면 더 낮춰요."))
         assertEquals("이건 AI의 일반적인 설명인데요, 사람마다 달라요.", readout.accept(SentenceSource.GENERAL, "사람마다 달라요."))
         assertEquals("진료 때 확인하세요.", readout.accept(SentenceSource.GENERAL, "진료 때 확인하세요."))
         assertEquals("이건 AI가 덧붙이는 설명이에요.", AnswerReadout(tts, QuestionInput.TEXT, true)

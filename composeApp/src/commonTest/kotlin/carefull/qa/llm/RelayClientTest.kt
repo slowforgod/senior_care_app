@@ -114,4 +114,13 @@ class RelayClientTest {
         val out = p.push(": ping\r\ndata: a\r\ndata: b\r\n\r\nda") + p.push("ta: c\n\n")
         assertEquals(listOf("a\nb", "c"), out)
     }
+
+    @Test
+    fun plainHttpOnlyToLoopback() {
+        RelayConfig("http://127.0.0.1:8787", "t")
+        RelayConfig("http://localhost:8787/", "t")
+        for (bad in listOf("http://relay.test", "http://127.0.0.1.evil.test:8787", "http://localhost.evil.test", "ftp://127.0.0.1")) {
+            kotlin.test.assertFailsWith<IllegalArgumentException>(bad) { RelayConfig(bad, "t") }
+        }
+    }
 }

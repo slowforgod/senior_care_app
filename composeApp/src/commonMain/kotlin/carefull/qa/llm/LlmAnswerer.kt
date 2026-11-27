@@ -28,10 +28,12 @@ enum class AnswerOutcome { COMPLETED, TRUNCATED, REFUSED, BLOCKED, INCOMPLETE, U
 class LlmAnswerer(
     private val relay: RelayClient,
     private val rules: AnswerTextRules = DefaultAnswerTextRules,
+    /** S12 rule 3b sentence cap; the app passes 1 (2026-11-27 현: only the best sentence). */
+    private val maxSentences: Int = 4,
 ) {
     fun answer(request: LlmRequest, chunks: List<RetrievedChunk>): Flow<AnswerEvent> = flow {
         val parser = SegmentParser()
-        val checker = OutputChecker(chunks, rules)
+        val checker = OutputChecker(chunks, rules, maxSentences)
         var outcome: AnswerOutcome? = null
         var shown = 0
 

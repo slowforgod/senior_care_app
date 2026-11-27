@@ -35,13 +35,26 @@ class LlmException(val reason: LlmFailureReason, cause: Throwable? = null) : Exc
 
 data class RelayConfig(val baseUrl: String, val installToken: String) {
     init {
-        require(baseUrl.startsWith("https://")) { "relay must be HTTPS" }
+        require(baseUrl.startsWith("https://") || isLoopback(baseUrl)) { "relay must be HTTPS" }
         require(installToken.isNotBlank()) { "install token missing" }
     }
 
     val chatUrl: String get() = baseUrl.trimEnd('/') + "/v1/chat"
 
     override fun toString() = "RelayConfig(baseUrl=$baseUrl, installToken=***)"
+
+    private companion object {
+        /**
+         * Plain HTTP only to this device's loopback (a relay run locally with `wrangler dev` for debug testing; the
+         * Simulator shares the Mac's loopback). Nothing on loopback leaves the device. Release builds get no relay URL
+         * from launch arguments, so this never applies there.
+         */
+        fun isLoopback(url: String): Boolean {
+            if (!url.startsWith("http://")) return false
+            val host = url.removePrefix("http://").substringBefore('/').substringBeforeLast(':')
+            return host == "127.0.0.1" || host == "localhost"
+        }
+    }
 }
 
 /**

@@ -33,6 +33,7 @@ class QaPipelineTest {
         script: Script = Script.Answer(ANSWER),
         conditions: Collection<String> = listOf("hypertension", "unknown_code"),
         retrieveFails: Boolean = false,
+        sentences: Int = 4,
         dispatcher: kotlinx.coroutines.CoroutineDispatcher,
     ): Fixture {
         val server = FakeRelayServer(script)
@@ -43,7 +44,7 @@ class QaPipelineTest {
             gate = TextRuleGate.create(rules, { null }, topics, setOf("hypertension")),
             retriever = { q, c -> searches += q to c; if (retrieveFails) error("model failed") else LlmFixtures.chunks },
             prompts = PromptBuilder({ deidentifier.deidentify(it).text }),
-            answerer = LlmAnswerer(LlmFixtures.relay(server)),
+            answerer = LlmAnswerer(LlmFixtures.relay(server), maxSentences = sentences),
             userConditions = { conditions },
             knownConditions = topics.keys,
             work = dispatcher,
@@ -123,6 +124,17 @@ class QaPipelineTest {
         val replace = e2.filterIsInstance<PipelineEvent.ReplaceAll>().single()
         assertEquals("dose_change", replace.notice.code)
         assertEquals(rules.message(carefull.qa.rules.FixedNotice.DOSE_CHANGE), replace.notice.text)
+    }
+
+    /** 2026-11-27 현: the app shows only the first sentence (QaPipelineFactory.ANSWER_SENTENCES). */
+    @Test
+    fun appShowsOnlyTheFirstSentence() = runTest {
+        val f = fixture(sentences = QaPipelineFactory.ANSWER_SENTENCES, dispatcher = StandardTestDispatcher(testScheduler))
+        val events = f.pipeline.ask("혈압 목표는 얼마야?", emptyList()).toList()
+        val lines = events.filterIsInstance<PipelineEvent.Append>().map { it.line }
+        assertEquals(1, lines.size)
+        assertIs<PipelineLine.Sourced>(lines.single())
+        assertEquals(PipelineEvent.Finished(AnswerOutcome.TRUNCATED), events.last())
     }
 
     @Test

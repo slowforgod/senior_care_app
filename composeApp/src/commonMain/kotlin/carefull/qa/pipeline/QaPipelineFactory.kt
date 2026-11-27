@@ -25,6 +25,9 @@ object QaPipelineFactory {
      */
     const val DEFAULT_CLASSIFIER_THRESHOLD = 0.94f
 
+    /** 2026-11-27 현: show and read only the first (best) sentence; the prompt also asks for one sentence. */
+    const val ANSWER_SENTENCES = 1
+
     fun create(
         bundle: RagBundle,
         embedder: TextEmbedder,
@@ -47,7 +50,7 @@ object QaPipelineFactory {
             gate = gate,
             retriever = { q, c -> retriever.search(q, c) },
             prompts = PromptBuilder({ deidentifier.deidentify(it).text }),
-            answerer = relay?.let { LlmAnswerer(it) },
+            answerer = relay?.let { LlmAnswerer(it, maxSentences = ANSWER_SENTENCES) },
             userConditions = userConditions,
             knownConditions = bundle.topics.keywords.keys,
         )

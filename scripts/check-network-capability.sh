@@ -45,7 +45,7 @@ sources)
   bad=$(echo "$hits" | grep -vE "$allowed" | grep -v '^$')
   [ -z "$bad" ] || { echo "$bad"; fail "network client symbol outside the approved relay client (carefull/qa/llm)"; }
   echo "app sources: network client symbols only in carefull/qa/llm ($(echo "$hits" | grep -c . | tr -d ' ') allowed hits)"
-  hosts=$(grep -rhoE 'https?://[A-Za-z0-9.-]+' composeApp/src/commonMain composeApp/src/iosMain composeApp/src/androidMain 2>/dev/null | grep -v 'schemas.android.com' | sort -u)
+  hosts=$(grep -rhoE 'https?://[A-Za-z0-9.-]+' composeApp/src/commonMain composeApp/src/iosMain composeApp/src/androidMain 2>/dev/null | grep -v 'schemas.android.com' | grep -vE '^https?://(127\.0\.0\.1|localhost)$' | sort -u)
   outside=$(grep -rlE 'https?://[A-Za-z0-9.-]+' composeApp/src/commonMain composeApp/src/iosMain composeApp/src/androidMain 2>/dev/null | grep -v 'AndroidManifest.xml' | grep -vE "$allowed")
   [ -z "$outside" ] || { echo "$outside"; fail "URL literal outside carefull/qa/llm"; }
   [ "$(echo "$hosts" | grep -c .)" -le 1 ] || { echo "$hosts"; fail "more than one approved host"; }

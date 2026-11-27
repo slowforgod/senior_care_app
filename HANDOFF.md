@@ -27,3 +27,21 @@
 - 고친 것: setup-whisper-ios.sh가 Xcode의 오래된 python3에서 tarfile filter 인자로 실패 → 멤버 검사 후 filter 없이 추출하는 대체 경로. QaScreen: 질문 보낸 뒤 글자 입력칸 접기(작은 화면에서 답이 가려짐).
 - 검증: iosX64Test 316/316, 네트워크 검사 통과, 시뮬레이터 Debug 앱 빌드(536MB), iPhone 17e(iOS 26.5, Intel)에서 실행: 저장소 schema=2, `QA_PIPELINE ready ms=10347 relay=false`, "약 그만" → dose_change 고정 안내, "혈압" → 검색 후 "지금은 답할 수 없어요"(중계 미설정). 스크린샷 harness/03-implementation/voice-qa-integration-2026-11-27/.
 - 남은 것: 중계 서버 배포·주소/토큰 주입 방식(현 결정), 온라인 감지(현재 항상 true, 중계 실패로 처리), 마이크 녹음→Whisper 경로는 시뮬레이터에서 미실행(M4 단독 확인만), 시작 시 준비 10초 동안 탭 반응 지연 관찰, 작은 화면에서 답 영역이 좁음(스크롤 필요), Android 연결(QaPlatform 미구현), 등록 질환 입력 화면 없음(userConditions 빈 목록).
+
+## 2026-11-27 실제 답변 검증 (현 승인 "Mac에서만 중계서버 띄우고 테스트해")
+- 화면 연결 커밋 775a96f. 미커밋: RelayConfig가 루프백(127.0.0.1/localhost) http만 추가 허용 + 테스트, check-network-capability.sh가 루프백 주소를 승인 호스트 수에서 제외.
+- 실행: relay/에서 `npx wrangler dev --local --port 8787 --ip 127.0.0.1`(배포 없음), .dev.vars = .env의 carefull_CHATKHU_API_KEY + 임시 토큰 sha256. 앱은 `simctl launch … -CAREFULL_RELAY_URL http://127.0.0.1:8787 -CAREFULL_RELAY_TOKEN <임시>`. `QA_PIPELINE ready ms=11157 relay=true`.
+- 실제 호출 3건(200, 1.4~2.8초, credits null), 모두 앱 S12 통과:
+  - "고혈압이 뭐야" → sourced 2문장(140/90, 정상 120/80, 질병관리청·고혈압)
+  - "커피 마셔도 돼" → sourced 1문장(하루 한두 잔은 영향 없음, 질병관리청·고혈압 환자의 식이요법, kdca:6855#13에 근거 있음)
+  - "잠이 안 와"(자료 없음) → general 3문장, "AI 일반 지식" 라벨, 첫 문장 "이건 AI의 일반적인 설명인데요,"
+  - "약 그만"(거절) → 기기에서 dose_change 고정 안내, 중계 호출 없음(이번 실행 전 확인)
+- TTS: "읽어 주기"에서 음성 합성 엔진 로드 로그 확인, 실제 소리는 확인 못 함. 글자 입력이라 자동 읽기 아님(설계대로).
+- 뒷정리: wrangler 종료, relay/.dev.vars·임시 토큰 삭제. 스크린샷 harness/03-implementation/voice-qa-integration-2026-11-27/real-*.png.
+- 관찰된 문제: 글자 입력칸을 열면 답 영역이 0이 됨, 작은 화면에서 답 1문장 이상은 스크롤 필요, 지난 대화 화면이 처음 열 때 몇 초 늦게 채워짐.
+
+## 2026-11-27 답 한 문장·출처 머리말 삭제 (현 지시, 미커밋)
+- system-prompt.ko.txt(+SystemPrompt.kt, VERSION draft-2026-11-27b): 가장 알맞은 답 한 문장(100자 안팎), 자료 기반 문장에 "질병관리청 자료를 보면," 안 씀, 마무리 질문 규칙 삭제. general 머리말은 유지.
+- 앱: QaPipelineFactory.ANSWER_SENTENCES = 1 → LlmAnswerer(maxSentences) → S12가 첫 문장 뒤 버림(outcome truncated). AnswerReadout은 sourced 머리말을 붙이지 않고 모델이 붙이면 뗌. 명세 §7.1·§7.2·§9·§14 갱신.
+- 검증: iosX64Test 318/318. 실제 호출 2건(200, 1.9·2.2초): "고혈압이 뭐야" → "고혈압은 혈압을 쟀을 때 수축기 혈압이 140 이상이거나 이완기 혈압이 90 이상인 상태예요."(머리말 없음, 출처 라벨 질병관리청·고혈압), "잠이 안 와" → general 1문장. wrangler 종료, .dev.vars·토큰 삭제.
+- 주의: 음성으로만 듣는 사용자는 자료 기반 답과 AI 일반 지식을 출처 말로는 구분할 수 없음(general 머리말만 남음). MVP §6.9.2 음성 구분 요구와 맞는지 현 확인 필요하면 기록.
