@@ -7,7 +7,8 @@ class OpenedSqlStore internal constructor(val store: SqlCareStore, val cipherVer
 
 /**
  * Shared open sequence once a native driver has opened the *keyed* handle (Architecture §5):
- * cipher version -> real encrypted page read -> (existing: version witnesses + exact schema + full strict load) or
+ * cipher version -> real encrypted page read -> (existing: [exact v1 -> add Q&A tables] + version witnesses + exact schema +
+ * full strict load) or
  * (fresh: one schema transaction) -> security PRAGMAs with read-back. Nothing here creates, converts or repairs an
  * existing store that fails a check; the caller closes the handle on any thrown [SqlStoreException].
  */
@@ -39,6 +40,7 @@ internal object SqlStoreBootstrap {
         }
         val state: CareState
         if (existingDatabase) {
+            if (SqlStateCodec.userVersion(session) == 1L) SqlStateCodec.migrateV1ToV2(session, hooks.beforeCommit)
             SqlStateCodec.verifyExistingSchema(session)
             state = SqlStateCodec.load(session)
             applySecurityPragmas(session)

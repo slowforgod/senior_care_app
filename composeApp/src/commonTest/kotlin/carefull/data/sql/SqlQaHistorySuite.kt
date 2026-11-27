@@ -1,0 +1,221 @@
+package carefull.data.sql
+
+import carefull.contract.AlarmType
+import carefull.contract.MealSlot
+import carefull.domain.alarm.AlarmSetting
+import carefull.domain.care.DeleteAllCommand
+import carefull.domain.care.MutationResult
+import carefull.domain.care.SaveScheduleCommand
+import carefull.platform.PersistenceFailure
+import carefull.qa.history.QaInput
+import carefull.qa.history.QaRetention
+import carefull.qa.history.QaTurn
+import carefull.qa.history.StoredSegment
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
+
+/**
+ * T-STO-1 (spec §12.1): `qa_turn` encrypted storage, per-turn/all delete, 7-day retention, `qa_profile`, the v1 → v2
+ * migration and "delete all data" wiping Q&A in the same transaction. Real encrypted SQLite, bound per platform.
+ */
+@OptIn(ExperimentalTime::class)
+abstract class SqlQaHistorySuite {
+    abstract fun newEnv(): SqlNativeEnv
+
+    private val envs = mutableListOf<SqlNativeEnv>()
+    private fun env(): SqlNativeEnv = newEnv().also { envs += it }
+
+    @AfterTest
+    fun tearDown() {
+        envs.forEach { runCatching { it.cleanUp() } }
+        envs.clear()
+    }
+
+    private val t0 = Instant.parse("2026-11-27T03:00:00Z")
+    private fun uuid(n: Int) = "00000000-0000-4000-8000-" + n.toString().padStart(12, '0')
+
+    /** Unlikely to appear in ciphertext by chance; used as the plaintext detector for questions. */
+    private val marker = "혈압약먹는시간질문마커QX7"
+
+    private fun turn(n: Int, at: Instant, question: String = "질문 $n", segments: List<StoredSegment> = defaultSegments()) =
+        QaTurn(uuid(n), at, question, QaInput.VOICE, segments, "completed", "rules-1", "a".repeat(64))
+
+    private fun defaultSegments() = listOf(
+        StoredSegment.Sourced("질병관리청 자료를 보면, 싱겁게 드시는 게 좋아요.", listOf("kdca:6765#2", "kdca:6765#3"), "질병관리청 · 고혈압 · 2024-01-01"),
+        StoredSegment.General("이건 AI의 일반적인 설명인데요, 꾸준함이 중요해요."),
+        StoredSegment.Fixed("answer_incomplete"),
+    )
+
+    private suspend fun <T> withStore(e: SqlNativeEnv, block: suspend (SqlCareStore) -> T): T {
+        val f = e.openFixture()
+        try {
+            return block(f.store)
+        } finally {
+            f.close()
+        }
+    }
+
+    @Test
+    fun savedTurnRoundTripsAfterReopenWithSegmentsInOrder() = runTest(timeout = 5.minutes) {
+        val e = env()
+        val saved = turn(1, t0)
+        withStore(e) { it.saveTurn(saved, listOf("식이", "식이", "운동")) }
+        val back = withStore(e) { it.turns(t0 + 1.hours) }
+        assertEquals(listOf(saved), back)
+    }
+
+    @Test
+    fun turnsAreNewestFirstAndExpiredOnesAreHiddenThenPurged() = runTest(timeout = 5.minutes) {
+        val e = env()
+        val now = t0 + 10.days
+        withStore(e) { s ->
+            s.saveTurn(turn(1, t0), emptyList()) // 10 days old
+            s.saveTurn(turn(2, now - 2.days), emptyList())
+            s.saveTurn(turn(3, now - 1.hours), emptyList())
+            assertEquals(listOf(uuid(3), uuid(2)), s.turns(now).map { it.id })
+            assertEquals(1, s.purgeExpired(now))
+            assertEquals(0, s.purgeExpired(now))
+        }
+        // the purged row is really gone, even with an earlier "now" whose window would still include it
+        assertEquals(listOf(uuid(3), uuid(2)), withStore(e) { it.turns(now - 2.days).map { t -> t.id } })
+        assertTrue(QaRetention.cutoff(now) == now - 7.days)
+    }
+
+    @Test
+    fun deleteOneAndDeleteAllTurnsKeepTheProfile() = runTest(timeout = 5.minutes) {
+        val e = env()
+        withStore(e) { s ->
+            s.saveTurn(turn(1, t0), listOf("식이"))
+            s.saveTurn(turn(2, t0 + 1.minutes), listOf("운동"))
+            s.deleteTurn(uuid(1))
+            assertEquals(listOf(uuid(2)), s.turns(t0 + 1.hours).map { it.id })
+            s.deleteAllTurns()
+            assertEquals(emptyList(), s.turns(t0 + 1.hours))
+            val p = s.profile()
+            assertEquals(setOf("식이", "운동"), p.topics.map { it.topic }.toSet())
+            assertEquals(listOf("kdca:6765#2", "kdca:6765#3"), p.chunks.map { it.chunkId }.sorted())
+            assertEquals(2L, p.chunks.first().count)
+        }
+    }
+
+    @Test
+    fun profileCountsTopicsAndKeepsOnlyTheTopTwentyChunks() = runTest(timeout = 5.minutes) {
+        val e = env()
+        withStore(e) { s ->
+            s.saveTurn(turn(1, t0, segments = listOf(StoredSegment.Sourced("a", listOf("hot"), "l"))), listOf("식이", "식이", "약 일반"))
+            s.saveTurn(turn(2, t0 + 1.minutes, segments = listOf(StoredSegment.Sourced("a", listOf("hot"), "l"))), listOf("식이"))
+            (3..30).forEach { n ->
+                s.saveTurn(turn(n, t0 + n.minutes, segments = listOf(StoredSegment.Sourced("a", listOf("c$n"), "l"))), emptyList())
+            }
+            val p = s.profile()
+            assertEquals(listOf("식이" to 3L, "약 일반" to 1L), p.topics.map { it.topic to it.count })
+            assertEquals(QaRetention.MAX_CHUNKS, p.chunks.size)
+            assertEquals("hot" to 2L, p.chunks.first().let { it.chunkId to it.count })
+            // most recent single citations win the remaining places
+            assertTrue(p.chunks.any { it.chunkId == "c30" })
+            assertFalse(p.chunks.any { it.chunkId == "c3" })
+
+            s.deleteTopic("식이")
+            s.deleteCitedChunk("hot")
+            val q = s.profile()
+            assertEquals(listOf("약 일반"), q.topics.map { it.topic })
+            assertFalse(q.chunks.any { it.chunkId == "hot" })
+            s.clearProfile()
+            assertEquals(0, s.profile().topics.size + s.profile().chunks.size)
+        }
+    }
+
+    @Test
+    fun deleteAllDataWipesQaInTheSameTransaction() = runTest(timeout = 5.minutes) {
+        val e = env()
+        withStore(e) { s ->
+            s.saveSchedule(schedule(1, 0))
+            s.saveTurn(turn(2, t0), listOf("식이"))
+            val gen = s.observeSnapshot().first().generation
+            assertIs<MutationResult.Success>(s.deleteAll(DeleteAllCommand(uuid(3), gen, t0)))
+        }
+        withStore(e) { s ->
+            assertEquals(emptyList(), s.turns(t0 + 1.hours))
+            assertEquals(0, s.profile().topics.size + s.profile().chunks.size)
+        }
+    }
+
+    @Test
+    fun failedDeleteAllRollsBackQaToo() = runTest(timeout = 5.minutes) {
+        val e = env()
+        withStore(e) { it.saveTurn(turn(1, t0), listOf("식이")) }
+        val f = e.openFixture(SqlStoreHooks(beforeCommit = { throw IllegalStateException("injected") }))
+        try {
+            val gen = f.store.observeSnapshot().first().generation
+            assertFailsWith<Exception> { f.store.deleteAll(DeleteAllCommand(uuid(9), gen, t0)) }
+        } finally {
+            f.close()
+        }
+        assertEquals(listOf(uuid(1)), withStore(e) { it.turns(t0 + 1.hours).map { t -> t.id } })
+    }
+
+    @Test
+    fun questionTextIsNotInTheRawFiles() = runTest(timeout = 5.minutes) {
+        val e = env()
+        withStore(e) { it.saveTurn(turn(1, t0, question = marker), emptyList()) }
+        val needle = marker.encodeToByteArray()
+        e.artifacts().forEach { (name, b) -> assertFalse(contains(b, needle), "$name contains the question in plaintext") }
+        assertEquals(marker, withStore(e) { it.turns(t0).single().question })
+    }
+
+    @Test
+    fun exactV1StoreIsMigratedKeepingCareData() = runTest(timeout = 5.minutes) {
+        val e = env()
+        withStore(e) { it.saveSchedule(schedule(1, 0)) }
+        // Turn the fresh v2 store back into an exact v1 store.
+        e.tamper(
+            "DROP TABLE qa_segment", "DROP TABLE qa_turn", "DROP TABLE qa_topic", "DROP TABLE qa_chunk",
+            "UPDATE store_meta SET schema_version = 1", "PRAGMA user_version = 1",
+        )
+        withStore(e) { s ->
+            assertEquals(3, s.observeSnapshot().first().meals.size, "care data survives the migration")
+            s.saveTurn(turn(2, t0), emptyList())
+        }
+        assertEquals(listOf(uuid(2)), withStore(e) { it.turns(t0).map { t -> t.id } })
+    }
+
+    @Test
+    fun v1StoreWithExtraTableIsNotMigrated() = runTest(timeout = 5.minutes) {
+        val e = env()
+        withStore(e) { }
+        e.tamper("DROP TABLE qa_segment", "DROP TABLE qa_turn", "DROP TABLE qa_topic", "UPDATE store_meta SET schema_version = 1", "PRAGMA user_version = 1")
+        // qa_chunk is left over: not an exact v1 store
+        val failure = assertFailsWith<SqlStoreException> { e.openFixture() }
+        assertEquals(PersistenceFailure.UnsupportedSchema, failure.failure)
+    }
+
+    private fun schedule(op: Int, generation: Long) = SaveScheduleCommand(
+        uuid(op), generation, t0, LocalDate(2026, 11, 27), TimeZone.of("Asia/Seoul"),
+        mapOf(MealSlot.Breakfast to LocalTime(8, 0), MealSlot.Lunch to LocalTime(12, 30), MealSlot.Dinner to LocalTime(18, 30)),
+        listOf(AlarmSetting.Relative(AlarmType.AfterMeal, MealSlot.Breakfast, 30)),
+    )
+
+    private fun contains(haystack: ByteArray, needle: ByteArray): Boolean {
+        if (needle.isEmpty() || haystack.size < needle.size) return false
+        outer@ for (i in 0..haystack.size - needle.size) {
+            for (j in needle.indices) if (haystack[i + j] != needle[j]) continue@outer
+            return true
+        }
+        return false
+    }
+}

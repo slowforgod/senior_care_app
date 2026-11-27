@@ -13,6 +13,10 @@ import carefull.domain.care.PersistenceException
 import carefull.domain.care.RecordResultCommand
 import carefull.domain.care.SaveScheduleCommand
 import carefull.platform.PersistenceFailure
+import carefull.qa.history.QaHistoryStore
+import carefull.qa.history.QaProfile
+import carefull.qa.history.QaRetention
+import carefull.qa.history.QaTurn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -23,6 +27,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /**
  * Platform checkpoints inside the one write transaction. All default to no-ops; each may throw.
@@ -47,12 +53,16 @@ class SqlStoreHooks(
  * The shared engine over an encrypted SQL session. One mutex, one committed [CareState]; every user command is one
  * transaction whose next snapshot and diff are computed *before* BEGIN. The synchronous critical section never
  * suspends between BEGIN and COMMIT, and the cached state is replaced/published only after COMMIT succeeded.
+ *
+ * The same handle and mutex also serve the device-only Q&A history ([QaHistoryStore], schema v2). Q&A rows are not
+ * part of [CareState] and are read on demand; `delete_all` wipes them in the same transaction as the care data.
  */
+@OptIn(ExperimentalTime::class)
 class SqlCareStore internal constructor(
     private val session: SqlSession,
     initial: CareState,
     private val hooks: SqlStoreHooks = SqlStoreHooks.None,
-) : CareRepository, SyncEventStore {
+) : CareRepository, SyncEventStore, QaHistoryStore {
     private val mutex = Mutex()
     private var state: CareState = initial
     private var blocked: StorageUnavailableException? = null
@@ -68,6 +78,58 @@ class SqlCareStore internal constructor(
     override suspend fun pending(limit: Int): List<SyncEvent> = mutex.withLock {
         requireUsable(forWrite = false)
         state.outbox.take(limit)
+    }
+
+    // ---- Q&A history (spec §10.8) -------------------------------------------------------------------------------
+
+    override suspend fun turns(now: Instant): List<QaTurn> = qaRead { SqlQaCodec.turnsSince(it, QaRetention.cutoff(now)) }
+    override suspend fun saveTurn(turn: QaTurn, retrievedTopics: List<String>) {
+        try {
+            SqlQaCodec.validate(turn)
+        } catch (e: IllegalArgumentException) {
+            throw PersistenceException("plan", e)
+        }
+        qaWrite("qa_save") { SqlQaCodec.insertTurn(it, turn, retrievedTopics) }
+    }
+    override suspend fun deleteTurn(id: String) = qaWrite("qa_delete_turn") { SqlQaCodec.deleteTurn(it, id) }
+    override suspend fun deleteAllTurns() = qaWrite("qa_delete_turns") { SqlQaCodec.deleteAllTurns(it) }
+    override suspend fun purgeExpired(now: Instant): Int = qaWrite("qa_purge") { SqlQaCodec.purgeBefore(it, QaRetention.cutoff(now)) }
+    override suspend fun profile(): QaProfile = qaRead { SqlQaCodec.profile(it) }
+    override suspend fun deleteTopic(topic: String) = qaWrite("qa_delete_topic") { it.execute("DELETE FROM qa_topic WHERE topic = ?", listOf(topic)); Unit }
+    override suspend fun deleteCitedChunk(chunkId: String) = qaWrite("qa_delete_chunk") { it.execute("DELETE FROM qa_chunk WHERE chunk_id = ?", listOf(chunkId)); Unit }
+    override suspend fun clearProfile() = qaWrite("qa_clear_profile") { s -> listOf("DELETE FROM qa_topic", "DELETE FROM qa_chunk").forEach { s.execute(it) } }
+
+    private suspend fun <T> qaRead(block: (SqlSession) -> T): T {
+        currentCoroutineContext().ensureActive()
+        return mutex.withLock {
+            requireUsable(forWrite = false)
+            withContext(Dispatchers.IO) {
+                try {
+                    block(session)
+                } catch (e: Exception) {
+                    throw PersistenceException("qa_read", e)
+                }
+            }
+        }
+    }
+
+    /** One Q&A transaction with the same BEGIN/COMMIT/rollback discipline as the care writes. */
+    private suspend fun <T> qaWrite(kind: String, block: (SqlSession) -> T): T {
+        currentCoroutineContext().ensureActive()
+        return mutex.withLock {
+            requireUsable(forWrite = true)
+            withContext(Dispatchers.IO) {
+                hooks.onCommand(kind)
+                val out = mutableListOf<T>()
+                commit(emptyList()) { out += block(it) }
+                try {
+                    hooks.afterCommit()
+                } catch (e: Exception) {
+                    throw markBlocked(StorageUnavailableException(PersistenceFailure.BackupExclusionFailed, CommitDisposition.Committed, e))
+                }
+                out.single()
+            }
+        }
     }
 
     /** The durable truth cached after the last COMMIT (test/diagnostic read). */
@@ -111,7 +173,8 @@ class SqlCareStore internal constructor(
         }
         val nextSnapshot = CareEngine.snapshot(transition.state)
         hooks.onCommand(kind)
-        commit(plan)
+        // "Delete all data" also removes every Q&A conversation and the profile, atomically (spec §10.8).
+        commit(plan) { if (kind == "delete_all") SqlQaCodec.WIPE_ALL.forEach { sql -> it.execute(sql) } }
         state = transition.state
         snapshot.value = nextSnapshot
         try {
@@ -123,7 +186,7 @@ class SqlCareStore internal constructor(
     }
 
     /** BEGIN .. COMMIT, synchronous. Returns only after COMMIT succeeded; every exit before that is rollback or unknown. */
-    private fun commit(plan: List<SqlPhase>) {
+    private fun commit(plan: List<SqlPhase>, extra: (SqlSession) -> Unit = {}) {
         try {
             session.begin()
         } catch (e: Exception) {
@@ -131,6 +194,7 @@ class SqlCareStore internal constructor(
         }
         try {
             SqlStateCodec.apply(session, plan, hooks.afterTableWrite)
+            extra(session)
             hooks.beforeCommit()
         } catch (e: Throwable) {
             throw afterFailedWrite(e)

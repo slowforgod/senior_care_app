@@ -479,7 +479,7 @@ abstract class SqlNativeSuite {
             "future consistent version" to listOf("UPDATE store_meta SET schema_version = 99", "PRAGMA user_version = 99") to PersistenceFailure.UnsupportedSchema,
             "future user_version only" to listOf("PRAGMA user_version = 99") to PersistenceFailure.UnsupportedSchema,
             "old user_version 0 with tables" to listOf("PRAGMA user_version = 0") to PersistenceFailure.UnsupportedSchema,
-            "meta schema mismatch" to listOf("UPDATE store_meta SET schema_version = 2") to PersistenceFailure.UnsupportedSchema,
+            "meta schema mismatch" to listOf("UPDATE store_meta SET schema_version = 1") to PersistenceFailure.UnsupportedSchema,
             "missing store_meta row" to listOf("DELETE FROM store_meta") to PersistenceFailure.DatabaseReadFailed,
             "missing required table" to listOf("DROP TABLE tombstone") to PersistenceFailure.UnsupportedSchema,
             "unexpected extra table" to listOf("CREATE TABLE extra(x TEXT)") to PersistenceFailure.UnsupportedSchema,
