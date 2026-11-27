@@ -1,0 +1,54 @@
+package carefull.qa.integration
+
+import carefull.core.time.AppClock
+import carefull.feature.medication.IdGenerator
+import carefull.qa.history.QaHistoryStore
+import carefull.qa.pipeline.QaPipeline
+import carefull.qa.platform.AudioCapture
+import carefull.qa.platform.SpeechToText
+import carefull.qa.platform.TextToSpeech
+import carefull.qa.rules.QaRules
+import carefull.qa.ui.QaHistoryViewModel
+import carefull.qa.ui.QaViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+
+/**
+ * Platform pieces for voice Q&A, built by the platform entry. [pipeline] is started in the background (RAG bundle
+ * hash check, Core ML model load, exemplar embeddings) and fails when any of them fails; [stt] loads Whisper on first
+ * use. [bundleSha] is the loaded RAG manifest's sha256 ("" until loaded).
+ */
+class QaPlatform(
+    val rules: QaRules,
+    val pipeline: Deferred<QaPipeline>,
+    val bundleSha: () -> String,
+    val online: () -> Boolean,
+    val capture: AudioCapture,
+    val stt: () -> SpeechToText,
+    val tts: TextToSpeech,
+)
+
+/** The Q&A screens' view models over the encrypted history store. Starts the 7-day retention loop. */
+class QaFeature(platform: QaPlatform, history: QaHistoryStore, clock: AppClock, ids: IdGenerator, scope: CoroutineScope) {
+    val notices = RulesNoticeTexts(platform.rules)
+
+    val qa = QaViewModel(
+        voice = PipelineVoiceInput(platform.capture, platform.stt),
+        engine = PipelineAnswerEngine(platform.rules, platform.pipeline, platform.bundleSha, platform.online),
+        readouts = AnswerReadoutFactory(platform.tts),
+        history = history,
+        clock = clock,
+        ids = ids,
+        scope = scope,
+    )
+
+    val history = QaHistoryViewModel(history, notices, clock, scope).also { it.startRetention() }
+
+    companion object {
+        /** MVP §6.7: the two fixed notices of the Q&A screen. */
+        val DISCLAIMER = listOf(
+            "AI는 진단하거나 처방을 바꾸지 않습니다.",
+            "출처 표시가 없는 내용은 AI가 일반 지식으로 만든 답이며 틀릴 수 있습니다. 치료와 약에 관한 결정은 의료진과 상의하세요.",
+        )
+    }
+}

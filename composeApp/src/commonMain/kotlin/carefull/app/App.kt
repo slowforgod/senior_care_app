@@ -24,11 +24,23 @@ import carefull.core.time.SystemAppClock
 import carefull.data.sql.SQL_SCHEMA_VERSION
 import carefull.feature.medication.IdGenerator
 import carefull.feature.medication.MedicationFlowScreen
+import carefull.qa.integration.QaFeature
+import carefull.qa.integration.QaPlatform
+import carefull.qa.ui.QaHistoryScreen
+import carefull.qa.ui.QaScreen
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 
 private sealed interface AppPhase {
     data object Opening : AppPhase
-    class Running(val container: AppContainer) : AppPhase
+    class Running(val container: AppContainer, val qa: QaFeature?) : AppPhase
 }
+
+private enum class Tab { Medication, Qa, QaHistory }
 
 /**
  * The installed app. [openStorage] is the platform's encrypted-store opener; it is awaited once and its outcome is the
@@ -43,6 +55,8 @@ fun App(
     releaseStorage: () -> Unit = {},
     clock: AppClock = remember { SystemAppClock() },
     ids: IdGenerator = RandomIdGenerator,
+    /** Voice Q&A pieces from the platform; null where Q&A is not wired (Android for now, tests). */
+    qaPlatform: (() -> QaPlatform)? = null,
 ) {
     val scope = rememberCoroutineScope()
     DisposableEffect(Unit) { onDispose(releaseStorage) }
@@ -51,11 +65,12 @@ fun App(
         phase = when (val result = openStorage()) {
             is StorageOpenResult.Ready -> {
                 log(graphMarker(GraphMode.EncryptedDevice, SQL_SCHEMA_VERSION, result.cipherVersion))
-                AppPhase.Running(AppContainer(GraphMode.EncryptedDevice, result.repository, clock, ids, scope))
+                val qa = qaPlatform?.let { QaFeature(it(), result.qaHistory, clock, ids, scope) }
+                AppPhase.Running(AppContainer(GraphMode.EncryptedDevice, result.repository, clock, ids, scope), qa)
             }
             is StorageOpenResult.Unavailable -> {
                 log("GRAPH_MARKER mode=EncryptedDevice unavailable=${result.failure}")
-                AppPhase.Running(AppContainer.unavailable(result.failure, clock, ids, scope))
+                AppPhase.Running(AppContainer.unavailable(result.failure, clock, ids, scope), qa = null)
             }
         }
     }
@@ -66,9 +81,40 @@ fun App(
             Box(Modifier.safeDrawingPadding()) {
                 when (val p = phase) {
                     AppPhase.Opening -> Text("저장소를 여는 중입니다…", fontSize = 20.sp, modifier = Modifier.padding(16.dp).testTag("storage_opening"))
-                    is AppPhase.Running -> MedicationFlowScreen(p.container.medicationFlow)
+                    is AppPhase.Running -> RunningScreen(p)
                 }
             }
         }
     }
+}
+
+/** Medication flow and, when wired, the voice Q&A screens. Q&A is reached only by an explicit tap. */
+@Composable
+private fun RunningScreen(p: AppPhase.Running) {
+    val qa = p.qa
+    if (qa == null) {
+        MedicationFlowScreen(p.container.medicationFlow)
+        return
+    }
+    var tab by remember { mutableStateOf(Tab.Medication) }
+    Column {
+        if (tab != Tab.QaHistory) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TabButton("복약", tab == Tab.Medication, "tab_medication") { tab = Tab.Medication }
+                TabButton("건강 질문", tab == Tab.Qa, "tab_qa") { tab = Tab.Qa }
+            }
+        }
+        when (tab) {
+            Tab.Medication -> MedicationFlowScreen(p.container.medicationFlow)
+            Tab.Qa -> QaScreen(qa.qa, QaFeature.DISCLAIMER, onOpenHistory = { tab = Tab.QaHistory })
+            Tab.QaHistory -> QaHistoryScreen(qa.history, onBack = { tab = Tab.Qa })
+        }
+    }
+}
+
+@Composable
+private fun TabButton(label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+    val modifier = Modifier.heightIn(min = 48.dp).testTag(tag)
+    if (selected) Button(onClick = onClick, modifier = modifier) { Text(label, fontSize = 18.sp) }
+    else OutlinedButton(onClick = onClick, modifier = modifier) { Text(label, fontSize = 18.sp) }
 }

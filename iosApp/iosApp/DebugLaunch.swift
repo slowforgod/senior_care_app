@@ -15,6 +15,23 @@ enum DebugLaunch {
         #endif
     }
 
+    /// `-CAREFULL_RELAY_URL https://… -CAREFULL_RELAY_TOKEN …`: voice Q&A relay for local testing only.
+    static var relayUrl: String? {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "CAREFULL_RELAY_URL")
+        #else
+        return nil
+        #endif
+    }
+
+    static var relayToken: String? {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "CAREFULL_RELAY_TOKEN")
+        #else
+        return nil
+        #endif
+    }
+
     static var faults: StorageFaultInjector? {
         #if DEBUG
         removeKeyIfRequested()

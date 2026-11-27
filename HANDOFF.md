@@ -20,3 +20,10 @@
 - 미커밋(현 승인 대기): `qa/pipeline/QaPipeline.kt`(S4~S12, ChunkRetriever 포트, Notice 코드: M3 FixedKind→qa-rules 코드, answer_blocked/answer_incomplete/unavailable 문구는 임시로 QaPipeline.LLM_NOTICES), `QaPipelineFactory`(분류기 exemplar 36개 시작 시 Core ML 임베딩), commonTest `QaPipelineTest` 6건, iosTest `QaClassifierCalibrationTest`. iosX64Test 290/290.
 - 분류기 임계값 0.94 잠정: 0.90이면 허용 20/38·골든 9/120 오차단, 0.94부터 0. 패턴만으로 거절 66/66.
 - 다음: M6(carefull-m6, 현 승인 대기) 병합 → QaPorts 어댑터(QaVoiceInput=M4, QaAnswerEngine=QaPipeline, QaReadoutFactory=M5 AnswerReadout), App.kt 진입, QaHistoryViewModel.startRetention(), 앱 실행 확인. 중계 서버 URL·설치 토큰 주입 방법 미정.
+
+## 2026-11-27 화면 연결 (미커밋, 현 승인 대기)
+- M6 커밋 5e64326 → 병합 735316a, 파이프라인 커밋 e837486.
+- 새 파일: `qa/integration/QaAdapters.kt`(PipelineVoiceInput=M4, PipelineAnswerEngine=QaPipeline, AnswerReadoutFactory=M5, RulesNoticeTexts), `QaFeature.kt`(QaPlatform, 뷰모델, 7일 보존 시작, MVP §6.7 고지 2문장), iosMain `IosQaPlatform.kt`(앱 번들 rag/·e5-emb16.mlmodelc·whisper/, 백그라운드 준비, 상태 로그 `QA_PIPELINE ready/failed`). App.kt에 "복약/건강 질문" 탭. MainViewController에 relayUrl/relayToken(디버그 실행 인자 `-CAREFULL_RELAY_URL`·`-CAREFULL_RELAY_TOKEN`만, Release는 nil). 중계 미설정이면 파이프라인 relay=null → 기기 단계까지 돌고 `unavailable`.
+- 고친 것: setup-whisper-ios.sh가 Xcode의 오래된 python3에서 tarfile filter 인자로 실패 → 멤버 검사 후 filter 없이 추출하는 대체 경로. QaScreen: 질문 보낸 뒤 글자 입력칸 접기(작은 화면에서 답이 가려짐).
+- 검증: iosX64Test 316/316, 네트워크 검사 통과, 시뮬레이터 Debug 앱 빌드(536MB), iPhone 17e(iOS 26.5, Intel)에서 실행: 저장소 schema=2, `QA_PIPELINE ready ms=10347 relay=false`, "약 그만" → dose_change 고정 안내, "혈압" → 검색 후 "지금은 답할 수 없어요"(중계 미설정). 스크린샷 harness/03-implementation/voice-qa-integration-2026-11-27/.
+- 남은 것: 중계 서버 배포·주소/토큰 주입 방식(현 결정), 온라인 감지(현재 항상 true, 중계 실패로 처리), 마이크 녹음→Whisper 경로는 시뮬레이터에서 미실행(M4 단독 확인만), 시작 시 준비 10초 동안 탭 반응 지연 관찰, 작은 화면에서 답 영역이 좁음(스크롤 필요), Android 연결(QaPlatform 미구현), 등록 질환 입력 화면 없음(userConditions 빈 목록).

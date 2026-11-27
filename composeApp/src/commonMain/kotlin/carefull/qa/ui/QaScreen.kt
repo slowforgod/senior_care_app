@@ -25,6 +25,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -154,6 +155,8 @@ private fun ConfirmControls(s: QaUiState, vm: QaViewModel) {
 @Composable
 private fun IdleControls(s: QaUiState, vm: QaViewModel) {
     var typing by remember { mutableStateOf(false) }
+    // Fold the text field away once a question is sent, so the answer area keeps the screen (small phones).
+    LaunchedEffect(s.question) { if (s.question != null) typing = false }
     if (s.finished && s.canRead && !s.busy) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BigOutlined("읽어 주기", Modifier.weight(1f).testTag("qa_read"), vm::onReadAloud)

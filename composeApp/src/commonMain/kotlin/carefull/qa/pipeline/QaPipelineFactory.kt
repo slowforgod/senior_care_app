@@ -28,7 +28,7 @@ object QaPipelineFactory {
     fun create(
         bundle: RagBundle,
         embedder: TextEmbedder,
-        relay: RelayClient,
+        relay: RelayClient?,
         userConditions: () -> Collection<String>,
         rules: QaRules = QaRules.bundled(),
         classifierThreshold: Float = DEFAULT_CLASSIFIER_THRESHOLD,
@@ -47,7 +47,7 @@ object QaPipelineFactory {
             gate = gate,
             retriever = { q, c -> retriever.search(q, c) },
             prompts = PromptBuilder({ deidentifier.deidentify(it).text }),
-            answerer = LlmAnswerer(relay),
+            answerer = relay?.let { LlmAnswerer(it) },
             userConditions = userConditions,
             knownConditions = bundle.topics.keywords.keys,
         )

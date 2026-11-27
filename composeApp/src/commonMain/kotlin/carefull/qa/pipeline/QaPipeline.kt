@@ -64,7 +64,8 @@ class QaPipeline(
     private val gate: TextRuleGate,
     private val retriever: ChunkRetriever,
     private val prompts: PromptBuilder,
-    private val answerer: LlmAnswerer,
+    /** Null when no relay is configured: answerable questions end in `unavailable` after the on-device steps. */
+    private val answerer: LlmAnswerer?,
     private val userConditions: () -> Collection<String>,
     private val knownConditions: Set<String>,
     private val work: CoroutineDispatcher = Dispatchers.Default,
@@ -108,6 +109,11 @@ class QaPipeline(
             return@flow
         }
 
+        if (answerer == null) {
+            emit(PipelineEvent.Append(PipelineLine.Fixed(notice(FixedKind.UNAVAILABLE))))
+            emit(PipelineEvent.Finished(AnswerOutcome.UNAVAILABLE))
+            return@flow
+        }
         val byId = chunks.associateBy { it.chunkId }
         answerer.answer(request, chunks).collect { event ->
             when (event) {

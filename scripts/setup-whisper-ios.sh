@@ -66,7 +66,14 @@ with tarfile.open(archive) as tar:
             sys.exit(f"unsafe archive member: {m.name}")
         if not (m.isfile() or m.isdir()):
             sys.exit(f"unsupported archive member type: {m.name}")
-    tar.extractall(out, members=members, filter="data")
+    # filter= needs Python 3.12 / patched 3.8+; Xcode build phases may run an older /usr/bin/python3. Members are
+    # already limited to plain files and directories under one top directory, so plain extractall is equally safe.
+    if hasattr(tarfile, "data_filter"):
+        tar.extractall(out, members=members, filter="data")
+    else:
+        for m in members:
+            m.mode &= 0o755
+        tar.extractall(out, members=members)
 PY
 SRC="$WORK/src/whisper.cpp-${VERSION}"
 [ -f "$SRC/include/whisper.h" ] && [ -f "$SRC/ggml/include/ggml.h" ] && [ -f "$SRC/LICENSE" ] || die "source layout unexpected"

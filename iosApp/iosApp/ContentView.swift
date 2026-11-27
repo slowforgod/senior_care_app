@@ -3,7 +3,12 @@ import ComposeApp
 
 struct ComposeView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
-        MainViewControllerKt.MainViewController(namespace: DebugLaunch.namespace, faults: DebugLaunch.faults)
+        MainViewControllerKt.MainViewController(
+            namespace: DebugLaunch.namespace,
+            faults: DebugLaunch.faults,
+            relayUrl: DebugLaunch.relayUrl,
+            relayToken: DebugLaunch.relayToken
+        )
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
