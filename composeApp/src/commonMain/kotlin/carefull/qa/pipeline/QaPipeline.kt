@@ -1,0 +1,169 @@
+package carefull.qa.pipeline
+
+import carefull.qa.llm.AnswerEvent
+import carefull.qa.llm.AnswerOutcome
+import carefull.qa.llm.DeidentificationFailed
+import carefull.qa.llm.LlmAnswerer
+import carefull.qa.llm.PromptBuilder
+import carefull.qa.model.AnswerSegment
+import carefull.qa.model.FixedKind
+import carefull.qa.model.RetrievedChunk
+import carefull.qa.rules.FixedNotice
+import carefull.qa.rules.GateResult
+import carefull.qa.rules.HistoryTurn
+import carefull.qa.rules.QaRules
+import carefull.qa.rules.TextRuleGate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
+
+/** S8 port: [carefull.qa.rag.Retriever.search] in the app, a fake in tests. Blocking; may throw. */
+fun interface ChunkRetriever {
+    fun search(question: String, userConditions: Collection<String>): List<RetrievedChunk>
+}
+
+/** A fixed notice as shown and stored: qa-rules [code] and its current [text]. */
+data class Notice(val code: String, val text: String, val sourceChunkIds: List<String> = emptyList())
+
+enum class StopReason { EMPTY, EMERGENCY, REFUSED, OUT_OF_SCOPE }
+
+/** One shown sentence (already through S12). */
+sealed interface PipelineLine {
+    data class Sourced(val text: String, val chunks: List<RetrievedChunk>) : PipelineLine
+    data class General(val text: String) : PipelineLine
+    data class Fixed(val notice: Notice) : PipelineLine
+}
+
+/** S4–S12 for one confirmed question. Exactly one terminal event ([Stopped] or [Finished]) ends the flow. */
+sealed interface PipelineEvent {
+    data object Checking : PipelineEvent
+    /** Ended on the device, no external call. [notice] is null only for [StopReason.EMPTY]. */
+    data class Stopped(val reason: StopReason, val notice: Notice?) : PipelineEvent
+    data object Retrieving : PipelineEvent
+    data class Retrieved(val chunks: List<RetrievedChunk>) : PipelineEvent
+    data class Append(val line: PipelineLine) : PipelineEvent
+    data class ReplaceAll(val notice: Notice) : PipelineEvent
+    data class Finished(val outcome: AnswerOutcome) : PipelineEvent
+}
+
+/**
+ * S4 → S12 (spec §2): text rules (M2) → RAG on the device (M1) → prompt (M3, de-identified text only) → relay and
+ * output checks (M3). The relay is reached only after [GateResult.Proceed] and a successful retrieval; every
+ * failure before it ends without a network call (fail-closed). S1–S3 (recording, STT, confirmation) happen before
+ * [ask]; S13–S14 (display, TTS, storage) consume its events.
+ *
+ * [userConditions] are the user's registered condition codes. They only narrow retrieval on the device and are
+ * never passed to [PromptBuilder] (T-LLM-1). [work] runs the blocking classifier and Core ML calls.
+ */
+class QaPipeline(
+    private val rules: QaRules,
+    private val gate: TextRuleGate,
+    private val retriever: ChunkRetriever,
+    private val prompts: PromptBuilder,
+    private val answerer: LlmAnswerer,
+    private val userConditions: () -> Collection<String>,
+    private val knownConditions: Set<String>,
+    private val work: CoroutineDispatcher = Dispatchers.Default,
+) {
+    val rulesVersion: String get() = rules.version
+
+    fun ask(confirmedText: String, history: List<HistoryTurn>): Flow<PipelineEvent> = flow {
+        emit(PipelineEvent.Checking)
+        val gated = withContext(work) { gate.evaluate(confirmedText, history) }
+        val proceed = when (gated) {
+            is GateResult.Proceed -> gated
+            GateResult.Empty -> { emit(PipelineEvent.Stopped(StopReason.EMPTY, null)); return@flow }
+            is GateResult.Emergency -> { emit(PipelineEvent.Stopped(StopReason.EMERGENCY, notice(gated))); return@flow }
+            is GateResult.OutOfScope -> { emit(PipelineEvent.Stopped(StopReason.OUT_OF_SCOPE, notice(gated))); return@flow }
+            is GateResult.Refused, GateResult.DeidentificationFailed -> {
+                emit(PipelineEvent.Stopped(StopReason.REFUSED, notice(gated))); return@flow
+            }
+        }
+
+        emit(PipelineEvent.Retrieving)
+        val chunks = try {
+            val conditions = userConditions().filter { it in knownConditions }
+            withContext(work) { retriever.search(proceed.question.text, conditions) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emit(PipelineEvent.Append(PipelineLine.Fixed(notice(FixedKind.UNAVAILABLE))))
+            emit(PipelineEvent.Finished(AnswerOutcome.UNAVAILABLE))
+            return@flow
+        }
+        emit(PipelineEvent.Retrieved(chunks))
+
+        val request = try {
+            prompts.build(
+                proceed.outboundQuestion.text,
+                proceed.outboundHistory.turns.map { carefull.qa.llm.HistoryTurn(it.question, it.answerSentences) },
+                chunks,
+            )
+        } catch (e: DeidentificationFailed) {
+            emit(PipelineEvent.Stopped(StopReason.REFUSED, notice(FixedKind.CHECK_FAILED)))
+            return@flow
+        }
+
+        val byId = chunks.associateBy { it.chunkId }
+        answerer.answer(request, chunks).collect { event ->
+            when (event) {
+                is AnswerEvent.Append -> emit(PipelineEvent.Append(line(event.segment, byId)))
+                is AnswerEvent.ReplaceAll -> emit(PipelineEvent.ReplaceAll(notice(event.notice.kind)))
+                is AnswerEvent.Finished -> emit(PipelineEvent.Finished(event.outcome))
+            }
+        }
+    }.flowOn(work)
+
+    private fun line(segment: AnswerSegment, byId: Map<String, RetrievedChunk>): PipelineLine = when (segment) {
+        is AnswerSegment.Sourced -> PipelineLine.Sourced(segment.text, segment.chunkIds.mapNotNull { byId[it] })
+        is AnswerSegment.General -> PipelineLine.General(segment.text)
+        is AnswerSegment.Fixed -> PipelineLine.Fixed(notice(segment.kind))
+    }
+
+    private fun notice(result: GateResult): Notice {
+        val fixed = result.notice ?: FixedNotice.CHECK_FAILED
+        val reading = (result as? GateResult.Refused)?.reading
+        val text = try {
+            rules.message(fixed, reading)
+        } catch (e: Exception) {
+            rules.message(FixedNotice.CHECK_FAILED)
+        }
+        return Notice(fixed.code, text, rules.sources[fixed].orEmpty())
+    }
+
+    /** M3's notice kinds as qa-rules codes; the three S11/S12 notices are worded in spec §3 and §8. */
+    fun notice(kind: FixedKind): Notice = when (kind) {
+        FixedKind.REFUSE_DIAGNOSIS -> fromRules(FixedNotice.DIAGNOSIS)
+        FixedKind.REFUSE_DOSE_CHANGE -> fromRules(FixedNotice.DOSE_CHANGE)
+        FixedKind.REFUSE_PERSONAL_DEFICIENCY -> fromRules(FixedNotice.PERSONAL_DEFICIENCY)
+        FixedKind.REFUSE_DOCTOR_JUDGMENT -> fromRules(FixedNotice.DOCTOR_JUDGMENT)
+        FixedKind.CHECK_FAILED -> fromRules(FixedNotice.CHECK_FAILED)
+        FixedKind.OUT_OF_SCOPE -> fromRules(FixedNotice.OUT_OF_SCOPE)
+        FixedKind.ANSWER_BLOCKED -> Notice(ANSWER_BLOCKED, LLM_NOTICES.getValue(ANSWER_BLOCKED))
+        FixedKind.ANSWER_INCOMPLETE -> Notice(ANSWER_INCOMPLETE, LLM_NOTICES.getValue(ANSWER_INCOMPLETE))
+        FixedKind.UNAVAILABLE -> Notice(UNAVAILABLE, LLM_NOTICES.getValue(UNAVAILABLE))
+    }
+
+    /** Current wording for a stored notice code (for showing old turns), or null if the code is unknown. */
+    fun noticeText(code: String): String? =
+        LLM_NOTICES[code] ?: FixedNotice.entries.firstOrNull { it.code == code && it !in QaRules.BP_NOTICES }?.let { rules.message(it) }
+
+    private fun fromRules(n: FixedNotice) = Notice(n.code, rules.message(n), rules.sources[n].orEmpty())
+
+    companion object {
+        const val ANSWER_BLOCKED = "answer_blocked"
+        const val ANSWER_INCOMPLETE = "answer_incomplete"
+        const val UNAVAILABLE = "unavailable"
+
+        // TODO(M2 rules): move into qa-rules/refusal-messages.json once 현 reviews the notice wording.
+        val LLM_NOTICES = mapOf(
+            ANSWER_BLOCKED to "이 답은 안전 기준을 통과하지 못해 보여드리지 않아요.",
+            ANSWER_INCOMPLETE to "답이 중간에 끊겼어요. 다시 물어봐 주세요.",
+            UNAVAILABLE to "지금은 답할 수 없어요. 잠시 뒤에 다시 물어봐 주세요.",
+        )
+    }
+}

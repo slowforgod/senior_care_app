@@ -13,3 +13,10 @@
 - 다음: M2~M6 병합(현 커밋 승인 대기; M6는 carefull-m6/HANDOFF-M6.md: QaPorts 어댑터, App.kt 진입, QaHistoryViewModel.startRetention(), DB 스키마 v2, M2 FixedNotice↔M3 FixedKind 불일치) → QaPipeline 연결(S3~S14). Core ML 컴파일 산출물 무결성 manifest는 남음.
 - 다음: M1 RAG 이식(qa/rag/*, Kotlin 토크나이저·BM25·범위·RRF, T-RAG-1~5).
 - 미커밋: 이미 추적 중이던 product/, research/*.md, reviews/, superpowers/, testing/ 변경(현 결정 대기).
+
+## 2026-11-27 통합 상태 (M0 스레드)
+- 커밋: 3e3c7bc(M1 RAG), M2 80e6013·M4 1b3a9fc·M5 7c6529d 커밋 후 voice-qa-m0에 병합(7f266b3, 74a4502(M3 0817780까지), c9b0a2c, 631385c). 각 스레드 HANDOFF는 HANDOFF-M2/M3/M5.md, M4는 HANDOFF-M4.md. Xcode 프로젝트는 병합 후 gen-ios-project.rb로 재생성(whisper·RAG 복사 포함).
+- 병합 후 iosX64Test 283/283(whisper 켜짐), Android 컴파일, arm64 링크, 네트워크 검사 통과.
+- 미커밋(현 승인 대기): `qa/pipeline/QaPipeline.kt`(S4~S12, ChunkRetriever 포트, Notice 코드: M3 FixedKind→qa-rules 코드, answer_blocked/answer_incomplete/unavailable 문구는 임시로 QaPipeline.LLM_NOTICES), `QaPipelineFactory`(분류기 exemplar 36개 시작 시 Core ML 임베딩), commonTest `QaPipelineTest` 6건, iosTest `QaClassifierCalibrationTest`. iosX64Test 290/290.
+- 분류기 임계값 0.94 잠정: 0.90이면 허용 20/38·골든 9/120 오차단, 0.94부터 0. 패턴만으로 거절 66/66.
+- 다음: M6(carefull-m6, 현 승인 대기) 병합 → QaPorts 어댑터(QaVoiceInput=M4, QaAnswerEngine=QaPipeline, QaReadoutFactory=M5 AnswerReadout), App.kt 진입, QaHistoryViewModel.startRetention(), 앱 실행 확인. 중계 서버 URL·설치 토큰 주입 방법 미정.
