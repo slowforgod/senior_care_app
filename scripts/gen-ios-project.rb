@@ -58,6 +58,22 @@ coreml_ref.path = '../build/app-assets/coreml/e5-emb16.mlpackage'
 coreml_ref.last_known_file_type = 'folder.mlpackage'
 app.source_build_phase.add_file_reference(coreml_ref)
 
+# RAG bundle (spec §4.1): the five shipped files + manifest go to <app>/rag/. model.onnx (470 MB) stays out; iOS uses
+# the Core ML conversion above. The app re-checks every sha256 at load (RagBundle.load), so this copy only places files.
+rag = app.new_shell_script_build_phase('Copy RAG bundle')
+RAG_FILES = %w[manifest.json tokenizer.json kdca_chunks.jsonl kdca_bm25.json kdca_e5.f32 kdca-topics.json]
+rag.input_paths = RAG_FILES.map { |f| "$(SRCROOT)/../build/app-assets/rag/#{f}" }
+rag.output_paths = RAG_FILES.map { |f| "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/rag/#{f}" }
+rag.shell_script = <<~SH
+  set -e
+  dest="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/rag"
+  mkdir -p "$dest"
+  for f in #{RAG_FILES.join(' ')}; do
+    [ -f "$SRCROOT/../build/app-assets/rag/$f" ] || { echo "error: build/app-assets/rag/$f missing (scripts/build-rag-bundle.py)" >&2; exit 1; }
+    cp "$SRCROOT/../build/app-assets/rag/$f" "$dest/$f"
+  done
+SH
+
 # whisper.cpp (spec §10.4, M4): static libwhisper.a per SDK slice and the bundled ggml-small-q5_1 model, from
 # scripts/setup-whisper-ios.sh. Wired only when the M4 setup script exists in this checkout.
 WHISPER = File.exist?(File.join(root, 'scripts/setup-whisper-ios.sh'))
