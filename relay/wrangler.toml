@@ -1,0 +1,31 @@
+# Carefull relay (spec §7.4). NOT deployed: deployment and the first real ChatKHU call wait for 현's approval.
+# Secrets (never in this file or git):
+#   wrangler secret put CHATKHU_API_KEY     # ChatKHU key issued by 현
+#   wrangler secret put APP_TOKEN_SHA256    # comma-separated sha256 hex of accepted app install tokens
+# Local dev reads the same names from relay/.dev.vars (git-ignored; see .dev.vars.example).
+name = "carefull-relay"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+[vars]
+# Base URL must be the one shown where the key was issued (another host returns 401, spec §7.5).
+CHATKHU_BASE_URL = "https://factchat-cloud.mindlogic.ai"
+MODEL_ID = "gpt-5.6-luna"
+# Spec §7.5 asks for "low"; whether gpt-5.6-luna accepts it is checked on the first approved real call ("" omits it).
+REASONING_EFFORT = "low"
+
+# Per-install-token call limit (key = sha256 of the token).
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
+# Keep only our own one-line log (worker.ts LogEntry). Invocation logs are off so request metadata is not kept;
+# request/response bodies are never logged by the code.
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false

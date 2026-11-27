@@ -1,0 +1,58 @@
+package carefull.qa.llm
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.request.header
+import io.ktor.client.request.preparePost
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.ContentType
+import io.ktor.http.content.TextContent
+import io.ktor.http.isSuccess
+import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.readUTF8Line
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.io.readString
+
+/**
+ * [RelayTransport] on the approved HTTP client (spec §10.7, §12.3). The only HTTP code in the app; the host is the
+ * relay URL from [RelayConfig]. Streams the event-stream body line by line (each line re-terminated with "\n").
+ */
+class KtorRelayTransport(private val client: HttpClient) : RelayTransport {
+    override fun postEventStream(request: RelayHttpRequest): Flow<String> = channelFlow {
+        // execute{} runs the body on the engine's dispatcher, so a plain flow{} emit would break the flow invariant
+        client.preparePost(request.url) {
+            for ((name, value) in request.headers) {
+                if (!name.equals("Content-Type", ignoreCase = true)) header(name, value)
+            }
+            // Content-Type travels with the body (the client rejects it as a plain header)
+            setBody(TextContent(request.body, ContentType.Application.Json))
+        }.execute { response ->
+            val channel = response.bodyAsChannel()
+            if (!response.status.isSuccess()) {
+                // our relay's error body is a tiny JSON; never read more than that
+                val body = runCatching { channel.readRemaining(MAX_ERROR_BODY).readString() }.getOrNull()
+                throw RelayHttpStatusException(response.status.value, body)
+            }
+            while (true) {
+                val line = channel.readUTF8Line(MAX_LINE) ?: break
+                send(line + "\n")
+            }
+        }
+    }
+
+    private companion object {
+        const val MAX_ERROR_BODY = 1024L
+        const val MAX_LINE = 64 * 1024
+    }
+}
+
+/** No redirects (the relay host is the only allowed host); non-2xx is handled by the transport. */
+fun relayHttpClient(engine: HttpClientEngine = relayHttpEngine()): HttpClient = HttpClient(engine) {
+    followRedirects = false
+    expectSuccess = false
+}
+
+/** Darwin on iOS, OkHttp on Android. */
+expect fun relayHttpEngine(): HttpClientEngine

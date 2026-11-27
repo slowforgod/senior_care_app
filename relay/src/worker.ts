@@ -1,0 +1,208 @@
+// Relay request handler (spec §7.4). Kept free of Cloudflare globals so it runs under node:test with fakes.
+//
+// Privacy rules enforced here (MVP §6.9-7, §7.1; reviewers check this file):
+//  - request and response bodies are never logged or stored; the only log line per request is LogEntry below
+//  - the ChatKHU key never leaves this process except in the upstream Authorization header
+//  - nothing identifying the app install (token, request_id) is forwarded upstream
+
+import { parseAppRequest, sseEvent, type ErrorCode, type RelayEvent } from "./contract.ts";
+import { buildUpstreamBody, mapUpstreamStatus, translateUpstream, upstreamUrl, type UpstreamConfig } from "./upstream.ts";
+
+export interface Env {
+  CHATKHU_API_KEY?: string;
+  /** Comma-separated lowercase sha256 hex of accepted app install tokens (secret). */
+  APP_TOKEN_SHA256?: string;
+  CHATKHU_BASE_URL?: string;
+  MODEL_ID?: string;
+  REASONING_EFFORT?: string;
+  RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+}
+
+/** The only thing ever logged. No message content, no token, no request_id. */
+export interface LogEntry {
+  status: number;
+  latency_ms: number;
+  outcome: "done" | ErrorCode | "not_found" | "method_not_allowed" | "misconfigured";
+  credits: number | null;
+}
+
+export interface Deps {
+  fetch: (input: string, init: RequestInit) => Promise<Response>;
+  now: () => number;
+  log: (entry: LogEntry) => void;
+  /** Whole-request upstream deadline (ms). */
+  upstreamTimeoutMs: number;
+}
+
+export const DEFAULT_UPSTREAM_TIMEOUT_MS = 30_000;
+const MAX_COMPLETION_TOKENS = 4096;
+
+export async function handle(request: Request, env: Env, deps: Deps): Promise<Response> {
+  const started = deps.now();
+  const finish = (status: number, outcome: LogEntry["outcome"], credits: number | null = null) =>
+    deps.log({ status, latency_ms: deps.now() - started, outcome, credits });
+
+  const url = new URL(request.url);
+  if (url.pathname !== "/v1/chat") {
+    finish(404, "not_found");
+    return new Response(null, { status: 404 });
+  }
+  if (request.method !== "POST") {
+    finish(405, "method_not_allowed");
+    return new Response(null, { status: 405, headers: { allow: "POST" } });
+  }
+
+  const config = upstreamConfig(env);
+  if (config === null || !env.APP_TOKEN_SHA256 || !env.RATE_LIMITER) {
+    finish(503, "misconfigured");
+    return jsonError(503, "upstream_error");
+  }
+
+  const tokenHash = await bearerTokenHash(request.headers.get("authorization"));
+  if (tokenHash === null || !tokenAccepted(tokenHash, env.APP_TOKEN_SHA256)) {
+    finish(401, "unauthorized");
+    return jsonError(401, "unauthorized");
+  }
+
+  const { success } = await env.RATE_LIMITER.limit({ key: tokenHash });
+  if (!success) {
+    finish(429, "rate_limited");
+    return jsonError(429, "rate_limited");
+  }
+
+  const contentType = request.headers.get("content-type") ?? "";
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (!contentType.toLowerCase().startsWith("application/json") || declared > 32 * 1024) {
+    finish(400, "bad_request");
+    return jsonError(400, "bad_request");
+  }
+  const appRequest = parseAppRequest(await request.text());
+  if (appRequest === null) {
+    finish(400, "bad_request");
+    return jsonError(400, "bad_request");
+  }
+
+  // From here on the response is always an event stream ending in exactly one done/error event.
+  const abort = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    abort.abort();
+  }, deps.upstreamTimeoutMs);
+
+  async function* events(): AsyncGenerator<RelayEvent> {
+    let upstream: Response;
+    try {
+      upstream = await deps.fetch(upstreamUrl(config!.baseUrl), {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${config!.apiKey}`,
+          "content-type": "application/json",
+          accept: "text/event-stream",
+        },
+        body: buildUpstreamBody(config!, appRequest!.messages),
+        signal: abort.signal,
+      });
+    } catch {
+      yield { error: { code: timedOut ? "upstream_timeout" : "upstream_error" } };
+      return;
+    }
+    if (!upstream.ok || upstream.body === null) {
+      // the upstream error body is discarded unread (it may echo the prompt)
+      await upstream.body?.cancel().catch(() => {});
+      yield { error: { code: mapUpstreamStatus(upstream.status) } };
+      return;
+    }
+    try {
+      yield* translateUpstream(upstream.body);
+    } catch {
+      yield { error: { code: timedOut ? "upstream_timeout" : "upstream_error" } };
+    }
+  }
+
+  const iterator = events();
+  let terminalLogged = false;
+  const logTerminal = (event: RelayEvent | null) => {
+    if (terminalLogged) return;
+    terminalLogged = true;
+    clearTimeout(timer);
+    if (event !== null && "done" in event) finish(200, "done", event.usage.credits);
+    else finish(200, event !== null && "error" in event ? event.error.code : "upstream_error");
+  };
+
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { value, done } = await iterator.next();
+      if (done) {
+        logTerminal(null);
+        controller.close();
+        return;
+      }
+      controller.enqueue(encoder.encode(sseEvent(value)));
+      if ("done" in value || "error" in value) {
+        logTerminal(value);
+        await iterator.return(undefined);
+        controller.close();
+      }
+    },
+    async cancel() {
+      // the app went away: stop paying for the upstream
+      abort.abort();
+      clearTimeout(timer);
+      await iterator.return(undefined);
+      if (!terminalLogged) {
+        terminalLogged = true;
+        finish(499 as number, "upstream_error");
+      }
+    },
+  });
+
+  return new Response(stream, {
+    status: 200,
+    headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
+function upstreamConfig(env: Env): UpstreamConfig | null {
+  if (!env.CHATKHU_API_KEY || !env.CHATKHU_BASE_URL || !env.MODEL_ID) return null;
+  if (!env.CHATKHU_BASE_URL.startsWith("https://")) return null;
+  return {
+    baseUrl: env.CHATKHU_BASE_URL,
+    apiKey: env.CHATKHU_API_KEY,
+    modelId: env.MODEL_ID,
+    reasoningEffort: env.REASONING_EFFORT ?? "",
+    maxCompletionTokens: MAX_COMPLETION_TOKENS,
+  };
+}
+
+function jsonError(status: number, code: ErrorCode): Response {
+  return new Response(JSON.stringify({ error: { code } }), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+}
+
+export async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function bearerTokenHash(header: string | null): Promise<string | null> {
+  if (header === null) return null;
+  const m = /^Bearer ([A-Za-z0-9._~+\/=-]{16,512})$/.exec(header);
+  return m === null ? null : sha256Hex(m[1]);
+}
+
+/** Constant-time over every configured hash, so timing does not reveal which entry (if any) matched. */
+function tokenAccepted(hash: string, configured: string): boolean {
+  let accepted = false;
+  for (const entry of configured.split(",")) {
+    const candidate = entry.trim().toLowerCase();
+    if (candidate.length !== hash.length) continue;
+    let diff = 0;
+    for (let i = 0; i < hash.length; i++) diff |= hash.charCodeAt(i) ^ candidate.charCodeAt(i);
+    if (diff === 0) accepted = true;
+  }
+  return accepted;
+}
