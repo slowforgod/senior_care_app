@@ -1,7 +1,7 @@
 # carefull-relay (M3b)
 
 Cloudflare Worker between the app and ChatKHU (spec `docs/voice-qa-pipeline-spec.md` §7.4, §7.5).
-**Not deployed. No real ChatKHU call has been made.** Both wait for 현's approval.
+**Not deployed** (needs 현's approval). One real ChatKHU call was made locally on 2026-11-27 with 현's approval (below).
 
 ## Contract (app side)
 `POST /v1/chat`, `Authorization: Bearer <install token>`, JSON `{"request_id","messages","stream":true}` and no other key.
@@ -21,9 +21,19 @@ npm install         # dev deps only: typescript, workers types, node types
 npm test            # node:test with a fake upstream (Node >= 23.6, type stripping)
 npm run typecheck
 ```
-Deploy/dev need `wrangler` (not installed here) and the secrets listed in `wrangler.toml`.
+`npx wrangler dev --local --port 8787 --ip 127.0.0.1` runs it on this Mac with secrets from `.dev.vars` (git-ignored). Deploy needs 현's approval.
 
-## Open before the first real call (§7.5)
-- 현 issues the key and approves; put it with `wrangler secret put CHATKHU_API_KEY` (dev: `.dev.vars`).
-- Confirm the Base URL shown with the key, whether `gpt-5.6-luna` accepts `reasoning_effort` (set `REASONING_EFFORT=""` if not),
-  the exact trailer field name for `credits`, and whether org PII masking alters our de-identified text.
+## First real call (2026-11-27, local `wrangler dev`, not deployed)
+One synthetic question ("고혈압 목표 혈압은 얼마예요?", no personal data) with one fixture chunk and the system prompt draft.
+- HTTP 200, first byte 0.18 s, whole answer 1.6 s. `reasoning_effort: "low"` accepted by `gpt-5.6-luna` (no 400).
+- Relay log had only `{"status":200,"latency_ms":1449,"outcome":"done","credits":null}`: no bodies.
+- `credits` came back null: the trailer field is not top-level `credits`, or it was absent. Needs a look at the raw trailer.
+- The model wrote `"id":"kdca:6765#1"` (string) instead of `"ids":[…]`, put two sentences on one line and used formal
+  "~입니다". The app's parser rejects that line, so the whole answer would have shown `ANSWER_BLOCKED`. The prompt draft
+  was updated (format examples, one sentence per line, "~해요" tone); it has not been re-run against the real model.
+- `.dev.vars` was deleted after the call.
+
+## Still open (§7.5)
+- Deploy: `wrangler secret put CHATKHU_API_KEY` / `APP_TOKEN_SHA256`, after 현 approves.
+- Re-run the updated prompt against the real model; find the `credits` trailer field; check whether org PII masking alters
+  our de-identified text.

@@ -79,4 +79,11 @@ class SegmentParserTest {
         val out = p.push("{\"t\":\"general\",\"text\":\"" + "가".repeat(60))
         assertTrue(out.single() is RawSegment.Malformed)
     }
+
+    /** First real gpt-5.6-luna answer (2026-11-27): `"id"` string instead of `"ids"` array must not pass. */
+    @Test
+    fun realCallShapeWithSingularIdIsMalformed() {
+        val line = """{"t":"sourced","id":"kdca:6765#1","text":"질병관리청 자료를 보면, 고혈압 환자의 목표 혈압은 일반적으로 140에 90 미만입니다."}"""
+        assertIs<RawSegment.Malformed>(SegmentParser.parseLine(line))
+    }
 }
