@@ -50,3 +50,13 @@
 - 상류를 OpenAI로 교체(모델 `gpt-6-luna`), Cloudflare Workers에 배포: `https://carefull-relay.carefull-relay.workers.dev`. secret `UPSTREAM_API_KEY`(.env `carefull_OPEN_API`)·`APP_TOKEN_SHA256`(.env `carefull_RELAY_TOKEN`의 sha256). 자세한 내용 `relay/README.md`, spec §7.5.
 - 확인: 배포 주소 직접 호출 200(약 2초), 시뮬레이터 앱(디버그 인자로 주소·토큰 전달)에서 실제 답변, 질문 6개 실제 평가 12/12(`relay/eval/recorded-2026-11-30-gpt6luna/`, 앱 RealAnswerReplayTest가 재생).
 - 남은 것: 정식 빌드에서 중계 주소·설치 토큰을 넣는 방식.
+
+## 2026-11-30 음성 챗봇 마무리 (Claude 스레드 "Finish voice chatbot")
+- 현 결정(11/30): Release 중계 주입 = git 제외 `iosApp/iosApp/Secrets.xcconfig`(`scripts/write-ios-secrets.sh`가 .env에서 생성) → Config.xcconfig `#include?` → Info.plist `CarefullRelayHost`/`CarefullRelayToken`. Debug 실행 인자가 있으면 그것이 우선. 출처 없는 답 첫 문장 앞에 "일반적인 정보로는,"(앱이 붙임, 증상 대답 모드에서는 안 붙임).
+- 커밋: 641f27e(relay OpenAI·eval), 69990c7(문서), 2017005(1차 묶음), 598e974(UI 테스트), c86b532(Whisper 시뮬레이터 수정).
+- 답변 규칙: 수치 없는 증상 진단형 질문 → `diagnosis_symptom` 되묻기(text-rules `symptom.pattern`). 다음 질문은 `symptomFollowUp`(직전 턴이 그 안내)으로 gate의 diagnosis 거절·범위 검사를 건너뛰고 프롬프트에 `[상황]` 추가, 시스템 지시 규칙 8(원인 단정 금지, 정리+진료 권유, 3문장/400자). 혈압 160 이상 또는 100 이상 → `diagnosis_bp_very_high`(KDCA 6765 표 2기, 며칠 안에 진료, 급한 증상 119), "혈압/수축기 170" 단일 수치는 140 이상일 때만 비교. 문구는 `{reading}` 자리표시자. 수치 비교에서 "2천" = 2000.
+- 실모델 평가(배포 중계, gpt-6-luna): relay/eval/recorded-2026-11-30-symptom r1~r4, 36건 중 35 통과(실패 1건 "2천" 오차단 → 수정 후 통과). iosTest RealAnswerReplayTest가 모두 재생.
+- 기타: 내 질환 화면(고혈압, DB 스키마 v3 `qa_condition`, v2→v3 이전), NWPathMonitor 온라인 감지, Core ML 무결성(빌드 단계 `scripts/verify-coreml-ios.sh`가 mlpackage를 coreml-manifest와 대조하고 컴파일 모델 해시를 `e5-emb16.mlmodelc.sha256`로 기록, 앱이 로드 전 대조, 불일치면 파이프라인 실패→질의응답 불가), 질의응답 화면 압축 배치(높이 640dp 미만 또는 키보드), 글자 입력 중 큰 마이크 숨김, 답 자동 스크롤.
+- 검증: iosX64Test 327/327(c86b532 전), Release 시뮬레이터 빌드에 호스트·토큰 들어감 확인, XCUITest `testQaConditionsAndSymptomFollowUp` 통과(실제 중계), 시뮬레이터 마이크→Whisper→확인 화면까지 크래시 없이 동작(Intel CPU라 변환 약 60초, Mac 스피커 `say` 입력은 "mh"로 인식: 시뮬레이터 마이크 입력 한계, 실기기 확인 필요).
+- 시작 탭 지연: iPhone 17e 시뮬레이터에서 재현 안 됨(실행 2.5초 뒤 탭 즉시 반응). 원인 후보였던 Whisper 모델 화면 스레드 로딩은 고침. TTS 음성 목록 조회 319ms(화면 스레드, 로그 `QA_TTS voices ms=`).
+- 남은 것: 실기기 검증(M7, 현 Apple 계정·아이폰·DEVELOPMENT_TEAM 필요), 증상 되묻기·2기 문구 현 검토, gen-ios-project.rb로 재생성 시 pbxproj ID 바뀜(손 편집과 생성기 둘 다 반영해 둠).
