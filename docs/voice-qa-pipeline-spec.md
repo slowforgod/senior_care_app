@@ -15,7 +15,7 @@
 | 위치 | 현재 문서 | 이번 결정 |
 |---|---|---|
 | §8 음성 인식 | `SFSpeechRecognizer` 온디바이스 / Android `SpeechRecognizer` | **Whisper 온디바이스** (whisper.cpp, 두 플랫폼 같은 모델 파일). 원음 비전송 원칙은 그대로 |
-| §6.9.4 모델 | OpenAI GPT-4o mini | **ChatKHU(마인드로직 Gateway) → `gpt-5.6-luna`**. 모델 ID는 설정값 |
+| §6.9.4 모델 | OpenAI GPT-4o mini | **OpenAI Chat Completions API → `gpt-6-luna`** (2026-11-30). 모델 ID는 설정값 |
 | §4 / 범위 | 여러 질병 | **v1은 고혈압만**. 다른 질환은 허가 후 추가 |
 | §6.9 RAG | (방식 미기재) | BM25 + multilingual-e5-small int8 하이브리드, 질환 범위 필터, RRF, 상위 3개 (2026-11-24 확정) |
 | §6.9.2 답변 구성 | 변경금지 출처는 원문 인용 블록으로만 | **음성 우선 대화체**: RAG 정보를 AI가 2~4문장 대화체로 전달, 문장별 출처 라벨 유지, 원문 카드 없음 (2026-11-25). KDCA 허용 확인 전에는 참여자에게 켜지 않음 |
@@ -48,7 +48,7 @@
         → S7 범위 검사 ─(고혈압 외)→ 고정 범위 안내, 종료
         → S8 RAG 검색 (기기)      ┐
         → S9 비식별 처리 (기기)   ┘→ S10 프롬프트 조립
-        → S11 중계 서버 → ChatKHU(gpt-5.6-luna), 스트리밍
+        → S11 중계 서버 → OpenAI(gpt-6-luna), 스트리밍
         → S12 세그먼트 파싱 + 출력 검사 (fail-closed)
         → S13 화면 표시 + TTS (세그먼트 단위)
         → S14 대화 기록 저장 (암호화)
@@ -264,21 +264,17 @@ data class QaTurn(val id: String, val createdAt: Instant, val question: String,
 - 직전 대화 턴 수 N = **2** (2026-11-25 결정, MVP §11-13).
 - 사용자가 등록한 질환 선택값·사용자 ID·기기 정보는 넣지 않는다. 질문과 직전 대화 속 질병명은 유지하되 이름·전화번호·주소 등 개인 식별 표현은 S9로 제거·치환한 결과만 넣는다(§5.5, 2026-11-25 현 확인).
 
-### 7.3a 시스템 지시를 어디에 둘까 (ChatKHU 제약)
+### 7.3a 시스템 지시를 어디에 둘까
 
-ChatKHU의 **챗봇 엔드포인트**(`/v1/gateway/chatbots/{id}/chat/completions/`)는 `system` 메시지를 무시하고 스튜디오 챗봇의 시스템 프롬프트·지식 문서·도구를 대신 실행한다. 그러면 거절 규칙과 출력 형식이 저장소 밖(스튜디오 화면)에 있게 되고, 스튜디오 쪽 RAG가 끼어들어 출처 구분이 깨질 수 있다.
-
-**결정: 원본 모델 직접 호출용 Chat Completions API**(`/v1/gateway/chat/completions/`)를 쓰고 `model`에 luna 모델 ID를 넣어 §7.2 시스템 지시를 `system` 메시지로 그대로 보낸다. 시스템 지시는 저장소에서 버전 관리된다. 모델 ID `gpt-5.6-luna`.
-
-대안(직접 호출이 막혀 있을 때만): 챗봇 엔드포인트를 쓰되 스튜디오 챗봇의 지식 문서·도구를 모두 끄고 시스템 프롬프트에 §7.2를 붙여 넣는다. 이때 중계 서버는 `system` 메시지를 보내지 않고, 저장소의 `system-prompt.ko.txt`와 스튜디오 내용이 같은지 sha256을 문서에 기록한다.
+§7.2 시스템 지시를 Chat Completions의 `system` 메시지로 그대로 보낸다. 시스템 지시는 저장소(`system-prompt.ko.txt`)에서 버전 관리된다.
 
 ### 7.4 중계 서버 계약 (앱 ↔ 중계 서버)
 
-ChatKHU의 실제 형식을 앱에서 분리하기 위해 앱은 **우리 쪽 고정 계약**만 안다. ChatKHU 형식 변환은 중계 서버가 한다.
+상류 LLM의 실제 형식을 앱에서 분리하기 위해 앱은 **우리 쪽 고정 계약**만 안다. 상류 형식 변환은 중계 서버가 한다.
 
 ```
 POST https://<relay-host>/v1/chat
-Headers: Authorization: Bearer <앱 설치 토큰>   (ChatKHU 키 아님)
+Headers: Authorization: Bearer <앱 설치 토큰>   (상류 API 키 아님)
          Content-Type: application/json
 Body: {"request_id":"uuid","messages":[{"role":"system","content":"…"},{"role":"user","content":"…"}],
        "stream":true}
@@ -290,34 +286,26 @@ Response: text/event-stream
 ```
 
 **호스팅: Cloudflare Worker (2026-11-25 결정)**
-- 저장소 `relay/` 디렉터리, TypeScript, `wrangler`로 배포. ChatKHU 키는 `wrangler secret put CHATKHU_API_KEY`로만 넣는다(`wrangler.toml`·코드·git에 없음). 앱 설치 토큰 검증용 값도 secret.
-- Workers Logs/Observability의 요청 본문 기록을 끄고, 코드에서 `console.log`로 본문을 찍지 않는다(리뷰 체크 항목). 남기는 것: 상태 코드, 지연, ChatKHU `credits`.
-- 상류 SSE(`chat.completion.chunk`)를 받아 `choices[0].delta.content`만 `{"delta":…}`로 바꿔 흘려보낸다. 트레일러 청크의 `credits` → `done.usage.credits`, 상류 `data: {"error":…}` → `error`. 상류 `401/403/404/400` → `bad_request`/`upstream_error`로 매핑(본문 미포함).
+- 저장소 `relay/` 디렉터리, TypeScript, `wrangler`로 배포. OpenAI 키는 `wrangler secret put UPSTREAM_API_KEY`로만 넣는다(`wrangler.toml`·코드·git에 없음). 앱 설치 토큰 검증용 값도 secret.
+- Workers Logs/Observability의 요청 본문 기록을 끄고, 코드에서 `console.log`로 본문을 찍지 않는다(리뷰 체크 항목). 남기는 것: 상태 코드, 지연, 상류 HTTP 상태 번호.
+- 상류 SSE(`chat.completion.chunk`)를 받아 `choices[0].delta.content`만 `{"delta":…}`로 바꿔 흘려보낸다. `done.usage.credits`는 OpenAI가 주지 않아 항상 null(계약 유지용), 상류 `data: {"error":…}` → `error`. 상류 `400` → `bad_request`, `429` → `rate_limited`, 그 밖의 오류 → `upstream_error`로 매핑(본문 미포함).
 - 남용 방지: 설치 토큰별 분당 호출 수 제한(Workers Rate Limiting 또는 KV).
 
-중계 서버 요구사항(MVP §6.9-7, §7.1): ChatKHU API 키는 서버 환경변수(Worker secret)에만 둔다. 요청·응답 본문을 저장하거나 로그에 남기지 않는다. 남기는 것은 호출 수·지연·오류 코드뿐. 모델 ID(`gpt-5.6-luna`)는 서버 설정값. 사용자 UUID를 상류로 넘기지 않는다.
+중계 서버 요구사항(MVP §6.9-7, §7.1): 상류 API 키는 서버 환경변수(Worker secret)에만 둔다. 요청·응답 본문을 저장하거나 로그에 남기지 않는다. 남기는 것은 호출 수·지연·오류 코드뿐. 모델 ID(`gpt-6-luna`)는 서버 설정값. 사용자 UUID를 상류로 넘기지 않는다.
 
-### 7.5 ChatKHU 상류 API — `TODO(사람)`
+### 7.5 상류 API (OpenAI)
 
-**API 키는 현이 직접 발급한다(2026-11-25). Codex는 키 없이 진행한다**: M0~M6은 가짜 중계 서버(§7.4 계약을 흉내 내는 테스트 서버)로 끝까지 구현·테스트하고, 실제 ChatKHU 연결은 M3b(중계 서버)에서 아래 표가 채워진 뒤에만 한다. 앱 코드는 §7.4 계약만 알기 때문에 ChatKHU 형식이 정해져도 앱은 바뀌지 않는다.
-
-2026-11-25 현이 붙여 준 ChatKHU(마인드로직 Gateway) "API로 챗봇 호출" 문서 기준:
+2026-11-30 결정(현): 상류는 OpenAI Chat Completions API를 직접 쓴다. 배포 주소 `https://carefull-relay.carefull-relay.workers.dev`.
 
 | 항목 | 값 |
 |---|---|
-| 기본 URL | `https://factchat-cloud.mindlogic.ai/v1/gateway/…` — **키를 발급한 화면에 표시된 Base URL에서만 동작**(다른 주소면 401). Worker 설정값으로 둔다 |
-| 챗봇 엔드포인트 | `POST /v1/gateway/chatbots/{chatbot_id}/chat/completions/` (끝 `/` 포함). `system` 무시, `model` 없음 |
-| 원본 모델 직접 호출 (**사용**) | `POST /v1/gateway/chat/completions/` (끝 `/` 포함). OpenAI 호환. `model` 필수, `messages`의 `system`(또는 `developer`) 역할로 시스템 지시 전달, `stream: true` + `stream_options: {"include_usage": true}`. 문서: docs.mindlogic.ai/docs/general/api-gateway/reference/chat-completions (2026-11-25 확인) |
-| 호출 파라미터 주의 | `temperature`: 일부 GPT 모델은 1만 허용(다른 값이면 400) → 보내지 않는다. `max_completion_tokens`: 추론 모델은 추론 토큰도 여기서 쓰므로 4096 미만이면 빈 응답이 날 수 있음 → 4096 이상. `reasoning_effort: "low"`로 지연을 줄인다(지원 모델만). `response_format`은 `json_schema`(strict)만 지원하는데 한 덩어리 JSON이라 문장 단위 스트리밍과 맞지 않음 → 쓰지 않고 §7.1a NDJSON을 프롬프트로 강제 |
-| 인증 | `Authorization: Bearer <키>` 또는 `x-api-key: <키>` |
-| 형식 | OpenAI Chat Completions 호환. 응답에 `usage`는 항상 null, 대신 `credits` |
-| 스트리밍 | 지원(`stream: true`, SSE `chat.completion.chunk`). 정상 종료: `finish_reason: "stop"` → `choices` 빈 트레일러(`credits`) → `[DONE]`. 오류 종료: `credits` 트레일러 → `data: {"error":…}` → `[DONE]` |
-| 상태 저장 | 세션·히스토리 저장 안 함(stateless). 사용량 기록만 남김(`usage_type=apikey`) |
-| 오류 | 401 키 문제/잘못된 Base URL, 403 Gateway 꺼짐 또는 챗봇 API 스위치 꺼짐, 404 챗봇 없음, 400 지원 안 하는 챗봇 유형 또는 콘텐츠 안전 필터 거부, 502 빈 응답+상류 실패 |
-| 개인정보 마스킹 | 조직 정책. 켜져 있으면 요청 메시지가 마스킹될 수 있고 건당 추가 크레딧. 우리 비식별(S9) 결과와 충돌하지 않는지 실제 호출로 확인 |
-| 모델 ID | **`gpt-5.6-luna`** (2026-11-25 현 확정). Worker 설정값 `MODEL_ID` |
-| 키 위치 | 현의 Mac 저장소 `.env`(git 제외 확인)의 `carefull_CHATKHU_API_KEY`. 배포 Worker에는 `wrangler secret put CHATKHU_API_KEY`로 같은 값을 넣고, 로컬 개발은 `relay/.dev.vars`(git 제외 추가)로 넘긴다. 앱 코드·문서·로그에 값을 쓰지 않는다. `.env`의 OpenAI 키(`carefull_OPEN_API_…`)는 이 파이프라인에서 쓰지 않는다 |
-| 데이터 보존·학습 이용 | 게이트웨이는 대화를 저장하지 않는다고 명시. 상류 제공자 정책은 별도 확인하지 않음(§14-9) |
+| 엔드포인트 | `POST https://api.openai.com/v1/chat/completions`. Worker 설정값 `UPSTREAM_BASE_URL` + 고정 경로 |
+| 요청 | `model`, `messages`(§7.2 시스템 지시는 `system`), `stream: true` + `stream_options: {"include_usage": true}`, `max_completion_tokens` 4096(추론 토큰 포함이라 더 작으면 빈 응답 가능), `reasoning_effort: "low"`. `temperature`·`response_format`은 보내지 않고 §7.1a NDJSON을 프롬프트로 강제 |
+| 인증 | `Authorization: Bearer <키>` |
+| 스트리밍 | SSE `chat.completion.chunk` → `[DONE]`. `[DONE]` 전에 끊기면 `upstream_error`(fail-closed) |
+| 모델 ID | **`gpt-6-luna`** (2026-11-30 현 확정, 질문 6개 실제 평가 12/12 통과). Worker 설정값 `MODEL_ID` |
+| 키 위치 | 현의 Mac 저장소 `.env`(git 제외)의 `carefull_OPEN_API`. 배포 Worker에는 `wrangler secret put UPSTREAM_API_KEY`, 로컬 개발은 `relay/.dev.vars`(git 제외). 앱 코드·문서·로그에 값을 쓰지 않는다 |
+| 데이터 보존·학습 이용 | 상류 제공자 정책은 별도 확인하지 않음(§14-9) |
 
 API 키는 **어떤 경우에도 저장소·앱 바이너리·`.env` 커밋에 넣지 않는다.** 개발 중에는 중계 서버의 로컬 `.env`(git 제외)에만 둔다.
 
@@ -412,7 +400,7 @@ composeApp/src/iosMain/kotlin/carefull/qa/platform/
 ### 10.7 네트워크 클라이언트
 
 - Ktor client + Darwin 엔진(`commonMain`은 Ktor 공통 API, Android는 OkHttp 엔진). 앱의 **유일한** HTTP 클라이언트이며 허용 호스트는 중계 서버 1개.
-- 중계 서버 URL과 설치 토큰은 빌드 설정/Keychain(`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`). ChatKHU 키는 앱에 없다.
+- 중계 서버 URL과 설치 토큰은 빌드 설정/Keychain(`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`). 상류 API 키는 앱에 없다.
 - ATS 기본값 유지(HTTPS만).
 
 ### 10.8 저장
@@ -481,7 +469,7 @@ composeApp/src/iosMain/kotlin/carefull/qa/platform/
 | M1 | RAG 이식 | `qa/rag/*`, golden 픽스처 | T-RAG-1~5 |
 | M2 | 텍스트 규칙 | `qa/rules/*`, `qa-rules/*.json`, 거절 테스트 세트 초안 | T-RULE-1~4 (테스트 세트는 현 검토 후 확정) |
 | M3 | LLM 연동 | `PromptBuilder`, `RelayClient`, `SegmentParser`, `OutputChecker`, 가짜 중계 서버 | T-OUT-1~4, T-LLM-1 |
-| M3b | 중계 서버 | `relay/` Cloudflare Worker, ChatKHU 변환, 본문 무로그, 호출 수 제한 | 가짜 상류로 단위 테스트 → §7.5 남은 TODO 해소 후 실제 호출 1건 확인 |
+| M3b | 중계 서버 | `relay/` Cloudflare Worker, 상류(OpenAI) 변환, 본문 무로그, 호출 수 제한 | 가짜 상류로 단위 테스트 → §7.5 남은 TODO 해소 후 실제 호출 1건 확인 |
 | M4 | iOS 녹음·STT | `IosAudioCapture`, `WhisperSpeechToText`, 모델 비교 결과 | 원음 파일 미생성 테스트, 모델 확정 기록 |
 | M5 | iOS TTS | `IosTextToSpeech` | 한국어 음성 없음 경로 포함 |
 | M6 | 화면·저장 | `QaScreen`, `QaViewModel`, `qa_turn` | T-STO-1, 상태 머신 단위 테스트 |
@@ -493,7 +481,7 @@ composeApp/src/iosMain/kotlin/carefull/qa/platform/
 | # | 항목 | 상태 |
 |---|---|---|
 | 1 | 중계 서버 호스팅 | **결정**: Cloudflare Worker (§7.4) |
-| 2 | ChatKHU API 형식 | **확인** (§7.5): 원본 모델 `POST /v1/gateway/chat/completions/`. 모델 ID `gpt-5.6-luna` 확정 |
+| 2 | 상류 API 형식 | **확인** (§7.5): OpenAI `POST /v1/chat/completions`. 모델 ID `gpt-6-luna` 확정(2026-11-30) |
 | 3 | `예방` 표현 | **정리됨**: 원문을 읽지 않으므로 모든 출력에 금지 |
 | 4 | 직전 대화 턴 수 | **결정**: 2턴 |
 | 5 | 대화 기록 보존 | **결정**: 7일 + 수동 삭제. `qa_profile`은 관심 주제 점수 + 자주 본 출처 청크만 (§10.8) |

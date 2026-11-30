@@ -30,7 +30,7 @@
 
 ## 2026-11-27 실제 답변 검증 (현 승인 "Mac에서만 중계서버 띄우고 테스트해")
 - 화면 연결 커밋 775a96f. 미커밋: RelayConfig가 루프백(127.0.0.1/localhost) http만 추가 허용 + 테스트, check-network-capability.sh가 루프백 주소를 승인 호스트 수에서 제외.
-- 실행: relay/에서 `npx wrangler dev --local --port 8787 --ip 127.0.0.1`(배포 없음), .dev.vars = .env의 carefull_CHATKHU_API_KEY + 임시 토큰 sha256. 앱은 `simctl launch … -CAREFULL_RELAY_URL http://127.0.0.1:8787 -CAREFULL_RELAY_TOKEN <임시>`. `QA_PIPELINE ready ms=11157 relay=true`.
+- 실행: relay/에서 `npx wrangler dev --local --port 8787 --ip 127.0.0.1`(배포 없음), .dev.vars = .env의 상류 API 키 + 임시 토큰 sha256. 앱은 `simctl launch … -CAREFULL_RELAY_URL http://127.0.0.1:8787 -CAREFULL_RELAY_TOKEN <임시>`. `QA_PIPELINE ready ms=11157 relay=true`.
 - 실제 호출 3건(200, 1.4~2.8초, credits null), 모두 앱 S12 통과:
   - "고혈압이 뭐야" → sourced 2문장(140/90, 정상 120/80, 질병관리청·고혈압)
   - "커피 마셔도 돼" → sourced 1문장(하루 한두 잔은 영향 없음, 질병관리청·고혈압 환자의 식이요법, kdca:6855#13에 근거 있음)
@@ -45,3 +45,8 @@
 - 앱: QaPipelineFactory.ANSWER_SENTENCES = 1 → LlmAnswerer(maxSentences) → S12가 첫 문장 뒤 버림(outcome truncated). AnswerReadout은 sourced 머리말을 붙이지 않고 모델이 붙이면 뗌. 명세 §7.1·§7.2·§9·§14 갱신.
 - 검증: iosX64Test 318/318. 실제 호출 2건(200, 1.9·2.2초): "고혈압이 뭐야" → "고혈압은 혈압을 쟀을 때 수축기 혈압이 140 이상이거나 이완기 혈압이 90 이상인 상태예요."(머리말 없음, 출처 라벨 질병관리청·고혈압), "잠이 안 와" → general 1문장. wrangler 종료, .dev.vars·토큰 삭제.
 - 주의: 음성으로만 듣는 사용자는 자료 기반 답과 AI 일반 지식을 출처 말로는 구분할 수 없음(general 머리말만 남음). MVP §6.9.2 음성 구분 요구와 맞는지 현 확인 필요하면 기록.
+
+## 2026-11-30 중계 서버 배포 (현 승인)
+- 상류를 OpenAI로 교체(모델 `gpt-6-luna`), Cloudflare Workers에 배포: `https://carefull-relay.carefull-relay.workers.dev`. secret `UPSTREAM_API_KEY`(.env `carefull_OPEN_API`)·`APP_TOKEN_SHA256`(.env `carefull_RELAY_TOKEN`의 sha256). 자세한 내용 `relay/README.md`, spec §7.5.
+- 확인: 배포 주소 직접 호출 200(약 2초), 시뮬레이터 앱(디버그 인자로 주소·토큰 전달)에서 실제 답변, 질문 6개 실제 평가 12/12(`relay/eval/recorded-2026-11-30-gpt6luna/`, 앱 RealAnswerReplayTest가 재생).
+- 남은 것: 정식 빌드에서 중계 주소·설치 토큰을 넣는 방식.
