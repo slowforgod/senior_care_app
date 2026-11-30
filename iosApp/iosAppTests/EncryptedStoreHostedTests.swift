@@ -182,12 +182,12 @@ final class EncryptedStoreHostedTests: XCTestCase {
     }
 
     func testControllerCreateOverlapDisposeRecreateKeepsExactlyOneOpenStore() throws {
-        var firstController: UIViewController? = MainViewControllerKt.MainViewController(namespace: namespace, faults: nil)
+        var firstController: UIViewController? = MainViewControllerKt.MainViewController(namespace: namespace, faults: nil, relayUrl: nil, relayToken: nil)
         var firstWindow: UIWindow? = try host(try XCTUnwrap(firstController))
         spin("first controller opens the store") { counts().open == 1 && counts().active == 1 }
 
         // a second scene/controller while the first is alive shares the same store
-        var secondController: UIViewController? = MainViewControllerKt.MainViewController(namespace: namespace, faults: nil)
+        var secondController: UIViewController? = MainViewControllerKt.MainViewController(namespace: namespace, faults: nil, relayUrl: nil, relayToken: nil)
         var secondWindow: UIWindow? = try host(try XCTUnwrap(secondController))
         spin("second controller joins") { counts().active == 2 }
         XCTAssertEqual(counts().open, 1, "overlapping controllers must not open a second handle \(diag())")
@@ -200,7 +200,7 @@ final class EncryptedStoreHostedTests: XCTestCase {
         spin("last controller disposed closes the store") { counts().active == 0 && counts().open == 0 }
 
         // recreate: a fresh store is opened only after the close completed
-        var third: UIViewController? = MainViewControllerKt.MainViewController(namespace: namespace, faults: nil)
+        var third: UIViewController? = MainViewControllerKt.MainViewController(namespace: namespace, faults: nil, relayUrl: nil, relayToken: nil)
         var thirdWindow: UIWindow? = try host(try XCTUnwrap(third))
         spin("recreated controller reopens") { counts().open == 1 && counts().active == 1 }
         dispose(&thirdWindow, &third)

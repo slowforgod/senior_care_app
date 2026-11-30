@@ -410,4 +410,42 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertFalse(text(app, containing: "응답함").exists)
         screenshot(app, "15-after-delete-restart")
     }
+
+    /// Voice Q&A by text (2026-11-30): conditions screen, symptom follow-up questions, the follow-up answer reaching the
+    /// real relay, and the answer area staying usable while the text field is open. Needs Secrets.xcconfig (relay).
+    func testQaConditionsAndSymptomFollowUp() throws {
+        let app = makeApp()
+        app.launch()
+        let tab = element(app, "tab_qa")
+        XCTAssertTrue(tab.waitForExistence(timeout: launchTimeout))
+        tab.tap()
+
+        element(app, "qa_conditions").tap()
+        let hypertension = element(app, "condition_hypertension")
+        XCTAssertTrue(hypertension.waitForExistence(timeout: 20))
+        hypertension.tap()
+        XCTAssertTrue(text(app, containing: "저장했어요").waitForExistence(timeout: 10))
+        screenshot(app, "qa-01-conditions")
+        element(app, "conditions_back").tap()
+
+        element(app, "qa_type").tap()
+        type(app, "qa_text_input", "요즘 자꾸 어지러운데 혈압 때문일까?")
+        screenshot(app, "qa-02-typing")
+        let area = element(app, "qa_answer_area")
+        print("ANSWER_AREA_TYPING h=\(area.frame.size.height)")
+        XCTAssertGreaterThanOrEqual(area.frame.size.height, 60, "answer area collapsed while typing")
+        element(app, "qa_send").tap()
+        XCTAssertTrue(text(app, containing: "언제부터").waitForExistence(timeout: 90), "no follow-up questions\n\(app.debugDescription)")
+        screenshot(app, "qa-03-follow-up")
+
+        element(app, "qa_type").tap()
+        type(app, "qa_text_input", "사흘 전부터 아침에 일어날 때 핑 돌아. 혈압약 먹고 있어.")
+        screenshot(app, "qa-04-detail-typed")
+        element(app, "qa_send").tap()
+        let advice = text(app, containing: "진료")
+        let found = advice.waitForExistence(timeout: 120)
+        screenshot(app, "qa-05-detail-answer")
+        XCTAssertTrue(found, "no visit advice\n\(app.debugDescription)")
+        print("SYMPTOM_ANSWER \(advice.label)")
+    }
 }
