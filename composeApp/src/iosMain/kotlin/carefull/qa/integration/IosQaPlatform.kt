@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import platform.Foundation.NSBundle
+import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSUUID
 import kotlin.concurrent.Volatile
 import kotlin.time.TimeSource
@@ -63,7 +64,9 @@ object IosQaPlatform {
         }
         val stt = lazy<SpeechToText> {
             val path = (NSBundle.mainBundle.resourcePath ?: "") + "/whisper/ggml-small-q5_1.bin"
-            WhisperSpeechToText.load(path)
+            // Metal on a real iPhone; the Simulator's Metal path crashes ggml (SIGILL on this Intel Mac, 2026-11-30).
+            val simulator = NSProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] != null
+            WhisperSpeechToText.load(path, useGpu = !simulator)
         }
         return QaPlatform(
             rules = rules,

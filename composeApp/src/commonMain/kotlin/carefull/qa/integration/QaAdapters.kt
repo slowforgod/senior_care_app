@@ -33,6 +33,8 @@ import carefull.qa.ui.QaVoiceInput
 import carefull.qa.ui.RecordedAudio
 import carefull.qa.ui.StopKind
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -65,7 +67,9 @@ class PipelineVoiceInput(private val capture: AudioCapture, private val stt: () 
     override suspend fun transcribe(audio: RecordedAudio): String {
         val pcm = (audio as? Audio)?.pcm ?: run { audio.wipe(); throw QaVoiceException("foreign audio") }
         return try {
-            stt().transcribeAndWipe(pcm).text.trim()
+            // The first call loads the Whisper model (hundreds of MB): never on the main thread.
+            val engine = withContext(Dispatchers.Default) { stt() }
+            engine.transcribeAndWipe(pcm).text.trim()
         } catch (e: CancellationException) {
             pcm.wipe(); throw e
         } catch (e: Exception) {
