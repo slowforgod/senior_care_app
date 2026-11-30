@@ -15,7 +15,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Replays the answers gpt-5.6-luna actually gave through the local relay on 2026-11-27 (relay/eval/recorded-2026-11-27,
+ * Replays the answers gpt-6-luna (OpenAI) actually gave through the local relay on 2026-11-30
+ * (relay/eval/recorded-2026-11-30-gpt6luna,
  * questions and chunks in relay/eval/cases.json) through the app's own S12 path. This is the authority over the
  * Python mirror in relay/eval/real_eval.py.
  */
@@ -38,11 +39,11 @@ class RealAnswerReplayTest {
     @Test
     fun everyRecordedRealAnswerPassesTheAppChecks() = runTest {
         val cases = (StrictJson.parse(text("relay/eval/cases.json")) as JsonValue.JArray).items.map { it as JsonValue.JObject }
-        val rounds = listOf("r1", "r2", "r4", "r5", "r6")
+        val rounds = listOf("r1", "r2")
         var replayed = 0
         for (round in rounds) for (case in cases) {
             val id = str(case, "id")!!
-            val path = "relay/eval/recorded-2026-11-27/$round/$id.ndjson"
+            val path = "relay/eval/recorded-2026-11-30-gpt6luna/$round/$id.ndjson"
             if (!NSFileManager.defaultManager.fileExistsAtPath("$repo/$path")) continue
             val retrieved = (case.members["chunks"] as JsonValue.JArray).items.map { chunks.getValue((it as JsonValue.JString).value) }
             val allowed = (case.members["pass"] as JsonValue.JArray).items.map { AnswerOutcome.valueOf((it as JsonValue.JString).value) }

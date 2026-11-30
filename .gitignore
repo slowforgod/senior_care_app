@@ -36,3 +36,4 @@ harness/**/native-link-smoke-*
 # source datasets stay local; only the small derived topic map is tracked
 data/*
 !data/kdca-topics.json
+.wrangler/

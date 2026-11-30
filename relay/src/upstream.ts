@@ -1,5 +1,6 @@
-// ChatKHU (MindLogic Gateway) upstream translation, spec §7.5.
-// Only choices[0].delta.content and the trailer's credits are carried over; nothing else from the upstream reaches the
+// OpenAI Chat Completions upstream translation (spec §7.5).
+// Only choices[0].delta.content (and a numeric `credits` trailer field, if an upstream sends one; OpenAI does not, so
+// done.usage.credits is null) is carried over; nothing else from the upstream reaches the
 // app, and nothing is logged here.
 
 import type { ChatMessage, ErrorCode, RelayEvent } from "./contract.ts";
@@ -13,7 +14,7 @@ export interface UpstreamConfig {
   maxCompletionTokens: number;
 }
 
-export const CHAT_COMPLETIONS_PATH = "/v1/gateway/chat/completions/";
+export const CHAT_COMPLETIONS_PATH = "/v1/chat/completions";
 
 export function upstreamUrl(baseUrl: string): string {
   return baseUrl.replace(/\/+$/, "") + CHAT_COMPLETIONS_PATH;
@@ -37,7 +38,7 @@ export function mapUpstreamStatus(status: number): ErrorCode {
   if (status === 400) return "bad_request";
   if (status === 429) return "rate_limited";
   if (status === 408 || status === 504) return "upstream_timeout";
-  return "upstream_error"; // 401/403/404 (key, base URL, gateway switch), 5xx
+  return "upstream_error"; // 401/403/404 (key, base URL), 5xx
 }
 
 /** Incremental SSE parser: feed decoded text, get each event's joined `data:` payload. */

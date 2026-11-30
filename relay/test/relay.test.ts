@@ -1,4 +1,4 @@
-// Relay unit tests against a fake ChatKHU upstream (spec §13 M3b: "가짜 상류로 단위 테스트").
+// Relay unit tests against a fake OpenAI-compatible upstream (spec §13 M3b: "가짜 상류로 단위 테스트").
 // No real network: every upstream call goes through the fake fetch below.
 
 import { test } from "node:test";
@@ -63,9 +63,9 @@ function harness(opts: { upstream?: () => Response | Promise<Response>; allow?: 
   const logs: LogEntry[] = [];
   const rateKeys: string[] = [];
   const env: Env = {
-    CHATKHU_API_KEY: SECRET_KEY,
-    CHATKHU_BASE_URL: "https://upstream.example/",
-    MODEL_ID: "gpt-5.6-luna",
+    UPSTREAM_API_KEY: SECRET_KEY,
+    UPSTREAM_BASE_URL: "https://upstream.example/",
+    MODEL_ID: "gpt-6-luna",
     REASONING_EFFORT: "low",
     RATE_LIMITER: {
       async limit({ key }) {
@@ -147,12 +147,12 @@ test("app request: malformed bodies are rejected", () => {
 test("upstream body: raw-model endpoint shape, no temperature/user/request id", () => {
   const body = JSON.parse(
     buildUpstreamBody(
-      { baseUrl: "x", apiKey: "k", modelId: "gpt-5.6-luna", reasoningEffort: "low", maxCompletionTokens: 4096 },
+      { baseUrl: "x", apiKey: "k", modelId: "gpt-6-luna", reasoningEffort: "low", maxCompletionTokens: 4096 },
       [{ role: "user", content: "q" }],
     ),
   );
   assert.deepEqual(Object.keys(body).sort(), ["max_completion_tokens", "messages", "model", "reasoning_effort", "stream", "stream_options"]);
-  assert.equal(body.model, "gpt-5.6-luna");
+  assert.equal(body.model, "gpt-6-luna");
   assert.equal(body.stream, true);
   assert.deepEqual(body.stream_options, { include_usage: true });
   assert.ok(body.max_completion_tokens >= 4096);
@@ -160,7 +160,7 @@ test("upstream body: raw-model endpoint shape, no temperature/user/request id", 
     buildUpstreamBody({ baseUrl: "x", apiKey: "k", modelId: "m", reasoningEffort: "", maxCompletionTokens: 4096 }, []),
   );
   assert.equal("reasoning_effort" in noEffort, false);
-  assert.equal(upstreamUrl("https://h.example/"), "https://h.example/v1/gateway/chat/completions/");
+  assert.equal(upstreamUrl("https://h.example/"), "https://h.example/v1/chat/completions");
 });
 
 async function collect(parts: string[], size = 7): Promise<unknown[]> {
@@ -203,7 +203,7 @@ test("handle: happy path streams deltas then done, upstream gets key but no app 
 
   assert.equal(h.calls.length, 1);
   const call = h.calls[0];
-  assert.equal(call.url, "https://upstream.example/v1/gateway/chat/completions/");
+  assert.equal(call.url, "https://upstream.example/v1/chat/completions");
   assert.equal((call.init.headers as Record<string, string>).authorization, `Bearer ${SECRET_KEY}`);
   const upstreamBody = String(call.init.body);
   assert.equal(upstreamBody.includes(REQUEST_ID), false);
@@ -215,13 +215,14 @@ test("handle: happy path streams deltas then done, upstream gets key but no app 
   assert.deepEqual(h.rateKeys, [await sha256Hex(TOKEN)]);
 });
 
-test("handle: logs carry only status/latency/outcome/credits, never bodies, keys, tokens or ids", async () => {
+test("handle: logs carry only status/latency/outcome/credits/upstream_status, never bodies, keys, tokens or ids", async () => {
   const h = harness();
   const res = await handle(post(appBody()), await withTokenHash(h.env), h.deps);
   await res.text();
   assert.equal(h.logs.length, 1);
-  assert.deepEqual(Object.keys(h.logs[0]).sort(), ["credits", "latency_ms", "outcome", "status"]);
+  assert.deepEqual(Object.keys(h.logs[0]).sort(), ["credits", "latency_ms", "outcome", "status", "upstream_status"]);
   assert.equal(h.logs[0].outcome, "done");
+  assert.equal(h.logs[0].upstream_status, 200);
   assert.equal(h.logs[0].credits, 3);
   const dumped = JSON.stringify(h.logs);
   for (const secret of [QUESTION, SYSTEM, "김철수", TOKEN, SECRET_KEY, REQUEST_ID, "AI의 설명"]) {
@@ -247,7 +248,7 @@ test("handle: auth, rate limit and body validation happen before any upstream ca
 });
 
 test("handle: missing secrets or limiter fail closed with 503", async () => {
-  for (const env of [{ CHATKHU_API_KEY: "" }, { APP_TOKEN_SHA256: "" }, { RATE_LIMITER: undefined }, { CHATKHU_BASE_URL: "http://plain.example" }]) {
+  for (const env of [{ UPSTREAM_API_KEY: "" }, { APP_TOKEN_SHA256: "" }, { RATE_LIMITER: undefined }, { UPSTREAM_BASE_URL: "http://plain.example" }]) {
     const h = harness();
     const res = await handle(post(appBody()), { ...(await withTokenHash(h.env)), ...env }, h.deps);
     assert.equal(res.status, 503);
@@ -337,7 +338,7 @@ test("source: the only console call is the structured LogEntry line in index.ts"
 
 test("config: no secret values in wrangler.toml", () => {
   const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
-  assert.doesNotMatch(toml, /^\s*(CHATKHU_API_KEY|APP_TOKEN_SHA256)\s*=/m);
-  assert.match(toml, /MODEL_ID = "gpt-5\.6-luna"/);
+  assert.doesNotMatch(toml, /^\s*(UPSTREAM_API_KEY|APP_TOKEN_SHA256)\s*=/m);
+  assert.match(toml, /MODEL_ID = "gpt-6-luna"/);
   assert.match(toml, /invocation_logs = false/);
 });

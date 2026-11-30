@@ -2,17 +2,17 @@
 //
 // Privacy rules enforced here (MVP §6.9-7, §7.1; reviewers check this file):
 //  - request and response bodies are never logged or stored; the only log line per request is LogEntry below
-//  - the ChatKHU key never leaves this process except in the upstream Authorization header
+//  - the upstream (OpenAI) key never leaves this process except in the upstream Authorization header
 //  - nothing identifying the app install (token, request_id) is forwarded upstream
 
 import { parseAppRequest, sseEvent, type ErrorCode, type RelayEvent } from "./contract.ts";
 import { buildUpstreamBody, mapUpstreamStatus, translateUpstream, upstreamUrl, type UpstreamConfig } from "./upstream.ts";
 
 export interface Env {
-  CHATKHU_API_KEY?: string;
+  UPSTREAM_API_KEY?: string;
   /** Comma-separated lowercase sha256 hex of accepted app install tokens (secret). */
   APP_TOKEN_SHA256?: string;
-  CHATKHU_BASE_URL?: string;
+  UPSTREAM_BASE_URL?: string;
   MODEL_ID?: string;
   REASONING_EFFORT?: string;
   RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
@@ -24,6 +24,8 @@ export interface LogEntry {
   latency_ms: number;
   outcome: "done" | ErrorCode | "not_found" | "method_not_allowed" | "misconfigured";
   credits: number | null;
+  /** Upstream HTTP status, or null when no upstream call was made or it failed before a response. */
+  upstream_status: number | null;
 }
 
 export interface Deps {
@@ -39,8 +41,9 @@ const MAX_COMPLETION_TOKENS = 4096;
 
 export async function handle(request: Request, env: Env, deps: Deps): Promise<Response> {
   const started = deps.now();
+  let upstreamStatus: number | null = null;
   const finish = (status: number, outcome: LogEntry["outcome"], credits: number | null = null) =>
-    deps.log({ status, latency_ms: deps.now() - started, outcome, credits });
+    deps.log({ status, latency_ms: deps.now() - started, outcome, credits, upstream_status: upstreamStatus });
 
   const url = new URL(request.url);
   if (url.pathname !== "/v1/chat") {
@@ -107,6 +110,7 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
       yield { error: { code: timedOut ? "upstream_timeout" : "upstream_error" } };
       return;
     }
+    upstreamStatus = upstream.status;
     if (!upstream.ok || upstream.body === null) {
       // the upstream error body is discarded unread (it may echo the prompt)
       await upstream.body?.cancel().catch(() => {});
@@ -165,11 +169,11 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
 }
 
 function upstreamConfig(env: Env): UpstreamConfig | null {
-  if (!env.CHATKHU_API_KEY || !env.CHATKHU_BASE_URL || !env.MODEL_ID) return null;
-  if (!env.CHATKHU_BASE_URL.startsWith("https://")) return null;
+  if (!env.UPSTREAM_API_KEY || !env.UPSTREAM_BASE_URL || !env.MODEL_ID) return null;
+  if (!env.UPSTREAM_BASE_URL.startsWith("https://")) return null;
   return {
-    baseUrl: env.CHATKHU_BASE_URL,
-    apiKey: env.CHATKHU_API_KEY,
+    baseUrl: env.UPSTREAM_BASE_URL,
+    apiKey: env.UPSTREAM_API_KEY,
     modelId: env.MODEL_ID,
     reasoningEffort: env.REASONING_EFFORT ?? "",
     maxCompletionTokens: MAX_COMPLETION_TOKENS,

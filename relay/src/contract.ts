@@ -1,5 +1,5 @@
-// App <-> relay contract (docs/voice-qa-pipeline-spec.md §7.4). The app only knows this shape; ChatKHU's format is
-// translated in upstream.ts. Nothing in this file logs or stores message content.
+// App <-> relay contract (docs/voice-qa-pipeline-spec.md §7.4). The app only knows this shape; the upstream (OpenAI)
+// format is translated in upstream.ts. Nothing in this file logs or stores message content.
 
 export type Role = "system" | "user" | "assistant";
 

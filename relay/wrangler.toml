@@ -1,18 +1,18 @@
-# Carefull relay (spec §7.4). NOT deployed: deployment and the first real ChatKHU call wait for 현's approval.
+# Carefull relay (spec §7.4). Deployed to workers.dev with 현's approval (2026-11-29, Cloudflare free tier).
 # Secrets (never in this file or git):
-#   wrangler secret put CHATKHU_API_KEY     # ChatKHU key issued by 현
+#   wrangler secret put UPSTREAM_API_KEY    # OpenAI API key (현's carefull_OPEN_API)
 #   wrangler secret put APP_TOKEN_SHA256    # comma-separated sha256 hex of accepted app install tokens
 # Local dev reads the same names from relay/.dev.vars (git-ignored; see .dev.vars.example).
 name = "carefull-relay"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
-workers_dev = false
+workers_dev = true
 
 [vars]
-# Base URL must be the one shown where the key was issued (another host returns 401, spec §7.5).
-CHATKHU_BASE_URL = "https://factchat-cloud.mindlogic.ai"
-MODEL_ID = "gpt-5.6-luna"
-# Spec §7.5 asks for "low"; whether gpt-5.6-luna accepts it is checked on the first approved real call ("" omits it).
+# OpenAI Chat Completions (spec §7.5).
+UPSTREAM_BASE_URL = "https://api.openai.com"
+MODEL_ID = "gpt-6-luna"
+# Spec §7.5 asks for "low" ("" omits it).
 REASONING_EFFORT = "low"
 
 # Per-install-token call limit (key = sha256 of the token).
