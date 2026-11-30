@@ -5,5 +5,10 @@
 	<!-- Required by Compose Multiplatform: ComposeUIViewController's PlistSanityCheck throws at launch without it. -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- Voice Q&A relay, filled from Config.xcconfig / Secrets.xcconfig at build time (empty when no secrets file). -->
+	<key>CarefullRelayHost</key>
+	<string>$(CAREFULL_RELAY_HOST)</string>
+	<key>CarefullRelayToken</key>
+	<string>$(CAREFULL_RELAY_TOKEN)</string>
 </dict>
 </plist>

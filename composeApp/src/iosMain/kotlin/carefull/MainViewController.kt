@@ -11,8 +11,8 @@ import platform.Foundation.NSLog
 
 /**
  * The installed app's entry point: the encrypted device store is the only graph. [namespace] and [faults] are passed
- * only by the debug host (Swift `#if DEBUG`); the Release host passes null for both. So are [relayUrl] and
- * [relayToken] (voice Q&A relay) until a deployed relay is configured another way.
+ * only by the debug host (Swift `#if DEBUG`); the Release host passes null for both. [relayUrl] and [relayToken]
+ * (voice Q&A relay) come from the build's Info.plist (Secrets.xcconfig) in every configuration.
  */
 fun MainViewController(
     namespace: String?,

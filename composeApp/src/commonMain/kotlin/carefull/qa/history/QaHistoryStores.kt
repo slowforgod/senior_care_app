@@ -23,6 +23,8 @@ object UnavailableQaHistoryStore : QaHistoryStore {
     override suspend fun deleteTopic(topic: String) = refuse()
     override suspend fun deleteCitedChunk(chunkId: String) = refuse()
     override suspend fun clearProfile() = refuse()
+    override suspend fun conditions(): Set<String> = refuse()
+    override suspend fun setConditions(codes: Set<String>, now: Instant) = refuse()
 }
 
 /** Tests and explicit demos only; same rules as the SQL store, nothing persisted. */
@@ -32,6 +34,10 @@ class InMemoryQaHistoryStore : QaHistoryStore {
     private val turns = mutableListOf<QaTurn>()
     private val topics = mutableMapOf<String, TopicInterest>()
     private val chunks = mutableMapOf<String, CitedChunk>()
+    private var registered = emptySet<String>()
+
+    override suspend fun conditions(): Set<String> = lock.withLock { registered }
+    override suspend fun setConditions(codes: Set<String>, now: Instant) = lock.withLock { registered = codes.toSet() }
 
     override suspend fun turns(now: Instant): List<QaTurn> = lock.withLock {
         val cutoff = QaRetention.cutoff(now)

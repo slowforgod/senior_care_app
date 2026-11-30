@@ -2,6 +2,8 @@ package carefull.qa.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,6 +49,7 @@ import carefull.feature.medication.MinTouchTarget
 private val BodySize = 22.sp
 private val LabelSize = 16.sp
 private val NoticeSize = 17.sp
+private val CompactNoticeSize = 15.sp
 
 fun qaMessageText(m: QaMessage): String = when (m) {
     QaMessage.Offline -> "질의응답은 인터넷이 필요해요. 이전 기록은 볼 수 있어요."
@@ -74,50 +77,79 @@ fun QaScreen(
     vm: QaViewModel,
     disclaimer: List<String>,
     onOpenHistory: () -> Unit,
+    onOpenConditions: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val s by vm.state.collectAsState()
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("건강 질문", fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = onOpenHistory, modifier = Modifier.heightIn(min = MinTouchTarget).testTag("qa_history")) {
-                Text("지난 대화", fontSize = LabelSize)
+    var typing by remember { mutableStateOf(false) }
+    // Fold the text field away once a question is sent, so the answer area keeps the screen (small phones).
+    LaunchedEffect(s.question) { if (s.question != null) typing = false }
+    val scroll = rememberScrollState()
+    // Keep the newest sentence in view while an answer streams in.
+    LaunchedEffect(s.lines.size, s.phase, s.message) { scroll.animateScrollTo(scroll.maxValue) }
+    val entering = typing || s.textOnly || s.phase == QaPhase.Confirming
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // Small phone, or the keyboard is up (the app pads for the IME): keep the answer area usable.
+        val compact = maxHeight < CompactHeight
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("건강 질문", fontSize = if (compact) 22.sp else 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                HeaderButton("내 질환", "qa_conditions", onOpenConditions)
+                HeaderButton("지난 대화", "qa_history", onOpenHistory)
+            }
+            // The fixed notice stays on screen; while typing on a short screen it moves to the top of the answer area.
+            val disclaimerInScroll = compact && entering
+            if (!disclaimerInScroll) Disclaimer(disclaimer, compact)
+
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("qa_answer_area"),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (disclaimerInScroll) Disclaimer(disclaimer, compact = true)
+                s.question?.takeIf { s.phase != QaPhase.Confirming }?.let { q ->
+                    Text("질문: $q", fontSize = BodySize, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("qa_question"))
+                }
+                s.lines.forEachIndexed { i, line -> AnswerLineView(line, Modifier.testTag("qa_line_$i")) }
+                qaPhaseText(s.phase)?.let { Text(it, fontSize = BodySize, modifier = Modifier.testTag("qa_phase")) }
+                s.message?.let { Text(qaMessageText(it), fontSize = BodySize, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("qa_message")) }
+                if (!entering) ReadingToggle(s.readingEnabled, vm::onReadingEnabledChanged)
+            }
+
+            if (s.showEmergencyCall) EmergencyCallButton()
+
+            when (s.phase) {
+                QaPhase.Confirming -> ConfirmControls(s, vm)
+                QaPhase.Recording -> MicButton("말하기 끝", recording = true, compact = compact, onClick = vm::onMicTapped)
+                QaPhase.Transcribing, QaPhase.Checking, QaPhase.Retrieving, QaPhase.Waiting -> CancelButton(vm)
+                QaPhase.Answering -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (s.canRead) BigOutlined("그만 읽기", Modifier.weight(1f).testTag("qa_stop_reading"), vm::onStopReading)
+                    BigOutlined("취소", Modifier.weight(1f).testTag("qa_cancel"), vm::onCancel)
+                }
+                else -> IdleControls(s, vm, typing, compact) { typing = it }
             }
         }
-        Disclaimer(disclaimer)
-
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            s.question?.takeIf { s.phase != QaPhase.Confirming }?.let { q ->
-                Text("질문: $q", fontSize = BodySize, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("qa_question"))
-            }
-            s.lines.forEachIndexed { i, line -> AnswerLineView(line, Modifier.testTag("qa_line_$i")) }
-            qaPhaseText(s.phase)?.let { Text(it, fontSize = BodySize, modifier = Modifier.testTag("qa_phase")) }
-            s.message?.let { Text(qaMessageText(it), fontSize = BodySize, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("qa_message")) }
-        }
-
-        if (s.showEmergencyCall) EmergencyCallButton()
-
-        when (s.phase) {
-            QaPhase.Confirming -> ConfirmControls(s, vm)
-            QaPhase.Recording -> MicButton("말하기 끝", recording = true, onClick = vm::onMicTapped)
-            QaPhase.Transcribing, QaPhase.Checking, QaPhase.Retrieving, QaPhase.Waiting -> CancelButton(vm)
-            QaPhase.Answering -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (s.canRead) BigOutlined("그만 읽기", Modifier.weight(1f).testTag("qa_stop_reading"), vm::onStopReading)
-                BigOutlined("취소", Modifier.weight(1f).testTag("qa_cancel"), vm::onCancel)
-            }
-            else -> IdleControls(s, vm)
-        }
-        ReadingToggle(s.readingEnabled, vm::onReadingEnabledChanged)
     }
 }
 
+/** Below this height (small phone, or keyboard shown) the screen uses the compact layout. */
+private val CompactHeight = 640.dp
+
 @Composable
-private fun Disclaimer(lines: List<String>) {
+private fun HeaderButton(label: String, tag: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 10.dp),
+        modifier = Modifier.heightIn(min = MinTouchTarget).testTag(tag),
+    ) { Text(label, fontSize = LabelSize) }
+}
+
+@Composable
+private fun Disclaimer(lines: List<String>, compact: Boolean) {
     Column(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)).padding(12.dp)
-            .testTag("qa_disclaimer"),
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+            .padding(if (compact) 8.dp else 12.dp).testTag("qa_disclaimer"),
     ) {
-        lines.forEach { Text(it, fontSize = NoticeSize, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        lines.forEach { Text(it, fontSize = if (compact) CompactNoticeSize else NoticeSize, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -153,11 +185,8 @@ private fun ConfirmControls(s: QaUiState, vm: QaViewModel) {
 }
 
 @Composable
-private fun IdleControls(s: QaUiState, vm: QaViewModel) {
-    var typing by remember { mutableStateOf(false) }
-    // Fold the text field away once a question is sent, so the answer area keeps the screen (small phones).
-    LaunchedEffect(s.question) { if (s.question != null) typing = false }
-    if (s.finished && s.canRead && !s.busy) {
+private fun IdleControls(s: QaUiState, vm: QaViewModel, typing: Boolean, compact: Boolean, setTyping: (Boolean) -> Unit) {
+    if (s.finished && s.canRead && !s.busy && !typing) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BigOutlined("읽어 주기", Modifier.weight(1f).testTag("qa_read"), vm::onReadAloud)
             BigOutlined("그만 읽기", Modifier.weight(1f).testTag("qa_stop_reading"), vm::onStopReading)
@@ -169,34 +198,36 @@ private fun IdleControls(s: QaUiState, vm: QaViewModel) {
             onValueChange = vm::onDraftChanged,
             placeholder = { Text("궁금한 점을 적어 주세요", fontSize = BodySize) },
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = BodySize),
+            maxLines = 3,
             modifier = Modifier.fillMaxWidth().testTag("qa_text_input"),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { vm.onSubmit() }),
         )
-        BigButton("묻기", Modifier.fillMaxWidth().testTag("qa_send"), enabled = s.draft.isNotBlank(), onClick = vm::onSubmit)
-    }
-    if (!s.textOnly) {
-        MicButton(if (s.finished) "다음 질문 말하기" else "말로 묻기", recording = false, onClick = vm::onMicTapped)
-        if (!typing) {
-            OutlinedButton(onClick = { typing = true }, modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("qa_type")) {
-                Text("글자로 묻기", fontSize = LabelSize)
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            BigButton("묻기", Modifier.weight(1f).testTag("qa_send"), enabled = s.draft.isNotBlank(), onClick = vm::onSubmit)
+            // Back to the microphone: the big mic button is hidden while typing so the answer area keeps its room.
+            if (!s.textOnly) BigOutlined("말로 묻기", Modifier.weight(1f).testTag("qa_type_close")) { setTyping(false) }
         }
+        return
+    }
+    MicButton(if (s.finished) "다음 질문 말하기" else "말로 묻기", recording = false, compact = compact, onClick = vm::onMicTapped)
+    OutlinedButton(onClick = { setTyping(true) }, modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("qa_type")) {
+        Text("글자로 묻기", fontSize = LabelSize)
     }
 }
 
 @Composable
-private fun MicButton(label: String, recording: Boolean, onClick: () -> Unit) {
+private fun MicButton(label: String, recording: Boolean, compact: Boolean, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Button(
             onClick = onClick,
             shape = CircleShape,
             colors = if (recording) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error) else ButtonDefaults.buttonColors(),
-            modifier = Modifier.size(112.dp).testTag("qa_mic").semantics { contentDescription = label },
+            modifier = Modifier.size(if (compact) 84.dp else 112.dp).testTag("qa_mic").semantics { contentDescription = label },
         ) {
-            Text(if (recording) "■" else "🎤", fontSize = 40.sp)
+            Text(if (recording) "■" else "🎤", fontSize = if (compact) 32.sp else 40.sp)
         }
-        Spacer(Modifier.size(6.dp))
+        Spacer(Modifier.size(if (compact) 2.dp else 6.dp))
         Text(label, fontSize = BodySize, fontWeight = FontWeight.SemiBold)
     }
 }

@@ -50,7 +50,11 @@ enum class FixedNotice(val code: String) {
     EMERGENCY("emergency"),
     DIAGNOSIS("diagnosis"),
 
-    /** Diagnosis question with a stated blood-pressure pair, compared with the KDCA criteria (2026-11-27). */
+    /** Diagnosis question that only describes a symptom: asks for details instead (2026-11-30, 현). */
+    DIAGNOSIS_SYMPTOM("diagnosis_symptom"),
+
+    /** Diagnosis question with a stated blood pressure, compared with the KDCA criteria (2026-11-27, 2026-11-30). */
+    DIAGNOSIS_BP_VERY_HIGH("diagnosis_bp_very_high"),
     DIAGNOSIS_BP_HYPERTENSION("diagnosis_bp_hypertension"),
     DIAGNOSIS_BP_BETWEEN("diagnosis_bp_between"),
     DIAGNOSIS_BP_NORMAL("diagnosis_bp_normal"),
@@ -72,7 +76,10 @@ enum class FixedNotice(val code: String) {
     }
 }
 
-/** A blood-pressure pair stated in the question, e.g. "150에 95" (mmHg). */
-data class BloodPressureReading(val systolic: Int, val diastolic: Int)
+/** A blood pressure stated in the question: a pair "150에 95" (mmHg), or a systolic value alone ([diastolic] null). */
+data class BloodPressureReading(val systolic: Int, val diastolic: Int?) {
+    /** How the notice repeats it: "혈압 150에 95" or "수축기 혈압 170". */
+    val spoken: String get() = if (diastolic == null) "수축기 혈압 $systolic" else "혈압 ${systolic}에 $diastolic"
+}
 
 class QaRulesException(message: String, cause: Throwable? = null) : Exception(message, cause)

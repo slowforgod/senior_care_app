@@ -8,7 +8,9 @@ import carefull.qa.platform.AudioCapture
 import carefull.qa.platform.SpeechToText
 import carefull.qa.platform.TextToSpeech
 import carefull.qa.rules.QaRules
+import carefull.qa.ui.ConditionsViewModel
 import carefull.qa.ui.QaHistoryViewModel
+import carefull.qa.ui.RegisteredConditions
 import carefull.qa.ui.QaViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -26,6 +28,8 @@ class QaPlatform(
     val capture: AudioCapture,
     val stt: () -> SpeechToText,
     val tts: TextToSpeech,
+    /** Read by the pipeline's retrieval; filled from the encrypted store by [QaFeature.conditions]. */
+    val conditions: RegisteredConditions = RegisteredConditions(),
 )
 
 /** The Q&A screens' view models over the encrypted history store. Starts the 7-day retention loop. */
@@ -43,6 +47,8 @@ class QaFeature(platform: QaPlatform, history: QaHistoryStore, clock: AppClock, 
     )
 
     val history = QaHistoryViewModel(history, notices, clock, scope).also { it.startRetention() }
+
+    val conditions = ConditionsViewModel(history, platform.conditions, clock, scope).also { it.load() }
 
     companion object {
         /** MVP §6.7: the two fixed notices of the Q&A screen. */

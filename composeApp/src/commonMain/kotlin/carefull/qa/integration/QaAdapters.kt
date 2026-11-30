@@ -112,7 +112,9 @@ class PipelineAnswerEngine(
             return@flow
         }
         val history = recent.takeLast(2).map { turn -> HistoryTurn(turn.question, turn.segments.mapNotNull(::spokenText)) }
-        ready.ask(question, history).collect { emit(map(it)) }
+        val followUp = recent.lastOrNull()?.segments.orEmpty()
+            .any { it is StoredSegment.Fixed && it.noticeCode == FixedNotice.DIAGNOSIS_SYMPTOM.code }
+        ready.ask(question, history, followUp).collect { emit(map(it)) }
     }
 
     private fun spokenText(segment: StoredSegment): String? = when (segment) {
@@ -137,7 +139,7 @@ class PipelineAnswerEngine(
         is PipelineEvent.Append -> QaEvent.Append(
             when (val line = event.line) {
                 is PipelineLine.Sourced -> AnswerLine.Sourced(line.text, line.chunks.map { it.chunkId }, sourceLabel(line.chunks))
-                is PipelineLine.General -> AnswerLine.General(line.text)
+                is PipelineLine.General -> AnswerLine.General(line.text, line.preface)
                 is PipelineLine.Fixed -> notice(line.notice)
             },
         )
@@ -167,7 +169,7 @@ class AnswerReadoutFactory(private val tts: TextToSpeech) : QaReadoutFactory {
             override val canRead get() = readout.canRead
             override fun accept(line: AnswerLine): String = when (line) {
                 is AnswerLine.Sourced -> readout.accept(SentenceSource.SOURCED, line.text)
-                is AnswerLine.General -> readout.accept(SentenceSource.GENERAL, line.text)
+                is AnswerLine.General -> readout.accept(SentenceSource.GENERAL, line.text, line.preface)
                 is AnswerLine.Notice -> readout.acceptFixed(line.text)
             }
             override fun acceptFixed(text: String, replaceAll: Boolean) = readout.acceptFixed(text, replaceAll)

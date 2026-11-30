@@ -36,7 +36,7 @@ class QaRulesFilesTest {
     @Test
     fun bundledRulesParseAndAreVersioned() {
         val rules = QaRules.bundled()
-        assertTrue(rules.version.startsWith("2026-11-27.draft2+"))
+        assertTrue(rules.version.startsWith("2026-11-30.draft3+"))
         assertEquals(64, rules.sha256.length)
         assertTrue(rules.exemplars.count { it.type == null } >= 10)
         // Exemplars must not leak the test set they are later calibrated against.

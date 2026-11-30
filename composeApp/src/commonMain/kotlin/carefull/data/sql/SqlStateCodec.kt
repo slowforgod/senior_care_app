@@ -25,8 +25,11 @@ import kotlinx.datetime.TimeZone
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
-/** v2 (2026-11-27) adds the Q&A tables of [SqlQaCodec]; a v1 store is migrated by [SqlStateCodec.migrateV1ToV2]. */
-internal const val SQL_SCHEMA_VERSION = 2
+/**
+ * v2 (2026-11-27) adds the Q&A tables of [SqlQaCodec]; v3 (2026-11-30) adds `qa_condition`. Older stores are migrated
+ * one step at a time by [SqlStateCodec.migrateV1ToV2] and [SqlStateCodec.migrateV2ToV3].
+ */
+internal const val SQL_SCHEMA_VERSION = 3
 
 /** One bound statement and the number of rows it must change; a different count is a failed write. */
 internal class SqlStatement(val sql: String, val args: List<Any?>, val expectedChanges: Int)
@@ -62,8 +65,11 @@ internal object SqlStateCodec {
         "store_meta" to listOf("id", "generation", "schema_version"),
     )
 
-    private fun expectedColumns(version: Int): Map<String, List<String>> =
-        if (version >= 2) CARE_COLUMNS + SqlQaCodec.EXPECTED_COLUMNS else CARE_COLUMNS
+    private fun expectedColumns(version: Int): Map<String, List<String>> = when {
+        version >= 3 -> CARE_COLUMNS + SqlQaCodec.EXPECTED_COLUMNS + SqlQaCodec.EXPECTED_COLUMNS_V3
+        version == 2 -> CARE_COLUMNS + SqlQaCodec.EXPECTED_COLUMNS
+        else -> CARE_COLUMNS
+    }
 
     private const val PAYLOAD_NOT_NULL = "kind TEXT NOT NULL, meal_slot TEXT, local_time TEXT, time_zone TEXT, alarm_type TEXT, " +
         "offset_minutes INTEGER, scheduled_at TEXT, system_status TEXT, user_result TEXT"
@@ -91,7 +97,7 @@ internal object SqlStateCodec {
     fun createSchema(session: SqlSession, beforeCommit: () -> Unit = {}) {
         session.begin()
         try {
-            (CREATE_CARE + SqlQaCodec.CREATE).forEach { session.execute(it) }
+            (CREATE_CARE + SqlQaCodec.CREATE + SqlQaCodec.CREATE_V3).forEach { session.execute(it) }
             check(session.execute("INSERT INTO store_meta(id, generation, schema_version) VALUES (1, 0, ?)", listOf(SQL_SCHEMA_VERSION.toLong())) == 1)
             session.execute("PRAGMA user_version = $SQL_SCHEMA_VERSION")
             beforeCommit() // the rollback journal exists now: file-security checks run before the schema becomes durable
@@ -145,6 +151,22 @@ internal object SqlStateCodec {
         } catch (e: Throwable) {
             runCatching { session.rollback() }
             throw SqlStoreException(PersistenceFailure.DatabaseReadFailed, "migrate_v2", e)
+        }
+    }
+
+    /** An exact v2 store gains the empty `qa_condition` table in one transaction; nothing else is touched. */
+    fun migrateV2ToV3(session: SqlSession, beforeCommit: () -> Unit = {}) {
+        verifyExistingSchema(session, version = 2)
+        session.begin()
+        try {
+            SqlQaCodec.CREATE_V3.forEach { session.execute(it) }
+            check(session.execute("UPDATE store_meta SET schema_version = 3 WHERE id = 1") == 1)
+            session.execute("PRAGMA user_version = 3")
+            beforeCommit()
+            session.commit()
+        } catch (e: Throwable) {
+            runCatching { session.rollback() }
+            throw SqlStoreException(PersistenceFailure.DatabaseReadFailed, "migrate_v3", e)
         }
     }
 

@@ -26,6 +26,7 @@ import carefull.feature.medication.IdGenerator
 import carefull.feature.medication.MedicationFlowScreen
 import carefull.qa.integration.QaFeature
 import carefull.qa.integration.QaPlatform
+import carefull.qa.ui.ConditionsScreen
 import carefull.qa.ui.QaHistoryScreen
 import carefull.qa.ui.QaScreen
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +41,7 @@ private sealed interface AppPhase {
     class Running(val container: AppContainer, val qa: QaFeature?) : AppPhase
 }
 
-private enum class Tab { Medication, Qa, QaHistory }
+private enum class Tab { Medication, Qa, QaHistory, Conditions }
 
 /**
  * The installed app. [openStorage] is the platform's encrypted-store opener; it is awaited once and its outcome is the
@@ -98,7 +99,7 @@ private fun RunningScreen(p: AppPhase.Running) {
     }
     var tab by remember { mutableStateOf(Tab.Medication) }
     Column {
-        if (tab != Tab.QaHistory) {
+        if (tab != Tab.QaHistory && tab != Tab.Conditions) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TabButton("복약", tab == Tab.Medication, "tab_medication") { tab = Tab.Medication }
                 TabButton("건강 질문", tab == Tab.Qa, "tab_qa") { tab = Tab.Qa }
@@ -106,8 +107,11 @@ private fun RunningScreen(p: AppPhase.Running) {
         }
         when (tab) {
             Tab.Medication -> MedicationFlowScreen(p.container.medicationFlow)
-            Tab.Qa -> QaScreen(qa.qa, QaFeature.DISCLAIMER, onOpenHistory = { tab = Tab.QaHistory })
+            Tab.Qa -> QaScreen(
+                qa.qa, QaFeature.DISCLAIMER, onOpenHistory = { tab = Tab.QaHistory }, onOpenConditions = { tab = Tab.Conditions },
+            )
             Tab.QaHistory -> QaHistoryScreen(qa.history, onBack = { tab = Tab.Qa })
+            Tab.Conditions -> ConditionsScreen(qa.conditions, onBack = { tab = Tab.Qa })
         }
     }
 }

@@ -4,7 +4,8 @@ import ComposeApp
 import Security
 #endif
 
-/// Launch-time storage options. In a Release build every property is nil and none of the debug code below exists:
+/// Launch-time options. The relay comes from the build (Info.plist) in every configuration; the other properties are
+/// nil in a Release build, where none of the debug code below exists:
 /// the test namespace, the one-shot storage fault and the key removal are all compiled only under `#if DEBUG`.
 enum DebugLaunch {
     static var namespace: String? {
@@ -15,21 +16,20 @@ enum DebugLaunch {
         #endif
     }
 
-    /// `-CAREFULL_RELAY_URL https://… -CAREFULL_RELAY_TOKEN …`: voice Q&A relay for local testing only.
+    /// Voice Q&A relay. Debug builds may override it with `-CAREFULL_RELAY_URL https://… -CAREFULL_RELAY_TOKEN …`;
+    /// otherwise (and always in Release) it comes from Info.plist, filled from Secrets.xcconfig at build time.
     static var relayUrl: String? {
         #if DEBUG
-        return UserDefaults.standard.string(forKey: "CAREFULL_RELAY_URL")
-        #else
-        return nil
+        if let url = UserDefaults.standard.string(forKey: "CAREFULL_RELAY_URL") { return url }
         #endif
+        return BuildRelay.host.map { "https://\($0)" }
     }
 
     static var relayToken: String? {
         #if DEBUG
-        return UserDefaults.standard.string(forKey: "CAREFULL_RELAY_TOKEN")
-        #else
-        return nil
+        if let token = UserDefaults.standard.string(forKey: "CAREFULL_RELAY_TOKEN") { return token }
         #endif
+        return BuildRelay.token
     }
 
     static var faults: StorageFaultInjector? {
@@ -40,6 +40,18 @@ enum DebugLaunch {
         #else
         return nil
         #endif
+    }
+}
+
+/// Relay settings compiled into Info.plist (Config.xcconfig). Empty or unexpanded values count as missing.
+private enum BuildRelay {
+    static var host: String? { value("CarefullRelayHost").flatMap { $0.contains("/") || $0.contains(":") ? nil : $0 } }
+    static var token: String? { value("CarefullRelayToken") }
+
+    private static func value(_ key: String) -> String? {
+        guard let raw = Bundle.main.object(forInfoDictionaryKey: key) as? String else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty || trimmed.hasPrefix("$(") ? nil : trimmed
     }
 }
 

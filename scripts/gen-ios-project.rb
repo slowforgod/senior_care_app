@@ -31,6 +31,9 @@ app = proj.new_target(:application, 'iosApp', :ios, '16.0')
 grp = proj.main_group.new_group('iosApp', 'iosApp')
 %w[iOSApp.swift ContentView.swift DebugLaunch.swift].each { |f| app.source_build_phase.add_file_reference(grp.new_file(f)) }
 grp.new_file('Info.plist') # merged into the generated Info.plist; not a bundle resource
+# Relay host/token for every configuration (2026-11-30 현): Config.xcconfig includes the git-ignored Secrets.xcconfig
+# (scripts/write-ios-secrets.sh); Info.plist carries them as CarefullRelayHost/CarefullRelayToken.
+config_ref = grp.new_file('Config.xcconfig')
 
 # Pinned official SQLCipher.swift 4.10.0 Community framework (Architecture §7): fetched/verified by the script into the
 # git-ignored build/third-party, embedded into the app, linked by the app only (the Kotlin framework is static).
@@ -74,6 +77,12 @@ rag.shell_script = <<~SH
   done
 SH
 
+# Core ML integrity (2026-11-30): the .mlpackage must match coreml-manifest.json, and a digest of the compiled
+# e5-emb16.mlmodelc goes into the app, where IosQaPlatform re-checks it before loading and turns Q&A off on a mismatch.
+coreml_check = app.new_shell_script_build_phase('Verify Core ML model')
+coreml_check.always_out_of_date = '1'
+coreml_check.shell_script = %(bash "$SRCROOT/../scripts/verify-coreml-ios.sh"\n)
+
 # whisper.cpp (spec §10.4, M4): static libwhisper.a per SDK slice and the bundled ggml-small-q5_1 model, from
 # scripts/setup-whisper-ios.sh. Wired only when the M4 setup script exists in this checkout.
 WHISPER = File.exist?(File.join(root, 'scripts/setup-whisper-ios.sh'))
@@ -103,6 +112,7 @@ app.build_phases.delete(script)
 app.build_phases.insert(1, script)
 
 app.build_configurations.each do |c|
+  c.base_configuration_reference = config_ref
   s = c.build_settings
   common_settings(s)
   s['PRODUCT_BUNDLE_IDENTIFIER'] = 'carefull.foundation.dev'

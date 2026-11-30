@@ -41,7 +41,8 @@ class QaVoiceException(message: String, cause: Throwable? = null) : Exception(me
 sealed interface AnswerLine {
     /** [sourceLabel]: `질병관리청 · <문서명> · <개정일>` (spec §9). */
     data class Sourced(val text: String, val chunkIds: List<String>, val sourceLabel: String) : AnswerLine
-    data class General(val text: String) : AnswerLine
+    /** [preface]: false for a symptom-detail answer, which restates the user's words rather than giving information. */
+    data class General(val text: String, val preface: Boolean = true) : AnswerLine
     /** Fixed notice: qa-rules [code] and its current [text]. */
     data class Notice(val code: String, val text: String) : AnswerLine
 }

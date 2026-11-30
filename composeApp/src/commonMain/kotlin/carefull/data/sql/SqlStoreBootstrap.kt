@@ -41,6 +41,7 @@ internal object SqlStoreBootstrap {
         val state: CareState
         if (existingDatabase) {
             if (SqlStateCodec.userVersion(session) == 1L) SqlStateCodec.migrateV1ToV2(session, hooks.beforeCommit)
+            if (SqlStateCodec.userVersion(session) == 2L) SqlStateCodec.migrateV2ToV3(session, hooks.beforeCommit)
             SqlStateCodec.verifyExistingSchema(session)
             state = SqlStateCodec.load(session)
             applySecurityPragmas(session)

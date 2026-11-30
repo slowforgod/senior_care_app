@@ -97,6 +97,9 @@ class SqlCareStore internal constructor(
     override suspend fun profile(): QaProfile = qaRead { SqlQaCodec.profile(it) }
     override suspend fun deleteTopic(topic: String) = qaWrite("qa_delete_topic") { it.execute("DELETE FROM qa_topic WHERE topic = ?", listOf(topic)); Unit }
     override suspend fun deleteCitedChunk(chunkId: String) = qaWrite("qa_delete_chunk") { it.execute("DELETE FROM qa_chunk WHERE chunk_id = ?", listOf(chunkId)); Unit }
+    override suspend fun conditions(): Set<String> = qaRead { SqlQaCodec.conditions(it) }
+    override suspend fun setConditions(codes: Set<String>, now: Instant) =
+        qaWrite("qa_set_conditions") { SqlQaCodec.setConditions(it, codes, now.toEpochMilliseconds()) }
     override suspend fun clearProfile() = qaWrite("qa_clear_profile") { s -> listOf("DELETE FROM qa_topic", "DELETE FROM qa_chunk").forEach { s.execute(it) } }
 
     private suspend fun <T> qaRead(block: (SqlSession) -> T): T {

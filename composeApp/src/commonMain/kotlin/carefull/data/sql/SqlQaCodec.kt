@@ -25,6 +25,11 @@ internal object SqlQaCodec {
         "qa_chunk" to listOf("chunk_id", "count", "last_ms"),
     )
 
+    /** Schema v3 (2026-11-30): the user's registered conditions, which only narrow retrieval on the device. */
+    val EXPECTED_COLUMNS_V3: Map<String, List<String>> = mapOf("qa_condition" to listOf("code", "registered_ms"))
+
+    val CREATE_V3 = listOf("CREATE TABLE qa_condition(code TEXT PRIMARY KEY, registered_ms INTEGER NOT NULL)")
+
     val CREATE = listOf(
         "CREATE TABLE qa_turn(turn_id TEXT PRIMARY KEY, created_ms INTEGER NOT NULL, question TEXT NOT NULL, input TEXT NOT NULL, " +
             "outcome TEXT NOT NULL, rules_version TEXT NOT NULL, bundle_sha256 TEXT NOT NULL)",
@@ -36,7 +41,23 @@ internal object SqlQaCodec {
     )
 
     /** Wipes conversations and profile; part of "delete all data". */
-    val WIPE_ALL = listOf("DELETE FROM qa_segment", "DELETE FROM qa_turn", "DELETE FROM qa_topic", "DELETE FROM qa_chunk")
+    val WIPE_ALL = listOf(
+        "DELETE FROM qa_segment", "DELETE FROM qa_turn", "DELETE FROM qa_topic", "DELETE FROM qa_chunk", "DELETE FROM qa_condition",
+    )
+
+    private val CONDITION_CODE = Regex("^[a-z_]{1,40}$")
+
+    fun conditions(session: SqlSession): Set<String> =
+        session.query("SELECT code FROM qa_condition ORDER BY code") { c -> buildSet { while (c.next()) add(c.text("code")) } }
+
+    /** Replaces the registered conditions (run inside the caller's transaction). */
+    fun setConditions(session: SqlSession, codes: Set<String>, nowMs: Long) {
+        require(codes.all { CONDITION_CODE.matches(it) }) { "bad condition code" }
+        session.execute("DELETE FROM qa_condition")
+        for (code in codes.sorted()) {
+            check(session.execute("INSERT INTO qa_condition(code, registered_ms) VALUES (?, ?)", listOf(code, nowMs)) == 1)
+        }
+    }
 
     private const val SEP = ","
 

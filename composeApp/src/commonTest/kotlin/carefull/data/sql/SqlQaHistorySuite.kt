@@ -146,10 +146,12 @@ abstract class SqlQaHistorySuite {
         withStore(e) { s ->
             s.saveSchedule(schedule(1, 0))
             s.saveTurn(turn(2, t0), listOf("식이"))
+            s.setConditions(setOf("hypertension"), t0)
             val gen = s.observeSnapshot().first().generation
             assertIs<MutationResult.Success>(s.deleteAll(DeleteAllCommand(uuid(3), gen, t0)))
         }
         withStore(e) { s ->
+            assertEquals(emptySet(), s.conditions())
             assertEquals(emptyList(), s.turns(t0 + 1.hours))
             assertEquals(0, s.profile().topics.size + s.profile().chunks.size)
         }
@@ -184,7 +186,7 @@ abstract class SqlQaHistorySuite {
         withStore(e) { it.saveSchedule(schedule(1, 0)) }
         // Turn the fresh v2 store back into an exact v1 store.
         e.tamper(
-            "DROP TABLE qa_segment", "DROP TABLE qa_turn", "DROP TABLE qa_topic", "DROP TABLE qa_chunk",
+            "DROP TABLE qa_segment", "DROP TABLE qa_turn", "DROP TABLE qa_topic", "DROP TABLE qa_chunk", "DROP TABLE qa_condition",
             "UPDATE store_meta SET schema_version = 1", "PRAGMA user_version = 1",
         )
         withStore(e) { s ->
@@ -195,10 +197,39 @@ abstract class SqlQaHistorySuite {
     }
 
     @Test
+    fun exactV2StoreGainsConditionsKeepingTurns() = runTest(timeout = 5.minutes) {
+        val e = env()
+        withStore(e) { it.saveTurn(turn(1, t0), emptyList()) }
+        e.tamper("DROP TABLE qa_condition", "UPDATE store_meta SET schema_version = 2", "PRAGMA user_version = 2")
+        withStore(e) { s ->
+            assertEquals(listOf(uuid(1)), s.turns(t0).map { it.id }, "turns survive the v3 migration")
+            assertEquals(emptySet(), s.conditions())
+            s.setConditions(setOf("hypertension"), t0)
+        }
+        assertEquals(setOf("hypertension"), withStore(e) { it.conditions() })
+    }
+
+    @Test
+    fun conditionsAreReplacedAndValidated() = runTest(timeout = 5.minutes) {
+        val e = env()
+        withStore(e) { s ->
+            s.setConditions(setOf("hypertension", "diabetes"), t0)
+            s.setConditions(setOf("hypertension"), t0)
+            assertEquals(setOf("hypertension"), s.conditions())
+            s.setConditions(emptySet(), t0)
+            assertEquals(emptySet(), s.conditions())
+            assertFailsWith<Exception> { s.setConditions(setOf("Robert'); DROP"), t0) }
+        }
+    }
+
+    @Test
     fun v1StoreWithExtraTableIsNotMigrated() = runTest(timeout = 5.minutes) {
         val e = env()
         withStore(e) { }
-        e.tamper("DROP TABLE qa_segment", "DROP TABLE qa_turn", "DROP TABLE qa_topic", "UPDATE store_meta SET schema_version = 1", "PRAGMA user_version = 1")
+        e.tamper(
+            "DROP TABLE qa_segment", "DROP TABLE qa_turn", "DROP TABLE qa_topic", "DROP TABLE qa_condition",
+            "UPDATE store_meta SET schema_version = 1", "PRAGMA user_version = 1",
+        )
         // qa_chunk is left over: not an exact v1 store
         val failure = assertFailsWith<SqlStoreException> { e.openFixture() }
         assertEquals(PersistenceFailure.UnsupportedSchema, failure.failure)

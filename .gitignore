@@ -37,3 +37,6 @@ harness/**/native-link-smoke-*
 data/*
 !data/kdca-topics.json
 .wrangler/
+
+# iOS build secrets (relay install token)
+iosApp/iosApp/Secrets.xcconfig

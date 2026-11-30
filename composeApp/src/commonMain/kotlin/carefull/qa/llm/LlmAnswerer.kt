@@ -31,9 +31,14 @@ class LlmAnswerer(
     /** S12 rule 3b sentence cap; the app passes 1 (2026-11-27 현: only the best sentence). */
     private val maxSentences: Int = 4,
 ) {
-    fun answer(request: LlmRequest, chunks: List<RetrievedChunk>): Flow<AnswerEvent> = flow {
+    /** [longer]: a symptom-detail answer (system prompt rule 8) may use [LONGER_SENTENCES] sentences. */
+    fun answer(request: LlmRequest, chunks: List<RetrievedChunk>, longer: Boolean = false): Flow<AnswerEvent> = flow {
         val parser = SegmentParser()
-        val checker = OutputChecker(chunks, rules, maxSentences)
+        val checker = if (longer) {
+            OutputChecker(chunks, rules, maxOf(maxSentences, LONGER_SENTENCES), LONGER_CHARS)
+        } else {
+            OutputChecker(chunks, rules, maxSentences)
+        }
         var outcome: AnswerOutcome? = null
         var shown = 0
 
@@ -81,5 +86,10 @@ class LlmAnswerer(
             }
         }
         emit(AnswerEvent.Finished(outcome!!))
+    }
+
+    companion object {
+        const val LONGER_SENTENCES = 3
+        const val LONGER_CHARS = 400
     }
 }

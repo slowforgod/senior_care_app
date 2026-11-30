@@ -45,6 +45,8 @@ class OutputCheckerTest {
         assertIs<Verdict.Emit>(c.check(sourced("소금은 하루 6 g 이하, 운동은 30분 넘게 해요.", "kdca:6855#3")))
         assertEquals(setOf("140", "90"), OutputChecker.numbersIn("140/90mmHg"))
         assertEquals(setOf("1000", "6", "0.5"), OutputChecker.numbersIn("1,000번, 6.0g, 0.5알"))
+        assertEquals(setOf("5", "2000"), OutputChecker.numbersIn("소금 5그램, 나트륨으로는 2천 밀리그램"), "2천 = 2,000 (real model, 2026-11-30)")
+        assertEquals(setOf("2000"), OutputChecker.numbersIn("나트륨 2,000 mg"))
     }
 
     @Test

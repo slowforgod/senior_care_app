@@ -69,6 +69,7 @@
 		E45A98EA0522746657A79B08 /* whisper */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = whisper; path = "../build/app-assets/whisper"; sourceTree = SOURCE_ROOT; };
 		F6B9F2768B5C7B2D2F4B2D1B /* SQLCipher.xcframework */ = {isa = PBXFileReference; includeInIndex = 1; name = SQLCipher.xcframework; path = "../build/third-party/SQLCipher.swift-4.10.0/Sources/SQLCipher/SQLCipher.xcframework"; sourceTree = SOURCE_ROOT; };
 		FA4DD6B91A65094BA272F1CB /* EncryptedStoreHostedTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EncryptedStoreHostedTests.swift; sourceTree = "<group>"; };
+		A1C0F16E0000000000000001 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 		FDDE42FCB571FBF9ABCE0B79 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -119,6 +120,7 @@
 				D27E3265B6AC92FD43BF6291 /* ContentView.swift */,
 				DAF031603221D653DB07B719 /* DebugLaunch.swift */,
 				FDDE42FCB571FBF9ABCE0B79 /* Info.plist */,
+				A1C0F16E0000000000000001 /* Config.xcconfig */,
 			);
 			name = iosApp;
 			path = iosApp;
@@ -188,6 +190,7 @@
 				AEC06C9361ECF1BB76685955 /* Resources */,
 				C320DEEA935F8688C724D383 /* Embed Frameworks */,
 				36FE0FAC4D17FBD8323F2AF0 /* Copy RAG bundle */,
+				A1C0F16E0000000000000002 /* Verify Core ML model */,
 			);
 			buildRules = (
 			);
@@ -309,6 +312,25 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "bash \"$SRCROOT/../scripts/setup-whisper-ios.sh\" >/dev/null || { echo \"error: pinned whisper.cpp/model missing or hash mismatch\" >&2; exit 1; }\n";
+		};
+		A1C0F16E0000000000000002 /* Verify Core ML model */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Verify Core ML model";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "bash \"$SRCROOT/../scripts/verify-coreml-ios.sh\"\n";
 		};
 		36FE0FAC4D17FBD8323F2AF0 /* Copy RAG bundle */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -629,6 +651,7 @@
 		};
 		C4C537C1AACB979ECD812E14 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A1C0F16E0000000000000001 /* Config.xcconfig */;
 			buildSettings = {
 				ARCHS = x86_64;
 				"ARCHS[sdk=iphoneos*]" = arm64;
@@ -687,6 +710,7 @@
 		};
 		D9A5F8D3B34B3F2F6FCC246D /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A1C0F16E0000000000000001 /* Config.xcconfig */;
 			buildSettings = {
 				ARCHS = x86_64;
 				"ARCHS[sdk=iphoneos*]" = arm64;

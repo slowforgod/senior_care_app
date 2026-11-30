@@ -33,8 +33,9 @@ class AnswerReadout(
     val sentences: List<String> get() = shown.toList()
 
     /** Adds one checked sentence and returns the text to show. */
-    fun accept(source: SentenceSource, text: String): String {
-        val display = withSourceMention(source, text.trim())
+    /** [preface] false: a general sentence that restates the user (symptom detail) gets no "일반적인 정보로는,". */
+    fun accept(source: SentenceSource, text: String, preface: Boolean = true): String {
+        val display = if (source == SentenceSource.GENERAL && !preface) text.trim() else withSourceMention(source, text.trim())
         shown += display
         if (readsAutomatically) tts.speak(SpokenText.forSpeech(display))
         return display
@@ -78,8 +79,9 @@ class AnswerReadout(
     companion object {
         /** Removed from sourced sentences when the model still writes it (2026-11-27). */
         const val SOURCED_PREAMBLE = "질병관리청 자료를 보면,"
-        const val GENERAL_PREAMBLE = "이건 AI의 일반적인 설명인데요,"
-        private const val GENERAL_MARK = "AI"
+        /** 2026-11-30 현: answers without a source open with this, so voice-only users can tell them apart. */
+        const val GENERAL_PREAMBLE = "일반적인 정보로는,"
+        private const val GENERAL_MARK = "일반적인"
         private const val GENERAL_MARK_WINDOW = 20
     }
 }

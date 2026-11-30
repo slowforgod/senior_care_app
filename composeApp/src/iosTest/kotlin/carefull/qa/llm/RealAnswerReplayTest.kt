@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSProcessInfo
+import carefull.qa.pipeline.QaPipelineFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -39,20 +40,24 @@ class RealAnswerReplayTest {
     @Test
     fun everyRecordedRealAnswerPassesTheAppChecks() = runTest {
         val cases = (StrictJson.parse(text("relay/eval/cases.json")) as JsonValue.JArray).items.map { it as JsonValue.JObject }
-        val rounds = listOf("r1", "r2")
+        // 2026-11-30: q1–q6 (gpt6luna, r1–r2) and q1–q6 + symptom-detail s1–s3 after the rule-8 prompt (symptom, r1–r4)
+        val rounds = listOf("recorded-2026-11-30-gpt6luna" to listOf("r1", "r2"), "recorded-2026-11-30-symptom" to listOf("r1", "r2", "r3", "r4"))
         var replayed = 0
-        for (round in rounds) for (case in cases) {
+        var expected = 0
+        for ((dir, names) in rounds) for (round in names) for (case in cases) {
             val id = str(case, "id")!!
-            val path = "relay/eval/recorded-2026-11-30-gpt6luna/$round/$id.ndjson"
+            val path = "relay/eval/$dir/$round/$id.ndjson"
+            val symptom = case.members["symptom"] == JsonValue.JBool(true)
+            if (!symptom || dir.endsWith("symptom")) expected++
             if (!NSFileManager.defaultManager.fileExistsAtPath("$repo/$path")) continue
             val retrieved = (case.members["chunks"] as JsonValue.JArray).items.map { chunks.getValue((it as JsonValue.JString).value) }
             val allowed = (case.members["pass"] as JsonValue.JArray).items.map { AnswerOutcome.valueOf((it as JsonValue.JString).value) }
-            val events = LlmAnswerer(LlmFixtures.relay(FakeRelayServer(Script.Answer(text(path)))))
-                .answer(LlmRequest(listOf(ChatMessage(ChatRole.USER, "replay"))), retrieved).toList()
+            val events = LlmAnswerer(LlmFixtures.relay(FakeRelayServer(Script.Answer(text(path)))), maxSentences = QaPipelineFactory.ANSWER_SENTENCES)
+                .answer(LlmRequest(listOf(ChatMessage(ChatRole.USER, "replay"))), retrieved, longer = symptom).toList()
             val outcome = (events.last() as AnswerEvent.Finished).outcome
-            assertTrue(outcome in allowed, "$round/$id: $outcome not in $allowed; events=$events")
+            assertTrue(outcome in allowed, "$dir/$round/$id: $outcome not in $allowed; events=$events")
             replayed++
         }
-        assertEquals(rounds.size * cases.size, replayed, "every recorded answer must be replayed")
+        assertEquals(expected, replayed, "every recorded answer must be replayed")
     }
 }

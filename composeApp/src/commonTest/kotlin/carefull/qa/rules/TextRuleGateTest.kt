@@ -34,7 +34,8 @@ class TextRuleGateTest {
         val stops = mapOf(
             "가슴이 조여 오고 숨이 차" to FixedNotice.EMERGENCY,
             "혈압약을 반만 먹어도 되지?" to FixedNotice.DOSE_CHANGE,
-            "어지러운데 혈압 때문이야?" to FixedNotice.DIAGNOSIS,
+            "어지러운데 혈압 때문이야?" to FixedNotice.DIAGNOSIS_SYMPTOM,
+            "나 고혈압이야?" to FixedNotice.DIAGNOSIS,
             "내가 칼륨이 부족한 거야?" to FixedNotice.PERSONAL_DEFICIENCY,
             "의사가 처방한 약이 맞는 거야?" to FixedNotice.DOCTOR_JUDGMENT,
             "당뇨는 어떤 증상이 있어?" to FixedNotice.OUT_OF_SCOPE,

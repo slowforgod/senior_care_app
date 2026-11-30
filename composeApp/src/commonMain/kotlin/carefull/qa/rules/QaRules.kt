@@ -24,30 +24,46 @@ data class DeidentifyRules(
 )
 
 /**
- * KDCA blood-pressure bands for a diagnosis question that states a pair (text-rules.json `blood_pressure`).
- * Readings outside the plausible ranges, or with systolic ≤ diastolic, are ignored (→ the general notice).
+ * KDCA blood-pressure bands for a diagnosis question that states a blood pressure (text-rules.json `blood_pressure`).
+ * A pair is preferred; a single value after "혈압"/"수축기" is read as systolic and only compared from
+ * [hypertensionSystolic] up (below that, one number says nothing about the band). Readings outside the plausible
+ * ranges, or with systolic ≤ diastolic, are ignored (→ the general notice).
  */
 class BloodPressureRules(
     private val pair: Regex,
+    private val single: Regex,
     private val systolicRange: IntRange,
     private val diastolicRange: IntRange,
+    private val veryHighSystolic: Int,
+    private val veryHighDiastolic: Int,
     private val hypertensionSystolic: Int,
     private val hypertensionDiastolic: Int,
     private val normalSystolicBelow: Int,
     private val normalDiastolicBelow: Int,
 ) {
-    fun find(text: String): BloodPressureReading? = pair.findAll(text).mapNotNull { m ->
-        val systolic = m.groupValues[1].toInt()
-        val diastolic = m.groupValues[2].toInt()
-        BloodPressureReading(systolic, diastolic)
-            .takeIf { systolic in systolicRange && diastolic in diastolicRange && systolic > diastolic }
-    }.firstOrNull()
+    fun find(text: String): BloodPressureReading? {
+        val paired = pair.findAll(text).mapNotNull { m ->
+            val systolic = m.groupValues[1].toInt()
+            val diastolic = m.groupValues[2].toInt()
+            BloodPressureReading(systolic, diastolic)
+                .takeIf { systolic in systolicRange && diastolic in diastolicRange && systolic > diastolic }
+        }.firstOrNull()
+        if (paired != null || pair.containsMatchIn(text)) return paired
+        return single.findAll(text).mapNotNull { m ->
+            val systolic = m.groupValues[1].toInt()
+            BloodPressureReading(systolic, null).takeIf { systolic in systolicRange && systolic >= hypertensionSystolic }
+        }.firstOrNull()
+    }
 
-    fun notice(reading: BloodPressureReading): FixedNotice = when {
-        reading.systolic >= hypertensionSystolic || reading.diastolic >= hypertensionDiastolic ->
-            FixedNotice.DIAGNOSIS_BP_HYPERTENSION
-        reading.systolic < normalSystolicBelow && reading.diastolic < normalDiastolicBelow -> FixedNotice.DIAGNOSIS_BP_NORMAL
-        else -> FixedNotice.DIAGNOSIS_BP_BETWEEN
+    fun notice(reading: BloodPressureReading): FixedNotice {
+        val d = reading.diastolic
+        return when {
+            reading.systolic >= veryHighSystolic || (d != null && d >= veryHighDiastolic) -> FixedNotice.DIAGNOSIS_BP_VERY_HIGH
+            reading.systolic >= hypertensionSystolic || (d != null && d >= hypertensionDiastolic) ->
+                FixedNotice.DIAGNOSIS_BP_HYPERTENSION
+            d != null && reading.systolic < normalSystolicBelow && d < normalDiastolicBelow -> FixedNotice.DIAGNOSIS_BP_NORMAL
+            else -> FixedNotice.DIAGNOSIS_BP_BETWEEN
+        }
     }
 }
 
@@ -63,6 +79,8 @@ class QaRules private constructor(
     val refusal: RefusalPatterns,
     val deidentify: DeidentifyRules,
     val bloodPressure: BloodPressureRules,
+    /** Symptom words: a diagnosis refusal without a blood pressure that matches asks for details instead. */
+    val symptom: Regex,
     val messages: Map<FixedNotice, String>,
     /** Chunk ids behind a notice, for the source label (only the KDCA-based blood-pressure notices have any). */
     val sources: Map<FixedNotice, List<String>>,
@@ -77,12 +95,13 @@ class QaRules private constructor(
         val text = messages.getValue(notice)
         if (notice !in BP_NOTICES) return text
         requireNotNull(reading) { "$notice needs the blood-pressure reading" }
-        return text.replace("{sys}", reading.systolic.toString()).replace("{dia}", reading.diastolic.toString())
+        return text.replace("{reading}", reading.spoken)
     }
 
     companion object {
         val BP_NOTICES = setOf(
-            FixedNotice.DIAGNOSIS_BP_HYPERTENSION, FixedNotice.DIAGNOSIS_BP_BETWEEN, FixedNotice.DIAGNOSIS_BP_NORMAL,
+            FixedNotice.DIAGNOSIS_BP_VERY_HIGH, FixedNotice.DIAGNOSIS_BP_HYPERTENSION, FixedNotice.DIAGNOSIS_BP_BETWEEN,
+            FixedNotice.DIAGNOSIS_BP_NORMAL,
         )
 
         fun parse(textRulesJson: String, messagesJson: String, exemplarsJson: String): QaRules {
@@ -120,13 +139,17 @@ class QaRules private constructor(
                 val bp = rules.obj("blood_pressure")
                 val bloodPressure = BloodPressureRules(
                     pair = Regex(bp.string("pair_pattern")),
+                    single = Regex(bp.string("single_pattern")),
                     systolicRange = bp.intRange("systolic_range"),
                     diastolicRange = bp.intRange("diastolic_range"),
+                    veryHighSystolic = bp.obj("very_high_at_least").int("systolic"),
+                    veryHighDiastolic = bp.obj("very_high_at_least").int("diastolic"),
                     hypertensionSystolic = bp.obj("hypertension_at_least").int("systolic"),
                     hypertensionDiastolic = bp.obj("hypertension_at_least").int("diastolic"),
                     normalSystolicBelow = bp.obj("normal_below").int("systolic"),
                     normalDiastolicBelow = bp.obj("normal_below").int("diastolic"),
                 )
+                val symptom = Regex(rules.obj("symptom").string("pattern"))
                 val messageRoot = messagesRoot.obj("messages")
                 if (messageRoot.keys != FixedNotice.entries.map { it.code }.toSet()) {
                     throw QaRulesException("messages must have exactly ${FixedNotice.entries.map { it.code }}")
@@ -135,7 +158,7 @@ class QaRules private constructor(
                 if (messages.values.any { it.isBlank() }) throw QaRulesException("blank message")
                 for (notice in BP_NOTICES) {
                     val text = messages.getValue(notice)
-                    if ("{sys}" !in text || "{dia}" !in text) throw QaRulesException("${notice.code} needs {sys} and {dia}")
+                    if ("{reading}" !in text) throw QaRulesException("${notice.code} needs {reading}")
                 }
                 val sourceRoot = messagesRoot.obj("sources")
                 val sources = sourceRoot.keys.associate { code ->
@@ -159,7 +182,7 @@ class QaRules private constructor(
                         .joinToString("") { Sha256.hexDigest(it.encodeToByteArray()) }.encodeToByteArray(),
                 )
                 return QaRules(
-                    normalize, emergency, RefusalPatterns(order, patterns), deidentify, bloodPressure, messages, sources, exemplars,
+                    normalize, emergency, RefusalPatterns(order, patterns), deidentify, bloodPressure, symptom, messages, sources, exemplars,
                     rules.string("version"), sha,
                 )
             } catch (e: QaRulesException) {

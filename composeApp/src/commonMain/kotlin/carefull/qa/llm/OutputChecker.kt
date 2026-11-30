@@ -94,12 +94,19 @@ class OutputChecker(
         }
 
         private val NUMBER = Regex("\\d+(?:,\\d{3})*(?:\\.\\d+)?")
+        private val KOREAN_UNIT = Regex("(\\d+(?:,\\d{3})*)\\s?(천|만)(?![\\d])")
+
+        private fun expandKoreanUnits(text: String) = KOREAN_UNIT.replace(text) { m ->
+            val n = m.groupValues[1].replace(",", "").toLongOrNull() ?: return@replace m.value
+            (n * if (m.groupValues[2] == "천") 1_000 else 10_000).toString()
+        }
 
         /**
          * Digit numbers in [text], normalised so that notation differences compare equal: `140/90` and `140에 90` both
-         * give {140, 90}; `1,000` = `1000`; `6.0` = `6`. Numbers written in Korean words are not extracted.
+         * give {140, 90}; `1,000` = `1000`; `6.0` = `6`; a digit followed by 천/만 is multiplied, so `2천` = `2000`
+         * (seen from the real model on 2026-11-30). Numbers written only in Korean words are not extracted.
          */
-        fun numbersIn(text: String): Set<String> = NUMBER.findAll(text).map { m ->
+        fun numbersIn(text: String): Set<String> = NUMBER.findAll(expandKoreanUnits(text)).map { m ->
             var n = m.value.replace(",", "")
             if ('.' in n) n = n.trimEnd('0').trimEnd('.')
             val integer = n.substringBefore('.').trimStart('0').ifEmpty { "0" }

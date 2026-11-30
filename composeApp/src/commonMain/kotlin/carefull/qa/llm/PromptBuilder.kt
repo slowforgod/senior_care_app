@@ -34,7 +34,11 @@ class PromptBuilder(
     private val systemPrompt: String = SystemPrompt.KO,
     private val historyTurns: Int = HISTORY_TURNS,
 ) {
-    fun build(question: String, history: List<HistoryTurn>, chunks: List<RetrievedChunk>): LlmRequest {
+    /**
+     * [symptomDetail]: the question answers the app's symptom follow-up questions; a fixed `[상황]` line tells the
+     * model so (system prompt rule 8). It carries no user text.
+     */
+    fun build(question: String, history: List<HistoryTurn>, chunks: List<RetrievedChunk>, symptomDetail: Boolean = false): LlmRequest {
         val user = buildString {
             append("[자료]\n")
             if (chunks.isEmpty()) append("(없음)\n")
@@ -47,6 +51,7 @@ class PromptBuilder(
                     append("도우미: ").append(clean(turn.answerSentences.joinToString(" "))).append('\n')
                 }
             }
+            if (symptomDetail) append("\n[상황]\n").append(SYMPTOM_DETAIL_SITUATION).append('\n')
             append("\n[질문]\n").append(clean(question))
         }
         return LlmRequest(listOf(ChatMessage(ChatRole.SYSTEM, systemPrompt), ChatMessage(ChatRole.USER, user)))
@@ -78,10 +83,12 @@ class PromptBuilder(
     /** Keeps document tags and section headers unforgeable from inside a chunk or the user's own words. */
     private fun neutralizeMarkup(text: String) = text
         .replace(Regex("</?\\s*doc\\b", RegexOption.IGNORE_CASE), "‹doc")
-        .replace(Regex("\\[(자료|이전 대화|질문)\\]"), "($1)")
+        .replace(Regex("\\[(자료|이전 대화|상황|질문)\\]"), "($1)")
 
     companion object {
         /** Spec §7.3 / MVP §11-13 (2026-11-25). */
         const val HISTORY_TURNS = 2
+
+        const val SYMPTOM_DETAIL_SITUATION = "앱이 증상을 자세히 물었고, [질문]은 그에 대한 사용자의 대답이다."
     }
 }

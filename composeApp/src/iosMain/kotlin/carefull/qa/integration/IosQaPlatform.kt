@@ -5,14 +5,17 @@ import carefull.qa.llm.RelayClient
 import carefull.qa.llm.RelayConfig
 import carefull.qa.llm.relayHttpClient
 import carefull.qa.pipeline.QaPipelineFactory
+import carefull.qa.platform.CoreMlIntegrity
 import carefull.qa.platform.CoreMlTextEmbedder
 import carefull.qa.platform.IosAudioCapture
+import carefull.qa.platform.IosNetworkMonitor
 import carefull.qa.platform.IosTextToSpeech
 import carefull.qa.platform.SpeechToText
 import carefull.qa.platform.WhisperSpeechToText
 import carefull.qa.rag.IosRagBundle
 import carefull.qa.rag.RagBundleException
 import carefull.qa.rules.QaRules
+import carefull.qa.ui.RegisteredConditions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,16 +37,23 @@ object IosQaPlatform {
     @Volatile
     private var bundleSha = ""
 
+    private val network by lazy { IosNetworkMonitor() }
+
     fun create(relay: RelayConfig?): QaPlatform {
         val rules = QaRules.bundled()
+        val net = network // start watching the network path now, before the first question
+        val conditions = RegisteredConditions()
         val started = TimeSource.Monotonic.markNow()
         val pipeline = background.async {
             val bundle = IosRagBundle.load()
             val modelUrl = NSBundle.mainBundle.URLForResource("e5-emb16", withExtension = "mlmodelc")
                 ?: throw RagBundleException("e5-emb16.mlmodelc missing from the app")
+            val digest = NSBundle.mainBundle.pathForResource("e5-emb16.mlmodelc", ofType = "sha256")
+                ?: throw RagBundleException("e5-emb16.mlmodelc.sha256 missing from the app")
+            CoreMlIntegrity.verify(modelUrl.path ?: throw RagBundleException("bad model path"), digest)
             val embedder = CoreMlTextEmbedder.load(modelUrl)
             val client = relay?.let { RelayClient(it, KtorRelayTransport(relayHttpClient()), { NSUUID().UUIDString.lowercase() }) }
-            QaPipelineFactory.create(bundle, embedder, client, userConditions = { emptyList() }, rules = rules)
+            QaPipelineFactory.create(bundle, embedder, client, userConditions = { conditions.codes }, rules = rules)
                 .also { bundleSha = bundle.manifestSha256 }
         }
         // Status only (never question text, paths or keys), so a device run shows whether Q&A came up and how fast.
@@ -59,14 +69,15 @@ object IosQaPlatform {
             rules = rules,
             pipeline = pipeline,
             bundleSha = { bundleSha },
-            online = { true },
+            online = { net.isOnline() },
             capture = IosAudioCapture(),
             stt = { stt.value },
             tts = IosTextToSpeech(),
+            conditions = conditions,
         )
     }
 
-    /** Debug launch arguments only (Swift `#if DEBUG`); Release passes nulls. */
+    /** From the build (Info.plist ← Secrets.xcconfig) or, in Debug, launch arguments; null when either is missing. */
     fun relayConfig(url: String?, token: String?): RelayConfig? =
         if (url.isNullOrBlank() || token.isNullOrBlank()) null else runCatching { RelayConfig(url, token) }.getOrNull()
 }

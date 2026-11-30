@@ -16,7 +16,9 @@ import platform.AVFAudio.AVSpeechUtterance
 import platform.AVFAudio.AVSpeechUtteranceDefaultSpeechRate
 import platform.AVFAudio.AVSpeechUtteranceMaximumSpeechRate
 import platform.AVFAudio.AVSpeechUtteranceMinimumSpeechRate
+import platform.Foundation.NSLog
 import platform.Foundation.NSThread
+import kotlin.time.TimeSource
 import platform.darwin.NSObject
 
 /**
@@ -32,7 +34,9 @@ class IosTextToSpeech(
     voices: () -> List<AVSpeechSynthesisVoice> = ::installedVoices,
 ) : TextToSpeech {
     private val voice: AVSpeechSynthesisVoice? = run {
+        val started = TimeSource.Monotonic.markNow()
         val all = voices()
+        NSLog("QA_TTS voices ms=${started.elapsedNow().inWholeMilliseconds} main=${NSThread.isMainThread}")
         val chosen = selectKoreanVoice(all.map { VoiceCandidate(it.identifier, it.language, it.quality.toInt()) })
         chosen?.let { c -> all.first { it.identifier == c.identifier } }
     }

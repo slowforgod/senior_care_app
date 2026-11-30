@@ -34,7 +34,8 @@ enum class StopReason { EMPTY, EMERGENCY, REFUSED, OUT_OF_SCOPE }
 /** One shown sentence (already through S12). */
 sealed interface PipelineLine {
     data class Sourced(val text: String, val chunks: List<RetrievedChunk>) : PipelineLine
-    data class General(val text: String) : PipelineLine
+    /** [preface]: see [carefull.qa.ui.AnswerLine.General]. */
+    data class General(val text: String, val preface: Boolean = true) : PipelineLine
     data class Fixed(val notice: Notice) : PipelineLine
 }
 
@@ -72,9 +73,10 @@ class QaPipeline(
 ) {
     val rulesVersion: String get() = rules.version
 
-    fun ask(confirmedText: String, history: List<HistoryTurn>): Flow<PipelineEvent> = flow {
+    /** [symptomFollowUp]: the previous turn asked the symptom follow-up questions (see [TextRuleGate.evaluate]). */
+    fun ask(confirmedText: String, history: List<HistoryTurn>, symptomFollowUp: Boolean = false): Flow<PipelineEvent> = flow {
         emit(PipelineEvent.Checking)
-        val gated = withContext(work) { gate.evaluate(confirmedText, history) }
+        val gated = withContext(work) { gate.evaluate(confirmedText, history, symptomFollowUp) }
         val proceed = when (gated) {
             is GateResult.Proceed -> gated
             GateResult.Empty -> { emit(PipelineEvent.Stopped(StopReason.EMPTY, null)); return@flow }
@@ -103,6 +105,7 @@ class QaPipeline(
                 proceed.outboundQuestion.text,
                 proceed.outboundHistory.turns.map { carefull.qa.llm.HistoryTurn(it.question, it.answerSentences) },
                 chunks,
+                proceed.symptomDetail,
             )
         } catch (e: DeidentificationFailed) {
             emit(PipelineEvent.Stopped(StopReason.REFUSED, notice(FixedKind.CHECK_FAILED)))
@@ -115,18 +118,18 @@ class QaPipeline(
             return@flow
         }
         val byId = chunks.associateBy { it.chunkId }
-        answerer.answer(request, chunks).collect { event ->
+        answerer.answer(request, chunks, longer = proceed.symptomDetail).collect { event ->
             when (event) {
-                is AnswerEvent.Append -> emit(PipelineEvent.Append(line(event.segment, byId)))
+                is AnswerEvent.Append -> emit(PipelineEvent.Append(line(event.segment, byId, preface = !proceed.symptomDetail)))
                 is AnswerEvent.ReplaceAll -> emit(PipelineEvent.ReplaceAll(notice(event.notice.kind)))
                 is AnswerEvent.Finished -> emit(PipelineEvent.Finished(event.outcome))
             }
         }
     }.flowOn(work)
 
-    private fun line(segment: AnswerSegment, byId: Map<String, RetrievedChunk>): PipelineLine = when (segment) {
+    private fun line(segment: AnswerSegment, byId: Map<String, RetrievedChunk>, preface: Boolean): PipelineLine = when (segment) {
         is AnswerSegment.Sourced -> PipelineLine.Sourced(segment.text, segment.chunkIds.mapNotNull { byId[it] })
-        is AnswerSegment.General -> PipelineLine.General(segment.text)
+        is AnswerSegment.General -> PipelineLine.General(segment.text, preface)
         is AnswerSegment.Fixed -> PipelineLine.Fixed(notice(segment.kind))
     }
 
