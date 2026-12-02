@@ -49,8 +49,9 @@ class MedicationFlowViewModelTest {
         advanceUntilIdle()
         assertEquals(UiMessage.SaveSucceeded, vm.state.value.success)
         assertNull(vm.state.value.error)
-        val today = vm.state.value.snapshot.occurrences
-        assertEquals(3, today.size)
+        // The default period has no end: today's three doses and tomorrow's three are planned.
+        assertEquals(6, vm.state.value.snapshot.occurrences.size)
+        val today = vm.state.value.snapshot.occurrences.take(3)
         assertEquals(listOf("08:30", "13:00", "19:00"), today.map { formatLocalTime(it) })
 
         vm.openOccurrence(today.first().recordId)
@@ -99,7 +100,7 @@ class MedicationFlowViewModelTest {
         vm.save()
         advanceUntilIdle()
         assertEquals(UiMessage.SaveSucceeded, vm.state.value.success)
-        assertEquals(3, vm.state.value.snapshot.occurrences.size)
+        assertEquals(6, vm.state.value.snapshot.occurrences.size) // today + tomorrow
         val pending = store.pending(100)
         assertEquals(pending.size, pending.map { it.eventId }.toSet().size)
     }
@@ -146,7 +147,7 @@ class MedicationFlowViewModelTest {
         vm.save()
         advanceUntilIdle()
         assertEquals(UiMessage.SaveSucceeded, vm.state.value.success)
-        assertEquals(listOf("21:00"), vm.state.value.snapshot.occurrences.map { formatLocalTime(it) })
+        assertEquals(listOf("21:00", "21:00"), vm.state.value.snapshot.occurrences.map { formatLocalTime(it) }) // today + tomorrow
     }
 
     @Test

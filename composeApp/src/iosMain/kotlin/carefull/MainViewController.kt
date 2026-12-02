@@ -4,6 +4,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.window.ComposeUIViewController
 import carefull.app.App
 import carefull.app.graphMarker
+import carefull.platform.IosMedicationNotifier
 import carefull.platform.IosStorage
 import carefull.platform.StorageFaultInjector
 import carefull.qa.integration.IosQaPlatform
@@ -28,5 +29,6 @@ fun MainViewController(
         releaseStorage = { IosStorage.release(lease) },
         log = { marker -> NSLog(marker.replace("%", "%%")) }, // K/N varargs cannot carry a Kotlin String for %@
         qaPlatform = { IosQaPlatform.create(IosQaPlatform.relayConfig(relayUrl, relayToken)) },
+        notifier = IosMedicationNotifier,
     )
 }

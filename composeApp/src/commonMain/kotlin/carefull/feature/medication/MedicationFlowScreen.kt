@@ -35,6 +35,9 @@ import carefull.contract.MealSlot
 import carefull.contract.SystemStatus
 import carefull.contract.UserResult
 import carefull.domain.care.OccurrenceEntry
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.ExperimentalTime
 
@@ -56,6 +59,21 @@ fun messageText(m: UiMessage): String = when (m) {
     UiMessage.Rejected -> "요청을 처리하지 못했습니다."
     UiMessage.StorageUnavailable -> "이 기기에서 기록을 안전하게 저장할 수 없어 사용을 멈췄습니다. 앱을 완전히 종료한 뒤 다시 열어 주세요."
     UiMessage.AlarmReviewNeeded -> "저장된 알람 설정을 확인한 뒤 알람 방식을 직접 선택해 주세요."
+    UiMessage.PeriodDaysInvalid -> "며칠 동안 드시는지 1에서 $MAX_PERIOD_DAYS 사이 숫자로 입력하거나 '종료일 없음'을 눌러 주세요."
+}
+
+/** "12월 2일 (수)" */
+fun koreanDate(d: LocalDate): String {
+    val dow = when (d.dayOfWeek) {
+        DayOfWeek.MONDAY -> "월"
+        DayOfWeek.TUESDAY -> "화"
+        DayOfWeek.WEDNESDAY -> "수"
+        DayOfWeek.THURSDAY -> "목"
+        DayOfWeek.FRIDAY -> "금"
+        DayOfWeek.SATURDAY -> "토"
+        DayOfWeek.SUNDAY -> "일"
+    }
+    return "${d.month.number}월 ${d.day}일 ($dow)"
 }
 
 fun resultLabel(r: UserResult) = when (r) {
@@ -91,9 +109,55 @@ fun MedicationFlowScreen(viewModel: MedicationFlowViewModel) {
         Modifier.verticalScroll(rememberScrollState()).padding(16.dp).fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("복약 시간 관리", style = MaterialTheme.typography.headlineMedium, fontSize = 28.sp)
+        Text("복약 알람", style = MaterialTheme.typography.headlineMedium, fontSize = 28.sp)
         if (!state.hydrated && !state.storageUnavailable) Text("저장된 설정을 불러오는 중입니다.", fontSize = 18.sp, modifier = Modifier.testTag("loading"))
-        Text("식사 시간", style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
+
+        Text("1. 약 먹는 기간", style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
+        val start = state.periodStart
+        Text(
+            "시작일: " + (start?.let { koreanDate(it) + if (it == state.today) " · 오늘" else "" } ?: "-"),
+            fontSize = 20.sp, modifier = Modifier.testTag("period_start"),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { viewModel.onPeriodStartShift(-1) }, enabled = editable, modifier = Modifier.heightIn(min = MinTouchTarget).testTag("period_start_minus")) {
+                Text("하루 전", fontSize = 18.sp)
+            }
+            OutlinedButton(onClick = viewModel::onPeriodStartToday, enabled = editable, modifier = Modifier.heightIn(min = MinTouchTarget).testTag("period_start_today")) {
+                Text("오늘", fontSize = 18.sp)
+            }
+            OutlinedButton(onClick = { viewModel.onPeriodStartShift(1) }, enabled = editable, modifier = Modifier.heightIn(min = MinTouchTarget).testTag("period_start_plus")) {
+                Text("하루 뒤", fontSize = 18.sp)
+            }
+        }
+        LabeledField(
+            label = "며칠 동안 드시나요? (예: 7)",
+            tag = "period_days",
+            value = if (state.noEndDate) "" else state.periodDaysText,
+            onValueChange = viewModel::onPeriodDaysChanged,
+            focusManager = focusManager,
+            keyboard = keyboard,
+            keyboardType = KeyboardType.Number,
+            enabled = editable,
+        )
+        FilterChip(
+            selected = state.noEndDate,
+            onClick = { viewModel.onNoEndDateChanged(!state.noEndDate) },
+            enabled = editable,
+            label = { Text("종료일 없음 (계속 먹어요)", fontSize = 18.sp) },
+            modifier = Modifier.heightIn(min = MinTouchTarget).testTag("period_no_end"),
+        )
+        val end = viewModel.draftEndDate(state)
+        Text(
+            when {
+                state.noEndDate -> "끝나는 날 없이 매일 알람이 울려요."
+                end != null -> "${koreanDate(end)}까지 매일 알람이 울려요."
+                else -> "며칠 동안 드시는지 숫자로 입력해 주세요."
+            },
+            fontSize = 18.sp, modifier = Modifier.testTag("period_summary"),
+        )
+
+        Text("2. 식사 시간", style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
+        Text("한 번만 입력하면 매일 같은 시간으로 알람을 맞춰요.", fontSize = 18.sp)
         MealSlot.entries.forEach { slot ->
             LabeledField(
                 label = "${mealLabel(slot)} 식사 시간 (예: 08:00)",
@@ -105,7 +169,7 @@ fun MedicationFlowScreen(viewModel: MedicationFlowViewModel) {
                 enabled = editable,
             )
         }
-        Text("알람 방식", style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
+        Text("3. 알람 방식", style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AlarmMode.entries.forEach { mode ->
                 FilterChip(
@@ -147,12 +211,23 @@ fun MedicationFlowScreen(viewModel: MedicationFlowViewModel) {
 
         state.success?.let { Text(messageText(it), color = MaterialTheme.colorScheme.primary, fontSize = 18.sp, modifier = Modifier.testTag("success")) }
         state.error?.let { Text(messageText(it), color = MaterialTheme.colorScheme.error, fontSize = 18.sp, modifier = Modifier.testTag("error")) }
+        if (state.notificationsDenied) {
+            Text(
+                "알림이 꺼져 있어 알람이 울리지 않아요. 설정에서 알림을 켜 주세요.",
+                color = MaterialTheme.colorScheme.error, fontSize = 18.sp, modifier = Modifier.testTag("notifications_denied"),
+            )
+            Button(
+                onClick = viewModel::openNotificationSettings,
+                modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("open_settings"),
+            ) { Text("설정 열기", fontSize = 20.sp) }
+        }
 
-        Text("오늘 일정", style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
-        if (state.snapshot.occurrences.isEmpty() && editable) {
+        Text("오늘 드실 약", style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
+        val todays = state.snapshot.occurrences.filter { it.scheduledAt.toLocalDateTime(it.zone).date == state.today }
+        if (todays.isEmpty() && editable) {
             Text("오늘 예정된 알람이 없습니다.", fontSize = 18.sp, modifier = Modifier.testTag("empty_today"))
         }
-        state.snapshot.occurrences.forEach { o ->
+        todays.forEach { o ->
             val time = formatLocalTime(o)
             Column(Modifier.fillMaxWidth().testTag("occurrence_${o.recordId}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("$time · ${statusLabel(o)}", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "$time ${statusLabel(o)}" })

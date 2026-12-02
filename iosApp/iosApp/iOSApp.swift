@@ -1,11 +1,57 @@
 import SwiftUI
+import UserNotifications
+import ComposeApp
+
+/// Dose notifications: the delegate must be set before launch finishes so a `복용함 / 건너뜀` tap that launched the app
+/// in the background is delivered. Recording happens in Kotlin (MedicationNotificationBridge) on the encrypted store.
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        MedicationNotificationBridge.shared.install()
+        return true
+    }
+
+    // Show dose alarms while the app is open, too.
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .list, .sound])
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let request = response.notification.request
+        MedicationNotificationBridge.shared.handleResponse(
+            actionIdentifier: response.actionIdentifier,
+            alarmKey: request.content.userInfo["alarmKey"] as? String,
+            requestIdentifier: request.identifier,
+            firedAtEpochSeconds: response.notification.date.timeIntervalSince1970,
+            namespace: DebugLaunch.namespace,
+            completion: completionHandler
+        )
+    }
+}
 
 @main
 struct iOSApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .ignoresSafeArea(.keyboard)
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { MedicationNotificationBridge.shared.appBecameActive() }
         }
     }
 }

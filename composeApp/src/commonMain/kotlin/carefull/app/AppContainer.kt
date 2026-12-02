@@ -1,7 +1,11 @@
 package carefull.app
 
 import carefull.core.time.AppClock
+import carefull.data.CareMaintenance
 import carefull.data.CareRepository
+import carefull.feature.medication.alarm.MedicationAlarmCoordinator
+import carefull.feature.medication.alarm.MedicationNotifier
+import carefull.feature.medication.alarm.NoopMedicationNotifier
 import carefull.data.memory.InMemoryCareStore
 import carefull.data.sql.CommitDisposition
 import carefull.data.sql.StorageUnavailableException
@@ -41,8 +45,14 @@ class AppContainer(
     ids: IdGenerator,
     scope: CoroutineScope,
     storageAvailable: Boolean = true,
+    notifier: MedicationNotifier = NoopMedicationNotifier,
+    log: (String) -> Unit = {},
 ) {
-    val medicationFlow = MedicationFlowViewModel(repository, clock, ids, scope, storageAvailable = storageAvailable)
+    /** Null when the store cannot be used: nothing to keep in step, no requests to schedule. */
+    val alarms: MedicationAlarmCoordinator? =
+        if (storageAvailable) MedicationAlarmCoordinator(repository, repository as? CareMaintenance, notifier, clock, ids, log = log) else null
+
+    val medicationFlow = MedicationFlowViewModel(repository, clock, ids, scope, storageAvailable = storageAvailable, alarms = alarms)
 
     companion object {
         /** Tests and explicit demos only. */

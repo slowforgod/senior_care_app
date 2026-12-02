@@ -23,7 +23,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import carefull.domain.care.MedicationPeriod
+import carefull.feature.medication.alarm.MedicationAlarmCoordinator
+import carefull.feature.medication.alarm.NotificationPermission
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.plus
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.ExperimentalTime
@@ -44,9 +51,25 @@ enum class UiMessage {
 
     /** Saved alarms cannot be shown as one editor draft; the user must choose the alarm mode explicitly. */
     AlarmReviewNeeded,
+
+    /** The number of days is not 1..3650 (and "종료일 없음" is not chosen). */
+    PeriodDaysInvalid,
 }
 
+/** Longest period that can be typed as a number of days (about ten years); longer ones use "종료일 없음". */
+const val MAX_PERIOD_DAYS = 3650
+
 data class MedicationUiState(
+    /** Period start; null until the first snapshot (then the saved start, or today). */
+    val periodStart: LocalDate? = null,
+    /** "며칠 동안" as typed; used only when [noEndDate] is false. */
+    val periodDaysText: String = "",
+    /** "종료일 없음": the default, so saving never fails only because no end date was typed. */
+    val noEndDate: Boolean = true,
+    /** Today in the app's zone (for "오늘 드실 약"); refreshed with every snapshot. */
+    val today: LocalDate? = null,
+    /** The system said no to notifications: alarms will not ring, the screen offers the settings button. */
+    val notificationsDenied: Boolean = false,
     val mealInputs: Map<MealSlot, String> = emptyMap(),
     val alarmMode: AlarmMode = AlarmMode.After,
     val offsetText: String = DEFAULT_ALARM_OFFSET_MINUTES.toString(),
@@ -75,6 +98,8 @@ class MedicationFlowViewModel(
     private val scope: CoroutineScope,
     private val zone: TimeZone = TimeZone.of("Asia/Seoul"),
     storageAvailable: Boolean = true,
+    /** Notification requests and occurrence upkeep; null in tests and where the platform has none. */
+    private val alarms: MedicationAlarmCoordinator? = null,
 ) {
     private val mutableState = MutableStateFlow(
         if (storageAvailable) MedicationUiState() else MedicationUiState(storageUnavailable = true, error = UiMessage.StorageUnavailable),
@@ -96,11 +121,33 @@ class MedicationFlowViewModel(
                 val first = !hydrated
                 hydrated = true
                 mutableState.update { current ->
-                    val withSnapshot = current.copy(snapshot = snap, hydrated = true)
+                    val withSnapshot = current.copy(snapshot = snap, hydrated = true, today = clock.now().toLocalDateTime(zone).date)
                     if (first) hydrate(withSnapshot, snap) else withSnapshot
                 }
             }
         }
+    }
+
+    /** Moves the start date by [days] (the − / + buttons). */
+    fun onPeriodStartShift(days: Int) = editDraft { s ->
+        val start = s.periodStart ?: clock.now().toLocalDateTime(zone).date
+        s.copy(periodStart = start.plus(days, DateTimeUnit.DAY))
+    }
+
+    fun onPeriodStartToday() = editDraft { it.copy(periodStart = clock.now().toLocalDateTime(zone).date) }
+
+    /** Typing a number of days chooses an end date (and turns "종료일 없음" off). */
+    fun onPeriodDaysChanged(text: String) = editDraft { it.copy(periodDaysText = text.filter(Char::isDigit).take(4), noEndDate = false) }
+
+    fun onNoEndDateChanged(noEnd: Boolean) = editDraft { it.copy(noEndDate = noEnd) }
+
+    fun openNotificationSettings() { alarms?.openSettings() }
+
+    /** The end date the draft describes (null for "종료일 없음" or an invalid number). */
+    fun draftEndDate(s: MedicationUiState = mutableState.value): LocalDate? {
+        if (s.noEndDate) return null
+        val days = s.periodDaysText.toIntOrNull()?.takeIf { it in 1..MAX_PERIOD_DAYS } ?: return null
+        return (s.periodStart ?: return null).plus(days - 1, DateTimeUnit.DAY)
     }
 
     fun onMealChanged(slot: MealSlot, text: String) = editDraft { it.copy(mealInputs = it.mealInputs + (slot to text)) }
@@ -116,7 +163,13 @@ class MedicationFlowViewModel(
 
     /** Saved meals as `HH:mm` and the saved alarms as the single mode/offset (or fixed time) the editor can express. */
     private fun hydrate(state: MedicationUiState, snap: CareSnapshot): MedicationUiState {
-        val withMeals = state.copy(mealInputs = snap.meals.associate { it.slot to formatTime(it.localTime) })
+        val period = snap.period
+        val withPeriod = if (period == null) state.copy(periodStart = state.today) else state.copy(
+            periodStart = period.startDate,
+            noEndDate = period.endDate == null,
+            periodDaysText = period.endDate?.let { (period.startDate.daysUntil(it) + 1).toString() } ?: "",
+        )
+        val withMeals = withPeriod.copy(mealInputs = snap.meals.associate { it.slot to formatTime(it.localTime) })
         val settings = snap.alarms.map { it.setting }
         val relative = settings.filterIsInstance<AlarmSetting.Relative>()
         val fixed = settings.filterIsInstance<AlarmSetting.Fixed>()
@@ -154,7 +207,7 @@ class MedicationFlowViewModel(
         }
         pendingSave = command
         run(
-            onResult = { r -> handle(r, UiMessage.SaveSucceeded, UiMessage.SaveFailed) { pendingSave = null } },
+            onResult = { r -> handle(r, UiMessage.SaveSucceeded, UiMessage.SaveFailed) { pendingSave = null; syncAlarmsAfterSave() } },
             onFailure = UiMessage.SaveFailed,
         ) { repository.saveSchedule(command) }
     }
@@ -187,12 +240,14 @@ class MedicationFlowViewModel(
             onResult = { r ->
                 handle(r, UiMessage.DeleteSucceeded, UiMessage.DeleteFailed) {
                     pendingDelete = null
+                    syncAlarmsAfterSave() // no alarms left: every pending request is removed
                     pendingSave = null
                     pendingResult = null
                     mutableState.update {
                         it.copy(
                             mealInputs = emptyMap(), alarmMode = AlarmMode.After, offsetText = DEFAULT_ALARM_OFFSET_MINUTES.toString(),
                             fixedTimeText = "", alarmReviewNeeded = false, selectedOccurrenceId = null, confirmingDelete = false,
+                            periodStart = clock.now().toLocalDateTime(zone).date, periodDaysText = "", noEndDate = true,
                         )
                     }
                 }
@@ -202,6 +257,24 @@ class MedicationFlowViewModel(
     }
 
     // ---- internals --------------------------------------------------------------------------------------------
+
+    private fun syncAlarmsAfterSave() {
+        val coordinator = alarms ?: return
+        scope.launch {
+            val permission = try {
+                coordinator.afterSave()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@launch // storage problems surface on the next write; requests are rebuilt at the next start
+            }
+            mutableState.update { it.copy(notificationsDenied = permission == NotificationPermission.Denied) }
+        }
+    }
+
+    /** App start / foreground: the platform permission may have changed in Settings. */
+    fun onPermissionKnown(permission: NotificationPermission) =
+        mutableState.update { it.copy(notificationsDenied = permission == NotificationPermission.Denied) }
 
     private fun run(onResult: (MutationResult) -> Unit, onFailure: UiMessage, call: suspend () -> MutationResult) {
         mutableState.update { it.copy(isSaving = true, success = null, error = null) }
@@ -267,8 +340,14 @@ class MedicationFlowViewModel(
             return Built.Invalid(UiMessage.OffsetInvalid)
         }
         val now = clock.now()
+        val today = now.toLocalDateTime(zone).date
+        val start = s.periodStart ?: today
+        val end = if (s.noEndDate) null else {
+            val days = s.periodDaysText.trim().toIntOrNull()?.takeIf { it in 1..MAX_PERIOD_DAYS } ?: return Built.Invalid(UiMessage.PeriodDaysInvalid)
+            start.plus(days - 1, DateTimeUnit.DAY)
+        }
         return Built.Ok(
-            SaveScheduleCommand(ids.newId(), s.snapshot.generation, now, now.toLocalDateTime(zone).date, zone, meals, alarms),
+            SaveScheduleCommand(ids.newId(), s.snapshot.generation, now, today, zone, meals, alarms, MedicationPeriod(start, end)),
         )
     }
 

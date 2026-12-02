@@ -1,0 +1,198 @@
+package carefull.platform
+
+import carefull.contract.UserResult
+import carefull.core.time.SystemAppClock
+import carefull.app.RandomIdGenerator
+import carefull.app.StorageOpenResult
+import carefull.data.CareMaintenance
+import carefull.feature.medication.alarm.MedicationAlarmCoordinator
+import carefull.feature.medication.alarm.MedicationNotifier
+import carefull.feature.medication.alarm.MedicationSignals
+import carefull.feature.medication.alarm.NotificationPermission
+import carefull.feature.medication.alarm.NotificationPlanner
+import carefull.feature.medication.alarm.NotificationTrigger
+import carefull.feature.medication.alarm.PlannedNotification
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import platform.Foundation.NSDateComponents
+import platform.Foundation.NSLog
+import platform.Foundation.NSURL
+import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationOpenNotificationSettingsURLString
+import platform.UserNotifications.UNAuthorizationOptionAlert
+import platform.UserNotifications.UNAuthorizationOptionBadge
+import platform.UserNotifications.UNAuthorizationOptionSound
+import platform.UserNotifications.UNAuthorizationStatusAuthorized
+import platform.UserNotifications.UNAuthorizationStatusDenied
+import platform.UserNotifications.UNAuthorizationStatusEphemeral
+import platform.UserNotifications.UNAuthorizationStatusNotDetermined
+import platform.UserNotifications.UNAuthorizationStatusProvisional
+import platform.UserNotifications.UNCalendarNotificationTrigger
+import platform.UserNotifications.UNMutableNotificationContent
+import platform.UserNotifications.UNNotificationAction
+import platform.UserNotifications.UNNotificationActionOptionAuthenticationRequired
+import platform.UserNotifications.UNNotificationCategory
+import platform.UserNotifications.UNNotificationCategoryOptionNone
+import platform.UserNotifications.UNNotificationRequest
+import platform.UserNotifications.UNNotificationSettings
+import platform.UserNotifications.UNNotificationSound
+import platform.UserNotifications.UNUserNotificationCenter
+import kotlin.coroutines.resume
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
+
+/** UNUserNotificationCenter-backed [MedicationNotifier]. Every request id starts with [NotificationPlanner.PREFIX]. */
+object IosMedicationNotifier : MedicationNotifier {
+    const val CATEGORY = "carefull.dose"
+    const val ACTION_TAKEN = "carefull.dose.taken"
+    const val ACTION_SKIPPED = "carefull.dose.skipped"
+    const val USER_INFO_ALARM_KEY = "alarmKey"
+
+    private val center get() = UNUserNotificationCenter.currentNotificationCenter()
+
+    /**
+     * Registers the `복용함 / 건너뜀` category. Actions require an unlocked device (authenticationRequired): the
+     * database key is a `WhenUnlockedThisDeviceOnly` Keychain item, so a locked phone could not record the answer.
+     */
+    fun registerCategories() {
+        val taken = UNNotificationAction.actionWithIdentifier(ACTION_TAKEN, "복용함", UNNotificationActionOptionAuthenticationRequired)
+        val skipped = UNNotificationAction.actionWithIdentifier(ACTION_SKIPPED, "건너뜀", UNNotificationActionOptionAuthenticationRequired)
+        val category = UNNotificationCategory.categoryWithIdentifier(CATEGORY, listOf(taken, skipped), emptyList<Any>(), UNNotificationCategoryOptionNone)
+        center.setNotificationCategories(setOf(category))
+    }
+
+    override suspend fun permission(): NotificationPermission = suspendCancellableCoroutine { cont ->
+        center.getNotificationSettingsWithCompletionHandler { settings: UNNotificationSettings? ->
+            cont.resume(
+                when (settings?.authorizationStatus) {
+                    UNAuthorizationStatusAuthorized, UNAuthorizationStatusProvisional, UNAuthorizationStatusEphemeral -> NotificationPermission.Granted
+                    UNAuthorizationStatusDenied -> NotificationPermission.Denied
+                    UNAuthorizationStatusNotDetermined -> NotificationPermission.NotDetermined
+                    else -> NotificationPermission.NotDetermined
+                },
+            )
+        }
+    }
+
+    override suspend fun requestPermission(): NotificationPermission {
+        if (permission() != NotificationPermission.NotDetermined) return permission()
+        suspendCancellableCoroutine { cont ->
+            center.requestAuthorizationWithOptions(UNAuthorizationOptionAlert or UNAuthorizationOptionSound or UNAuthorizationOptionBadge) { _, _ ->
+                cont.resume(Unit)
+            }
+        }
+        return permission()
+    }
+
+    override suspend fun replaceAll(plan: List<PlannedNotification>) {
+        val pending: List<String> = suspendCancellableCoroutine { cont ->
+            center.getPendingNotificationRequestsWithCompletionHandler { list ->
+                cont.resume(list.orEmpty().mapNotNull { (it as? UNNotificationRequest)?.identifier }.filter { it.startsWith(NotificationPlanner.PREFIX) })
+            }
+        }
+        if (pending.isNotEmpty()) center.removePendingNotificationRequestsWithIdentifiers(pending)
+        for (p in plan) {
+            val error: String? = suspendCancellableCoroutine { cont ->
+                center.addNotificationRequest(request(p)) { e -> cont.resume(e?.localizedDescription) }
+            }
+            if (error != null) NSLog("MED_ALARM add_failed id_kind=%@", if (p.alarmKey != null) "dose" else "notice")
+        }
+    }
+
+    private fun request(p: PlannedNotification): UNNotificationRequest {
+        val content = UNMutableNotificationContent().apply {
+            setTitle(p.title)
+            setBody(p.body)
+            setSound(UNNotificationSound.defaultSound())
+            if (p.alarmKey != null) {
+                setCategoryIdentifier(CATEGORY)
+                setUserInfo(mapOf<Any?, Any?>(USER_INFO_ALARM_KEY to p.alarmKey))
+            }
+        }
+        val components = NSDateComponents()
+        when (val t = p.trigger) {
+            is NotificationTrigger.Daily -> {
+                components.hour = t.time.hour.toLong()
+                components.minute = t.time.minute.toLong()
+            }
+            is NotificationTrigger.Once -> {
+                components.year = t.at.year.toLong()
+                components.month = t.at.month.ordinal.toLong() + 1
+                components.day = t.at.day.toLong()
+                components.hour = t.at.hour.toLong()
+                components.minute = t.at.minute.toLong()
+            }
+        }
+        val trigger = UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(components, repeats = p.trigger is NotificationTrigger.Daily)
+        return UNNotificationRequest.requestWithIdentifier(p.id, content, trigger)
+    }
+
+    override fun openSettings() {
+        val url = NSURL.URLWithString(UIApplicationOpenNotificationSettingsURLString) ?: return
+        UIApplication.sharedApplication.openURL(url, emptyMap<Any?, Any>(), null)
+    }
+}
+
+/**
+ * Called from the Swift app delegate (UNUserNotificationCenterDelegate). Records `복용함 / 건너뜀` through the same
+ * process-wide encrypted store the screens use, then calls [completion] on the main thread. A plain tap opens the
+ * medication screen.
+ */
+@OptIn(ExperimentalTime::class)
+object MedicationNotificationBridge {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** At launch (before the first notification can be delivered to the app): categories for the action buttons. */
+    fun install() = IosMedicationNotifier.registerCategories()
+
+    fun appBecameActive() = MedicationSignals.appBecameActive()
+
+    fun handleResponse(
+        actionIdentifier: String,
+        alarmKey: String?,
+        requestIdentifier: String,
+        firedAtEpochSeconds: Double,
+        namespace: String?,
+        completion: () -> Unit,
+    ) {
+        val result = when (actionIdentifier) {
+            IosMedicationNotifier.ACTION_TAKEN -> UserResult.Taken
+            IosMedicationNotifier.ACTION_SKIPPED -> UserResult.Skipped
+            else -> null
+        }
+        if (result == null) {
+            if (requestIdentifier.startsWith(NotificationPlanner.PREFIX)) MedicationSignals.requestOpenMedication()
+            completion()
+            return
+        }
+        val key = alarmKey ?: NotificationPlanner.alarmKeyOf(requestIdentifier)
+        scope.launch {
+            try {
+                if (key != null) record(key, Instant.fromEpochMilliseconds((firedAtEpochSeconds * 1000).toLong()), result, namespace)
+            } catch (e: Exception) {
+                NSLog("MED_ALARM action_failed kind=%@", e::class.simpleName ?: "unknown")
+            } finally {
+                completion()
+            }
+        }
+    }
+
+    private suspend fun record(alarmKey: String, firedAt: Instant, result: UserResult, namespace: String?) {
+        val lease = IosStorage.lease(namespace, null)
+        try {
+            when (val opened = withContext(Dispatchers.Default) { lease.get() }) {
+                is StorageOpenResult.Ready -> MedicationAlarmCoordinator(
+                    opened.repository, opened.repository as? CareMaintenance, IosMedicationNotifier, SystemAppClock(), RandomIdGenerator,
+                    log = { NSLog(it.replace("%", "%%")) },
+                ).onNotificationAction(alarmKey, firedAt, result)
+                is StorageOpenResult.Unavailable -> NSLog("MED_ALARM action_store_unavailable")
+            }
+        } finally {
+            IosStorage.release(lease)
+        }
+    }
+}

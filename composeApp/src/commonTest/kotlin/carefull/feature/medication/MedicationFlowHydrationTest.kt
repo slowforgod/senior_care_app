@@ -65,7 +65,7 @@ class MedicationFlowHydrationTest {
         assertEquals(mapOf(MealSlot.Breakfast to "08:00", MealSlot.Lunch to "12:30", MealSlot.Dinner to "18:30"), s.mealInputs)
         assertEquals(AlarmMode.After, s.alarmMode)
         assertEquals("30", s.offsetText)
-        assertEquals(3, s.snapshot.occurrences.size)
+        assertEquals(6, s.snapshot.occurrences.size) // today + tomorrow of the default open-ended period
     }
 
     @Test

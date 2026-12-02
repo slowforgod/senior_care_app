@@ -24,6 +24,10 @@ import carefull.core.time.SystemAppClock
 import carefull.data.sql.SQL_SCHEMA_VERSION
 import carefull.feature.medication.IdGenerator
 import carefull.feature.medication.MedicationFlowScreen
+import carefull.feature.medication.alarm.MedicationNotifier
+import carefull.feature.medication.alarm.MedicationSignals
+import carefull.feature.medication.alarm.NoopMedicationNotifier
+import kotlinx.coroutines.CancellationException
 import carefull.qa.integration.QaFeature
 import carefull.qa.integration.QaPlatform
 import carefull.qa.ui.ConditionsScreen
@@ -58,6 +62,8 @@ fun App(
     ids: IdGenerator = RandomIdGenerator,
     /** Voice Q&A pieces from the platform; null where Q&A is not wired (Android for now, tests). */
     qaPlatform: (() -> QaPlatform)? = null,
+    /** Local notifications for dose alarms; Android passes nothing yet (no-op). */
+    notifier: MedicationNotifier = NoopMedicationNotifier,
 ) {
     val scope = rememberCoroutineScope()
     DisposableEffect(Unit) { onDispose(releaseStorage) }
@@ -67,7 +73,7 @@ fun App(
             is StorageOpenResult.Ready -> {
                 log(graphMarker(GraphMode.EncryptedDevice, SQL_SCHEMA_VERSION, result.cipherVersion))
                 val qa = qaPlatform?.let { QaFeature(it(), result.qaHistory, clock, ids, scope) }
-                AppPhase.Running(AppContainer(GraphMode.EncryptedDevice, result.repository, clock, ids, scope), qa)
+                AppPhase.Running(AppContainer(GraphMode.EncryptedDevice, result.repository, clock, ids, scope, notifier = notifier, log = log), qa)
             }
             is StorageOpenResult.Unavailable -> {
                 log("GRAPH_MARKER mode=EncryptedDevice unavailable=${result.failure}")
@@ -89,15 +95,42 @@ fun App(
     }
 }
 
+/** Keeps doses and notification requests current: at start, whenever the app returns to the foreground. */
+@Composable
+private fun AlarmUpkeep(container: AppContainer) {
+    val alarms = container.alarms ?: return
+    LaunchedEffect(alarms) {
+        suspend fun syncOnce() {
+            try {
+                container.medicationFlow.onPermissionKnown(alarms.sync())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // a storage failure here is reported by the next user action; requests stay as they were
+            }
+        }
+        syncOnce()
+        MedicationSignals.foreground.collect { syncOnce() }
+    }
+}
+
 /** Medication flow and, when wired, the voice Q&A screens. Q&A is reached only by an explicit tap. */
 @Composable
 private fun RunningScreen(p: AppPhase.Running) {
+    AlarmUpkeep(p.container)
     val qa = p.qa
     if (qa == null) {
         MedicationFlowScreen(p.container.medicationFlow)
         return
     }
     var tab by remember { mutableStateOf(Tab.Medication) }
+    // A tapped dose notification always lands on the medication screen.
+    LaunchedEffect(Unit) {
+        MedicationSignals.openMedication.collect {
+            tab = Tab.Medication
+            MedicationSignals.consumeOpenMedication()
+        }
+    }
     Column {
         if (tab != Tab.QaHistory && tab != Tab.Conditions) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
