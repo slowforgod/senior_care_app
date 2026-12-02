@@ -32,6 +32,21 @@ sealed interface CareCommand {
     fun fingerprint(): String = Sha256.hexDigest(canonicalBody().encodeToByteArray())
 }
 
+/** Medication period: alarms run every day from [startDate] through [endDate] (inclusive); null [endDate] = no end. */
+data class MedicationPeriod(val startDate: LocalDate, val endDate: LocalDate?) {
+    init {
+        if (endDate != null && endDate < startDate) throw carefull.domain.alarm.DomainValidationException("period_end_before_start")
+    }
+
+    operator fun contains(date: LocalDate): Boolean = date >= startDate && (endDate == null || date <= endDate)
+}
+
+/**
+ * Saves meals + alarms. With a [period] (the app's path since 2026-12-02) the alarms run every day of the period:
+ * occurrences are materialized for [scheduleDate] (today) and the next day inside the period, and meals/alarms/future
+ * occurrences that are no longer part of the schedule are removed. Without a period only [scheduleDate] is planned
+ * (the original single-day contract, kept for existing callers and tests).
+ */
 @OptIn(ExperimentalTime::class)
 data class SaveScheduleCommand(
     override val operationId: String,
@@ -41,13 +56,15 @@ data class SaveScheduleCommand(
     val zone: TimeZone,
     val meals: Map<MealSlot, LocalTime>,
     val alarms: List<AlarmSetting>,
+    val period: MedicationPeriod? = null,
 ) : CareCommand {
     init { requireOperationId(operationId) }
 
     override fun canonicalBody(): String =
         "save|$operationId|$expectedGeneration|$occurredAt|$scheduleDate|${zone.id}|" +
             meals.entries.sortedBy { it.key.wire }.joinToString(",") { "${it.key.wire}=${it.value}" } + "|" +
-            alarms.joinToString(",") { it.toString() }
+            alarms.joinToString(",") { it.toString() } +
+            (period?.let { "|period=${it.startDate}..${it.endDate ?: "open"}" } ?: "")
 }
 
 @OptIn(ExperimentalTime::class)
@@ -61,6 +78,31 @@ data class RecordResultCommand(
     init { requireOperationId(operationId) }
 
     override fun canonicalBody(): String = "result|$operationId|$expectedGeneration|$occurredAt|$occurrenceRecordId|${result.wire}"
+}
+
+/** App start / foreground maintenance of a period schedule (see `CareEngine.refreshOccurrences`). */
+@OptIn(ExperimentalTime::class)
+data class RefreshOccurrencesCommand(
+    val operationId: String,
+    val occurredAt: Instant,
+    val zone: TimeZone,
+    /** null = unknown / not asked yet (statuses are left as they are). */
+    val notificationsAllowed: Boolean?,
+) {
+    init { requireOperationId(operationId) }
+}
+
+/** A result chosen on a notification action for the alarm [alarmKey] that fired at [firedAt]. */
+@OptIn(ExperimentalTime::class)
+data class RecordAlarmResultCommand(
+    val operationId: String,
+    val occurredAt: Instant,
+    val alarmKey: String,
+    val firedAt: Instant,
+    val zone: TimeZone,
+    val result: UserResult,
+) {
+    init { requireOperationId(operationId) }
 }
 
 @OptIn(ExperimentalTime::class)
@@ -113,6 +155,7 @@ data class CareSnapshot(
     val meals: List<MealEntry>,
     val alarms: List<AlarmEntry>,
     val occurrences: List<OccurrenceEntry>,
+    val period: MedicationPeriod? = null,
 ) {
     companion object {
         val Empty = CareSnapshot(0, emptyList(), emptyList(), emptyList())

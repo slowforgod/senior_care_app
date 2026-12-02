@@ -4,7 +4,9 @@ import carefull.contract.SyncEvent
 import carefull.domain.care.CareSnapshot
 import carefull.domain.care.DeleteAllCommand
 import carefull.domain.care.MutationResult
+import carefull.domain.care.RecordAlarmResultCommand
 import carefull.domain.care.RecordResultCommand
+import carefull.domain.care.RefreshOccurrencesCommand
 import carefull.domain.care.SaveScheduleCommand
 import kotlinx.coroutines.flow.Flow
 
@@ -17,6 +19,15 @@ interface CareRepository {
     suspend fun saveSchedule(command: SaveScheduleCommand): MutationResult
     suspend fun recordResult(command: RecordResultCommand): MutationResult
     suspend fun deleteAll(command: DeleteAllCommand): MutationResult
+}
+
+/**
+ * Period-schedule maintenance on the same store (app start/foreground, notification actions). Separate from
+ * [CareRepository] so screens and test doubles of the repository are unaffected.
+ */
+interface CareMaintenance {
+    suspend fun refreshOccurrences(command: RefreshOccurrencesCommand): MutationResult
+    suspend fun recordAlarmResult(command: RecordAlarmResultCommand): MutationResult
 }
 
 sealed interface ApplySyncResult {

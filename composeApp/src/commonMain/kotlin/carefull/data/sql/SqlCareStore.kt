@@ -2,6 +2,7 @@ package carefull.data.sql
 
 import carefull.contract.SyncEvent
 import carefull.data.ApplySyncResult
+import carefull.data.CareMaintenance
 import carefull.data.CareRepository
 import carefull.data.SyncEventStore
 import carefull.data.engine.CareEngine
@@ -10,7 +11,9 @@ import carefull.data.engine.Transition
 import carefull.domain.care.CareSnapshot
 import carefull.domain.care.DeleteAllCommand
 import carefull.domain.care.PersistenceException
+import carefull.domain.care.RecordAlarmResultCommand
 import carefull.domain.care.RecordResultCommand
+import carefull.domain.care.RefreshOccurrencesCommand
 import carefull.domain.care.SaveScheduleCommand
 import carefull.platform.PersistenceFailure
 import carefull.qa.history.QaHistoryStore
@@ -62,7 +65,7 @@ class SqlCareStore internal constructor(
     private val session: SqlSession,
     initial: CareState,
     private val hooks: SqlStoreHooks = SqlStoreHooks.None,
-) : CareRepository, SyncEventStore, QaHistoryStore {
+) : CareRepository, SyncEventStore, QaHistoryStore, CareMaintenance {
     private val mutex = Mutex()
     private var state: CareState = initial
     private var blocked: StorageUnavailableException? = null
@@ -73,6 +76,10 @@ class SqlCareStore internal constructor(
     override suspend fun saveSchedule(command: SaveScheduleCommand) = transact("save_schedule") { CareEngine.saveSchedule(it, command) }
     override suspend fun recordResult(command: RecordResultCommand) = transact("record_result") { CareEngine.recordResult(it, command) }
     override suspend fun deleteAll(command: DeleteAllCommand) = transact("delete_all") { CareEngine.deleteAll(it, command) }
+    override suspend fun refreshOccurrences(command: RefreshOccurrencesCommand) =
+        transact("refresh_occurrences") { CareEngine.refreshOccurrences(it, command) }
+    override suspend fun recordAlarmResult(command: RecordAlarmResultCommand) =
+        transact("record_alarm_result") { CareEngine.recordAlarmResult(it, command) }
     override suspend fun applyRemote(event: SyncEvent): ApplySyncResult = transact("apply_remote") { CareEngine.applyRemote(it, event) }
 
     override suspend fun pending(limit: Int): List<SyncEvent> = mutex.withLock {

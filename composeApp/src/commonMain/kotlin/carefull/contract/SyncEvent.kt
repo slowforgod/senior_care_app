@@ -4,6 +4,7 @@ import carefull.core.hash.Sha256
 import carefull.core.json.JsonSyntaxException
 import carefull.core.json.JsonValue
 import carefull.core.json.StrictJson
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -87,6 +88,17 @@ internal fun requireLocalTime(path: String, v: String) {
     if (!localTimeShape.matches(v)) throw ContractException(path, "bad local time")
 }
 
+private val localDateShape = Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+
+internal fun requireLocalDate(path: String, v: String): LocalDate {
+    if (!localDateShape.matches(v)) throw ContractException(path, "bad local date")
+    return try {
+        LocalDate.parse(v)
+    } catch (e: IllegalArgumentException) {
+        throw ContractException(path, "bad local date")
+    }
+}
+
 internal fun requireZone(path: String, v: String) {
     if (!zoneShape.matches(v)) throw ContractException(path, "bad time zone")
     try {
@@ -96,8 +108,22 @@ internal fun requireZone(path: String, v: String) {
     }
 }
 
-/** Foundation upsert payloads. disease_selection / delivery_event are known later types and are rejected here. */
+/**
+ * Foundation upsert payloads. disease_selection / delivery_event are known later types and are rejected here.
+ * `medication_period` (2026-12-02) is an additive v1.0 type: the medication period the daily alarms run in.
+ */
 sealed interface SyncPayload {
+    /** Medication period: [startDate]..[endDate] (both local dates, inclusive); a null [endDate] means "no end date". */
+    data class MedicationPeriod(val startDate: String, val endDate: String?, val timeZone: String) : SyncPayload {
+        init {
+            val start = requireLocalDate("payload.start_date", startDate)
+            if (endDate != null && requireLocalDate("payload.end_date", endDate) < start) {
+                throw ContractException("payload.end_date", "end before start")
+            }
+            requireZone("payload.time_zone", timeZone)
+        }
+    }
+
     data class MealTime(val mealSlot: MealSlot, val localTime: String, val timeZone: String) : SyncPayload {
         init {
             requireLocalTime("payload.local_time", localTime)
@@ -225,6 +251,14 @@ object SyncEventCodec {
                 )
             }
             "alarm_setting" -> decodeAlarm(f)
+            "medication_period" -> {
+                requireExactKeys("payload", f.keys, setOf("type", "start_date", "time_zone"), setOf("type", "start_date", "end_date", "time_zone"))
+                SyncPayload.MedicationPeriod(
+                    string("payload.start_date", f, "start_date"),
+                    if ("end_date" in f) string("payload.end_date", f, "end_date") else null,
+                    string("payload.time_zone", f, "time_zone"),
+                )
+            }
             "medication_result" -> {
                 val status = SystemStatus.fromWire("payload.system_status", string("payload.system_status", f, "system_status"))
                 val required = mutableSetOf("type", "scheduled_at", "system_status")
@@ -261,6 +295,12 @@ object SyncEventCodec {
     private fun payloadJson(p: SyncPayload): JsonValue {
         val m = LinkedHashMap<String, JsonValue>()
         when (p) {
+            is SyncPayload.MedicationPeriod -> {
+                m["type"] = JsonValue.JString("medication_period")
+                m["start_date"] = JsonValue.JString(p.startDate)
+                p.endDate?.let { m["end_date"] = JsonValue.JString(it) }
+                m["time_zone"] = JsonValue.JString(p.timeZone)
+            }
             is SyncPayload.MealTime -> {
                 m["type"] = JsonValue.JString("meal_time")
                 m["meal_slot"] = JsonValue.JString(p.mealSlot.wire)
@@ -324,6 +364,10 @@ object SyncEventCanonical {
     fun fingerprint(event: SyncEvent): String = Sha256.hexDigest(body(event).encodeToByteArray())
 
     private fun payload(p: SyncPayload): String = when (p) {
+        is SyncPayload.MedicationPeriod -> obj(
+            *(p.endDate?.let { arrayOf("end_date" to quote(it)) } ?: emptyArray()),
+            "start_date" to quote(p.startDate), "time_zone" to quote(p.timeZone), "type" to quote("medication_period"),
+        )
         is SyncPayload.MealTime -> obj(
             "local_time" to quote(p.localTime), "meal_slot" to quote(p.mealSlot.wire),
             "time_zone" to quote(p.timeZone), "type" to quote("meal_time"),

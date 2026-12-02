@@ -2,6 +2,7 @@ package carefull.data.memory
 
 import carefull.contract.SyncEvent
 import carefull.data.ApplySyncResult
+import carefull.data.CareMaintenance
 import carefull.data.CareRepository
 import carefull.data.SyncEventStore
 import carefull.data.engine.CareEngine
@@ -11,7 +12,9 @@ import carefull.domain.care.CareSnapshot
 import carefull.domain.care.DeleteAllCommand
 import carefull.domain.care.MutationResult
 import carefull.domain.care.PersistenceException
+import carefull.domain.care.RecordAlarmResultCommand
 import carefull.domain.care.RecordResultCommand
+import carefull.domain.care.RefreshOccurrencesCommand
 import carefull.domain.care.SaveScheduleCommand
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -27,7 +30,7 @@ import kotlinx.coroutines.sync.withLock
 class InMemoryCareStore(
     initial: CareState = CareState.Empty,
     private val beforeCommit: (previous: CareState, next: CareState) -> Unit = { _, _ -> },
-) : CareRepository, SyncEventStore {
+) : CareRepository, SyncEventStore, CareMaintenance {
     private val mutex = Mutex()
     private var state = initial
     private val snapshot = MutableStateFlow(CareEngine.snapshot(initial))
@@ -39,6 +42,10 @@ class InMemoryCareStore(
     override suspend fun recordResult(command: RecordResultCommand) = transact { CareEngine.recordResult(it, command) }
 
     override suspend fun deleteAll(command: DeleteAllCommand) = transact { CareEngine.deleteAll(it, command) }
+
+    override suspend fun refreshOccurrences(command: RefreshOccurrencesCommand) = transact { CareEngine.refreshOccurrences(it, command) }
+
+    override suspend fun recordAlarmResult(command: RecordAlarmResultCommand) = transact { CareEngine.recordAlarmResult(it, command) }
 
     override suspend fun pending(limit: Int): List<SyncEvent> = mutex.withLock { state.outbox.take(limit) }
 

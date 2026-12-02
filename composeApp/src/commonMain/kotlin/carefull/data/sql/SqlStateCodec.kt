@@ -26,10 +26,12 @@ import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 /**
- * v2 (2026-11-27) adds the Q&A tables of [SqlQaCodec]; v3 (2026-11-30) adds `qa_condition`. Older stores are migrated
- * one step at a time by [SqlStateCodec.migrateV1ToV2] and [SqlStateCodec.migrateV2ToV3].
+ * v2 (2026-11-27) adds the Q&A tables of [SqlQaCodec]; v3 (2026-11-30) adds `qa_condition`; v4 (2026-12-02) adds the
+ * `start_date`/`end_date` payload columns of `medication_period` to record_current, record_history and outbox. Older
+ * stores are migrated one step at a time by [SqlStateCodec.migrateV1ToV2], [SqlStateCodec.migrateV2ToV3] and
+ * [SqlStateCodec.migrateV3ToV4].
  */
-internal const val SQL_SCHEMA_VERSION = 3
+internal const val SQL_SCHEMA_VERSION = 4
 
 /** One bound statement and the number of rows it must change; a different count is a failed write. */
 internal class SqlStatement(val sql: String, val args: List<Any?>, val expectedChanges: Int)
@@ -55,6 +57,11 @@ internal object SqlStateCodec {
     private val HISTORY_COLUMNS = listOf("id", "record_id", "revision") + PAYLOAD_COLUMNS + listOf("actor", "at")
     private val OUTBOX_COLUMNS = listOf("seq", "event_id", "record_id", "revision", "operation", "occurred_at") + PAYLOAD_COLUMNS
 
+    /** v4: appended by ALTER TABLE (also on a fresh store, so both paths have the same column order). */
+    private val DATE_COLUMNS = listOf("start_date", "end_date")
+    private val PAYLOAD_TABLES = listOf("record_current", "record_history", "outbox")
+    private val ALTER_V4 = PAYLOAD_TABLES.flatMap { t -> DATE_COLUMNS.map { c -> "ALTER TABLE $t ADD COLUMN $c TEXT" } }
+
     private val CARE_COLUMNS: Map<String, List<String>> = mapOf(
         "record_current" to CURRENT_COLUMNS,
         "record_history" to HISTORY_COLUMNS,
@@ -66,7 +73,9 @@ internal object SqlStateCodec {
     )
 
     private fun expectedColumns(version: Int): Map<String, List<String>> = when {
-        version >= 3 -> CARE_COLUMNS + SqlQaCodec.EXPECTED_COLUMNS + SqlQaCodec.EXPECTED_COLUMNS_V3
+        version >= 4 -> CARE_COLUMNS.mapValues { (t, cols) -> if (t in PAYLOAD_TABLES) cols + DATE_COLUMNS else cols } +
+            SqlQaCodec.EXPECTED_COLUMNS + SqlQaCodec.EXPECTED_COLUMNS_V3
+        version == 3 -> CARE_COLUMNS + SqlQaCodec.EXPECTED_COLUMNS + SqlQaCodec.EXPECTED_COLUMNS_V3
         version == 2 -> CARE_COLUMNS + SqlQaCodec.EXPECTED_COLUMNS
         else -> CARE_COLUMNS
     }
@@ -97,7 +106,7 @@ internal object SqlStateCodec {
     fun createSchema(session: SqlSession, beforeCommit: () -> Unit = {}) {
         session.begin()
         try {
-            (CREATE_CARE + SqlQaCodec.CREATE + SqlQaCodec.CREATE_V3).forEach { session.execute(it) }
+            (CREATE_CARE + SqlQaCodec.CREATE + SqlQaCodec.CREATE_V3 + ALTER_V4).forEach { session.execute(it) }
             check(session.execute("INSERT INTO store_meta(id, generation, schema_version) VALUES (1, 0, ?)", listOf(SQL_SCHEMA_VERSION.toLong())) == 1)
             session.execute("PRAGMA user_version = $SQL_SCHEMA_VERSION")
             beforeCommit() // the rollback journal exists now: file-security checks run before the schema becomes durable
@@ -167,6 +176,22 @@ internal object SqlStateCodec {
         } catch (e: Throwable) {
             runCatching { session.rollback() }
             throw SqlStoreException(PersistenceFailure.DatabaseReadFailed, "migrate_v3", e)
+        }
+    }
+
+    /** An exact v3 store gains the two nullable period date columns in one transaction; existing rows stay as they are. */
+    fun migrateV3ToV4(session: SqlSession, beforeCommit: () -> Unit = {}) {
+        verifyExistingSchema(session, version = 3)
+        session.begin()
+        try {
+            ALTER_V4.forEach { session.execute(it) }
+            check(session.execute("UPDATE store_meta SET schema_version = 4 WHERE id = 1") == 1)
+            session.execute("PRAGMA user_version = 4")
+            beforeCommit()
+            session.commit()
+        } catch (e: Throwable) {
+            runCatching { session.rollback() }
+            throw SqlStoreException(PersistenceFailure.DatabaseReadFailed, "migrate_v4", e)
         }
     }
 
@@ -314,25 +339,34 @@ internal object SqlStateCodec {
     /** The nine payload columns in [PAYLOAD_COLUMNS] order; columns that do not apply are explicit NULLs. */
     private fun payloadArgs(p: SyncPayload?): List<Any?> = when (p) {
         null -> List(9) { null }
+        is SyncPayload.MedicationPeriod -> listOf("medication_period", null, null, p.timeZone, null, null, null, null, null)
         is SyncPayload.MealTime -> listOf("meal_time", p.mealSlot.wire, p.localTime, p.timeZone, null, null, null, null, null)
         is SyncPayload.AlarmRelative -> listOf("alarm_relative", p.mealSlot.wire, null, p.timeZone, p.alarmType.wire, p.offsetMinutes, null, null, null)
         is SyncPayload.AlarmFixed -> listOf("alarm_fixed", null, p.localTime, p.timeZone, null, null, null, null, null)
         is SyncPayload.MedicationResult -> listOf("medication_result", null, null, null, null, null, p.scheduledAt.raw, p.systemStatus.wire, p.userResult?.wire)
     }
 
+    /** The two v4 date columns (after every other column of the row); non-null only for `medication_period`. */
+    private fun dateArgs(p: SyncPayload?): List<Any?> =
+        if (p is SyncPayload.MedicationPeriod) listOf(p.startDate, p.endDate) else listOf(null, null)
+
     private fun readPayload(c: SqlCursor, required: Boolean): SyncPayload? {
         val kind = c.optText("kind")
         if (kind == null) {
             if (required) corrupt("payload_missing")
-            for (col in PAYLOAD_COLUMNS) if (c.kind(col) != SqlValueKind.Null) corrupt("payload_without_kind")
+            for (col in PAYLOAD_COLUMNS + DATE_COLUMNS) if (c.kind(col) != SqlValueKind.Null) corrupt("payload_without_kind")
             return null
         }
         fun only(vararg used: String) {
-            for (col in PAYLOAD_COLUMNS.drop(1)) {
+            for (col in PAYLOAD_COLUMNS.drop(1) + DATE_COLUMNS) {
                 if (col !in used && c.kind(col) != SqlValueKind.Null) corrupt("payload_extra_column")
             }
         }
         return when (kind) {
+            "medication_period" -> {
+                only("time_zone", "start_date", "end_date")
+                SyncPayload.MedicationPeriod(c.requireText("start_date"), c.optText("end_date"), c.requireText("time_zone"))
+            }
             "meal_time" -> {
                 only("meal_slot", "local_time", "time_zone")
                 SyncPayload.MealTime(MealSlot.fromWire("meal_slot", c.requireText("meal_slot")), c.requireText("local_time"), c.requireText("time_zone"))
@@ -389,14 +423,15 @@ internal object SqlStateCodec {
     }
 
     private const val CURRENT_INSERT = "INSERT INTO record_current(record_id, revision, kind, meal_slot, local_time, time_zone, alarm_type, " +
-        "offset_minutes, scheduled_at, system_status, user_result, logical_key, meta_alarm_key, meta_meal_date, meta_zone, updated_at) " +
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        "offset_minutes, scheduled_at, system_status, user_result, logical_key, meta_alarm_key, meta_meal_date, meta_zone, updated_at, " +
+        "start_date, end_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     private const val CURRENT_UPDATE = "UPDATE record_current SET revision = ?, kind = ?, meal_slot = ?, local_time = ?, time_zone = ?, " +
         "alarm_type = ?, offset_minutes = ?, scheduled_at = ?, system_status = ?, user_result = ?, logical_key = ?, meta_alarm_key = ?, " +
-        "meta_meal_date = ?, meta_zone = ?, updated_at = ? WHERE record_id = ?"
+        "meta_meal_date = ?, meta_zone = ?, updated_at = ?, start_date = ?, end_date = ? WHERE record_id = ?"
 
     private fun currentColumns(r: RecordCurrent): List<Any?> =
-        payloadArgs(r.payload) + listOf(r.logicalKey, r.meta?.alarmKey, r.meta?.mealDate?.toString(), r.meta?.zoneId, r.updatedAt.toString())
+        payloadArgs(r.payload) + listOf(r.logicalKey, r.meta?.alarmKey, r.meta?.mealDate?.toString(), r.meta?.zoneId, r.updatedAt.toString()) +
+            dateArgs(r.payload)
 
     private fun planRecords(before: CareState, after: CareState): List<SqlStatement> = buildList {
         for (id in before.records.keys.sorted()) {
@@ -436,8 +471,8 @@ internal object SqlStateCodec {
                 add(
                     SqlStatement(
                         "INSERT INTO record_history(record_id, revision, kind, meal_slot, local_time, time_zone, alarm_type, offset_minutes, " +
-                            "scheduled_at, system_status, user_result, actor, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        listOf(h.recordId, h.revision) + payloadArgs(h.payload) + listOf(h.actor, h.at.toString()), 1,
+                            "scheduled_at, system_status, user_result, actor, at, start_date, end_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        listOf(h.recordId, h.revision) + payloadArgs(h.payload) + listOf(h.actor, h.at.toString()) + dateArgs(h.payload), 1,
                     ),
                 )
             }
@@ -481,8 +516,9 @@ internal object SqlStateCodec {
                 add(
                     SqlStatement(
                         "INSERT INTO outbox(event_id, record_id, revision, operation, occurred_at, kind, meal_slot, local_time, time_zone, " +
-                            "alarm_type, offset_minutes, scheduled_at, system_status, user_result) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        listOf(e.eventId, e.recordId, e.revision, e.operation.wire, e.occurredAt.raw) + payloadArgs(e.payload), 1,
+                            "alarm_type, offset_minutes, scheduled_at, system_status, user_result, start_date, end_date) " +
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        listOf(e.eventId, e.recordId, e.revision, e.operation.wire, e.occurredAt.raw) + payloadArgs(e.payload) + dateArgs(e.payload), 1,
                     ),
                 )
             }

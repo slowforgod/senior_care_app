@@ -4,6 +4,7 @@ import carefull.contract.AlarmType
 import carefull.contract.MealSlot
 import carefull.domain.alarm.AlarmSetting
 import carefull.domain.care.DeleteAllCommand
+import carefull.domain.care.MedicationPeriod
 import carefull.domain.care.MutationResult
 import carefull.domain.care.SaveScheduleCommand
 import carefull.platform.PersistenceFailure
@@ -186,6 +187,9 @@ abstract class SqlQaHistorySuite {
         withStore(e) { it.saveSchedule(schedule(1, 0)) }
         // Turn the fresh v2 store back into an exact v1 store.
         e.tamper(
+            "ALTER TABLE record_current DROP COLUMN start_date", "ALTER TABLE record_current DROP COLUMN end_date",
+            "ALTER TABLE record_history DROP COLUMN start_date", "ALTER TABLE record_history DROP COLUMN end_date",
+            "ALTER TABLE outbox DROP COLUMN start_date", "ALTER TABLE outbox DROP COLUMN end_date",
             "DROP TABLE qa_segment", "DROP TABLE qa_turn", "DROP TABLE qa_topic", "DROP TABLE qa_chunk", "DROP TABLE qa_condition",
             "UPDATE store_meta SET schema_version = 1", "PRAGMA user_version = 1",
         )
@@ -200,13 +204,57 @@ abstract class SqlQaHistorySuite {
     fun exactV2StoreGainsConditionsKeepingTurns() = runTest(timeout = 5.minutes) {
         val e = env()
         withStore(e) { it.saveTurn(turn(1, t0), emptyList()) }
-        e.tamper("DROP TABLE qa_condition", "UPDATE store_meta SET schema_version = 2", "PRAGMA user_version = 2")
+        e.tamper(
+            "ALTER TABLE record_current DROP COLUMN start_date", "ALTER TABLE record_current DROP COLUMN end_date",
+            "ALTER TABLE record_history DROP COLUMN start_date", "ALTER TABLE record_history DROP COLUMN end_date",
+            "ALTER TABLE outbox DROP COLUMN start_date", "ALTER TABLE outbox DROP COLUMN end_date",
+            "DROP TABLE qa_condition", "UPDATE store_meta SET schema_version = 2", "PRAGMA user_version = 2",
+        )
         withStore(e) { s ->
             assertEquals(listOf(uuid(1)), s.turns(t0).map { it.id }, "turns survive the v3 migration")
             assertEquals(emptySet(), s.conditions())
             s.setConditions(setOf("hypertension"), t0)
         }
         assertEquals(setOf("hypertension"), withStore(e) { it.conditions() })
+    }
+
+    @Test
+    fun exactV3StoreGainsPeriodColumnsKeepingCareAndQaData() = runTest(timeout = 5.minutes) {
+        val e = env()
+        withStore(e) { s ->
+            s.saveSchedule(schedule(1, 0))
+            s.saveTurn(turn(2, t0), emptyList())
+            s.setConditions(setOf("hypertension"), t0)
+        }
+        // Turn the fresh v4 store back into an exact v3 store (the version 현's iPhone has).
+        e.tamper(
+            "ALTER TABLE record_current DROP COLUMN start_date", "ALTER TABLE record_current DROP COLUMN end_date",
+            "ALTER TABLE record_history DROP COLUMN start_date", "ALTER TABLE record_history DROP COLUMN end_date",
+            "ALTER TABLE outbox DROP COLUMN start_date", "ALTER TABLE outbox DROP COLUMN end_date",
+            "UPDATE store_meta SET schema_version = 3", "PRAGMA user_version = 3",
+        )
+        withStore(e) { s ->
+            val snap = s.observeSnapshot().first()
+            assertEquals(3, snap.meals.size, "care data survives the v4 migration")
+            assertEquals(null, snap.period)
+            assertEquals(listOf(uuid(2)), s.turns(t0).map { it.id })
+            assertEquals(setOf("hypertension"), s.conditions())
+            val period = MedicationPeriod(LocalDate(2026, 11, 27), LocalDate(2026, 12, 10))
+            assertIs<MutationResult.Success>(s.saveSchedule(schedule(3, snap.generation).copy(period = period)))
+        }
+        assertEquals(
+            MedicationPeriod(LocalDate(2026, 11, 27), LocalDate(2026, 12, 10)),
+            withStore(e) { it.observeSnapshot().first().period },
+            "the period is stored in the new columns and read back after reopening",
+        )
+    }
+
+    @Test
+    fun openEndedPeriodRoundTripsWithNullEndDate() = runTest(timeout = 5.minutes) {
+        val e = env()
+        val period = MedicationPeriod(LocalDate(2026, 11, 27), null)
+        withStore(e) { assertIs<MutationResult.Success>(it.saveSchedule(schedule(1, 0).copy(period = period))) }
+        assertEquals(period, withStore(e) { it.observeSnapshot().first().period })
     }
 
     @Test
@@ -227,6 +275,9 @@ abstract class SqlQaHistorySuite {
         val e = env()
         withStore(e) { }
         e.tamper(
+            "ALTER TABLE record_current DROP COLUMN start_date", "ALTER TABLE record_current DROP COLUMN end_date",
+            "ALTER TABLE record_history DROP COLUMN start_date", "ALTER TABLE record_history DROP COLUMN end_date",
+            "ALTER TABLE outbox DROP COLUMN start_date", "ALTER TABLE outbox DROP COLUMN end_date",
             "DROP TABLE qa_segment", "DROP TABLE qa_turn", "DROP TABLE qa_topic", "DROP TABLE qa_condition",
             "UPDATE store_meta SET schema_version = 1", "PRAGMA user_version = 1",
         )

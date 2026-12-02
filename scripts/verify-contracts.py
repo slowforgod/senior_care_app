@@ -62,6 +62,15 @@ def make_format_checker():
         datetime.datetime.fromisoformat(m.group(1) + frac + zone)
         return True
 
+    @checker.checks("date", raises=(ValueError,))
+    def _date(value):
+        if not isinstance(value, str):
+            return True
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            raise ValueError("shape")
+        datetime.date.fromisoformat(value)
+        return True
+
     @checker.checks("iana-time-zone", raises=(Exception,))
     def _zone(value):
         if not isinstance(value, str):

@@ -12,8 +12,8 @@ import kotlin.test.assertTrue
 class ContractFixtureTest {
     @Test
     fun fixtureSetsAreNotEmpty() {
-        assertEquals(14, GeneratedContractFixtures.valid.size)
-        assertEquals(45, GeneratedContractFixtures.invalid.size)
+        assertEquals(16, GeneratedContractFixtures.valid.size)
+        assertEquals(50, GeneratedContractFixtures.invalid.size)
     }
 
     @Test
