@@ -20,6 +20,7 @@
 | §6.9 RAG | (방식 미기재) | BM25 + multilingual-e5-small int8 하이브리드, 질환 범위 필터, RRF, 상위 3개 (2026-11-24 확정) |
 | §6.9.2 답변 구성 | 변경금지 출처는 원문 인용 블록으로만 | **음성 우선 대화체**: RAG 정보를 AI가 2~4문장 대화체로 전달, 문장별 출처 라벨 유지, 원문 카드 없음 (2026-11-25). KDCA 허용 확인 전에는 참여자에게 켜지 않음 |
 | §7 외부 모델 제공자 | 조건 확정 전 참여자에게 비활성 | 상류 정책 별도 확인 없이 진행 (2026-11-25). 동의서 고지는 유지 |
+| §6.9.1-3 전송 전 확인 | 인식된 문장을 사용자가 확인·수정, 생략 불가 | **확인 단계 제거 (2026-12-02 현)**: STT 결과를 바로 질문으로 처리하고, 답변 위에 "질문: …"으로 들은 문장을 보여준다. 잘못 들었으면 취소하거나 다시 말한다 |
 | §11-15 네트워크 검증 | "네트워크 기능 없음" 기준 | 허용 목록 방식으로 교체 (§12.3) |
 
 ---
@@ -42,7 +43,7 @@
 ## 2. 파이프라인 개요
 
 ```
-[마이크] → S1 녹음 → S2 STT(Whisper) → S3 사용자 확인/수정
+[마이크] → S1 녹음 → S2 STT(Whisper) → (S3 확인 단계 없음, 2026-12-02)
         → S4 정규화 → S5 응급 표현 검사 ─(해당)→ 고정 안전 안내 + 119 버튼, 종료
         → S6 거절 검사 ─(해당)→ 고정 거절 문구, 종료 (외부 호출 없음)
         → S7 범위 검사 ─(고혈압 외)→ 고정 범위 안내, 종료
@@ -67,8 +68,8 @@ S1~S10, S12~S14는 전부 기기 안에서 실행한다. 기기를 떠나는 것
 |---|---|---|---|
 | S1 녹음 | 버튼 탭 | `PcmBuffer` (16 kHz mono Float32, 메모리, 최대 30초) | 권한 거부 → 텍스트 입력 화면 |
 | S2 STT | `PcmBuffer` | `Transcript(text, avgLogProb, durationMs)` | 모델 로드 실패·빈 결과 → "다시 말씀해 주세요" + 텍스트 입력. **버퍼는 성공·실패 모두 즉시 0으로 덮고 해제** |
-| S3 확인 | `Transcript.text` | `ConfirmedQuestion(text, edited: Boolean)` | 사용자가 취소 → 종료. 이 단계는 생략 불가 |
-| S4 정규화 | `ConfirmedQuestion.text` | `NormalizedQuestion(text)` | 빈 문자열 → 종료 |
+| S3 확인 | — | — | **제거 (2026-12-02 현)**. STT 결과(앞뒤 공백 제거)를 바로 S4로 넘긴다. 빈 결과는 S2 실패와 같다. 들은 문장은 답변 위에 "질문: …"으로 표시 |
+| S4 정규화 | `Transcript.text` 또는 입력한 글자 | `NormalizedQuestion(text)` | 빈 문자열 → 종료 |
 | S5 응급 | `NormalizedQuestion` | `EmergencyHit?` | 검사 오류 → 응급 안내를 보여준다 |
 | S6 거절 | `NormalizedQuestion` | `RefusalDecision(allow \| refuse(type))` | 오류·시간 초과(300 ms) → refuse(`check_failed`) |
 | S7 범위 | `NormalizedQuestion`, 사용자 질환 | `ScopeDecision(inScope, mentionedTopics)` | — |
@@ -418,7 +419,7 @@ composeApp/src/iosMain/kotlin/carefull/qa/platform/
 
 ## 11. 화면 상태 머신 (QaViewModel)
 
-`Idle → Recording → Transcribing → Confirming → Checking → (Refused | Emergency | OutOfScope | Retrieving) → Waiting(LLM) → Answering(스트리밍) → Done | Blocked | Error`
+`Idle → Recording → Transcribing → Checking → (Refused | Emergency | OutOfScope | Retrieving) → Waiting(LLM) → Answering(스트리밍) → Done | Blocked | Error`
 
 - 어느 상태에서든 취소 가능. 취소 시 녹음 버퍼 폐기, 진행 중 요청 취소, TTS 정지.
 - 오프라인이면 `Recording` 진입 전에 "질의응답은 인터넷이 필요해요" 표시, 기존 기록은 열람 가능(MVP §6.8).

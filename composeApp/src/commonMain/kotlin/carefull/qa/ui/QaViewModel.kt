@@ -18,7 +18,7 @@ import kotlin.time.ExperimentalTime
 
 /** Spec §11 states. */
 enum class QaPhase {
-    Idle, Recording, Transcribing, Confirming, Checking,
+    Idle, Recording, Transcribing, Checking,
     Refused, Emergency, OutOfScope,
     Retrieving, Waiting, Answering,
     Done, Blocked, Error,
@@ -33,11 +33,9 @@ data class ShownLine(val text: String, val label: String?, val kind: Kind) {
 
 data class QaUiState(
     val phase: QaPhase = QaPhase.Idle,
-    /** Confirm/edit field (S3) and the typed-question field. */
+    /** The typed-question field. */
     val draft: String = "",
-    /** Whether the draft came from speech (voice answers are read automatically). */
-    val draftFromVoice: Boolean = false,
-    /** The confirmed question being answered. */
+    /** The question being answered (a voice question is the STT text, asked without a confirm step). */
     val question: String? = null,
     val lines: List<ShownLine> = emptyList(),
     val canRead: Boolean = false,
@@ -58,7 +56,7 @@ data class QaUiState(
 
 /**
  * The Q&A screen state machine (spec §11):
- * `Idle → Recording → Transcribing → Confirming → Checking → (Refused | Emergency | OutOfScope | Retrieving) →
+ * `Idle → Recording → Transcribing → Checking → (Refused | Emergency | OutOfScope | Retrieving) →
  * Waiting → Answering → Done | Blocked | Error`. Cancel works in every state: recording stops and the audio is wiped,
  * the request is cancelled, reading stops. Every finished question is saved once (S14); a save failure keeps the answer
  * on screen and only shows "기록 저장 실패".
@@ -88,7 +86,7 @@ class QaViewModel(
     fun onMicTapped() {
         when (mutable.value.phase) {
             QaPhase.Recording -> voice.stopRecording()
-            QaPhase.Idle, QaPhase.Confirming, in FINISHED_PHASES -> startRecording()
+            QaPhase.Idle, in FINISHED_PHASES -> startRecording()
             else -> Unit
         }
     }
@@ -105,36 +103,43 @@ class QaViewModel(
                 mutable.update { it.copy(phase = QaPhase.Idle, textOnly = true, message = QaMessage.MicDenied) }
                 return@launch
             }
-            try {
+            val text = try {
                 val audio = voice.record().also { pendingAudio = it }
                 mutable.update { it.copy(phase = QaPhase.Transcribing) }
-                val text = voice.transcribe(audio)
-                mutable.update { it.copy(phase = QaPhase.Confirming, draft = text, draftFromVoice = true) }
+                voice.transcribe(audio).trim().ifEmpty { null }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Model missing, decode error, empty text, or a capture failure: say again or type.
-                mutable.update { it.copy(phase = QaPhase.Idle, draft = "", message = QaMessage.SayAgain) }
+                null
             } finally {
                 pendingAudio?.wipe()
                 pendingAudio = null
             }
+            if (text == null) {
+                // Model missing, decode error, empty text, or a capture failure: say again or type.
+                mutable.update { it.copy(phase = QaPhase.Idle, draft = "", message = QaMessage.SayAgain) }
+                return@launch
+            }
+            // No confirm step (2026-12-02 현): the transcript is asked straight away and shown as "질문: …".
+            // This coroutine ends here; ask() starts its own job, so drop the handle first so it is not cancelled twice.
+            job = null
+            ask(text, QaInput.VOICE)
         }
     }
 
-    // ---- confirm / text -------------------------------------------------------------------------------------
+    // ---- text ---------------------------------------------------------------------------------------------
 
     fun onDraftChanged(text: String) {
         mutable.update { it.copy(draft = text) }
     }
 
-    /** S3 confirm (voice) or send (typed). The confirmation step cannot be skipped for voice: only this starts S4. */
+    /** Send a typed question. */
     fun onSubmit() {
         val s = mutable.value
         if (s.busy) return
         val question = s.draft.trim()
         if (question.isEmpty()) return
-        ask(question, if (s.draftFromVoice) QaInput.VOICE else QaInput.TEXT)
+        ask(question, QaInput.TEXT)
     }
 
     private fun ask(question: String, input: QaInput) {

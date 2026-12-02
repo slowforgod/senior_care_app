@@ -132,13 +132,8 @@ class QaViewModelTest {
         assertEquals(QaPhase.Recording, f.vm.state.value.phase)
         f.vm.onMicTapped() // second tap ends the recording
         advanceUntilIdle()
-        assertEquals(QaPhase.Confirming, f.vm.state.value.phase)
-        assertEquals("혈압약은 언제 먹어요?", f.vm.state.value.draft)
         assertTrue(f.voice.audio.wiped >= 1, "audio wiped after STT")
-        assertTrue(f.engine.asked.isEmpty(), "nothing is asked before the user confirms (S3)")
-
-        f.vm.onSubmit()
-        advanceUntilIdle()
+        assertEquals("혈압약은 언제 먹어요?", f.engine.asked.single().first, "the transcript is asked without a confirm step")
         assertEquals(listOf(QaPhase.Checking, QaPhase.Retrieving, QaPhase.Waiting, QaPhase.Answering), seen)
         val s = f.vm.state.value
         assertEquals(QaPhase.Done, s.phase)
@@ -157,13 +152,24 @@ class QaViewModelTest {
     }
 
     @Test
-    fun editedTranscriptIsWhatGetsAsked() = runTest {
+    fun voiceQuestionIsShownAndAskedWithoutConfirmStep() = runTest {
         val f = fixture()
         f.engine.events = { flowOf(QaEvent.Finished("completed")) }
+        f.voice.transcript = { "  혈압약은 아침에 먹나요?  " }
         f.vm.onMicTapped(); f.vm.onMicTapped(); advanceUntilIdle()
-        f.vm.onDraftChanged("혈압약은 아침에 먹나요?")
-        f.vm.onSubmit(); advanceUntilIdle()
         assertEquals("혈압약은 아침에 먹나요?", f.engine.asked.single().first)
+        assertEquals("혈압약은 아침에 먹나요?", f.vm.state.value.question, "the heard question stays on screen")
+        assertEquals(QaInput.VOICE, f.history.turns(now).single().input)
+    }
+
+    @Test
+    fun blankTranscriptAsksNothingAndSaysAgain() = runTest {
+        val f = fixture()
+        f.voice.transcript = { "   " }
+        f.vm.onMicTapped(); f.vm.onMicTapped(); advanceUntilIdle()
+        assertTrue(f.engine.asked.isEmpty())
+        assertEquals(QaPhase.Idle, f.vm.state.value.phase)
+        assertEquals(QaMessage.SayAgain, f.vm.state.value.message)
     }
 
     @Test
@@ -289,7 +295,6 @@ class QaViewModelTest {
         val more = Channel<QaEvent>()
         f.engine.events = { flow { emit(QaEvent.Append(sourced)); more.receiveAsFlow().collect { emit(it) }; awaitCancellation() } }
         f.vm.onMicTapped(); f.vm.onMicTapped(); advanceUntilIdle()
-        f.vm.onSubmit(); advanceUntilIdle()
         assertEquals(QaPhase.Answering, f.vm.state.value.phase)
         f.vm.onCancel(); advanceUntilIdle()
         assertEquals(QaPhase.Idle, f.vm.state.value.phase)
@@ -325,7 +330,6 @@ class QaViewModelTest {
         f.engine.events = { flowOf(QaEvent.Append(general), QaEvent.Finished("completed")) }
         f.vm.onReadingEnabledChanged(false)
         f.vm.onMicTapped(); f.vm.onMicTapped(); advanceUntilIdle()
-        f.vm.onSubmit(); advanceUntilIdle()
         assertFalse(f.readouts.made.single().second.readsAutomatically)
         assertNull(f.vm.state.value.message)
     }

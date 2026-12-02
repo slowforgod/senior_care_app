@@ -61,7 +61,6 @@ fun qaMessageText(m: QaMessage): String = when (m) {
 fun qaPhaseText(p: QaPhase): String? = when (p) {
     QaPhase.Recording -> "듣고 있어요. 다 말씀하시면 마이크를 한 번 더 누르세요."
     QaPhase.Transcribing -> "말씀을 글자로 바꾸고 있어요…"
-    QaPhase.Confirming -> "이렇게 들었어요. 맞으면 \"이대로 묻기\"를 누르세요. 고칠 수도 있어요."
     QaPhase.Checking, QaPhase.Retrieving -> "질문을 확인하고 있어요…"
     QaPhase.Waiting -> "답을 준비하고 있어요…"
     else -> null
@@ -87,7 +86,7 @@ fun QaScreen(
     val scroll = rememberScrollState()
     // Keep the newest sentence in view while an answer streams in.
     LaunchedEffect(s.lines.size, s.phase, s.message) { scroll.animateScrollTo(scroll.maxValue) }
-    val entering = typing || s.textOnly || s.phase == QaPhase.Confirming
+    val entering = typing || s.textOnly
     BoxWithConstraints(modifier.fillMaxSize()) {
         // Small phone, or the keyboard is up (the app pads for the IME): keep the answer area usable.
         val compact = maxHeight < CompactHeight
@@ -106,7 +105,7 @@ fun QaScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (disclaimerInScroll) Disclaimer(disclaimer, compact = true)
-                s.question?.takeIf { s.phase != QaPhase.Confirming }?.let { q ->
+                s.question?.let { q ->
                     Text("질문: $q", fontSize = BodySize, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("qa_question"))
                 }
                 s.lines.forEachIndexed { i, line -> AnswerLineView(line, Modifier.testTag("qa_line_$i")) }
@@ -118,7 +117,6 @@ fun QaScreen(
             if (s.showEmergencyCall) EmergencyCallButton()
 
             when (s.phase) {
-                QaPhase.Confirming -> ConfirmControls(s, vm)
                 QaPhase.Recording -> MicButton("말하기 끝", recording = true, compact = compact, onClick = vm::onMicTapped)
                 QaPhase.Transcribing, QaPhase.Checking, QaPhase.Retrieving, QaPhase.Waiting -> CancelButton(vm)
                 QaPhase.Answering -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -164,23 +162,6 @@ fun AnswerLineView(line: ShownLine, modifier: Modifier = Modifier) {
         line.label?.let {
             Text(it, fontSize = LabelSize, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { contentDescription = "출처: $it" })
         }
-    }
-}
-
-@Composable
-private fun ConfirmControls(s: QaUiState, vm: QaViewModel) {
-    OutlinedTextField(
-        value = s.draft,
-        onValueChange = vm::onDraftChanged,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = BodySize),
-        modifier = Modifier.fillMaxWidth().testTag("qa_draft"),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-        keyboardActions = KeyboardActions(onSend = { vm.onSubmit() }),
-    )
-    BigButton("이대로 묻기", Modifier.fillMaxWidth().testTag("qa_submit"), enabled = s.draft.isNotBlank(), onClick = vm::onSubmit)
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (!s.textOnly) BigOutlined("다시 말하기", Modifier.weight(1f).testTag("qa_retry_voice"), vm::onMicTapped)
-        BigOutlined("취소", Modifier.weight(1f).testTag("qa_cancel"), vm::onCancel)
     }
 }
 
