@@ -99,7 +99,8 @@ object IosMedicationNotifier : MedicationNotifier {
             val error: String? = suspendCancellableCoroutine { cont ->
                 center.addNotificationRequest(request(p)) { e -> cont.resume(e?.localizedDescription) }
             }
-            if (error != null) NSLog("MED_ALARM add_failed id_kind=%@", if (p.alarmKey != null) "dose" else "notice")
+            // Never pass a Kotlin String as an NSLog vararg (%@): it is not an NSString and crashes the app.
+            if (error != null) NSLog("MED_ALARM add_failed id_kind=" + if (p.alarmKey != null) "dose" else "notice")
         }
     }
 
@@ -174,7 +175,7 @@ object MedicationNotificationBridge {
             try {
                 if (key != null) record(key, Instant.fromEpochMilliseconds((firedAtEpochSeconds * 1000).toLong()), result, namespace)
             } catch (e: Exception) {
-                NSLog("MED_ALARM action_failed kind=%@", e::class.simpleName ?: "unknown")
+                NSLog("MED_ALARM action_failed kind=" + (e::class.simpleName ?: "unknown"))
             } finally {
                 completion()
             }
