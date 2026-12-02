@@ -75,6 +75,9 @@ class IosTextToSpeech(
             synthesizer?.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryWord) ?: false
     })
 
+    /** Called when a sentence finished or was cancelled by the synthesizer (used by the cloud voice's fallback). */
+    var onSentenceEnded: (() -> Unit)? = null
+
     /** The identifier of the chosen voice, or null when there is no Korean voice. */
     val voiceIdentifier: String? get() = voice?.identifier
 
@@ -117,6 +120,7 @@ class IosTextToSpeech(
     private fun ended(utterance: AVSpeechUtterance) {
         if (utterance !== currentUtterance) return
         currentUtterance = null
+        onSentenceEnded?.invoke()
         queue.onUtteranceEnded(currentId)
     }
 
