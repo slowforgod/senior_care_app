@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.platform.LocalFocusManager
@@ -213,7 +214,7 @@ fun MedicationFlowScreen(viewModel: MedicationFlowViewModel) {
         state.error?.let { Text(messageText(it), color = MaterialTheme.colorScheme.error, fontSize = 18.sp, modifier = Modifier.testTag("error")) }
         if (state.notificationsDenied) {
             Text(
-                "알림이 꺼져 있어 알람이 울리지 않아요. 설정에서 알림을 켜 주세요.",
+                "알림을 허용하지 않아서 약 드실 시간에 알람을 들을 수 없어요. 알람을 들으려면 설정에서 알림을 켜 주세요.",
                 color = MaterialTheme.colorScheme.error, fontSize = 18.sp, modifier = Modifier.testTag("notifications_denied"),
             )
             Button(
@@ -271,7 +272,8 @@ private fun dismissKeyboard(focusManager: FocusManager, keyboard: SoftwareKeyboa
 
 /**
  * Label is a normal [Text] above the field, not the floating OutlinedTextField label: a floating label cannot wrap
- * and overlapped the control above it at the largest Dynamic Type size. Pressing Done dismisses the keyboard.
+ * and overlapped the control above it at the largest Dynamic Type size. Pressing Done (or 확인 next to a number
+ * field) dismisses the keyboard.
  */
 @Composable
 private fun LabeledField(
@@ -286,19 +288,34 @@ private fun LabeledField(
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, fontSize = 18.sp, modifier = Modifier.testTag("${tag}_label"))
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            enabled = enabled,
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { dismissKeyboard(focusManager, keyboard) }),
-            modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag(tag)
-                // The visible label above is a separate Text, so the field itself needs the accessible name
-                // (VoiceOver label / TalkBack content description); otherwise the input is announced as unnamed.
-                .semantics { contentDescription = label },
-        )
+        val field: @Composable (Modifier) -> Unit = { m ->
+            OutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                enabled = enabled,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { dismissKeyboard(focusManager, keyboard) }),
+                modifier = m.heightIn(min = MinTouchTarget).testTag(tag)
+                    // The visible label above is a separate Text, so the field itself needs the accessible name
+                    // (VoiceOver label / TalkBack content description); otherwise the input is announced as unnamed.
+                    .semantics { contentDescription = label },
+            )
+        }
+        if (keyboardType == KeyboardType.Number) {
+            // The iOS number pad has no Done key: a visible 확인 button puts the keyboard away.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                field(Modifier.weight(1f))
+                Button(
+                    onClick = { dismissKeyboard(focusManager, keyboard) },
+                    enabled = enabled,
+                    modifier = Modifier.heightIn(min = MinTouchTarget).testTag("${tag}_done"),
+                ) { Text("확인", fontSize = 18.sp) }
+            }
+        } else {
+            field(Modifier.fillMaxWidth())
+        }
     }
 }
 
