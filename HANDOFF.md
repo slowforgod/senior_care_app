@@ -60,3 +60,10 @@
 - 검증: iosX64Test 327/327(c86b532 전), Release 시뮬레이터 빌드에 호스트·토큰 들어감 확인, XCUITest `testQaConditionsAndSymptomFollowUp` 통과(실제 중계), 시뮬레이터 마이크→Whisper→확인 화면까지 크래시 없이 동작(Intel CPU라 변환 약 60초, Mac 스피커 `say` 입력은 "mh"로 인식: 시뮬레이터 마이크 입력 한계, 실기기 확인 필요).
 - 시작 탭 지연: iPhone 17e 시뮬레이터에서 재현 안 됨(실행 2.5초 뒤 탭 즉시 반응). 원인 후보였던 Whisper 모델 화면 스레드 로딩은 고침. TTS 음성 목록 조회 319ms(화면 스레드, 로그 `QA_TTS voices ms=`).
 - 남은 것: 실기기 검증(M7, 현 Apple 계정·아이폰·DEVELOPMENT_TEAM 필요), 증상 되묻기·2기 문구 현 검토, gen-ios-project.rb로 재생성 시 pbxproj ID 바뀜(손 편집과 생성기 둘 다 반영해 둠).
+
+## 2026-12-02 복약 기간 알람 (worktree ../carefull-alarm, 브랜치 medication-period-alarms)
+- 현 승인(12/02 "코딩까지해"): 복약 기간 → 식사 시간 → 알람 유형, 기간 동안 매일 같은 시간 알람.
+- 커밋: 5a95f99(MVP 문서), 9ee1c68(계약 `medication_period` v1.0 추가 유형, DB v4 `start_date/end_date` 열 + v3→v4 이전, 엔진: 오늘·내일 회차, 미응답 3시간, 알림 권한 반영, 알림 응답 기록), e473a77(화면·NotificationPlanner·MedicationAlarmCoordinator·iOS UNUserNotificationCenter·Swift AppDelegate, Android no-op).
+- 검증: iosX64Test 354/354, Android 컴파일 통과, 계약 픽스처 valid 16/invalid 50(scripts/verify-contracts.py, jsonschema venv 필요). check-network-capability.sh sources는 기존 IosNetworkMonitor.kt 주석 때문에 FAIL(이번 변경 전 5770b8a에서도 같은 결과).
+- 키체인: DB 키가 WhenUnlockedThisDeviceOnly라 알림 버튼은 `authenticationRequired`(잠금 해제 후 기록). 키 속성 이전은 하지 않음.
+- 남은 것: 시뮬레이터 확인, iPhone 설치(Debug, DEVELOPMENT_TEAM 77672DP83A 명령줄 지정), voice-qa-m0 병합(메인 폴더 다른 세션 확인 후).
