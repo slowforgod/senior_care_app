@@ -448,4 +448,26 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertTrue(found, "no visit advice\n\(app.debugDescription)")
         print("SYMPTOM_ANSWER \(advice.label)")
     }
+
+    /// Cloud read-aloud (2026-12-03): a typed question's answer is read with "읽어 주기" through the relay's /v1/speech.
+    /// The sound itself is not asserted (Simulator); the relay log shows the speech calls. Needs Secrets.xcconfig (relay).
+    func testQaAnswerIsReadAloudByCloudVoice() throws {
+        let app = makeApp()
+        app.launch()
+        let tab = element(app, "tab_qa")
+        XCTAssertTrue(tab.waitForExistence(timeout: launchTimeout))
+        tab.tap()
+        element(app, "qa_type").tap()
+        type(app, "qa_text_input", "혈압 목표는 얼마예요?")
+        element(app, "qa_send").tap()
+        let read = element(app, "qa_read")
+        XCTAssertTrue(read.waitForExistence(timeout: 120), "no finished answer\n\(app.debugDescription)")
+        screenshot(app, "qa-tts-01-answer")
+        read.tap()
+        let stop = element(app, "qa_stop_reading")
+        XCTAssertTrue(stop.exists)
+        sleep(20) // let the clips be fetched and played
+        XCTAssertEqual(app.state, .runningForeground, "app went away while reading")
+        screenshot(app, "qa-tts-02-after-reading")
+    }
 }
