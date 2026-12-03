@@ -21,6 +21,11 @@ export interface Env {
   TTS_MODEL_ID?: string;
   TTS_VOICE?: string;
   TTS_INSTRUCTIONS?: string;
+  /** "openai" (default) or "elevenlabs" (현 2026-12-03). ElevenLabs key is a secret; voice and model are vars. */
+  TTS_PROVIDER?: string;
+  ELEVENLABS_API_KEY?: string;
+  ELEVENLABS_VOICE_ID?: string;
+  ELEVENLABS_MODEL_ID?: string;
   /** Separate per-token limit: speech is one call per sentence, so it cannot share the chat limit. */
   TTS_RATE_LIMITER?: RateLimiter;
 }

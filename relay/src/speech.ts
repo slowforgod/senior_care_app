@@ -1,5 +1,5 @@
 // Answer read-aloud through the relay (spec §7.4a, §10.6; 현 2026-12-03). The app sends one answer sentence and
-// gets back MP3 audio from the OpenAI speech endpoint. Same privacy rules as the chat route (worker.ts): bodies are
+// gets back MP3 audio from the configured speech provider (TTS_PROVIDER: "openai" or "elevenlabs"). Same privacy rules as the chat route (worker.ts): bodies are
 // never logged or stored, the upstream key only goes in the upstream Authorization header, and nothing identifying
 // the install reaches the upstream.
 
@@ -8,15 +8,40 @@ import { mapUpstreamStatus } from "./upstream.ts";
 import { bearerTokenHash, jsonError, tokenAccepted, type Deps, type Env, type LogEntry } from "./worker.ts";
 
 export const SPEECH_PATH = "/v1/audio/speech";
+export const ELEVENLABS_BASE_URL = "https://api.elevenlabs.io";
 export const SPEECH_LIMITS = { maxBodyBytes: 4 * 1024, maxTextChars: 600 } as const;
 export const SPEECH_TIMEOUT_MS = 15_000;
 
 export interface SpeechConfig {
+  provider: "openai" | "elevenlabs";
   baseUrl: string;
   apiKey: string;
   model: string;
   voice: string;
   instructions: string;
+}
+
+/** Upstream URL and headers for the provider. The key only ever goes in a header. */
+export function speechRequest(config: SpeechConfig, text: string): { url: string; headers: Record<string, string>; body: string } {
+  if (config.provider === "elevenlabs") {
+    return {
+      url: `${config.baseUrl.replace(/\/+$/, "")}/v1/text-to-speech/${encodeURIComponent(config.voice)}?output_format=mp3_44100_128`,
+      headers: { "xi-api-key": config.apiKey, "content-type": "application/json", accept: "audio/mpeg" },
+      body: buildElevenLabsBody(config, text),
+    };
+  }
+  return {
+    url: config.baseUrl.replace(/\/+$/, "") + SPEECH_PATH,
+    headers: { authorization: `Bearer ${config.apiKey}`, "content-type": "application/json", accept: "audio/mpeg" },
+    body: buildSpeechBody(config, text),
+  };
+}
+
+/** ElevenLabs body: the sentence and model; Korean is pinned only on models that accept language_code (v2.5). */
+export function buildElevenLabsBody(config: SpeechConfig, text: string): string {
+  const body: Record<string, unknown> = { text, model_id: config.model };
+  if (/v2_5/.test(config.model)) body.language_code = "ko";
+  return JSON.stringify(body);
 }
 
 /** `{"text": "..."}` and nothing else; anything extra is rejected so no identifiers can ride along. */
@@ -89,12 +114,8 @@ export async function handleSpeech(request: Request, env: Env, deps: Deps): Prom
     abort.abort();
   }, Math.min(deps.upstreamTimeoutMs, SPEECH_TIMEOUT_MS));
   try {
-    const upstream = await deps.fetch(config.baseUrl.replace(/\/+$/, "") + SPEECH_PATH, {
-      method: "POST",
-      headers: { authorization: `Bearer ${config.apiKey}`, "content-type": "application/json", accept: "audio/mpeg" },
-      body: buildSpeechBody(config, text),
-      signal: abort.signal,
-    });
+    const req = speechRequest(config, text);
+    const upstream = await deps.fetch(req.url, { method: "POST", headers: req.headers, body: req.body, signal: abort.signal });
     upstreamStatus = upstream.status;
     if (!upstream.ok || upstream.body === null) {
       // the upstream error body is discarded unread (it may echo the sentence)
@@ -121,9 +142,23 @@ export async function handleSpeech(request: Request, env: Env, deps: Deps): Prom
 }
 
 function speechConfig(env: Env): SpeechConfig | null {
+  const provider = env.TTS_PROVIDER ?? "openai";
+  if (provider === "elevenlabs") {
+    if (!env.ELEVENLABS_API_KEY || !env.ELEVENLABS_VOICE_ID || !env.ELEVENLABS_MODEL_ID) return null;
+    return {
+      provider,
+      baseUrl: ELEVENLABS_BASE_URL,
+      apiKey: env.ELEVENLABS_API_KEY,
+      model: env.ELEVENLABS_MODEL_ID,
+      voice: env.ELEVENLABS_VOICE_ID,
+      instructions: "",
+    };
+  }
+  if (provider !== "openai") return null;
   if (!env.UPSTREAM_API_KEY || !env.UPSTREAM_BASE_URL || !env.TTS_MODEL_ID || !env.TTS_VOICE) return null;
   if (!env.UPSTREAM_BASE_URL.startsWith("https://")) return null;
   return {
+    provider,
     baseUrl: env.UPSTREAM_BASE_URL,
     apiKey: env.UPSTREAM_API_KEY,
     model: env.TTS_MODEL_ID,

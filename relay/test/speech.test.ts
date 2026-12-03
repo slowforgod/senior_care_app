@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildSpeechBody, parseSpeechRequest, SPEECH_LIMITS } from "../src/speech.ts";
+import { buildElevenLabsBody, buildSpeechBody, parseSpeechRequest, SPEECH_LIMITS } from "../src/speech.ts";
 import { handle, sha256Hex, type Deps, type Env, type LogEntry } from "../src/worker.ts";
 
 const TOKEN = "install-token-for-tests-0123456789";
@@ -62,9 +62,9 @@ test("speech request: only {text}, trimmed, length-capped", () => {
 });
 
 test("speech body: model, voice, input, instructions, mp3; nothing else", () => {
-  const body = JSON.parse(buildSpeechBody({ baseUrl: "", apiKey: "", model: "m", voice: "v", instructions: "i" }, SENTENCE));
+  const body = JSON.parse(buildSpeechBody({ provider: "openai", baseUrl: "", apiKey: "", model: "m", voice: "v", instructions: "i" }, SENTENCE));
   assert.deepEqual(body, { model: "m", voice: "v", input: SENTENCE, response_format: "mp3", instructions: "i" });
-  const noInstr = JSON.parse(buildSpeechBody({ baseUrl: "", apiKey: "", model: "m", voice: "v", instructions: "" }, SENTENCE));
+  const noInstr = JSON.parse(buildSpeechBody({ provider: "openai", baseUrl: "", apiKey: "", model: "m", voice: "v", instructions: "" }, SENTENCE));
   assert.equal("instructions" in noInstr, false);
 });
 
@@ -140,4 +140,32 @@ test("speech: GET is 405", async () => {
   const h = harness();
   const res = await handle(new Request("https://relay.example/v1/speech"), await withToken(h.env), h.deps);
   assert.equal(res.status, 405);
+});
+
+test("elevenlabs: voice in the path, key in xi-api-key, Korean pinned on v2.5 models, no OpenAI key sent", async () => {
+  const h = harness({ env: { TTS_PROVIDER: "elevenlabs", ELEVENLABS_API_KEY: "el-secret", ELEVENLABS_VOICE_ID: "voice/1", ELEVENLABS_MODEL_ID: "eleven_flash_v2_5" } });
+  const res = await handle(post(JSON.stringify({ text: SENTENCE })), await withToken(h.env), h.deps);
+  assert.equal(res.status, 200);
+  assert.deepEqual(new Uint8Array(await res.arrayBuffer()), MP3);
+  assert.equal(h.calls[0].url, "https://api.elevenlabs.io/v1/text-to-speech/voice%2F1?output_format=mp3_44100_128");
+  const headers = h.calls[0].init.headers as Record<string, string>;
+  assert.equal(headers["xi-api-key"], "el-secret");
+  assert.equal(headers.authorization, undefined);
+  const sent = String(h.calls[0].init.body);
+  assert.deepEqual(JSON.parse(sent), { text: SENTENCE, model_id: "eleven_flash_v2_5", language_code: "ko" });
+  assert.ok(!sent.includes(SECRET_KEY) && !sent.includes(TOKEN));
+  assert.ok(!JSON.stringify(h.logs).includes("el-secret"));
+});
+
+test("elevenlabs: v2 model gets no language_code; missing key or voice fails closed", async () => {
+  const cfg = { provider: "elevenlabs" as const, baseUrl: "", apiKey: "", model: "eleven_multilingual_v2", voice: "v", instructions: "" };
+  assert.deepEqual(JSON.parse(buildElevenLabsBody(cfg, SENTENCE)), { text: SENTENCE, model_id: "eleven_multilingual_v2" });
+  for (const env of [{ ELEVENLABS_API_KEY: "" }, { ELEVENLABS_VOICE_ID: "" }]) {
+    const h = harness({ env: { TTS_PROVIDER: "elevenlabs", ELEVENLABS_API_KEY: "k", ELEVENLABS_VOICE_ID: "v", ELEVENLABS_MODEL_ID: "eleven_flash_v2_5", ...env } });
+    const res = await handle(post(JSON.stringify({ text: SENTENCE })), await withToken(h.env), h.deps);
+    assert.equal(res.status, 503);
+    assert.equal(h.calls.length, 0);
+  }
+  const h = harness({ env: { TTS_PROVIDER: "other" } });
+  assert.equal((await handle(post(JSON.stringify({ text: SENTENCE })), await withToken(h.env), h.deps)).status, 503);
 });

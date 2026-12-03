@@ -304,6 +304,7 @@ Body: {"text":"답변 한 문장"}        (다른 키는 400. 1~600자)
 Response: 200 audio/mpeg (MP3, 통째로 버퍼링) | 4xx/5xx {"error":{"code":"…"}}
 ```
 
+- 제공자는 `TTS_PROVIDER` 설정값: `elevenlabs`(현 2026-12-03 선택, `POST https://api.elevenlabs.io/v1/text-to-speech/{ELEVENLABS_VOICE_ID}`, `ELEVENLABS_MODEL_ID` 기본 `eleven_flash_v2_5`, v2.5 모델에는 `language_code: "ko"`, 키는 secret `ELEVENLABS_API_KEY`) 또는 `openai`. 키·목소리가 준비될 때까지 `openai`. 제공자를 바꿔도 앱은 바뀌지 않는다. ElevenLabs로 켜면 동의서의 외부 처리업체에 ElevenLabs를 추가한다.
 - 중계 서버는 OpenAI `POST /v1/audio/speech`(`model`=`TTS_MODEL_ID`, 기본 `gpt-4o-mini-tts`, `voice`=`TTS_VOICE`, 기본 `coral`, `instructions`=말투 지시, `response_format`=`mp3`)로 바꿔 보낸다. 세 값은 `wrangler.toml` 설정값이다.
 - 보내는 것은 화면에 이미 보인 답변 문장(`SpokenText.forSpeech` 적용, 일반 정보 머리말 포함)뿐이다. 질문, 질환 선택값, 사용자·기기 식별자는 보내지 않는다. 본문·음성은 로그·저장하지 않고, 앱도 음성을 메모리에서만 재생한다.
 - 문장마다 1회 호출하므로 호출 수 제한은 채팅과 따로 둔다(`TTS_RATE_LIMITER`, 설치 토큰별 분당 60회). 상류 시간 제한 15초, 앱 시간 제한 8초.
