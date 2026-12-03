@@ -41,6 +41,9 @@ data class RelayConfig(val baseUrl: String, val installToken: String) {
 
     val chatUrl: String get() = baseUrl.trimEnd('/') + "/v1/chat"
 
+    /** Answer read-aloud (spec §7.4a): one sentence in, MP3 out. */
+    val speechUrl: String get() = baseUrl.trimEnd('/') + "/v1/speech"
+
     override fun toString() = "RelayConfig(baseUrl=$baseUrl, installToken=***)"
 
     private companion object {

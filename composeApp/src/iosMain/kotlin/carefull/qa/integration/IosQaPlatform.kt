@@ -1,8 +1,14 @@
 package carefull.qa.integration
 
+import carefull.qa.llm.KtorRelayAudioTransport
 import carefull.qa.llm.KtorRelayTransport
 import carefull.qa.llm.RelayClient
 import carefull.qa.llm.RelayConfig
+import carefull.qa.llm.RelaySpeechClient
+import carefull.qa.speech.CloudTextToSpeech
+import carefull.qa.platform.DeviceSentenceSpeaker
+import carefull.qa.platform.IosClipPlayer
+import carefull.qa.platform.TextToSpeech
 import carefull.qa.llm.relayHttpClient
 import carefull.qa.pipeline.QaPipelineFactory
 import carefull.qa.platform.CoreMlIntegrity
@@ -75,9 +81,21 @@ object IosQaPlatform {
             online = { net.isOnline() },
             capture = IosAudioCapture(),
             stt = { stt.value },
-            tts = IosTextToSpeech(),
+            tts = answerVoice(relay),
             conditions = conditions,
         )
+    }
+
+    /**
+     * Answers are read with the relay's cloud voice when a relay is configured (현 2026-12-03: the device's Siri
+     * voices are not available to apps, and enhanced voices need a per-device download). Any sentence the relay
+     * cannot voice is read by the on-device Korean voice.
+     */
+    private fun answerVoice(relay: RelayConfig?): TextToSpeech {
+        val device = IosTextToSpeech()
+        if (relay == null) return device
+        val speech = RelaySpeechClient(relay, KtorRelayAudioTransport(relayHttpClient()))
+        return CloudTextToSpeech(speech::synthesize, IosClipPlayer(), DeviceSentenceSpeaker(device), Dispatchers.Main)
     }
 
     /** From the build (Info.plist ← Secrets.xcconfig) or, in Debug, launch arguments; null when either is missing. */

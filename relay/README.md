@@ -12,6 +12,11 @@ Deployed with 현's approval on 2026-11-29: `https://carefull-relay.carefull-rel
   `{"error":{"code":"upstream_timeout|rate_limited|bad_request|upstream_error"}}`. Upstream HTTP errors also arrive this way.
   `credits` is always null with OpenAI; the field is kept so the app contract does not change.
 
+## Speech (answer read-aloud, 2026-12-03)
+`POST /v1/speech`, same bearer token, JSON `{"text": "<one answer sentence, 1-600 chars>"}` and no other key → `200 audio/mpeg`
+or `{"error":{"code"}}`. Upstream OpenAI `/v1/audio/speech` with `TTS_MODEL_ID`, `TTS_VOICE`, `TTS_INSTRUCTIONS`
+(wrangler.toml vars). Own per-token limit `TTS_RATE_LIMITER` (60/min). Same no-body-logging rule.
+
 ## Upstream
 - `UPSTREAM_BASE_URL` (`https://api.openai.com`) + `/v1/chat/completions`, `MODEL_ID` (`gpt-6-luna`), `REASONING_EFFORT`
   (`low`) are `[vars]` in `wrangler.toml`.

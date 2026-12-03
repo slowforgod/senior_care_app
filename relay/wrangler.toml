@@ -2,6 +2,7 @@
 # Secrets (never in this file or git):
 #   wrangler secret put UPSTREAM_API_KEY    # OpenAI API key (현's carefull_OPEN_API)
 #   wrangler secret put APP_TOKEN_SHA256    # comma-separated sha256 hex of accepted app install tokens
+#   wrangler secret put ELEVENLABS_API_KEY  # only when TTS_PROVIDER = "elevenlabs"
 # Local dev reads the same names from relay/.dev.vars (git-ignored; see .dev.vars.example).
 name = "carefull-relay"
 main = "src/index.ts"
@@ -14,12 +15,28 @@ UPSTREAM_BASE_URL = "https://api.openai.com"
 MODEL_ID = "gpt-6-luna"
 # Spec §7.5 asks for "low" ("" omits it).
 REASONING_EFFORT = "low"
+# Answer read-aloud (spec §7.4a, 2026-12-03 현): one answer sentence -> MP3. Voice and style are settings.
+# Provider: "openai" or "elevenlabs" (현 2026-12-03 wants ElevenLabs). ElevenLabs needs the secret
+#   wrangler secret put ELEVENLABS_API_KEY
+# and ELEVENLABS_VOICE_ID below; until both exist keep "openai".
+TTS_PROVIDER = "elevenlabs"
+ELEVENLABS_MODEL_ID = "eleven_flash_v2_5"
+ELEVENLABS_VOICE_ID = "uyVNoMrnUku1dZyVEXwD"
+TTS_MODEL_ID = "gpt-4o-mini-tts"
+TTS_VOICE = "coral"
+TTS_INSTRUCTIONS = "한국어 원어민처럼 자연스럽게 말하세요. 어르신께 건강 정보를 설명하듯 따뜻하고 차분하게, 조금 천천히 또박또박 읽으세요. 숫자와 단위는 한국어로 읽으세요."
 
 # Per-install-token call limit (key = sha256 of the token).
 [[ratelimits]]
 name = "RATE_LIMITER"
 namespace_id = "1001"
 simple = { limit = 10, period = 60 }
+
+# Speech is one call per answer sentence, so it has its own, larger per-token limit.
+[[ratelimits]]
+name = "TTS_RATE_LIMITER"
+namespace_id = "1002"
+simple = { limit = 60, period = 60 }
 
 # Keep only our own one-line log (worker.ts LogEntry). Invocation logs are off so request metadata is not kept;
 # request/response bodies are never logged by the code.

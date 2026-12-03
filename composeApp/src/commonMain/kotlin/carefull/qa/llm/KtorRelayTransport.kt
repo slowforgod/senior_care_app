@@ -6,9 +6,11 @@ import io.ktor.client.request.header
 import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.contentType
 import io.ktor.http.ContentType
 import io.ktor.http.content.TextContent
 import io.ktor.http.isSuccess
+import kotlinx.io.readByteArray
 import io.ktor.utils.io.readRemaining
 import io.ktor.utils.io.readUTF8Line
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +47,35 @@ class KtorRelayTransport(private val client: HttpClient) : RelayTransport {
     private companion object {
         const val MAX_ERROR_BODY = 1024L
         const val MAX_LINE = 64 * 1024
+    }
+}
+
+/**
+ * [RelayAudioTransport] on the same approved client and relay host. Reads at most [MAX_AUDIO] bytes and only an
+ * `audio/mpeg` body; anything else is a [RelayHttpStatusException] or [IllegalStateException].
+ */
+class KtorRelayAudioTransport(private val client: HttpClient) : RelayAudioTransport {
+    override suspend fun postForAudio(request: RelayHttpRequest): ByteArray =
+        client.preparePost(request.url) {
+            for ((name, value) in request.headers) {
+                if (!name.equals("Content-Type", ignoreCase = true)) header(name, value)
+            }
+            setBody(TextContent(request.body, ContentType.Application.Json))
+        }.execute { response ->
+            val channel = response.bodyAsChannel()
+            if (!response.status.isSuccess()) {
+                val body = runCatching { channel.readRemaining(1024L).readString() }.getOrNull()
+                throw RelayHttpStatusException(response.status.value, body)
+            }
+            check(response.contentType()?.match(ContentType.Audio.MPEG) == true) { "not audio" }
+            val bytes = channel.readRemaining(MAX_AUDIO + 1).readByteArray()
+            check(bytes.isNotEmpty() && bytes.size <= MAX_AUDIO) { "bad audio size" }
+            bytes
+        }
+
+    private companion object {
+        /** A long answer sentence is well under 200 KB of MP3. */
+        const val MAX_AUDIO = 2L * 1024 * 1024
     }
 }
 

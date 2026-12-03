@@ -7,6 +7,7 @@
 
 import { parseAppRequest, sseEvent, type ErrorCode, type RelayEvent } from "./contract.ts";
 import { buildUpstreamBody, mapUpstreamStatus, translateUpstream, upstreamUrl, type UpstreamConfig } from "./upstream.ts";
+import { handleSpeech } from "./speech.ts";
 
 export interface Env {
   UPSTREAM_API_KEY?: string;
@@ -15,7 +16,22 @@ export interface Env {
   UPSTREAM_BASE_URL?: string;
   MODEL_ID?: string;
   REASONING_EFFORT?: string;
-  RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  RATE_LIMITER?: RateLimiter;
+  /** Answer read-aloud (spec §10.6, 2026-12-03): OpenAI speech model, voice and speaking-style instructions. */
+  TTS_MODEL_ID?: string;
+  TTS_VOICE?: string;
+  TTS_INSTRUCTIONS?: string;
+  /** "openai" (default) or "elevenlabs" (현 2026-12-03). ElevenLabs key is a secret; voice and model are vars. */
+  TTS_PROVIDER?: string;
+  ELEVENLABS_API_KEY?: string;
+  ELEVENLABS_VOICE_ID?: string;
+  ELEVENLABS_MODEL_ID?: string;
+  /** Separate per-token limit: speech is one call per sentence, so it cannot share the chat limit. */
+  TTS_RATE_LIMITER?: RateLimiter;
+}
+
+export interface RateLimiter {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
 /** The only thing ever logged. No message content, no token, no request_id. */
@@ -46,6 +62,7 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
     deps.log({ status, latency_ms: deps.now() - started, outcome, credits, upstream_status: upstreamStatus });
 
   const url = new URL(request.url);
+  if (url.pathname === "/v1/speech") return handleSpeech(request, env, deps);
   if (url.pathname !== "/v1/chat") {
     finish(404, "not_found");
     return new Response(null, { status: 404 });
@@ -180,7 +197,7 @@ function upstreamConfig(env: Env): UpstreamConfig | null {
   };
 }
 
-function jsonError(status: number, code: ErrorCode): Response {
+export function jsonError(status: number, code: ErrorCode): Response {
   return new Response(JSON.stringify({ error: { code } }), {
     status,
     headers: { "content-type": "application/json", "cache-control": "no-store" },
@@ -192,14 +209,14 @@ export async function sha256Hex(text: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function bearerTokenHash(header: string | null): Promise<string | null> {
+export async function bearerTokenHash(header: string | null): Promise<string | null> {
   if (header === null) return null;
   const m = /^Bearer ([A-Za-z0-9._~+\/=-]{16,512})$/.exec(header);
   return m === null ? null : sha256Hex(m[1]);
 }
 
 /** Constant-time over every configured hash, so timing does not reveal which entry (if any) matched. */
-function tokenAccepted(hash: string, configured: string): boolean {
+export function tokenAccepted(hash: string, configured: string): boolean {
   let accepted = false;
   for (const entry of configured.split(",")) {
     const candidate = entry.trim().toLowerCase();
