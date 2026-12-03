@@ -187,11 +187,11 @@ private fun IdleControls(s: QaUiState, vm: QaViewModel, typing: Boolean, compact
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BigButton("묻기", Modifier.weight(1f).testTag("qa_send"), enabled = s.draft.isNotBlank(), onClick = vm::onSubmit)
             // Back to the microphone: the big mic button is hidden while typing so the answer area keeps its room.
-            if (!s.textOnly) BigOutlined("말로 묻기", Modifier.weight(1f).testTag("qa_type_close")) { setTyping(false) }
+            if (!s.textOnly) BigOutlined("눌러서 말하기", Modifier.weight(1f).testTag("qa_type_close")) { setTyping(false) }
         }
         return
     }
-    MicButton(if (s.finished) "다음 질문 말하기" else "말로 묻기", recording = false, compact = compact, onClick = vm::onMicTapped)
+    MicButton(if (s.finished) "다음 질문 말하기" else "눌러서 말하기", recording = false, compact = compact, onClick = vm::onMicTapped)
     OutlinedButton(onClick = { setTyping(true) }, modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("qa_type")) {
         Text("글자로 묻기", fontSize = LabelSize)
     }

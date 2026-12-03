@@ -15,8 +15,11 @@ interface SpeechToText {
     fun close()
 }
 
-/** [avgLogProb] is the mean log probability of the decoded text tokens (special tokens excluded). */
-data class Transcript(val text: String, val avgLogProb: Float, val durationMs: Long)
+/**
+ * [avgLogProb] is the mean log probability of the decoded text tokens (special tokens excluded). [noSpeechProb] is the
+ * recognizer's own estimate that the audio held no speech (highest over segments; 0 when unknown).
+ */
+data class Transcript(val text: String, val avgLogProb: Float, val durationMs: Long, val noSpeechProb: Float = 0f)
 
 class SpeechToTextException(message: String, cause: Throwable? = null) : Exception(message, cause)
 

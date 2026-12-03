@@ -8,6 +8,7 @@ import carefull.whisper.whisper_context_default_params
 import carefull.whisper.whisper_free
 import carefull.whisper.whisper_full
 import carefull.whisper.whisper_full_default_params
+import carefull.whisper.whisper_full_get_segment_no_speech_prob
 import carefull.whisper.whisper_full_get_segment_text
 import carefull.whisper.whisper_full_get_token_data
 import carefull.whisper.whisper_full_n_segments
@@ -64,6 +65,7 @@ class WhisperSpeechToText private constructor(private var context: CPointer<whis
                 no_context = true
                 initial_prompt = SpeechToTextSettings.INITIAL_PROMPT.cstr.ptr
                 suppress_blank = true
+                no_speech_thold = SpeechGate.MAX_NO_SPEECH_PROB
                 n_threads = threads()
                 print_special = false
                 print_progress = false
@@ -78,7 +80,9 @@ class WhisperSpeechToText private constructor(private var context: CPointer<whis
             val text = StringBuilder()
             var logProbSum = 0.0
             var tokens = 0
+            var noSpeech = 0f
             for (s in 0 until whisper_full_n_segments(ctx)) {
+                noSpeech = maxOf(noSpeech, whisper_full_get_segment_no_speech_prob(ctx, s))
                 text.append(whisper_full_get_segment_text(ctx, s)?.toKString().orEmpty())
                 for (t in 0 until whisper_full_n_tokens(ctx, s)) {
                     whisper_full_get_token_data(ctx, s, t).useContents {
@@ -91,7 +95,7 @@ class WhisperSpeechToText private constructor(private var context: CPointer<whis
             }
             val trimmed = text.toString().trim()
             if (trimmed.isEmpty() || tokens == 0) throw SpeechToTextException("empty transcript")
-            Transcript(trimmed, (logProbSum / tokens).toFloat(), durationMs)
+            Transcript(trimmed, (logProbSum / tokens).toFloat(), durationMs, noSpeech)
         }
     }
 

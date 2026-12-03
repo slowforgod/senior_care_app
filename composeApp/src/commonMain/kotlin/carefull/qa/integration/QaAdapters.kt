@@ -30,6 +30,7 @@ import carefull.qa.ui.QaReadout
 import carefull.qa.ui.QaReadoutFactory
 import carefull.qa.ui.QaVoiceException
 import carefull.qa.ui.QaVoiceInput
+import carefull.qa.platform.SpeechGate
 import carefull.qa.ui.RecordedAudio
 import carefull.qa.ui.StopKind
 import kotlinx.coroutines.CancellationException
@@ -68,8 +69,13 @@ class PipelineVoiceInput(private val capture: AudioCapture, private val stt: () 
         val pcm = (audio as? Audio)?.pcm ?: run { audio.wipe(); throw QaVoiceException("foreign audio") }
         return try {
             // The first call loads the Whisper model (hundreds of MB): never on the main thread.
+            // Nothing that was not clearly spoken may enter the pipeline (2026-12-02 현): silence or noise never
+            // reaches Whisper, and a transcript Whisper itself doubts, or a known silence hallucination, is dropped.
+            if (!SpeechGate.hasSpeech(pcm)) throw QaVoiceException("no speech in recording")
             val engine = withContext(Dispatchers.Default) { stt() }
-            engine.transcribeAndWipe(pcm).text.trim()
+            val transcript = engine.transcribeAndWipe(pcm)
+            SpeechGate.rejectReason(transcript)?.let { throw QaVoiceException("transcript rejected: $it") }
+            transcript.text.trim()
         } catch (e: CancellationException) {
             pcm.wipe(); throw e
         } catch (e: Exception) {
