@@ -460,6 +460,9 @@ final class CarefullFlowUITests: XCTestCase {
         element(app, "qa_type").tap()
         type(app, "qa_text_input", "혈압 목표는 얼마예요?")
         element(app, "qa_send").tap()
+        // The Korean IME can swallow the first tap while it commits the last syllable: tap again if nothing started.
+        if !element(app, "qa_question").waitForExistence(timeout: 5) { element(app, "qa_send").tap() }
+        XCTAssertTrue(element(app, "qa_question").waitForExistence(timeout: 10), "question not sent\n\(app.debugDescription)")
         let read = element(app, "qa_read")
         XCTAssertTrue(read.waitForExistence(timeout: 120), "no finished answer\n\(app.debugDescription)")
         screenshot(app, "qa-tts-01-answer")

@@ -19,9 +19,9 @@ REASONING_EFFORT = "low"
 # Provider: "openai" or "elevenlabs" (현 2026-12-03 wants ElevenLabs). ElevenLabs needs the secret
 #   wrangler secret put ELEVENLABS_API_KEY
 # and ELEVENLABS_VOICE_ID below; until both exist keep "openai".
-TTS_PROVIDER = "openai"
+TTS_PROVIDER = "elevenlabs"
 ELEVENLABS_MODEL_ID = "eleven_flash_v2_5"
-ELEVENLABS_VOICE_ID = ""
+ELEVENLABS_VOICE_ID = "uyVNoMrnUku1dZyVEXwD"
 TTS_MODEL_ID = "gpt-4o-mini-tts"
 TTS_VOICE = "coral"
 TTS_INSTRUCTIONS = "한국어 원어민처럼 자연스럽게 말하세요. 어르신께 건강 정보를 설명하듯 따뜻하고 차분하게, 조금 천천히 또박또박 읽으세요. 숫자와 단위는 한국어로 읽으세요."
