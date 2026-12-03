@@ -5,7 +5,8 @@ import kotlin.math.sqrt
 /**
  * Platform-independent part of S1 (spec §10.5): collects 16 kHz mono samples into one preallocated in-memory array of
  * at most [PcmBuffer.MAX_SAMPLES], and detects the end of an utterance: once speech has been heard, [silenceMs] of
- * windows whose RMS stays below [rmsThreshold] stops the recording.
+ * windows whose RMS stays below [rmsThreshold] stops the recording, unless [endOnSilence] is false (the app's mic: 현
+ * 2026-12-03, recording runs until the second tap or the buffer is full, so a pause never cuts a question short).
  *
  * Not thread-safe; the platform capture serialises calls. [take] hands the array over to a [PcmBuffer] (no copy);
  * [discard] zeroes it. After either, the accumulator is closed.
@@ -15,6 +16,7 @@ class PcmAccumulator(
     private val silenceMs: Int = DEFAULT_SILENCE_MS,
     private val windowMs: Int = WINDOW_MS,
     private val capacity: Int = PcmBuffer.MAX_SAMPLES,
+    private val endOnSilence: Boolean = true,
 ) {
     enum class Status { CONTINUE, SILENCE_AFTER_SPEECH, FULL }
 
@@ -61,7 +63,7 @@ class PcmAccumulator(
         } else if (heardSpeech) {
             silentWindows++
         }
-        return heardSpeech && silentWindows >= silentWindowsToStop
+        return endOnSilence && heardSpeech && silentWindows >= silentWindowsToStop
     }
 
     fun take(): PcmBuffer {

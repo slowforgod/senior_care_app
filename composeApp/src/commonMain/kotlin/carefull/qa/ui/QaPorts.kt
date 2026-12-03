@@ -22,7 +22,7 @@ interface QaVoiceInput {
     /** False when the microphone permission is denied; the screen then offers text input. */
     suspend fun requestPermission(): Boolean
 
-    /** Suspends until [stopRecording], trailing silence or 30 s. Throws [QaVoiceException] on failure. */
+    /** Suspends until [stopRecording] or 30 s (silence does not end it). Throws [QaVoiceException] on failure. */
     suspend fun record(): RecordedAudio
 
     /** Second tap on the microphone. No effect when nothing is recording. */

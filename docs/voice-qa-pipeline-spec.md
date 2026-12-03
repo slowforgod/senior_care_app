@@ -405,7 +405,7 @@ composeApp/src/iosMain/kotlin/carefull/qa/platform/
 - `Info.plist`: `NSMicrophoneUsageDescription` ("질문을 기기 안에서 글자로 바꾸는 데만 씁니다. 녹음은 저장하거나 보내지 않습니다."). `SFSpeechRecognizer`를 쓰지 않으므로 음성 인식 권한 문구는 넣지 않는다.
 - 오디오 세션: 녹음 시 `.playAndRecord` / `.measurement`, 끝나면 `.playback`으로 전환해 TTS.
 - 입력 포맷을 16 kHz mono Float32로 변환해 메모리 링 버퍼에 쌓는다. 최대 30초.
-- 종료: 다시 탭하거나, 말소리 뒤 1.2초 무음(RMS 임계값) 시 자동 종료.
+- 종료: 다시 탭하거나 30초가 차면 끝난다. **무음으로는 끝내지 않는다**(2026-12-03 현: 말하다 쉬어도 끊기지 않게).
 - **원음은 파일로 쓰지 않는다.** STT 직후 버퍼를 0으로 덮고 해제. 테스트: 녹음~STT 동안 앱 컨테이너에 새 오디오 파일이 생기지 않음, 네트워크 호출 없음.
 
 ### 10.6 TTS (중계 서버 음성 합성 + AVSpeechSynthesizer 대체)

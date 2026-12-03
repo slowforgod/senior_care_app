@@ -75,7 +75,7 @@ class IosAudioCapture : AudioCapture {
             val input = engine.inputNode
             val inFormat = input.outputFormatForBus(0u)
             if (inFormat.sampleRate <= 0.0 || inFormat.channelCount == 0u) throw AudioCaptureException("no audio input")
-            val pipeline = Pcm16kConverter(inFormat, PcmAccumulator())
+            val pipeline = Pcm16kConverter(inFormat, PcmAccumulator(endOnSilence = false))
             converter = pipeline
             input.installTapOnBus(0u, bufferSize = TAP_FRAMES, format = inFormat) { buffer, _ ->
                 if (buffer != null && pipeline.push(buffer) != PcmAccumulator.Status.CONTINUE) done.complete(Unit)

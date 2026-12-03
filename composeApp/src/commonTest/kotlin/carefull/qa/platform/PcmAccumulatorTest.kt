@@ -49,6 +49,15 @@ class PcmAccumulatorTest {
     }
 
     @Test
+    fun withoutEndOnSilenceOnlyAFullBufferStops() {
+        val acc = PcmAccumulator(endOnSilence = false, capacity = rate * 6)
+        assertEquals(PcmAccumulator.Status.CONTINUE, feed(acc, tone(1_000)))
+        assertEquals(PcmAccumulator.Status.CONTINUE, feed(acc, silence(4_000)), "a long pause keeps recording")
+        assertTrue(acc.speechDetected)
+        assertEquals(PcmAccumulator.Status.FULL, feed(acc, tone(2_000)))
+    }
+
+    @Test
     fun shortPauseInsideSpeechDoesNotStop() {
         val acc = PcmAccumulator()
         feed(acc, tone(500))

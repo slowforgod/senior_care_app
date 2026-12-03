@@ -4,8 +4,8 @@ package carefull.qa.platform
  * S1 recording (spec §3, §10.5). Audio stays in memory as a [PcmBuffer] (16 kHz mono Float32, at most
  * [PcmBuffer.MAX_SECONDS]); no implementation may write raw audio to a file or send it anywhere.
  *
- * One recording at a time. [record] suspends until [stop] is called, trailing silence ends the utterance, or the buffer
- * is full. Cancelling [record] wipes what was captured. Failures throw [AudioCaptureException]; a denied permission
+ * One recording at a time. [record] suspends until [stop] is called (second tap) or the buffer is full; silence does
+ * not end it (현 2026-12-03). Cancelling [record] wipes what was captured. Failures throw [AudioCaptureException]; a denied permission
  * throws [MicrophonePermissionDeniedException] so the caller can switch to text input.
  */
 interface AudioCapture {
