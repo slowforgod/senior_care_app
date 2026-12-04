@@ -2,7 +2,7 @@
 
 import { DEFAULT_UPSTREAM_TIMEOUT_MS, handle, type Env, type LogEntry } from "./worker.ts";
 import { RagBundle, type RagData } from "./rag/bundle.ts";
-// Built by scripts/build-rag-data.ts (git-ignored, like build/app-assets); see README "Ask".
+// Committed (src/rag/data/SHA256SUMS, checked by test/rag-bundle-golden.test.ts); regenerate with scripts/build-rag-data.ts.
 import ragData from "./rag/data/rag-data.json" with { type: "json" };
 import ragVectors from "./rag/data/rag-vectors.bin";
 

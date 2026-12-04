@@ -1,4 +1,4 @@
-// Builds src/rag/data/rag-data.json + rag-vectors.bin, the server RAG bundle the Worker imports (git-ignored like build/app-assets):
+// Builds src/rag/data/rag-data.json + rag-vectors.bin, the server RAG bundle the Worker imports (committed, with SHA256SUMS):
 // KDCA chunks, the BM25 index and topic map from build/app-assets/rag (the app's carefull-rag/1 bundle, unchanged),
 // plus bge-m3 vectors for every chunk passage and every refusal-classifier exemplar, embedded with Workers AI.
 //
@@ -55,6 +55,8 @@ mkdirSync(`${relay}src/rag/data`, { recursive: true });
 const json = JSON.stringify(data);
 writeFileSync(`${relay}src/rag/data/rag-data.json`, json);
 writeFileSync(`${relay}src/rag/data/rag-vectors.bin`, bin);
+const sums = [["rag-data.json", Buffer.from(json)], ["rag-vectors.bin", bin]] as const;
+writeFileSync(`${relay}src/rag/data/SHA256SUMS`, sums.map(([f, b]) => `${sha(b)}  ${f}\n`).join(""));
 console.log(
   `rag-data.json ${(json.length / 1e6).toFixed(2)} MB + rag-vectors.bin ${(bin.length / 1e6).toFixed(2)} MB: ` +
     `${chunks.length} chunks, ${rules.exemplars.length} exemplars, vectors sha256 ${data.vectors_sha256}`,

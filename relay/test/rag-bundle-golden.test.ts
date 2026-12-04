@@ -1,5 +1,7 @@
-// The built server bundle (src/rag/data, scripts/build-rag-data.ts) against rag-golden.json. Skipped when the
-// git-ignored bundle or build/app-assets is missing.
+// The committed server bundle (src/rag/data, scripts/build-rag-data.ts) against rag-golden.json.
+//  - the files are the ones recorded in src/rag/data/SHA256SUMS (the Worker imports these same files, so the deployed
+//    data is the tested data; re-embedding drifts slightly, so a rebuild must update SHA256SUMS and pass this test again)
+// The golden checks are skipped when build/app-assets is missing.
 //  - BM25, scope and the Worker's filter path reproduce the Python golden for all 138 questions (topic filter off)
 //  - with bge-m3 query vectors (eval/bge-m3/out cache from run.ts) the Worker search keeps the step-2 gate: top-3
 //    hits ≥ 93/107 (2026-12-04: 96)
@@ -20,13 +22,27 @@ const repo = relay + "../";
 const DATA = relay + "src/rag/data/";
 const GOLDEN = repo + "build/app-assets/rag-golden.json";
 const QUERIES = relay + "eval/bge-m3/out/queries_bge-m3.f32";
-const missing = !existsSync(DATA + "rag-data.json") ? "rag-data.json not built" : !existsSync(GOLDEN) ? "build/app-assets missing" : false;
+const missing = !existsSync(GOLDEN) ? "build/app-assets missing" : false;
 
 function load(enabled: ReadonlySet<string> | null) {
   const data = JSON.parse(readFileSync(DATA + "rag-data.json", "utf8")) as RagData;
   const bin = readFileSync(DATA + "rag-vectors.bin");
   return { data, bin, rag: new RagBundle(data, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength), enabled) };
 }
+
+test("server bundle: committed files match SHA256SUMS", () => {
+  const sums = readFileSync(DATA + "SHA256SUMS", "utf8").trim().split("\n").map((l) => l.split(/\s+\*?/));
+  assert.deepEqual(sums.map(([, f]) => f).sort(), ["rag-data.json", "rag-vectors.bin"]);
+  for (const [sum, file] of sums) assert.equal(createHash("sha256").update(readFileSync(DATA + file)).digest("hex"), sum, file);
+  const { data, bin } = load(null);
+  assert.equal(createHash("sha256").update(bin).digest("hex"), data.vectors_sha256);
+});
+
+test("server bundle: the Worker entry imports the committed files", () => {
+  const entry = readFileSync(relay + "src/index.ts", "utf8");
+  assert.match(entry, /from "\.\/rag\/data\/rag-data\.json"/);
+  assert.match(entry, /from "\.\/rag\/data\/rag-vectors\.bin"/);
+});
 
 interface Item { set: string; id: string; type: string; question: string; user_conditions: string[]; bm25: Ranked }
 
@@ -52,7 +68,9 @@ test("server bundle: keyword stage matches the Python golden (138 questions)", {
   }
 });
 
-test("server bundle: Worker search keeps the bge-m3 gate (top-3 hits ≥ 93/107)", { skip: missing || (!existsSync(QUERIES) && "eval/bge-m3/out cache missing (run eval/bge-m3/run.ts)") }, (t) => {
+const noQueries = missing || (!existsSync(QUERIES) && "eval/bge-m3/out cache missing (run eval/bge-m3/run.ts)");
+
+for (const mode of ["hybrid", "dense"] as const) test(`server bundle: Worker ${mode} search keeps the bge-m3 gate (top-3 hits ≥ 93/107)`, { skip: noQueries }, (t) => {
   const { rag, data } = load(null);
   const items = JSON.parse(readFileSync(GOLDEN, "utf8")).items as Item[];
   const q = readFileSync(QUERIES);
@@ -70,11 +88,11 @@ test("server bundle: Worker search keeps the bge-m3 gate (top-3 hits ≥ 93/107)
     const exp = expected.get(`${it.set}/${it.id}`);
     if (!exp) return;
     total++;
-    const top = rag.search(it.question, it.user_conditions, queries.subarray(i * EMBED_DIM, (i + 1) * EMBED_DIM));
+    const top = rag.search(it.question, it.user_conditions, queries.subarray(i * EMBED_DIM, (i + 1) * EMBED_DIM), mode);
     const gold = (c: { chunk_id: string; doc_id: string; text: string }) => exp.some((e) => c.doc_id === e.doc && squash(c.text).includes(squash(e.contains)));
     if (top.some((r) => gold(data.chunks.find((c) => c.chunk_id === r.chunkId)!))) hits++;
   });
-  t.diagnostic(`bge-m3 top-3 hits ${hits}/${total}`);
+  t.diagnostic(`bge-m3 ${mode} top-3 hits ${hits}/${total}`);
   assert.equal(total, 107);
   assert.ok(hits >= 93, `${hits}/107`);
 });
