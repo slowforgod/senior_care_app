@@ -62,3 +62,43 @@ S7 scope, S9 de-identification, `TextRuleGate`) and `qa/llm/OutputChecker` (S12)
   compares every match span: 0 differences on 2026-12-04.
 - Tests: `test/qa-rules.test.ts`, `test/qa-output-checker.test.ts` port the Kotlin commonTest cases one for one;
   `test/qa-rules-files.test.ts` ports the iosTest golden/refusal-set checks (needs `build/app-assets`, skipped if absent).
+
+## Ask: server pipeline `POST /v1/ask` (branch cloud-rag, 2026-12-04, not deployed)
+MVP §6.9.1-4…9: text rules, de-identification, RAG and output checks run on the server. Same bearer token and
+`RATE_LIMITER` as `/v1/chat` (one ask = one upstream chat call). Credentials go through `authenticate(request, env)`
+in worker.ts (all routes), which Kakao sessions replace later.
+
+Request (JSON, no other key): `{"request_id": uuid, "question": "<1-1000 chars>", "history"?: [{"question", "answer":
+[sentences]}] (≤4, last 2 used), "conditions"?: [topic codes] (narrow retrieval only, never sent upstream),
+"symptom_follow_up"?: bool}`.
+
+Response: the `/v1/chat` SSE framing; every `delta` is one complete, already checked NDJSON line + `\n`, then
+`{"done":true,…}`; Workers AI or upstream failures end with `{"error":{"code"}}`. Lines:
+
+| line | when |
+|---|---|
+| `{"t":"stop","reason":"empty\|emergency\|refused\|out_of_scope","notice":{"code","text","ids"}\|null}` | gate stop (S4–S7, S9); no Workers AI call for empty/emergency/pattern refusals, no upstream call at all |
+| `{"t":"sources","chunks":[{"id","publisher","title","section","updated","url","license"}]}` | the 3 retrieved chunks, before any sentence (KOGL source label) |
+| `{"t":"sourced","ids":[…],"text"}` / `{"t":"general","text"}` | a sentence that passed S12 (unchanged from today) |
+| `{"t":"refuse","type"}` | the model refused (unchanged) |
+| `{"t":"notice","code":"answer_blocked\|answer_incomplete"}` | S12 stopped the answer / the model's stream had no `end` |
+| `{"t":"end"}` | last line of every answer stream |
+
+New line types (`stop`, `sources`, `notice`) need an app update; the app's current SegmentParser treats them as malformed.
+
+Pipeline (src/ask.ts): gate (src/qa) with the bge-m3 nearest-neighbour refusal classifier (threshold 0.84,
+`eval/bge-m3/calibrate.ts`: lowest value with no allowed/golden question blocked, refusal recall 66/66 with the
+patterns; provisional like the app's e5 0.94) → retrieval (src/rag: scope ∩ v1 `hypertension` filter, BM25 + bge-m3,
+RRF top 3) → PromptBuilder (port of the app's, system prompt from qa-rules/system-prompt.ko.txt) → OpenAI → SegmentParser
++ OutputChecker (1 sentence; 3 sentences / 400 chars for a symptom follow-up, as the app).
+
+Data: `node scripts/build-rag-data.ts` (wrangler login) writes `src/rag/data/rag-data.json` (chunks, BM25 index,
+topics from `build/app-assets/rag`, sha256-checked against its manifest) and `rag-vectors.bin` (bge-m3 vectors of the
+324 chunk passages and the 36 refusal exemplars). Both are git-ignored like `build/`; build them before
+`wrangler deploy`. Rebuild after any qa-rules change: exemplar vectors from other rules make the classifier fail closed
+(`check_failed`). Bundle size 2.99 MB / gzip 1.50 MB (`wrangler deploy --dry-run`).
+
+Workers AI embeddings vary slightly between calls (min cosine 0.99997 across runs); top-3 hits stayed 96/107 across
+three embeddings. CPU (Node on this Mac): warm request ≈ 2-3 ms, the first request in an isolate ≈ 30 ms (rule
+compilation, JIT); the free plan's 10 ms CPU limit should be checked after a deploy.
+`wrangler dev --local` has no AI binding (every allowed question fails closed); plain `wrangler dev` proxies AI.
