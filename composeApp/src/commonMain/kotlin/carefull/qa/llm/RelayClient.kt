@@ -45,20 +45,35 @@ class LlmException(val reason: LlmFailureReason, cause: Throwable? = null) : Exc
  * [sessionToken] returns the signed-in user's relay session (Keychain), read at request time. When it returns a token,
  * that token is sent; otherwise the legacy shared [installToken] (until the app ships login, relay
  * ALLOW_INSTALL_TOKEN). With neither, no request is made (scope AC-A04).
+ *
+ * [onSessionRejected] is called with the session token when the relay answers 401 to a request that carried it
+ * (session expired or deleted on the server), so the app can drop that local session instead of resending it.
  */
 class RelayConfig(
     val baseUrl: String,
     val installToken: String = "",
+    val onSessionRejected: (sessionToken: String) -> Unit = {},
+    // last, so `RelayConfig(url, token) { session }` keeps binding the trailing lambda to the session token
     val sessionToken: () -> String? = { null },
 ) {
     init {
         require(baseUrl.startsWith("https://") || isLoopback(baseUrl)) { "relay must be HTTPS" }
     }
 
+    /** The header to send and, when it is a session token, that token (for [onSessionRejected]). */
+    class Bearer(val header: String, val sessionToken: String?)
+
     /** `Bearer <session token>`, else `Bearer <install token>`, else null. */
-    fun authorization(): String? {
-        val token = sessionToken()?.takeIf { it.isNotBlank() } ?: installToken.takeIf { it.isNotBlank() }
-        return token?.let { "Bearer $it" }
+    fun bearer(): Bearer? {
+        sessionToken()?.takeIf { it.isNotBlank() }?.let { return Bearer("Bearer $it", it) }
+        return installToken.takeIf { it.isNotBlank() }?.let { Bearer("Bearer $it", null) }
+    }
+
+    fun authorization(): String? = bearer()?.header
+
+    /** Call on an HTTP 401 for a request sent with [bearer]; only a session token is reported. */
+    fun rejected(bearer: Bearer) {
+        bearer.sessionToken?.let(onSessionRejected)
     }
 
     val chatUrl: String get() = baseUrl.trimEnd('/') + "/v1/chat"
@@ -109,11 +124,11 @@ class RelayClient(
     fun ask(request: AskRequest): Flow<String> = post(config.askUrl) { askBody(newRequestId(), request) }
 
     private fun post(url: String, body: () -> String): Flow<String> = channelFlow {
-        val authorization = config.authorization() ?: throw LlmException(LlmFailureReason.UNAUTHORIZED)
+        val bearer = config.bearer() ?: throw LlmException(LlmFailureReason.UNAUTHORIZED)
         val http = RelayHttpRequest(
             url = url,
             headers = mapOf(
-                "Authorization" to authorization,
+                "Authorization" to bearer.header,
                 "Content-Type" to "application/json",
                 "Accept" to "text/event-stream",
             ),
@@ -152,6 +167,7 @@ class RelayClient(
         } catch (e: LlmException) {
             throw e
         } catch (e: RelayHttpStatusException) {
+            if (e.status == 401) config.rejected(bearer)
             throw LlmException(mapStatus(e.status, e.body), e)
         } catch (e: Exception) {
             throw LlmException(LlmFailureReason.NETWORK, e)

@@ -18,11 +18,15 @@ Data (D1 binding `DB`, times in epoch ms):
 - `sessions(token_sha256 PK, user_id, created_at, expires_at)` + index on user_id
 
 Flows:
-- Login: strict body → consent check (403) → IP rate limit (`AUTH_RATE_LIMITER`, sha256 of CF-Connecting-IP) →
-  Kakao `access_token_info` (app_id) → `user/me` (same id; nickname from properties or kakao_account.profile) →
-  upsert user (`ON CONFLICT(kakao_id) … RETURNING id`) → batch: consents `INSERT OR IGNORE`, delete this user's expired
-  sessions, insert new session (sha256 of a random 32-byte base64url token). Kakao 400/401 → 401; other Kakao errors,
-  timeouts (10 s) → 502.
+- Login (actual order, updated after review 2026-12-04): IP rate limit (`AUTH_RATE_LIMITER`, sha256 of
+  CF-Connecting-IP; malformed requests count too) → content-type → declared `Content-Length` > 4 KB → 400 before the
+  body is read → strict body (also re-checks 4 KB) → consent check (all three items, 403) → consent version must be in
+  the server's accepted list (`ACCEPTED_CONSENT_VERSIONS` var, default `["2026-12-04-draft"]` in `src/auth.ts`; else 403)
+  → Kakao `access_token_info` (app_id) → `user/me` (same id; nickname from properties or kakao_account.profile) →
+  ONE D1 batch (one transaction): user upsert (`ON CONFLICT(kakao_id)`, new id = UUID generated first), consents
+  `INSERT OR IGNORE … SELECT id FROM users WHERE kakao_id = ?`, delete this user's expired sessions, insert new session
+  (`… SELECT id FROM users WHERE kakao_id = ?`; sha256 of a random 32-byte base64url token). A failure anywhere in the
+  batch stores nothing. Kakao 400/401 → 401; other Kakao errors, timeouts (10 s) → 502; D1 failure on any auth route → 503.
 - `authenticate(request, env, now)`: a 43-char base64url bearer is looked up in `sessions` (expires_at > now) →
   `{userId, rateKey: sha256(userId)}`; else, only with `ALLOW_INSTALL_TOKEN="1"`, the legacy constant-time install-token
   check → `{userId: null, rateKey: tokenHash}`; else null. D1 errors throw; callers answer 503.
@@ -48,6 +52,13 @@ Package `carefull.auth` (commonMain):
 - `AuthViewModel` (StateFlow): NeedsConsent → NeedsLogin → SignedIn; logout, withdraw, restore.
 - Compose: `ConsentScreen`, `LoginScreen`, `AccountScreen`.
 - `RelayConfig` gains a session-token provider; the chat and speech clients send the session token when present.
+  A 401 from `/v1/chat` or `/v1/speech` for a request sent with the session token calls `onSessionRejected(token)`;
+  iOS clears the Keychain session if it is still that token (`SessionStore.clearIfToken`). iOS `relayConfig` needs only
+  the relay URL (install token optional).
+
+Documented follow-ups (not in this fix round): expired sessions of other users are deleted only at that user's next
+login or withdrawal (optional cron cleanup); when `AuthGate` is wired, create `AuthViewModel` with a Main-dispatcher
+scope (`IosKakaoLoginProvider` checks the main thread).
 
 iosMain: `KeychainSessionStore` (generic password, WhenUnlockedThisDeviceOnly, not synchronizable, JSON value),
 `IosKakaoLoginProvider` bridging to Swift through a settable starter closure (null until the Kakao SDK is added →

@@ -60,7 +60,7 @@ function harness(opts: { appId?: number; tokenInfoStatus?: number; meId?: number
 }
 
 function loginBody(items: string[] = [...REQUIRED_CONSENTS], extra: Record<string, unknown> = {}): string {
-  return JSON.stringify({ kakao_access_token: KAKAO_TOKEN, consents: { version: "2026-12-04", items }, ...extra });
+  return JSON.stringify({ kakao_access_token: KAKAO_TOKEN, consents: { version: "2026-12-04-draft", items }, ...extra });
 }
 
 function req(path: string, method: string, opts: { token?: string; body?: string } = {}): Request {
@@ -99,7 +99,7 @@ test("login: verifies the Kakao token on the server, stores only member number +
   assert.match(String(user.id), /^[0-9a-f-]{36}$/);
   assert.equal(user.kakao_id, String(KAKAO_ID));
   assert.equal(user.nickname, NICK);
-  assert.equal(user.consent_version, "2026-12-04");
+  assert.equal(user.consent_version, "2026-12-04-draft");
   assert.equal(h.db.count("consents"), 3);
 
   const session = h.db.raw.prepare("SELECT * FROM sessions").get() as Record<string, unknown>;
@@ -136,6 +136,68 @@ test("login: any missing required consent -> 403 consent_required before calling
     assert.deepEqual(json, { error: { code: "consent_required" } });
     assert.equal(h.calls.length, 0);
     assert.equal(h.db.count("users"), 0);
+  }
+});
+
+test("login is one transaction: a D1 failure at any point of the batch stores nothing and answers 503", async () => {
+  // 1 users upsert + 3 consents + expired-session cleanup + session insert = 6 statements
+  for (const failAfter of [0, 1, 3, 4, 5]) {
+    const h = harness();
+    h.db.failBatchAfter = failAfter;
+    const { res, json } = await login(h);
+    assert.equal(res.status, 503, `failAfter ${failAfter}`);
+    assert.deepEqual(json, { error: { code: "upstream_error" } });
+    assert.deepEqual(
+      [h.db.count("users"), h.db.count("consents"), h.db.count("sessions")],
+      [0, 0, 0],
+      `failAfter ${failAfter}: no users row without its consents and session`,
+    );
+  }
+  // an existing user keeps exactly their old rows when a re-login fails
+  const h = harness();
+  await login(h);
+  h.db.failBatchAfter = 5;
+  assert.equal((await login(h)).res.status, 503);
+  assert.deepEqual([h.db.count("users"), h.db.count("consents"), h.db.count("sessions")], [1, 3, 1]);
+});
+
+test("login: consent version must be one the server accepts (default list or ACCEPTED_CONSENT_VERSIONS)", async () => {
+  const old = JSON.stringify({ kakao_access_token: KAKAO_TOKEN, consents: { version: "2025-01-01", items: [...REQUIRED_CONSENTS] } });
+  let h = harness();
+  const { res, json } = await login(h, old);
+  assert.equal(res.status, 403);
+  assert.deepEqual(json, { error: { code: "consent_required" } });
+  assert.equal(h.calls.length, 0, "rejected before calling Kakao");
+  assert.equal(h.db.count("users"), 0);
+
+  h = harness({ env: { ACCEPTED_CONSENT_VERSIONS: "2025-01-01, 2026-12-20" } });
+  assert.equal((await login(h, old)).res.status, 200);
+  assert.equal((await login(h)).res.status, 403, "the env list replaces the default");
+});
+
+test("login: a declared body over 4 KB is rejected before the body is read", async () => {
+  const h = harness();
+  const r = new Request("https://relay.example/v1/auth/kakao", {
+    method: "POST",
+    headers: { "content-type": "application/json", "content-length": "4097" },
+    body: loginBody(),
+  });
+  let read = false;
+  const text = r.text.bind(r);
+  r.text = async () => { read = true; return text(); };
+  const res = await handle(r, h.env, h.deps);
+  assert.equal(res.status, 400);
+  assert.equal(read, false);
+  assert.equal(h.calls.length, 0);
+});
+
+test("auth routes answer 503 (not 500) when D1 fails, so the app keeps the session", async () => {
+  const h = harness();
+  const { json } = await login(h);
+  h.db.failing = true;
+  for (const [path, method] of [["/v1/me", "GET"], ["/v1/me", "DELETE"], ["/v1/auth/logout", "POST"]] as const) {
+    const res = await handle(req(path, method, { token: json.session_token }), h.env, h.deps);
+    assert.equal(res.status, 503, `${method} ${path}`);
   }
 });
 
@@ -251,7 +313,7 @@ test("GET /v1/me returns nickname and consents; logout deletes only the current 
   const body = (await me.json()) as any;
   assert.equal(body.nickname, NICK);
   assert.deepEqual(body.consents.map((c: any) => c.item).sort(), [...REQUIRED_CONSENTS].sort());
-  assert.ok(body.consents.every((c: any) => c.version === "2026-12-04" && typeof c.agreed_at === "number"));
+  assert.ok(body.consents.every((c: any) => c.version === "2026-12-04-draft" && typeof c.agreed_at === "number"));
   assert.deepEqual(Object.keys(body).sort(), ["consents", "nickname"]);
 
   const out = await handle(req("/v1/auth/logout", "POST", { token: a }), h.env, h.deps);

@@ -7,22 +7,29 @@ What it does
   (latest tag on 2026-12-04; package "KakaoOpenSDK", needs iOS 15, app is 16). Products linked to the app target:
   KakaoSDKCommon (initSDK), KakaoSDKAuth (OAuthToken, handleOpenUrl), KakaoSDKUser (loginWithKakaoTalk/Account).
   KakaoSDKCommon is added on top of the requested Auth+User because KakaoSDK.initSDK lives there.
-  Adds iosApp/KakaoLoginBridge.swift to the app sources. Checked: the patched generator runs and the generated
-  pbxproj has the XCRemoteSwiftPackageReference (exactVersion) and the three product dependencies.
-- iosApp/iosApp/Config.xcconfig + Secrets.xcconfig.example: KAKAO_NATIVE_APP_KEY (empty default). The real value goes
-  in the existing git-ignored iosApp/iosApp/Secrets.xcconfig (already in .gitignore).
-- iosApp/iosApp/Info.plist: KakaoNativeAppKey = $(KAKAO_NATIVE_APP_KEY), CFBundleURLTypes kakao$(KAKAO_NATIVE_APP_KEY),
+  Adds iosApp/KakaoLoginBridge.swift to the app sources.
+- iosApp/iosApp/Config.xcconfig + Secrets.xcconfig.example: KAKAO_NATIVE_APP_KEY (empty default) and KAKAO_URL_SCHEME
+  (default `carefull-kakao-unset`). Both real values go in the existing git-ignored iosApp/iosApp/Secrets.xcconfig
+  (already in .gitignore): `KAKAO_NATIVE_APP_KEY = <key>` and `KAKAO_URL_SCHEME = kakao<key>`.
+- iosApp/iosApp/Info.plist: KakaoNativeAppKey = $(KAKAO_NATIVE_APP_KEY), CFBundleURLTypes $(KAKAO_URL_SCHEME) (review
+  P3: a build without a key registers the app-specific placeholder, never the bare generic "kakao" scheme),
   LSApplicationQueriesSchemes kakaokompassauth, kakaolink.
 - iosApp/iosApp/iOSApp.swift: KakaoLoginBridge.install() at launch, .onOpenURL -> KakaoLoginBridge.handleOpenUrl.
 - iosApp/iosApp/KakaoLoginBridge.swift (new): KakaoSDK.initSDK(appKey:) only when a key is set, then installs
   carefull.auth.IosKakaoLogin.starter (KakaoTalk login when available, else Kakao account login; one callback with the
   access token or nil + cancelled flag). Without a key nothing is installed and login reports "not available".
 
-Not verified / follow-ups
-- Not compiled with Xcode (needs the package download and the build-owning thread's project). API names were checked
-  against the 2.30.0 sources: KakaoSDK.initSDK(appKey:), UserApi.isKakaoTalkLoginAvailable(),
-  UserApi.shared.loginWithKakaoTalk/loginWithKakaoAccount(completion:), AuthApi.isKakaoTalkLoginUrl(_:),
-  AuthController.handleOpenUrl(url:), SdkError.ClientFailed(reason: .Cancelled, ...).
+Verified 2026-12-04 (fix round, scratch copy of kakao-auth, not the real files)
+- `git apply` of this diff, `ruby scripts/gen-ios-project.rb .` → ok.
+- `xcodebuild -resolvePackageDependencies` → KakaoOpenSDK 2.30.0 (latest 2.x tag), Alamofire 5.12.2.
+- `xcodebuild build -scheme iosApp -configuration Debug -destination 'generic/platform=iOS Simulator'` with no
+  Secrets.xcconfig (empty key) → BUILD SUCCEEDED. Built Info.plist: CFBundleURLSchemes = [carefull-kakao-unset],
+  KakaoNativeAppKey = "", LSApplicationQueriesSchemes = [kakaokompassauth, kakaolink]. With a test Secrets.xcconfig the
+  settings resolve to KAKAO_URL_SCHEME = kakao<key>. The first build found two Swift errors in the bridge (outer starter
+  closure returns Void, not KotlinUnit; AuthController.handleOpenUrl is main-actor isolated), both fixed below.
+- Not run: launching the app, a real Kakao login (needs keys and the Kakao Developers console setup).
+
+Follow-ups
 - The SDK pulls in Alamofire (transitive SPM dependency): third-party notices need Kakao SDK (Apache-2.0) and Alamofire
   (MIT). scripts/check-network-capability.sh (ios-linkage / ios-symbols) may need its allow list updated for the SDK.
 - Kakao Developers console (person): register the iOS platform with the bundle id, enable Kakao Login, consent items
@@ -31,34 +38,40 @@ Not verified / follow-ups
 - NSMicrophoneUsageDescription in gen-ios-project.rb still says audio never leaves the device; that is stale since the
   2026-12-04 cloud STT decision (owned by the cloud-stt thread).
 
-diff -ruN a/iosApp/iosApp/Config.xcconfig b/iosApp/iosApp/Config.xcconfig
---- a/iosApp/iosApp/Config.xcconfig	2026-12-04 16:04:46
-+++ b/iosApp/iosApp/Config.xcconfig	2026-12-04 16:04:46
-@@ -5,5 +5,7 @@
+diff --git a/iosApp/iosApp/Config.xcconfig b/iosApp/iosApp/Config.xcconfig
+index 42664c4..c28834b 100644
+--- a/iosApp/iosApp/Config.xcconfig
++++ b/iosApp/iosApp/Config.xcconfig
+@@ -5,5 +5,10 @@
  // Host only, no scheme: "//" starts a comment in xcconfig, the app adds https://.
  CAREFULL_RELAY_HOST =
  CAREFULL_RELAY_TOKEN =
 +// Kakao Developers native app key (2026-12-04 Kakao login). Empty: the login button says login is not available.
 +KAKAO_NATIVE_APP_KEY =
++// URL scheme Kakao login returns through: kakao<native app key>, set in Secrets.xcconfig next to the key. The default
++// is a harmless app-specific placeholder so a build without a key never registers the bare, generic "kakao" scheme.
++KAKAO_URL_SCHEME = carefull-kakao-unset
  
  #include? "Secrets.xcconfig"
-diff -ruN a/iosApp/iosApp/Info.plist b/iosApp/iosApp/Info.plist
---- a/iosApp/iosApp/Info.plist	2026-12-04 16:04:46
-+++ b/iosApp/iosApp/Info.plist	2026-12-04 16:04:46
-@@ -10,5 +10,24 @@
+diff --git a/iosApp/iosApp/Info.plist b/iosApp/iosApp/Info.plist
+index cfde925..29f0d0f 100644
+--- a/iosApp/iosApp/Info.plist
++++ b/iosApp/iosApp/Info.plist
+@@ -10,5 +10,25 @@
  	<string>$(CAREFULL_RELAY_HOST)</string>
  	<key>CarefullRelayToken</key>
  	<string>$(CAREFULL_RELAY_TOKEN)</string>
 +	<!-- Kakao login (2026-12-04): native app key from Config.xcconfig / Secrets.xcconfig; empty = login not available. -->
 +	<key>KakaoNativeAppKey</key>
 +	<string>$(KAKAO_NATIVE_APP_KEY)</string>
-+	<!-- Kakao login returns to the app through kakao{NATIVE_APP_KEY}://oauth. -->
++	<!-- Kakao login returns to the app through kakao{NATIVE_APP_KEY}://oauth. KAKAO_URL_SCHEME is set with the key in
++	     Secrets.xcconfig; without it the scheme is the placeholder carefull-kakao-unset, never the bare "kakao". -->
 +	<key>CFBundleURLTypes</key>
 +	<array>
 +		<dict>
 +			<key>CFBundleURLSchemes</key>
 +			<array>
-+				<string>kakao$(KAKAO_NATIVE_APP_KEY)</string>
++				<string>$(KAKAO_URL_SCHEME)</string>
 +			</array>
 +		</dict>
 +	</array>
@@ -70,9 +83,11 @@ diff -ruN a/iosApp/iosApp/Info.plist b/iosApp/iosApp/Info.plist
 +	</array>
  </dict>
  </plist>
-diff -ruN a/iosApp/iosApp/KakaoLoginBridge.swift b/iosApp/iosApp/KakaoLoginBridge.swift
---- a/iosApp/iosApp/KakaoLoginBridge.swift	1970-01-01 09:00:00
-+++ b/iosApp/iosApp/KakaoLoginBridge.swift	2026-12-04 16:05:16
+diff --git a/iosApp/iosApp/KakaoLoginBridge.swift b/iosApp/iosApp/KakaoLoginBridge.swift
+new file mode 100644
+index 0000000..9630b8c
+--- /dev/null
++++ b/iosApp/iosApp/KakaoLoginBridge.swift
 @@ -0,0 +1,45 @@
 +import Foundation
 +import ComposeApp
@@ -103,11 +118,11 @@ diff -ruN a/iosApp/iosApp/KakaoLoginBridge.swift b/iosApp/iosApp/KakaoLoginBridg
 +            } else {
 +                UserApi.shared.loginWithKakaoAccount(completion: completion)
 +            }
-+            return KotlinUnit()
 +        }
 +    }
 +
-+    /// The KakaoTalk app returns here through kakao{app key}://oauth.
++    /// The KakaoTalk app returns here through kakao{app key}://oauth (SwiftUI .onOpenURL, main actor).
++    @MainActor
 +    static func handleOpenUrl(_ url: URL) {
 +        if KakaoSDKAuth.AuthApi.isKakaoTalkLoginUrl(url) {
 +            _ = KakaoSDKAuth.AuthController.handleOpenUrl(url: url)
@@ -119,19 +134,24 @@ diff -ruN a/iosApp/iosApp/KakaoLoginBridge.swift b/iosApp/iosApp/KakaoLoginBridg
 +        return true
 +    }
 +}
-diff -ruN a/iosApp/iosApp/Secrets.xcconfig.example b/iosApp/iosApp/Secrets.xcconfig.example
---- a/iosApp/iosApp/Secrets.xcconfig.example	2026-12-04 16:04:46
-+++ b/iosApp/iosApp/Secrets.xcconfig.example	2026-12-04 16:04:46
-@@ -1,3 +1,5 @@
+diff --git a/iosApp/iosApp/Secrets.xcconfig.example b/iosApp/iosApp/Secrets.xcconfig.example
+index 8d7e5c7..292aa32 100644
+--- a/iosApp/iosApp/Secrets.xcconfig.example
++++ b/iosApp/iosApp/Secrets.xcconfig.example
+@@ -1,3 +1,8 @@
  // Copy to Secrets.xcconfig (git-ignored) or run scripts/write-ios-secrets.sh. Never commit real values.
  CAREFULL_RELAY_HOST = carefull-relay.carefull-relay.workers.dev
  CAREFULL_RELAY_TOKEN =
 +// Kakao Developers > 내 애플리케이션 > 앱 키 > 네이티브 앱 키
 +KAKAO_NATIVE_APP_KEY =
-diff -ruN a/iosApp/iosApp/iOSApp.swift b/iosApp/iosApp/iOSApp.swift
---- a/iosApp/iosApp/iOSApp.swift	2026-12-04 16:04:46
-+++ b/iosApp/iosApp/iOSApp.swift	2026-12-04 16:04:46
-@@ -11,6 +11,7 @@
++// Set together with the key: "kakao" followed by the same native app key (e.g. key abc123 -> kakaoabc123).
++// Left unset, Config.xcconfig keeps the placeholder carefull-kakao-unset and Kakao login cannot return to the app.
++// KAKAO_URL_SCHEME = kakao<native app key>
+diff --git a/iosApp/iosApp/iOSApp.swift b/iosApp/iosApp/iOSApp.swift
+index 2863810..3536a81 100644
+--- a/iosApp/iosApp/iOSApp.swift
++++ b/iosApp/iosApp/iOSApp.swift
+@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
      ) -> Bool {
          UNUserNotificationCenter.current().delegate = self
          MedicationNotificationBridge.shared.install()
@@ -139,7 +159,7 @@ diff -ruN a/iosApp/iosApp/iOSApp.swift b/iosApp/iosApp/iOSApp.swift
          return true
      }
  
-@@ -49,6 +50,7 @@
+@@ -49,6 +50,7 @@ struct iOSApp: App {
          WindowGroup {
              ContentView()
                  .ignoresSafeArea(.keyboard)
@@ -147,10 +167,11 @@ diff -ruN a/iosApp/iosApp/iOSApp.swift b/iosApp/iosApp/iOSApp.swift
          }
          .onChange(of: scenePhase) { phase in
              if phase == .active { MedicationNotificationBridge.shared.appBecameActive() }
-diff -ruN a/scripts/gen-ios-project.rb b/scripts/gen-ios-project.rb
---- a/scripts/gen-ios-project.rb	2026-12-04 16:04:46
-+++ b/scripts/gen-ios-project.rb	2026-12-04 16:04:46
-@@ -29,7 +29,7 @@
+diff --git a/scripts/gen-ios-project.rb b/scripts/gen-ios-project.rb
+index 3e34154..463656a 100644
+--- a/scripts/gen-ios-project.rb
++++ b/scripts/gen-ios-project.rb
+@@ -29,7 +29,7 @@ end
  
  app = proj.new_target(:application, 'iosApp', :ios, '16.0')
  grp = proj.main_group.new_group('iosApp', 'iosApp')
@@ -159,11 +180,10 @@ diff -ruN a/scripts/gen-ios-project.rb b/scripts/gen-ios-project.rb
  grp.new_file('Info.plist') # merged into the generated Info.plist; not a bundle resource
  # Relay host/token for every configuration (2026-11-30 현): Config.xcconfig includes the git-ignored Secrets.xcconfig
  # (scripts/write-ios-secrets.sh); Info.plist carries them as CarefullRelayHost/CarefullRelayToken.
-@@ -52,6 +52,24 @@
- embed_file = embed.add_file_reference(sqlcipher_ref)
+@@ -53,6 +53,24 @@ embed_file = embed.add_file_reference(sqlcipher_ref)
  embed_file.settings = { 'ATTRIBUTES' => %w[CodeSignOnCopy RemoveHeadersOnCopy] }
  app.frameworks_build_phase.add_file_reference(sqlcipher_ref)
-+
+ 
 +# Kakao login (MVP §6.1, 2026-12-04): official Kakao iOS SDK via Swift Package Manager, pinned to an exact version.
 +# KakaoSDKCommon (initSDK), KakaoSDKAuth (OAuth token, handleOpenUrl), KakaoSDKUser (loginWithKakaoTalk/Account).
 +# The app key comes from KAKAO_NATIVE_APP_KEY (Config.xcconfig <- git-ignored Secrets.xcconfig) through Info.plist.
@@ -181,6 +201,7 @@ diff -ruN a/scripts/gen-ios-project.rb b/scripts/gen-ios-project.rb
 +  build_file.product_ref = dep
 +  app.frameworks_build_phase.files << build_file
 +end
- 
++
  # e5 Core ML model (spec §4.5, §10.3): built by scripts/build-coreml-e5.py into the git-ignored build/app-assets/coreml;
  # Xcode compiles the .mlpackage into e5-emb16.mlmodelc inside the app bundle.
+ coreml_ref = proj.main_group.new_reference('../build/app-assets/coreml/e5-emb16.mlpackage')

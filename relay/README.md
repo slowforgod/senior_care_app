@@ -23,9 +23,15 @@ Only the Kakao member number and nickname are stored. All app routes authenticat
   before calling Kakao; unknown items are 400). The server calls Kakao `GET /v1/user/access_token_info` (requires
   `app_id == KAKAO_APP_ID`) and `GET /v2/user/me` (same `id`), upserts the user and returns
   `{"session_token","expires_at" (epoch ms),"user":{"nickname"}}`. Bad Kakao token or wrong app → 401 `unauthorized`;
-  Kakao down → 502 `upstream_error`; no `DB`/`KAKAO_APP_ID` → 503.
+  Kakao down → 502 `upstream_error`; no `DB`/`KAKAO_APP_ID` → 503. The user upsert, consents and session are written in
+  one D1 batch (one transaction), so a failed login stores nothing. Bodies over 4 KB are 400 (a declared
+  `Content-Length` over 4 KB is refused before the body is read).
+- `consents.version` must be one the server accepts: `ACCEPTED_CONSENT_VERSIONS` var (comma-separated) or, when unset,
+  the list in `src/auth.ts` (now `2026-12-04-draft`). Any other version → 403 `consent_required`, so an outdated app
+  cannot record consent to an old text. Add the approved version there when the final wording ships.
 - App routes then use `Authorization: Bearer <session_token>`. Expired or unknown → 401. A D1 failure → 503 (not 401,
-  so the app does not treat an outage as a logout).
+  so the app does not treat an outage as a logout). The same holds on `/v1/auth/*` and `/v1/me`: a D1 failure → 503.
+  A 401 on chat/speech for a session token makes the app drop that local session.
 - `GET /v1/me` → `{"nickname","consents":[{"item","version","agreed_at"}]}`.
 - `POST /v1/auth/logout` deletes the current session only.
 - `DELETE /v1/me` (withdrawal) deletes the user's rows from every table in `USER_DATA_TABLES` (`src/auth.ts`; add new
@@ -40,6 +46,10 @@ Only the Kakao member number and nickname are stored. All app routes authenticat
 - Proposed `wrangler.toml` change (D1 binding, `KAKAO_APP_ID`, `ALLOW_INSTALL_TOKEN`, `AUTH_RATE_LIMITER` 1004):
   `PROPOSED-wrangler.diff`, not applied yet. Setup after review: `npx wrangler d1 create carefull`, paste the id,
   `npx wrangler d1 migrations apply carefull --remote`, `npx wrangler secret put KAKAO_ADMIN_KEY`.
+- **Deploy the worker and the `wrangler.toml` change together, never this worker alone.** With the current
+  `wrangler.toml` (no `DB` binding, no `ALLOW_INSTALL_TOKEN`) no way to authenticate is configured, so every `/v1/chat`
+  and `/v1/speech` answers 503 for the shipped app. Order: create D1 and apply the migration, put the secret, apply
+  `PROPOSED-wrangler.diff` (with the real database id and `ALLOW_INSTALL_TOKEN = "1"`), then one `npx wrangler deploy`.
 
 ## Speech (answer read-aloud, 2026-12-03)
 `POST /v1/speech`, same bearer token (session token), JSON `{"text": "<one answer sentence, 1-600 chars>"}` and no other key → `200 audio/mpeg`

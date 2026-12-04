@@ -28,3 +28,11 @@ class InMemorySessionStore(private var session: StoredSession? = null) : Session
 
 /** The bearer token to send, or null when there is no unexpired session. */
 fun SessionStore.liveToken(nowMs: Long): String? = load()?.takeIf { it.expiresAtMs > nowMs }?.token
+
+/**
+ * The relay answered 401 to [rejectedToken] (expired or deleted on the server): clear it, but only if it is still the
+ * stored session, so a newer login is never dropped by a late answer to an old request.
+ */
+fun SessionStore.clearIfToken(rejectedToken: String) {
+    if (load()?.token == rejectedToken) clear()
+}

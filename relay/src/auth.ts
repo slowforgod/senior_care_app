@@ -16,6 +16,17 @@ export const REQUIRED_CONSENTS = ["account", "health_data_server_storage", "exte
 const KNOWN_CONSENTS: ReadonlySet<string> = new Set(REQUIRED_CONSENTS);
 const KAKAO_TIMEOUT_MS = 10_000;
 const MAX_LOGIN_BODY_BYTES = 4 * 1024;
+/**
+ * Consent texts the server accepts (version strings the app sends with the three items). A login with any other
+ * version is 403 consent_required, so an outdated app cannot record consent to an old text. Overridable with the
+ * comma-separated var ACCEPTED_CONSENT_VERSIONS; add the approved version here (or there) when the wording ships.
+ */
+export const ACCEPTED_CONSENT_VERSIONS: readonly string[] = ["2026-12-04-draft"];
+
+export function acceptedConsentVersions(env: Env): string[] {
+  const fromEnv = (env.ACCEPTED_CONSENT_VERSIONS ?? "").split(",").map((v) => v.trim()).filter((v) => v.length > 0);
+  return fromEnv.length > 0 ? fromEnv : [...ACCEPTED_CONSENT_VERSIONS];
+}
 
 /**
  * Tables holding a user's rows, deleted on withdrawal in this order before the `users` row.
@@ -94,37 +105,43 @@ export async function handleAuthRoute(request: Request, env: Env, deps: Deps, pa
       if (!success) return fail(429, "rate_limited");
       const contentType = request.headers.get("content-type") ?? "";
       if (!contentType.toLowerCase().startsWith("application/json")) return fail(400, "bad_request");
+      // Refuse an oversized body before reading it (parseLoginRequest re-checks the actual size).
+      const declared = Number(request.headers.get("content-length") ?? "0");
+      if (!Number.isFinite(declared) || declared > MAX_LOGIN_BODY_BYTES) return fail(400, "bad_request");
       const login = parseLoginRequest(await request.text());
       if (login === null) return fail(400, "bad_request");
       if (missingConsents(login.items).length > 0) return fail(403, "consent_required");
+      if (!acceptedConsentVersions(env).includes(login.consentVersion)) return fail(403, "consent_required");
 
       const kakao = await verifyKakao(login.kakaoAccessToken, env.KAKAO_APP_ID, deps, (s) => (kakaoStatus = s));
       if (kakao === "unauthorized") return fail(401, "unauthorized");
       if (kakao === "unavailable") return fail(502, "upstream_error");
 
+      // One D1 batch (one transaction): the user upsert, the per-item consents and the session either all land or
+      // none do. Later statements find the user by kakao_id, so the id (new or existing) never leaves SQL.
       const now = deps.now();
-      const row = await db
-        .prepare(
-          `INSERT INTO users (id, kakao_id, nickname, created_at, consent_version, consented_at) VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT(kakao_id) DO UPDATE SET nickname = excluded.nickname,
-             consent_version = excluded.consent_version, consented_at = excluded.consented_at
-           RETURNING id`,
-        )
-        .bind(crypto.randomUUID(), kakao.kakaoId, kakao.nickname, now, login.consentVersion, now)
-        .first<{ id: string }>();
-      if (row === null) return fail(500, "upstream_error");
       const token = newSessionToken();
       const expiresAt = now + SESSION_TTL_MS;
+      const userIdSql = "(SELECT id FROM users WHERE kakao_id = ?)";
       await db.batch([
+        db
+          .prepare(
+            `INSERT INTO users (id, kakao_id, nickname, created_at, consent_version, consented_at) VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT(kakao_id) DO UPDATE SET nickname = excluded.nickname,
+               consent_version = excluded.consent_version, consented_at = excluded.consented_at`,
+          )
+          .bind(crypto.randomUUID(), kakao.kakaoId, kakao.nickname, now, login.consentVersion, now),
         ...login.items.map((item) =>
           db
-            .prepare("INSERT OR IGNORE INTO consents (user_id, item, version, agreed_at) VALUES (?, ?, ?, ?)")
-            .bind(row.id, item, login.consentVersion, now),
+            .prepare(
+              `INSERT OR IGNORE INTO consents (user_id, item, version, agreed_at) SELECT id, ?, ?, ? FROM users WHERE kakao_id = ?`,
+            )
+            .bind(item, login.consentVersion, now, kakao.kakaoId),
         ),
-        db.prepare("DELETE FROM sessions WHERE user_id = ? AND expires_at <= ?").bind(row.id, now),
+        db.prepare(`DELETE FROM sessions WHERE user_id = ${userIdSql} AND expires_at <= ?`).bind(kakao.kakaoId, now),
         db
-          .prepare("INSERT INTO sessions (token_sha256, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)")
-          .bind(await sha256Hex(token), row.id, now, expiresAt),
+          .prepare(`INSERT INTO sessions (token_sha256, user_id, created_at, expires_at) SELECT ?, id, ?, ? FROM users WHERE kakao_id = ?`)
+          .bind(await sha256Hex(token), now, expiresAt, kakao.kakaoId),
       ]);
       return respond(200, "done", { session_token: token, expires_at: expiresAt, user: { nickname: kakao.nickname } });
     }
@@ -154,8 +171,9 @@ export async function handleAuthRoute(request: Request, env: Env, deps: Deps, pa
     const unlinked = await unlinkKakao(user.kakao_id, env.KAKAO_ADMIN_KEY, deps, (s) => (kakaoStatus = s));
     return respond(200, "done", { deleted: true, kakao_unlinked: unlinked });
   } catch {
-    // DB or unexpected failure: nothing from the error is logged or returned (it may carry ids)
-    return fail(500, "upstream_error");
+    // DB or unexpected failure: nothing from the error is logged or returned (it may carry ids). 503 like chat/speech,
+    // so the app treats it as an outage and keeps the session.
+    return fail(503, "upstream_error");
   }
 }
 

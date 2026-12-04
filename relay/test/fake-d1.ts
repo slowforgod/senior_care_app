@@ -36,6 +36,8 @@ export class FakeD1 {
   readonly raw: DatabaseSync;
   /** When set, every statement throws (to test DB failure paths). */
   failing = false;
+  /** When set, batch() runs this many statements inside its transaction and then fails (D1 error mid-batch). */
+  failBatchAfter: number | null = null;
 
   constructor() {
     this.raw = new DatabaseSync(":memory:");
@@ -52,7 +54,10 @@ export class FakeD1 {
   async batch(statements: FakeStatement[]): Promise<unknown[]> {
     this.raw.exec("BEGIN");
     try {
-      const out = statements.map((s) => s.runSync());
+      const out = statements.map((s, i) => {
+        if (this.failBatchAfter !== null && i >= this.failBatchAfter) throw new Error("d1 batch failed");
+        return s.runSync();
+      });
       this.raw.exec("COMMIT");
       return out;
     } catch (e) {

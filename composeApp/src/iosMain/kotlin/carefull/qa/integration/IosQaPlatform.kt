@@ -14,6 +14,7 @@ import carefull.qa.platform.IosClipPlayer
 import carefull.qa.platform.TextToSpeech
 import carefull.qa.llm.relayHttpClient
 import carefull.auth.KeychainSessionStore
+import carefull.auth.clearIfToken
 import carefull.auth.liveToken
 import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSince1970
@@ -113,13 +114,15 @@ object IosQaPlatform {
     }
 
     /**
-     * From the build (Info.plist ← Secrets.xcconfig) or, in Debug, launch arguments; null when either is missing.
-     * A signed-in user's relay session (Keychain) is sent instead of the install token when present (AC-A04).
+     * From the build (Info.plist ← Secrets.xcconfig) or, in Debug, launch arguments; null only when the relay URL is
+     * missing (or not HTTPS). The install token is optional: a signed-in user's relay session (Keychain) is sent
+     * instead when present (AC-A04), and with neither no request is made. A 401 for the session clears it.
      */
     fun relayConfig(
         url: String?,
         token: String?,
         sessionToken: () -> String? = { KeychainSessionStore().liveToken(NSDate().timeIntervalSince1970.times(1000).toLong()) },
+        onSessionRejected: (String) -> Unit = { KeychainSessionStore().clearIfToken(it) },
     ): RelayConfig? =
-        if (url.isNullOrBlank() || token.isNullOrBlank()) null else runCatching { RelayConfig(url, token, sessionToken) }.getOrNull()
+        if (url.isNullOrBlank()) null else runCatching { RelayConfig(url, token.orEmpty(), onSessionRejected = onSessionRejected, sessionToken = sessionToken) }.getOrNull()
 }

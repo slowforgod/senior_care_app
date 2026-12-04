@@ -26,6 +26,8 @@ export interface Env {
   AUTH_RATE_LIMITER?: RateLimiter;
   /** "1" keeps the legacy shared install token (APP_TOKEN_SHA256) working until the app ships login. */
   ALLOW_INSTALL_TOKEN?: string;
+  /** Optional comma-separated consent versions accepted at login; default ACCEPTED_CONSENT_VERSIONS in src/auth.ts. */
+  ACCEPTED_CONSENT_VERSIONS?: string;
   /** Legacy: comma-separated lowercase sha256 hex of accepted app install tokens (secret). Only with ALLOW_INSTALL_TOKEN. */
   APP_TOKEN_SHA256?: string;
   UPSTREAM_BASE_URL?: string;

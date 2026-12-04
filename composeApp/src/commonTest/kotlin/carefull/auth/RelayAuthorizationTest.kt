@@ -1,11 +1,19 @@
 package carefull.auth
 
+import carefull.qa.llm.ChatMessage
+import carefull.qa.llm.ChatRole
 import carefull.qa.llm.LlmException
+import carefull.qa.llm.LlmRequest
 import carefull.qa.llm.LlmFailureReason
 import carefull.qa.llm.RelayAudioTransport
+import carefull.qa.llm.RelayClient
 import carefull.qa.llm.RelayConfig
 import carefull.qa.llm.RelayHttpRequest
+import carefull.qa.llm.RelayHttpStatusException
 import carefull.qa.llm.RelaySpeechClient
+import carefull.qa.llm.RelayTransport
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,5 +52,54 @@ class RelayAuthorizationTest {
         assertEquals(LlmFailureReason.UNAUTHORIZED, e.reason)
         assertEquals(0, calls)
         assertTrue("session-abc" !in StoredSession("session-abc", 1, "n").toString())
+    }
+
+    @Test
+    fun sessionTokenWorksWithoutAnyInstallToken() = runTest {
+        val store = InMemorySessionStore(StoredSession("session-only", expiresAtMs = 9_000, nickname = null))
+        val config = RelayConfig("https://relay.test", "") { store.liveToken(1_000) }
+        val seen = mutableListOf<RelayHttpRequest>()
+        RelaySpeechClient(config, RelayAudioTransport { seen += it; byteArrayOf(1) }).synthesize("문장")
+        assertEquals(listOf("Bearer session-only"), seen.map { it.headers["Authorization"] })
+    }
+
+    @Test
+    fun a401ForTheSessionTokenClearsThatLocalSessionOnChatAndSpeech() = runTest {
+        val store = InMemorySessionStore()
+        val config = RelayConfig("https://relay.test", "install-token-0123456789abcdef", onSessionRejected = { store.clearIfToken(it) }) {
+            store.liveToken(1_000)
+        }
+        val unauthorized = RelayTransport { flow { throw RelayHttpStatusException(401, """{"error":{"code":"unauthorized"}}""") } }
+        val chat = RelayClient(config, unauthorized, { "3f2b8a4e-6c1d-4e2f-9a7b-1c2d3e4f5a6b" })
+        val request = LlmRequest(listOf(ChatMessage(ChatRole.SYSTEM, "s"), ChatMessage(ChatRole.USER, "질문")))
+
+        store.save(StoredSession("dead-session", expiresAtMs = 9_000, nickname = null))
+        val e = assertFailsWith<LlmException> { chat.stream(request).toList() }
+        assertEquals(LlmFailureReason.UNAUTHORIZED, e.reason)
+        assertNull(store.load(), "chat 401 clears the session it was sent with")
+
+        store.save(StoredSession("dead-session-2", expiresAtMs = 9_000, nickname = null))
+        val speech = RelaySpeechClient(config, RelayAudioTransport { throw RelayHttpStatusException(401, null) })
+        assertFailsWith<LlmException> { speech.synthesize("문장") }
+        assertNull(store.load(), "speech 401 clears the session it was sent with")
+
+        // a 401 for the install token (no session) or a non-401 error clears nothing
+        var rejected = 0
+        val install = RelayConfig("https://relay.test", "install-token-0123456789abcdef", onSessionRejected = { rejected++ }) { null }
+        assertFailsWith<LlmException> { RelayClient(install, unauthorized, { "id" }).stream(request).toList() }
+        store.save(StoredSession("live", expiresAtMs = 9_000, nickname = null))
+        val busy = RelaySpeechClient(config, RelayAudioTransport { throw RelayHttpStatusException(503, null) })
+        assertFailsWith<LlmException> { busy.synthesize("문장") }
+        assertEquals(0, rejected)
+        assertEquals("live", store.load()?.token)
+    }
+
+    @Test
+    fun clearIfTokenKeepsANewerSession() {
+        val store = InMemorySessionStore(StoredSession("new", 9_000, null))
+        store.clearIfToken("old")
+        assertEquals("new", store.load()?.token)
+        store.clearIfToken("new")
+        assertNull(store.load())
     }
 }
