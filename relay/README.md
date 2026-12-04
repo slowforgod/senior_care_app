@@ -87,15 +87,19 @@ Response: the `/v1/chat` SSE framing; every `delta` is one complete, already che
 New line types (`stop`, `sources`, `notice`) need an app update; the app's current SegmentParser treats them as malformed.
 
 Pipeline (src/ask.ts): gate (src/qa) with the bge-m3 nearest-neighbour refusal classifier (threshold 0.84,
-`eval/bge-m3/calibrate.ts`: lowest value with no allowed/golden question blocked, refusal recall 66/66 with the
-patterns; provisional like the app's e5 0.94) → retrieval (src/rag: scope ∩ v1 `hypertension` filter, BM25 + bge-m3,
-RRF top 3) → PromptBuilder (port of the app's, system prompt from qa-rules/system-prompt.ko.txt) → OpenAI → SegmentParser
+**provisional** until a reviewed refusal set exists — `eval/bge-m3/calibrate.ts`: lowest value with no allowed/golden
+question blocked, refusal recall 66/66 with the patterns, draft sets only) → retrieval (src/rag: scope ∩ v1
+`hypertension` filter, then `RETRIEVAL_MODE`: unset/`hybrid` = BM25 + bge-m3 RRF top 3 (default, 96/107), `dense` =
+bge-m3 top 3 (103/107); any other value → 503. Not set in wrangler.toml while 현 decides; to try dense,
+`RETRIEVAL_MODE = "dense"` under `[vars]`) → PromptBuilder (port of the app's, system prompt from qa-rules/system-prompt.ko.txt) → OpenAI → SegmentParser
 + OutputChecker (1 sentence; 3 sentences / 400 chars for a symptom follow-up, as the app).
 
 Data: `node scripts/build-rag-data.ts` (wrangler login) writes `src/rag/data/rag-data.json` (chunks, BM25 index,
 topics from `build/app-assets/rag`, sha256-checked against its manifest) and `rag-vectors.bin` (bge-m3 vectors of the
-324 chunk passages and the 36 refusal exemplars). Both are git-ignored like `build/`; build them before
-`wrangler deploy`. Rebuild after any qa-rules change: exemplar vectors from other rules make the classifier fail closed
+324 chunk passages and the 36 refusal exemplars) and `SHA256SUMS`. Both files are committed so the deployed data is
+the tested data (Workers AI re-embedding drifts slightly); `test/rag-bundle-golden.test.ts` checks them against
+`SHA256SUMS` and that the Worker imports them. A rebuild changes the sums and must pass that test again. Rebuild after
+any qa-rules change: exemplar vectors from other rules make the classifier fail closed
 (`check_failed`). Bundle size 2.99 MB / gzip 1.50 MB (`wrangler deploy --dry-run`).
 
 Workers AI embeddings vary slightly between calls (min cosine 0.99997 across runs); top-3 hits stayed 96/107 across

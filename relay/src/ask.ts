@@ -31,13 +31,14 @@ import { bundledQaRules, type QaRules } from "./qa/rules.ts";
 import { ScopeChecker } from "./qa/scope.ts";
 import { SegmentParser } from "./qa/segments.ts";
 import type { HistoryTurn } from "./qa/types.ts";
-import type { RagBundle, Retrieved } from "./rag/bundle.ts";
+import { retrievalMode, type RagBundle, type Retrieved, type RetrievalMode } from "./rag/bundle.ts";
 import { embed, EMBED_MODEL, type AiBinding } from "./rag/embed.ts";
 import { buildUpstreamBody, mapUpstreamStatus, translateUpstream, upstreamUrl } from "./upstream.ts";
 import { authenticate, jsonError, type Deps, type Env, type LogEntry } from "./worker.ts";
 
 /**
- * bge-m3 cosine threshold for the refusal classifier (spec §5.3-2), provisional: eval/bge-m3/calibrate.ts on
+ * PROVISIONAL (2026-12-04, keep until a reviewed refusal set exists): bge-m3 cosine threshold for the refusal
+ * classifier (spec §5.3-2): eval/bge-m3/calibrate.ts on
  * 2026-12-04 (draft refusal set + golden) — lowest tested value with no allowed or golden question blocked; refusal
  * recall stays 66/66 with the patterns. The app's e5 value 0.94 does not carry over to another model.
  */
@@ -151,6 +152,7 @@ export async function* answer(
   upstream: (messages: ReturnType<PromptBuilder["build"]>, signal: AbortSignal) => AsyncGenerator<RelayEvent>,
   now: () => number,
   report: (qa: string) => void,
+  mode: RetrievalMode = "hybrid",
 ): AsyncGenerator<{ line: Line } | { error: ErrorCode }> {
   // The S4 question is embedded at most once, lazily: patterns and the emergency check run first, so a question they
   // stop never reaches Workers AI. Retrieval reuses the same vector.
@@ -206,7 +208,7 @@ export async function* answer(
   let chunks: Retrieved[];
   try {
     const known = ask.conditions.filter((c) => topics.has(c));
-    chunks = rag.search(gated.question.text, known, await queryVector(gated.question.text));
+    chunks = rag.search(gated.question.text, known, await queryVector(gated.question.text), mode);
   } catch {
     report("retrieval_failed");
     yield { error: "upstream_error" };
@@ -340,7 +342,8 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
   }
   const rag = deps.rag?.() ?? null;
   const base = env.UPSTREAM_BASE_URL;
-  if (!env.UPSTREAM_API_KEY || !base?.startsWith("https://") || !env.MODEL_ID || !env.APP_TOKEN_SHA256 || !env.RATE_LIMITER || !env.AI || rag === null) {
+  const mode = retrievalMode(env.RETRIEVAL_MODE);
+  if (mode === null || !env.UPSTREAM_API_KEY || !base?.startsWith("https://") || !env.MODEL_ID || !env.APP_TOKEN_SHA256 || !env.RATE_LIMITER || !env.AI || rag === null) {
     finish(503, "misconfigured");
     return jsonError(503, "upstream_error");
   }
@@ -418,7 +421,7 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
   }
 
   const rules = await bundledQaRules();
-  const iterator = answer(ask, rules, rag, env.AI, upstream, deps.now, (code) => (qa = code));
+  const iterator = answer(ask, rules, rag, env.AI, upstream, deps.now, (code) => (qa = code), mode);
   const encoder = new TextEncoder();
   let logged = false;
   const logOnce = (outcome: LogEntry["outcome"], status = 200) => {

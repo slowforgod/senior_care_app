@@ -62,6 +62,19 @@ export interface Retrieved {
   readonly source: { readonly publisher: string; readonly title: string; readonly field: string | null; readonly updated: string | null; readonly url: string | null; readonly license: string };
 }
 
+/**
+ * How S8 ranks chunks. "hybrid" (default): BM25 + bge-m3, RRF (step-2 gate 96/107). "dense": bge-m3 only (103/107
+ * in the same evaluation). 현 has not chosen yet (2026-12-04), so it is the Worker var RETRIEVAL_MODE, unset = hybrid.
+ */
+export type RetrievalMode = "hybrid" | "dense";
+
+/** RETRIEVAL_MODE → mode; unset or "" is hybrid; anything else is a misconfiguration (null). */
+export function retrievalMode(value: string | undefined): RetrievalMode | null {
+  if (value === undefined || value === "" || value === "hybrid") return "hybrid";
+  if (value === "dense") return "dense";
+  return null;
+}
+
 export class RagBundle {
   readonly data: RagData;
   readonly vectors: Float32Array;
@@ -110,9 +123,12 @@ export class RagBundle {
   }
 
   /** S8: top 3 chunks for the S4 question. `query` is its bge-m3 vector. */
-  search(question: string, userConditions: readonly string[], query: Float32Array): Retrieved[] {
+  search(question: string, userConditions: readonly string[], query: Float32Array, mode: RetrievalMode = "hybrid"): Retrieved[] {
     const filter = this.filter(question, userConditions);
-    const top = fuse([bm25Search(this.data.bm25, question, POOL, filter), this.dense(query, filter)], TOP);
+    const top =
+      mode === "dense"
+        ? this.dense(query, filter).slice(0, TOP)
+        : fuse([bm25Search(this.data.bm25, question, POOL, filter), this.dense(query, filter)], TOP);
     return top.map(([id, score], i) => {
       const c = this.byId.get(id)!;
       return {

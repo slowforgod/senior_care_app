@@ -33,6 +33,8 @@ export interface Env {
   TTS_RATE_LIMITER?: RateLimiter;
   /** Workers AI (bge-m3 query embeddings for /v1/ask, 2026-12-04). */
   AI?: AiBinding;
+  /** /v1/ask retrieval: unset or "hybrid" (default, BM25 + bge-m3) or "dense" (bge-m3 only); other values → 503. */
+  RETRIEVAL_MODE?: string;
 }
 
 export interface RateLimiter {

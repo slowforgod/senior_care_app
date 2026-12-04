@@ -327,6 +327,22 @@ test("ask: upstream and request failures", async () => {
   assert.equal((await handle(ask({ question: "q" }), limited.env, limited.deps)).status, 429);
 });
 
+test("ask: RETRIEVAL_MODE switches hybrid/dense; unset is hybrid, an unknown value is 503", async () => {
+  const q = { question: "혈압약은 언제 먹어요?", conditions: ["hypertension"] };
+  const ids = (r: { lines: Record<string, unknown>[] }) => (r.lines[0].chunks as { id: string }[]).map((c) => c.id);
+  const rag = bundle();
+  const vector = axis(2, 0, 0.5);
+  const unset = await run(q, { rag });
+  const hybrid = await run(q, { rag, env: { RETRIEVAL_MODE: "hybrid" } });
+  const dense = await run(q, { rag, env: { RETRIEVAL_MODE: "dense" } });
+  assert.deepEqual(ids(unset), rag.search(q.question, q.conditions, vector, "hybrid").map((c) => c.chunkId));
+  assert.deepEqual(ids(hybrid), ids(unset));
+  assert.deepEqual(ids(dense), rag.dense(vector, rag.filter(q.question, q.conditions)).slice(0, 3).map((x) => x[0]));
+  const bad = await run(q, { rag, env: { RETRIEVAL_MODE: "bm25" } });
+  assert.equal(bad.response.status, 503);
+  assert.equal(bad.calls.length + bad.aiTexts.length, 0);
+});
+
 test("ask: request parsing is strict", () => {
   const ok = parseAskRequest(JSON.stringify({ request_id: REQUEST_ID, question: "혈압?", history: [{ question: "a", answer: ["b"] }], conditions: ["hypertension"], symptom_follow_up: false }));
   assert.ok(ok);
