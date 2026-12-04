@@ -5,7 +5,7 @@
 
 import type { ErrorCode } from "./contract.ts";
 import { mapUpstreamStatus } from "./upstream.ts";
-import { bearerTokenHash, jsonError, tokenAccepted, type Deps, type Env, type LogEntry } from "./worker.ts";
+import { authenticate, jsonError, type Deps, type Env, type LogEntry } from "./worker.ts";
 
 export const SPEECH_PATH = "/v1/audio/speech";
 export const ELEVENLABS_BASE_URL = "https://api.elevenlabs.io";
@@ -85,12 +85,12 @@ export async function handleSpeech(request: Request, env: Env, deps: Deps): Prom
     finish(503, "misconfigured");
     return jsonError(503, "upstream_error");
   }
-  const tokenHash = await bearerTokenHash(request.headers.get("authorization"));
-  if (tokenHash === null || !tokenAccepted(tokenHash, env.APP_TOKEN_SHA256)) {
+  const principal = await authenticate(request, env);
+  if (principal === null) {
     finish(401, "unauthorized");
     return jsonError(401, "unauthorized");
   }
-  const { success } = await env.TTS_RATE_LIMITER.limit({ key: tokenHash });
+  const { success } = await env.TTS_RATE_LIMITER.limit({ key: principal.key });
   if (!success) {
     finish(429, "rate_limited");
     return jsonError(429, "rate_limited");

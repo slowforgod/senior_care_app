@@ -8,6 +8,9 @@
 import { parseAppRequest, sseEvent, type ErrorCode, type RelayEvent } from "./contract.ts";
 import { buildUpstreamBody, mapUpstreamStatus, translateUpstream, upstreamUrl, type UpstreamConfig } from "./upstream.ts";
 import { handleSpeech } from "./speech.ts";
+import { handleAsk } from "./ask.ts";
+import type { AiBinding } from "./rag/embed.ts";
+import type { RagBundle } from "./rag/bundle.ts";
 
 export interface Env {
   UPSTREAM_API_KEY?: string;
@@ -28,6 +31,10 @@ export interface Env {
   ELEVENLABS_MODEL_ID?: string;
   /** Separate per-token limit: speech is one call per sentence, so it cannot share the chat limit. */
   TTS_RATE_LIMITER?: RateLimiter;
+  /** Workers AI (bge-m3 query embeddings for /v1/ask, 2026-12-04). */
+  AI?: AiBinding;
+  /** /v1/ask retrieval: unset or "hybrid" (default, BM25 + bge-m3) or "dense" (bge-m3 only); other values → 503. */
+  RETRIEVAL_MODE?: string;
 }
 
 export interface RateLimiter {
@@ -42,6 +49,11 @@ export interface LogEntry {
   credits: number | null;
   /** Upstream HTTP status, or null when no upstream call was made or it failed before a response. */
   upstream_status: number | null;
+  /**
+   * /v1/ask only: how the question ended, as a category code (a gate stop such as "refused:dose_change", or the answer
+   * outcome such as "completed"). Never question or answer text (MVP §7.1: counts per refusal type are allowed).
+   */
+  qa?: string;
 }
 
 export interface Deps {
@@ -50,6 +62,8 @@ export interface Deps {
   log: (entry: LogEntry) => void;
   /** Whole-request upstream deadline (ms). */
   upstreamTimeoutMs: number;
+  /** Server RAG bundle for /v1/ask; null when it is not built into this deployment (then /v1/ask answers 503). */
+  rag?: () => RagBundle | null;
 }
 
 export const DEFAULT_UPSTREAM_TIMEOUT_MS = 30_000;
@@ -63,6 +77,7 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
 
   const url = new URL(request.url);
   if (url.pathname === "/v1/speech") return handleSpeech(request, env, deps);
+  if (url.pathname === "/v1/ask") return handleAsk(request, env, deps);
   if (url.pathname !== "/v1/chat") {
     finish(404, "not_found");
     return new Response(null, { status: 404 });
@@ -78,13 +93,13 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
     return jsonError(503, "upstream_error");
   }
 
-  const tokenHash = await bearerTokenHash(request.headers.get("authorization"));
-  if (tokenHash === null || !tokenAccepted(tokenHash, env.APP_TOKEN_SHA256)) {
+  const principal = await authenticate(request, env);
+  if (principal === null) {
     finish(401, "unauthorized");
     return jsonError(401, "unauthorized");
   }
 
-  const { success } = await env.RATE_LIMITER.limit({ key: tokenHash });
+  const { success } = await env.RATE_LIMITER.limit({ key: principal.key });
   if (!success) {
     finish(429, "rate_limited");
     return jsonError(429, "rate_limited");
@@ -207,6 +222,23 @@ export function jsonError(status: number, code: ErrorCode): Response {
 export async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Who is calling. `key` is the per-caller rate-limit key and never leaves the Worker. */
+export interface Principal {
+  key: string;
+}
+
+/**
+ * The app's credential check, shared by every route. Today: the shared install token (Bearer), accepted when its
+ * sha256 is listed in APP_TOKEN_SHA256; `key` is that sha256. Kakao session tokens replace this later (MVP §6.1).
+ * Null when the caller is not accepted (or APP_TOKEN_SHA256 is not configured).
+ */
+export async function authenticate(request: Request, env: Env): Promise<Principal | null> {
+  if (!env.APP_TOKEN_SHA256) return null;
+  const tokenHash = await bearerTokenHash(request.headers.get("authorization"));
+  if (tokenHash === null || !tokenAccepted(tokenHash, env.APP_TOKEN_SHA256)) return null;
+  return { key: tokenHash };
 }
 
 export async function bearerTokenHash(header: string | null): Promise<string | null> {

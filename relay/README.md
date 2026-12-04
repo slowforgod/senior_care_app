@@ -46,3 +46,65 @@ replays them in `composeApp/src/iosTest/.../RealAnswerReplayTest.kt`.
 
 Not caught by the mechanical checks (residual risk, needs human review): a `sourced` sentence can carry advice that is
 not in the chunk; a `general` sentence may lack the "이건 AI의 일반적인 설명인데요," preface (spec §9 has the app add it).
+
+## Text rules and output checks on the server (branch cloud-rag, 2026-12-04)
+MVP §6.9.1-4/5/9 move refusal, de-identification and the S12 output checks to the server. `src/qa/` is a TypeScript
+port of the app's commonMain `qa/rules` (S4 normalisation, S5 emergency words, S6 refusal patterns + classifier slot,
+S7 scope, S9 de-identification, `TextRuleGate`) and `qa/llm/OutputChecker` (S12). Not wired into a route yet.
+
+- Rule data is the app's own `composeApp/src/commonMain/resources/qa-rules/*.json`, copied as raw text into
+  `src/qa/bundled-rules.ts` by `node scripts/gen-qa-rules.ts`; `test/qa-rules-files.test.ts` fails when they drift, and
+  `QaRules.version` equals the app's for the same bytes.
+- The patterns are Kotlin (java.util.regex) syntax. `src/qa/kotlin.ts` `javaRegex` translates them (ASCII `\s`, Java `.`
+  and `$`, code-point counting via `u`) and refuses constructs it does not know. `node scripts/kotlin-regex-diff.ts`
+  (needs a JDK) runs all 54 compiled patterns through real `java.util.regex` and the translation over ~6,000 texts
+  (eval sets, golden questions, KDCA chunks, recorded answers, NBSP/U+3000/U+0085/emoji/line-break variants) and
+  compares every match span: 0 differences on 2026-12-04.
+- Tests: `test/qa-rules.test.ts`, `test/qa-output-checker.test.ts` port the Kotlin commonTest cases one for one;
+  `test/qa-rules-files.test.ts` ports the iosTest golden/refusal-set checks (needs `build/app-assets`, skipped if absent).
+
+## Ask: server pipeline `POST /v1/ask` (branch cloud-rag, 2026-12-04, not deployed)
+MVP §6.9.1-4…9: text rules, de-identification, RAG and output checks run on the server. Same bearer token and
+`RATE_LIMITER` as `/v1/chat` (one ask = one upstream chat call). Credentials go through `authenticate(request, env)`
+in worker.ts (all routes), which Kakao sessions replace later.
+
+Request (JSON, no other key): `{"request_id": uuid, "question": "<1-1000 chars>", "history"?: [{"question", "answer":
+[sentences]}] (≤4, last 2 used), "conditions"?: [topic codes] (narrow retrieval only, never sent upstream),
+"symptom_follow_up"?: bool}`.
+
+Response: the `/v1/chat` SSE framing; every `delta` is one complete, already checked NDJSON line + `\n`, then
+`{"done":true,…}`; Workers AI or upstream failures end with `{"error":{"code"}}`. Lines:
+
+| line | when |
+|---|---|
+| `{"t":"stop","reason":"empty\|emergency\|refused\|out_of_scope","notice":{"code","text","ids"}\|null}` | gate stop (S4–S7, S9); no Workers AI call for empty/emergency/pattern refusals, no upstream call at all |
+| `{"t":"sources","chunks":[{"id","publisher","title","section","updated","url","license"}]}` | the 3 retrieved chunks, before any sentence (KOGL source label) |
+| `{"t":"sourced","ids":[…],"text"}` / `{"t":"general","text"}` | a sentence that passed S12 (unchanged from today) |
+| `{"t":"refuse","type"}` | the model refused (unchanged) |
+| `{"t":"notice","code":"answer_blocked\|answer_incomplete"}` | S12 stopped the answer / the model's stream had no `end` |
+| `{"t":"end"}` | last line of every answer stream |
+
+The app reads these lines with `AskLineParser` (commonMain qa/llm) in `RelayQaPipeline`, its default Q&A path since
+2026-12-04; the model's own stream is still parsed by `SegmentParser`, where `stop`/`sources`/`notice` stay malformed.
+The device still ends empty and emergency questions itself (emergency notice and 119 work offline).
+
+Pipeline (src/ask.ts): gate (src/qa) with the bge-m3 nearest-neighbour refusal classifier (threshold 0.84,
+**provisional** until a reviewed refusal set exists — `eval/bge-m3/calibrate.ts`: lowest value with no allowed/golden
+question blocked, refusal recall 66/66 with the patterns, draft sets only) → retrieval (src/rag: scope ∩ v1
+`hypertension` filter, then `RETRIEVAL_MODE`: unset/`hybrid` = BM25 + bge-m3 RRF top 3 (default, 96/107), `dense` =
+bge-m3 top 3 (103/107); any other value → 503. Not set in wrangler.toml while 현 decides; to try dense,
+`RETRIEVAL_MODE = "dense"` under `[vars]`) → PromptBuilder (port of the app's, system prompt from qa-rules/system-prompt.ko.txt) → OpenAI → SegmentParser
++ OutputChecker (1 sentence; 3 sentences / 400 chars for a symptom follow-up, as the app).
+
+Data: `node scripts/build-rag-data.ts` (wrangler login) writes `src/rag/data/rag-data.json` (chunks, BM25 index,
+topics from `build/app-assets/rag`, sha256-checked against its manifest) and `rag-vectors.bin` (bge-m3 vectors of the
+324 chunk passages and the 36 refusal exemplars) and `SHA256SUMS`. Both files are committed so the deployed data is
+the tested data (Workers AI re-embedding drifts slightly); `test/rag-bundle-golden.test.ts` checks them against
+`SHA256SUMS` and that the Worker imports them. A rebuild changes the sums and must pass that test again. Rebuild after
+any qa-rules change: exemplar vectors from other rules make the classifier fail closed
+(`check_failed`). Bundle size 2.99 MB / gzip 1.50 MB (`wrangler deploy --dry-run`).
+
+Workers AI embeddings vary slightly between calls (min cosine 0.99997 across runs); top-3 hits stayed 96/107 across
+three embeddings. CPU (Node on this Mac): warm request ≈ 2-3 ms, the first request in an isolate ≈ 30 ms (rule
+compilation, JIT); the free plan's 10 ms CPU limit should be checked after a deploy.
+`wrangler dev --local` has no AI binding (every allowed question fails closed); plain `wrangler dev` proxies AI.

@@ -38,6 +38,10 @@ name = "TTS_RATE_LIMITER"
 namespace_id = "1002"
 simple = { limit = 60, period = 60 }
 
+# Workers AI: bge-m3 embeddings for /v1/ask (server RAG and refusal classifier, 2026-12-04).
+[ai]
+binding = "AI"
+
 # Keep only our own one-line log (worker.ts LogEntry). Invocation logs are off so request metadata is not kept;
 # request/response bodies are never logged by the code.
 [observability]

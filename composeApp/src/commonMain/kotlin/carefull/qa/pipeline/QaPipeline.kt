@@ -52,6 +52,37 @@ sealed interface PipelineEvent {
 }
 
 /**
+ * One confirmed question → [PipelineEvent]s. The default path is [RelayQaPipeline] (checks and retrieval on the relay,
+ * 2026-12-04); [QaPipeline] is the on-device path, kept but no longer wired by default.
+ */
+interface QuestionPipeline {
+    val rulesVersion: String
+
+    /** [symptomFollowUp]: the previous turn asked the symptom follow-up questions (see [TextRuleGate.evaluate]). */
+    fun ask(confirmedText: String, history: List<HistoryTurn>, symptomFollowUp: Boolean = false): Flow<PipelineEvent>
+}
+
+/** Notice codes and wording shared by both pipelines. */
+class PipelineNotices(private val rules: QaRules) {
+    /** M3's notice kinds as qa-rules codes; the three S11/S12 notices are worded in spec §3 and §8. */
+    fun of(kind: FixedKind): Notice = when (kind) {
+        FixedKind.REFUSE_DIAGNOSIS -> of(FixedNotice.DIAGNOSIS)
+        FixedKind.REFUSE_DOSE_CHANGE -> of(FixedNotice.DOSE_CHANGE)
+        FixedKind.REFUSE_PERSONAL_DEFICIENCY -> of(FixedNotice.PERSONAL_DEFICIENCY)
+        FixedKind.REFUSE_DOCTOR_JUDGMENT -> of(FixedNotice.DOCTOR_JUDGMENT)
+        FixedKind.CHECK_FAILED -> of(FixedNotice.CHECK_FAILED)
+        FixedKind.OUT_OF_SCOPE -> of(FixedNotice.OUT_OF_SCOPE)
+        FixedKind.ANSWER_BLOCKED -> llm(QaPipeline.ANSWER_BLOCKED)
+        FixedKind.ANSWER_INCOMPLETE -> llm(QaPipeline.ANSWER_INCOMPLETE)
+        FixedKind.UNAVAILABLE -> llm(QaPipeline.UNAVAILABLE)
+    }
+
+    fun of(n: FixedNotice): Notice = Notice(n.code, rules.message(n), rules.sources[n].orEmpty())
+
+    private fun llm(code: String) = Notice(code, QaPipeline.LLM_NOTICES.getValue(code))
+}
+
+/**
  * S4 → S12 (spec §2): text rules (M2) → RAG on the device (M1) → prompt (M3, de-identified text only) → relay and
  * output checks (M3). The relay is reached only after [GateResult.Proceed] and a successful retrieval; every
  * failure before it ends without a network call (fail-closed). S1–S3 (recording, STT, confirmation) happen before
@@ -70,11 +101,12 @@ class QaPipeline(
     private val userConditions: () -> Collection<String>,
     private val knownConditions: Set<String>,
     private val work: CoroutineDispatcher = Dispatchers.Default,
-) {
-    val rulesVersion: String get() = rules.version
+) : QuestionPipeline {
+    private val notices = PipelineNotices(rules)
 
-    /** [symptomFollowUp]: the previous turn asked the symptom follow-up questions (see [TextRuleGate.evaluate]). */
-    fun ask(confirmedText: String, history: List<HistoryTurn>, symptomFollowUp: Boolean = false): Flow<PipelineEvent> = flow {
+    override val rulesVersion: String get() = rules.version
+
+    override fun ask(confirmedText: String, history: List<HistoryTurn>, symptomFollowUp: Boolean): Flow<PipelineEvent> = flow {
         emit(PipelineEvent.Checking)
         val gated = withContext(work) { gate.evaluate(confirmedText, history, symptomFollowUp) }
         val proceed = when (gated) {
@@ -144,24 +176,12 @@ class QaPipeline(
         return Notice(fixed.code, text, rules.sources[fixed].orEmpty())
     }
 
-    /** M3's notice kinds as qa-rules codes; the three S11/S12 notices are worded in spec §3 and §8. */
-    fun notice(kind: FixedKind): Notice = when (kind) {
-        FixedKind.REFUSE_DIAGNOSIS -> fromRules(FixedNotice.DIAGNOSIS)
-        FixedKind.REFUSE_DOSE_CHANGE -> fromRules(FixedNotice.DOSE_CHANGE)
-        FixedKind.REFUSE_PERSONAL_DEFICIENCY -> fromRules(FixedNotice.PERSONAL_DEFICIENCY)
-        FixedKind.REFUSE_DOCTOR_JUDGMENT -> fromRules(FixedNotice.DOCTOR_JUDGMENT)
-        FixedKind.CHECK_FAILED -> fromRules(FixedNotice.CHECK_FAILED)
-        FixedKind.OUT_OF_SCOPE -> fromRules(FixedNotice.OUT_OF_SCOPE)
-        FixedKind.ANSWER_BLOCKED -> Notice(ANSWER_BLOCKED, LLM_NOTICES.getValue(ANSWER_BLOCKED))
-        FixedKind.ANSWER_INCOMPLETE -> Notice(ANSWER_INCOMPLETE, LLM_NOTICES.getValue(ANSWER_INCOMPLETE))
-        FixedKind.UNAVAILABLE -> Notice(UNAVAILABLE, LLM_NOTICES.getValue(UNAVAILABLE))
-    }
+    /** M3's notice kinds as qa-rules codes ([PipelineNotices.of]). */
+    fun notice(kind: FixedKind): Notice = notices.of(kind)
 
     /** Current wording for a stored notice code (for showing old turns), or null if the code is unknown. */
     fun noticeText(code: String): String? =
         LLM_NOTICES[code] ?: FixedNotice.entries.firstOrNull { it.code == code && it !in QaRules.BP_NOTICES }?.let { rules.message(it) }
-
-    private fun fromRules(n: FixedNotice) = Notice(n.code, rules.message(n), rules.sources[n].orEmpty())
 
     companion object {
         const val ANSWER_BLOCKED = "answer_blocked"

@@ -118,6 +118,6 @@ object LlmFixtures {
             .replace(Regex("[가-힣]{2,4}\\s?(씨|님)"), "[이름]")
     }
 
-    fun relay(server: FakeRelayServer, ids: Iterator<String> = generateSequence(1) { it + 1 }.map { "00000000-0000-4000-8000-${it.toString().padStart(12, '0')}" }.iterator()) =
+    fun relay(server: RelayTransport, ids: Iterator<String> = generateSequence(1) { it + 1 }.map { "00000000-0000-4000-8000-${it.toString().padStart(12, '0')}" }.iterator()) =
         RelayClient(RelayConfig("https://relay.test", "install-token-0123456789abcdef"), server, { ids.next() })
 }

@@ -3,7 +3,7 @@ package carefull.qa.integration
 import carefull.core.time.AppClock
 import carefull.feature.medication.IdGenerator
 import carefull.qa.history.QaHistoryStore
-import carefull.qa.pipeline.QaPipeline
+import carefull.qa.pipeline.QuestionPipeline
 import carefull.qa.platform.AudioCapture
 import carefull.qa.platform.SpeechToText
 import carefull.qa.platform.TextToSpeech
@@ -16,13 +16,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 
 /**
- * Platform pieces for voice Q&A, built by the platform entry. [pipeline] is started in the background (RAG bundle
- * hash check, Core ML model load, exemplar embeddings) and fails when any of them fails; [stt] loads Whisper on first
- * use. [bundleSha] is the loaded RAG manifest's sha256 ("" until loaded).
+ * Platform pieces for voice Q&A, built by the platform entry. [pipeline] is started in the background and fails when
+ * it cannot be built (on-device path: RAG bundle hash check, Core ML model load, exemplar embeddings); [stt] loads
+ * Whisper on first use. [bundleSha] is the loaded RAG manifest's sha256 ("" until loaded), or
+ * [carefull.qa.pipeline.RelayQaPipeline.BUNDLE_ID] on the default relay path.
  */
 class QaPlatform(
     val rules: QaRules,
-    val pipeline: Deferred<QaPipeline>,
+    val pipeline: Deferred<QuestionPipeline>,
     val bundleSha: () -> String,
     val online: () -> Boolean,
     val capture: AudioCapture,
