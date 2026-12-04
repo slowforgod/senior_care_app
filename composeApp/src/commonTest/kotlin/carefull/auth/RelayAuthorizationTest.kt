@@ -1,5 +1,6 @@
 package carefull.auth
 
+import carefull.qa.llm.AskRequest
 import carefull.qa.llm.ChatMessage
 import carefull.qa.llm.ChatRole
 import carefull.qa.llm.LlmException
@@ -11,7 +12,11 @@ import carefull.qa.llm.RelayConfig
 import carefull.qa.llm.RelayHttpRequest
 import carefull.qa.llm.RelayHttpStatusException
 import carefull.qa.llm.RelaySpeechClient
+import carefull.qa.llm.RelaySpeechToText
 import carefull.qa.llm.RelayTransport
+import carefull.qa.llm.RelayUploadTransport
+import carefull.qa.platform.PcmBuffer
+import carefull.qa.platform.SpeechServiceUnavailableException
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -131,5 +136,35 @@ class RelayAuthorizationTest {
         store.save(StoredSession("new-session", expiresAtMs = 9_000, nickname = null))
         speech.synthesize("문장")
         assertEquals("Bearer new-session", seen.last())
+    }
+
+    @Test
+    fun askAndTranscribeSendTheSessionAndA401ClearsIt() = runTest {
+        val store = InMemorySessionStore(StoredSession("ask-session", expiresAtMs = 9_000, nickname = null))
+        val config = RelayConfig("https://relay.test", "install-token-0123456789abcdef", onSessionRejected = { store.clearIfToken(it) }) {
+            store.liveToken(1_000)
+        }
+        val seen = mutableListOf<Pair<String, String?>>()
+        val ask = RelayClient(config, RelayTransport { r ->
+            flow { seen += r.url to r.headers["Authorization"]; throw RelayHttpStatusException(401, null) }
+        }, { "3f2b8a4e-6c1d-4e2f-9a7b-1c2d3e4f5a6b" })
+        val e = assertFailsWith<LlmException> { ask.ask(AskRequest("혈압약 먹어도 돼요?", emptyList(), emptyList(), false)).toList() }
+        assertEquals(LlmFailureReason.UNAUTHORIZED, e.reason)
+        assertEquals("https://relay.test/v1/ask" to "Bearer ask-session", seen.single())
+        assertNull(store.load(), "an /v1/ask 401 clears the session it was sent with")
+
+        store.save(StoredSession("stt-session", expiresAtMs = 9_000, nickname = null))
+        val stt = RelaySpeechToText(config, RelayUploadTransport { r, _, _ ->
+            seen += r.url to r.headers["Authorization"]
+            throw RelayHttpStatusException(401, null)
+        })
+        assertFailsWith<SpeechServiceUnavailableException> { stt.transcribe(PcmBuffer(FloatArray(1_600), 1_600)) }
+        assertEquals("https://relay.test/v1/transcribe" to "Bearer stt-session", seen.last())
+        assertNull(store.load(), "a /v1/transcribe 401 clears the session it was sent with")
+
+        // no silent fallback: after the rejection nothing is uploaded with the install token
+        val notConfigured = assertFailsWith<SpeechServiceUnavailableException> { stt.transcribe(PcmBuffer(FloatArray(1_600), 1_600)) }
+        assertEquals(SpeechServiceUnavailableException.Reason.NOT_CONFIGURED, notConfigured.reason)
+        assertEquals(2, seen.size)
     }
 }
