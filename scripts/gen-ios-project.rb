@@ -53,50 +53,22 @@ embed_file = embed.add_file_reference(sqlcipher_ref)
 embed_file.settings = { 'ATTRIBUTES' => %w[CodeSignOnCopy RemoveHeadersOnCopy] }
 app.frameworks_build_phase.add_file_reference(sqlcipher_ref)
 
-# e5 Core ML model (spec §4.5, §10.3): built by scripts/build-coreml-e5.py into the git-ignored build/app-assets/coreml;
-# Xcode compiles the .mlpackage into e5-emb16.mlmodelc inside the app bundle.
-coreml_ref = proj.main_group.new_reference('../build/app-assets/coreml/e5-emb16.mlpackage')
-coreml_ref.source_tree = 'SOURCE_ROOT'
-coreml_ref.path = '../build/app-assets/coreml/e5-emb16.mlpackage'
-coreml_ref.last_known_file_type = 'folder.mlpackage'
-app.source_build_phase.add_file_reference(coreml_ref)
+# On-device RAG assets (e5 Core ML model, `<app>/rag/` bundle, Core ML digest) are no longer built into the app
+# (현 2026-12-04): Q&A runs on the relay's POST /v1/ask. The source stays (IosQaPlatform.create(onDeviceRag = true),
+# scripts/build-coreml-e5.py, build-rag-bundle.py, verify-coreml-ios.sh); restoring that path means re-adding the
+# .mlpackage reference, the "Copy RAG bundle" and "Verify Core ML model" phases here (see git history).
 
-# RAG bundle (spec §4.1): the five shipped files + manifest go to <app>/rag/. model.onnx (470 MB) stays out; iOS uses
-# the Core ML conversion above. The app re-checks every sha256 at load (RagBundle.load), so this copy only places files.
-rag = app.new_shell_script_build_phase('Copy RAG bundle')
-RAG_FILES = %w[manifest.json tokenizer.json kdca_chunks.jsonl kdca_bm25.json kdca_e5.f32 kdca-topics.json]
-rag.input_paths = RAG_FILES.map { |f| "$(SRCROOT)/../build/app-assets/rag/#{f}" }
-rag.output_paths = RAG_FILES.map { |f| "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/rag/#{f}" }
-rag.shell_script = <<~SH
-  set -e
-  dest="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/rag"
-  mkdir -p "$dest"
-  for f in #{RAG_FILES.join(' ')}; do
-    [ -f "$SRCROOT/../build/app-assets/rag/$f" ] || { echo "error: build/app-assets/rag/$f missing (scripts/build-rag-bundle.py)" >&2; exit 1; }
-    cp "$SRCROOT/../build/app-assets/rag/$f" "$dest/$f"
-  done
-SH
-
-# Core ML integrity (2026-11-30): the .mlpackage must match coreml-manifest.json, and a digest of the compiled
-# e5-emb16.mlmodelc goes into the app, where IosQaPlatform re-checks it before loading and turns Q&A off on a mismatch.
-coreml_check = app.new_shell_script_build_phase('Verify Core ML model')
-coreml_check.always_out_of_date = '1'
-coreml_check.shell_script = %(bash "$SRCROOT/../scripts/verify-coreml-ios.sh"\n)
-
-# whisper.cpp (spec §10.4, M4): static libwhisper.a per SDK slice and the bundled ggml-small-q5_1 model, from
-# scripts/setup-whisper-ios.sh. Wired only when the M4 setup script exists in this checkout.
+# whisper.cpp (spec §10.4, M4): static libwhisper.a per SDK slice from scripts/setup-whisper-ios.sh, linked because the
+# iosWhisper source set (WhisperSpeechToText, cinterop) stays in the Kotlin framework. The ggml model is no longer
+# fetched or bundled (현 2026-12-04): speech recognition goes through the relay's POST /v1/transcribe.
+# Wired only when the M4 setup script exists in this checkout.
 WHISPER = File.exist?(File.join(root, 'scripts/setup-whisper-ios.sh'))
 if WHISPER
   wfetch = app.new_shell_script_build_phase('Fetch and verify whisper.cpp')
   wfetch.always_out_of_date = '1'
-  wfetch.shell_script = %(bash "$SRCROOT/../scripts/setup-whisper-ios.sh" >/dev/null || { echo "error: pinned whisper.cpp/model missing or hash mismatch" >&2; exit 1; }\n)
+  wfetch.shell_script = %(bash "$SRCROOT/../scripts/setup-whisper-ios.sh" --skip-model >/dev/null || { echo "error: pinned whisper.cpp missing or hash mismatch" >&2; exit 1; }\n)
   app.build_phases.delete(wfetch)
   app.build_phases.insert(1, wfetch)
-  wmodel = proj.main_group.new_reference('../build/app-assets/whisper')
-  wmodel.source_tree = 'SOURCE_ROOT'
-  wmodel.path = '../build/app-assets/whisper'
-  wmodel.last_known_file_type = 'folder'
-  app.resources_build_phase.add_file_reference(wmodel)
 end
 
 script = app.new_shell_script_build_phase('Build Kotlin framework')

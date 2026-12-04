@@ -41,8 +41,8 @@ import platform.Foundation.NSLog
 /**
  * iOS voice Q&A pieces. Default (2026-12-04): [RelayQaPipeline] — the relay's POST /v1/ask runs the rules, retrieval
  * and output checks; the device keeps the empty/emergency check and the 119 button. `onDeviceRag = true` restores the
- * on-device path from the app bundle (`<app>/rag/` RAG bundle, `e5-emb16.mlmodelc` Core ML); that code and the bundled
- * files stay until the integration thread removes them from the build. Speech recognition goes through the relay's
+ * on-device path from the app bundle (`<app>/rag/` RAG bundle, `e5-emb16.mlmodelc` Core ML); that code stays, but the
+ * app build no longer bundles those files (2026-12-04), so it needs them added back. Speech recognition goes through the relay's
  * POST /v1/transcribe on both paths. [relay] null: answerable questions end in `unavailable`, voice input falls back
  * to text, and nothing is sent.
  */
