@@ -13,6 +13,7 @@ const files = [
   ["TEXT_RULES_JSON", "text-rules.json"],
   ["REFUSAL_MESSAGES_JSON", "refusal-messages.json"],
   ["REFUSAL_EXEMPLARS_JSON", "refusal-exemplars.json"],
+  ["SYSTEM_PROMPT_FILE", "system-prompt.ko.txt"],
 ] as const;
 
 let out =
