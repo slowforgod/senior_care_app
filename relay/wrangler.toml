@@ -24,6 +24,8 @@ ELEVENLABS_MODEL_ID = "eleven_flash_v2_5"
 ELEVENLABS_VOICE_ID = "uyVNoMrnUku1dZyVEXwD"
 TTS_MODEL_ID = "gpt-4o-mini-tts"
 TTS_VOICE = "coral"
+# Speech recognition for POST /v1/transcribe (MVP §6.9.1, 현 2026-12-04); uses UPSTREAM_API_KEY.
+STT_MODEL_ID = "gpt-4o-mini-transcribe"
 TTS_INSTRUCTIONS = "한국어 원어민처럼 자연스럽게 말하세요. 어르신께 건강 정보를 설명하듯 따뜻하고 차분하게, 조금 천천히 또박또박 읽으세요. 숫자와 단위는 한국어로 읽으세요."
 
 # Per-install-token call limit (key = sha256 of the token).
@@ -37,6 +39,12 @@ simple = { limit = 10, period = 60 }
 name = "TTS_RATE_LIMITER"
 namespace_id = "1002"
 simple = { limit = 60, period = 60 }
+
+# Speech recognition: one call per spoken question, its own per-caller limit.
+[[ratelimits]]
+name = "STT_RATE_LIMITER"
+namespace_id = "1003"
+simple = { limit = 10, period = 60 }
 
 # Workers AI: bge-m3 embeddings for /v1/ask (server RAG and refusal classifier, 2026-12-04).
 [ai]

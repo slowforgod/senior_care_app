@@ -29,20 +29,10 @@ logged; no caller identifier goes upstream. Tests: `test/transcribe.test.ts`.
 All routes authenticate through `authenticate(request, env)` in `src/worker.ts` (today the shared install token; the
 Kakao session-token work replaces only its body).
 
-## Pending config
-`/v1/transcribe` answers 503 until `wrangler.toml` has these (not applied on the `cloud-stt` branch; the main thread
-applies them):
-```toml
-[vars]
-STT_MODEL_ID = "gpt-4o-mini-transcribe"
-
-# Speech recognition: one call per spoken question, its own per-caller limit.
-[[ratelimits]]
-name = "STT_RATE_LIMITER"
-namespace_id = "1003"
-simple = { limit = 10, period = 60 }
-```
-(`STT_MODEL_ID` goes into the existing `[vars]` table.) No new secret: it uses `UPSTREAM_API_KEY`.
+## Speech recognition config
+`wrangler.toml` sets `STT_MODEL_ID = "gpt-4o-mini-transcribe"` in `[vars]` and the `STT_RATE_LIMITER` ratelimit
+(namespace `1003`, 10 per 60 s per caller), approved by 현 2026-12-04. No new secret: it uses `UPSTREAM_API_KEY`.
+Not deployed from the `cloud-stt` branch.
 
 ## Upstream
 - `UPSTREAM_BASE_URL` (`https://api.openai.com`) + `/v1/chat/completions`, `MODEL_ID` (`gpt-6-luna`), `REASONING_EFFORT`
