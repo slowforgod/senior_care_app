@@ -5,7 +5,7 @@
 
 import type { ErrorCode } from "./contract.ts";
 import { mapUpstreamStatus } from "./upstream.ts";
-import { authenticate, jsonError, type Deps, type Env, type LogEntry } from "./worker.ts";
+import { authConfigured, authenticate, jsonError, type AuthResult, type Deps, type Env, type LogEntry } from "./worker.ts";
 
 export const SPEECH_PATH = "/v1/audio/speech";
 export const ELEVENLABS_BASE_URL = "https://api.elevenlabs.io";
@@ -81,16 +81,22 @@ export async function handleSpeech(request: Request, env: Env, deps: Deps): Prom
     return new Response(null, { status: 405, headers: { allow: "POST" } });
   }
   const config = speechConfig(env);
-  if (config === null || !env.APP_TOKEN_SHA256 || !env.TTS_RATE_LIMITER) {
+  if (config === null || !authConfigured(env) || !env.TTS_RATE_LIMITER) {
     finish(503, "misconfigured");
     return jsonError(503, "upstream_error");
   }
-  const principal = await authenticate(request, env);
-  if (principal === null) {
+  let auth: AuthResult | null;
+  try {
+    auth = await authenticate(request, env, deps.now());
+  } catch {
+    finish(503, "misconfigured");
+    return jsonError(503, "upstream_error");
+  }
+  if (auth === null) {
     finish(401, "unauthorized");
     return jsonError(401, "unauthorized");
   }
-  const { success } = await env.TTS_RATE_LIMITER.limit({ key: principal.key });
+  const { success } = await env.TTS_RATE_LIMITER.limit({ key: auth.rateKey });
   if (!success) {
     finish(429, "rate_limited");
     return jsonError(429, "rate_limited");

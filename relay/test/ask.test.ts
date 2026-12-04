@@ -124,6 +124,7 @@ async function harness(opts: Opts = {}) {
     UPSTREAM_BASE_URL: "https://upstream.example/",
     MODEL_ID: "gpt-6-luna",
     REASONING_EFFORT: "low",
+    ALLOW_INSTALL_TOKEN: "1",
     APP_TOKEN_SHA256: await sha256Hex(TOKEN),
     RATE_LIMITER: { limit: async () => ({ success: opts.allow ?? true }) },
     AI: ai,

@@ -1,0 +1,270 @@
+// Kakao login and server accounts (MVP §6.1, §7.1; spec §0a, 2026-12-04).
+//
+// Privacy rules enforced here (reviewers check this file):
+//  - only the Kakao member number and nickname are stored; no name, email, phone
+//  - the Kakao access token is used for the two Kakao verification calls and then dropped; never stored or logged
+//  - the session token is returned once; only its sha256 is stored
+//  - log lines are LogEntry only (status, latency, outcome, Kakao HTTP status): no tokens, ids or nickname
+//  - withdrawal deletes every row in USER_DATA_TABLES, then the users row, then unlinks the Kakao account
+
+import type { Deps, Env, LogEntry } from "./worker.ts";
+import { sha256Hex } from "./worker.ts";
+
+export const KAKAO_API = "https://kapi.kakao.com";
+export const SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+export const REQUIRED_CONSENTS = ["account", "health_data_server_storage", "external_ai_overseas_transfer"] as const;
+const KNOWN_CONSENTS: ReadonlySet<string> = new Set(REQUIRED_CONSENTS);
+const KAKAO_TIMEOUT_MS = 10_000;
+const MAX_LOGIN_BODY_BYTES = 4 * 1024;
+
+/**
+ * Tables holding a user's rows, deleted on withdrawal in this order before the `users` row.
+ * Later tables (conversations, medication records, ...) must be added here with their user column.
+ */
+export const USER_DATA_TABLES: ReadonlyArray<{ table: string; column: string }> = [
+  { table: "sessions", column: "user_id" },
+  { table: "consents", column: "user_id" },
+];
+
+export type AuthErrorCode = "bad_request" | "unauthorized" | "consent_required" | "upstream_error" | "not_found";
+
+export interface LoginRequest {
+  kakaoAccessToken: string;
+  consentVersion: string;
+  items: string[];
+}
+
+/** `{kakao_access_token, consents:{version, items[]}}` and nothing else. Unknown consent items are rejected. */
+export function parseLoginRequest(raw: string): LoginRequest | null {
+  if (new TextEncoder().encode(raw).length > MAX_LOGIN_BODY_BYTES) return null;
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isPlainObject(body) || !sameKeys(body, ["kakao_access_token", "consents"])) return null;
+  const token = body.kakao_access_token;
+  if (typeof token !== "string" || !/^[A-Za-z0-9._~+\/=-]{8,1024}$/.test(token)) return null;
+  const consents = body.consents;
+  if (!isPlainObject(consents) || !sameKeys(consents, ["version", "items"])) return null;
+  const { version, items } = consents;
+  if (typeof version !== "string" || !/^[A-Za-z0-9._-]{1,32}$/.test(version)) return null;
+  if (!Array.isArray(items) || items.length > 16) return null;
+  for (const item of items) if (typeof item !== "string" || !KNOWN_CONSENTS.has(item)) return null;
+  return { kakaoAccessToken: token, consentVersion: version, items: [...new Set(items as string[])] };
+}
+
+export function missingConsents(items: readonly string[]): string[] {
+  return REQUIRED_CONSENTS.filter((r) => !items.includes(r));
+}
+
+/** Random 32-byte session token, base64url without padding (43 chars). */
+export function newSessionToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export async function handleAuthRoute(request: Request, env: Env, deps: Deps, pathname: string): Promise<Response> {
+  const started = deps.now();
+  let kakaoStatus: number | null = null;
+  const respond = (status: number, outcome: LogEntry["outcome"], body: unknown): Response => {
+    deps.log({ status, latency_ms: deps.now() - started, outcome, credits: null, upstream_status: kakaoStatus });
+    return json(status, body);
+  };
+  const fail = (status: number, code: AuthErrorCode | "misconfigured"): Response =>
+    respond(status, code, { error: { code: code === "misconfigured" ? "upstream_error" : code } });
+
+  const allowed: Record<string, string> = { "/v1/auth/kakao": "POST", "/v1/auth/logout": "POST", "/v1/me": "GET,DELETE" };
+  if (!allowed[pathname].split(",").includes(request.method)) {
+    deps.log({ status: 405, latency_ms: deps.now() - started, outcome: "method_not_allowed", credits: null, upstream_status: null });
+    return new Response(null, { status: 405, headers: { allow: allowed[pathname].replace(",", ", ") } });
+  }
+  if (!env.DB) return fail(503, "misconfigured");
+  const db = env.DB;
+
+  try {
+    if (pathname === "/v1/auth/kakao") {
+      if (!env.KAKAO_APP_ID) return fail(503, "misconfigured");
+      const contentType = request.headers.get("content-type") ?? "";
+      if (!contentType.toLowerCase().startsWith("application/json")) return fail(400, "bad_request");
+      const login = parseLoginRequest(await request.text());
+      if (login === null) return fail(400, "bad_request");
+      if (missingConsents(login.items).length > 0) return fail(403, "consent_required");
+
+      const kakao = await verifyKakao(login.kakaoAccessToken, env.KAKAO_APP_ID, deps, (s) => (kakaoStatus = s));
+      if (kakao === "unauthorized") return fail(401, "unauthorized");
+      if (kakao === "unavailable") return fail(502, "upstream_error");
+
+      const now = deps.now();
+      const row = await db
+        .prepare(
+          `INSERT INTO users (id, kakao_id, nickname, created_at, consent_version, consented_at) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(kakao_id) DO UPDATE SET nickname = excluded.nickname,
+             consent_version = excluded.consent_version, consented_at = excluded.consented_at
+           RETURNING id`,
+        )
+        .bind(crypto.randomUUID(), kakao.kakaoId, kakao.nickname, now, login.consentVersion, now)
+        .first<{ id: string }>();
+      if (row === null) return fail(500, "upstream_error");
+      const token = newSessionToken();
+      const expiresAt = now + SESSION_TTL_MS;
+      await db.batch([
+        ...login.items.map((item) =>
+          db
+            .prepare("INSERT OR IGNORE INTO consents (user_id, item, version, agreed_at) VALUES (?, ?, ?, ?)")
+            .bind(row.id, item, login.consentVersion, now),
+        ),
+        db.prepare("DELETE FROM sessions WHERE user_id = ? AND expires_at <= ?").bind(row.id, now),
+        db
+          .prepare("INSERT INTO sessions (token_sha256, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)")
+          .bind(await sha256Hex(token), row.id, now, expiresAt),
+      ]);
+      return respond(200, "done", { session_token: token, expires_at: expiresAt, user: { nickname: kakao.nickname } });
+    }
+
+    const session = await findSession(request, env, deps.now());
+    if (session === null) return fail(401, "unauthorized");
+
+    if (pathname === "/v1/auth/logout") {
+      await db.prepare("DELETE FROM sessions WHERE token_sha256 = ?").bind(session.tokenHash).run();
+      return respond(200, "done", { logged_out: true });
+    }
+
+    if (request.method === "GET") {
+      const user = await db.prepare("SELECT nickname FROM users WHERE id = ?").bind(session.userId).first<{ nickname: string | null }>();
+      if (user === null) return fail(401, "unauthorized");
+      const { results } = await db
+        .prepare("SELECT item, version, agreed_at FROM consents WHERE user_id = ? ORDER BY agreed_at, item")
+        .bind(session.userId)
+        .all<{ item: string; version: string; agreed_at: number }>();
+      return respond(200, "done", { nickname: user.nickname, consents: results });
+    }
+
+    // DELETE /v1/me: withdrawal
+    const user = await db.prepare("SELECT kakao_id FROM users WHERE id = ?").bind(session.userId).first<{ kakao_id: string }>();
+    if (user === null) return fail(401, "unauthorized");
+    await deleteUserData(db, session.userId);
+    const unlinked = await unlinkKakao(user.kakao_id, env.KAKAO_ADMIN_KEY, deps, (s) => (kakaoStatus = s));
+    return respond(200, "done", { deleted: true, kakao_unlinked: unlinked });
+  } catch {
+    // DB or unexpected failure: nothing from the error is logged or returned (it may carry ids)
+    return fail(500, "upstream_error");
+  }
+}
+
+/** Deletes the user's rows from every table in USER_DATA_TABLES, then the users row, in one batch. */
+export async function deleteUserData(db: D1Database, userId: string): Promise<void> {
+  await db.batch([
+    ...USER_DATA_TABLES.map(({ table, column }) => db.prepare(`DELETE FROM ${table} WHERE ${column} = ?`).bind(userId)),
+    db.prepare("DELETE FROM users WHERE id = ?").bind(userId),
+  ]);
+}
+
+/** A live (not expired) session for the request's bearer token, or null. Throws only on DB failure. */
+export async function findSession(
+  request: Request,
+  env: Env,
+  now: number,
+): Promise<{ userId: string; tokenHash: string } | null> {
+  if (!env.DB) return null;
+  const m = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(request.headers.get("authorization") ?? "");
+  if (m === null) return null;
+  const tokenHash = await sha256Hex(m[1]);
+  const row = await env.DB
+    .prepare("SELECT user_id FROM sessions WHERE token_sha256 = ? AND expires_at > ?")
+    .bind(tokenHash, now)
+    .first<{ user_id: string }>();
+  return row === null ? null : { userId: row.user_id, tokenHash };
+}
+
+type KakaoUser = { kakaoId: string; nickname: string | null };
+
+async function verifyKakao(
+  accessToken: string,
+  appId: string,
+  deps: Deps,
+  onStatus: (status: number) => void,
+): Promise<KakaoUser | "unauthorized" | "unavailable"> {
+  const headers = { authorization: `Bearer ${accessToken}` };
+  const info = await kakaoGet(`${KAKAO_API}/v1/user/access_token_info`, headers, deps, onStatus);
+  if (typeof info === "string") return info;
+  if (String(info.app_id) !== appId.trim()) return "unauthorized";
+  const me = await kakaoGet(`${KAKAO_API}/v2/user/me`, headers, deps, onStatus);
+  if (typeof me === "string") return me;
+  if ((typeof me.id !== "number" && typeof me.id !== "string") || String(me.id) !== String(info.id)) return "unauthorized";
+  const properties = isPlainObject(me.properties) ? me.properties : {};
+  const account = isPlainObject(me.kakao_account) ? me.kakao_account : {};
+  const profile = isPlainObject(account.profile) ? account.profile : {};
+  const nick = typeof properties.nickname === "string" ? properties.nickname : profile.nickname;
+  return { kakaoId: String(me.id), nickname: typeof nick === "string" ? nick.slice(0, 100) : null };
+}
+
+async function kakaoGet(
+  url: string,
+  headers: Record<string, string>,
+  deps: Deps,
+  onStatus: (status: number) => void,
+): Promise<Record<string, unknown> | "unauthorized" | "unavailable"> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), KAKAO_TIMEOUT_MS);
+  try {
+    const res = await deps.fetch(url, { method: "GET", headers, signal: abort.signal });
+    onStatus(res.status);
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
+      return res.status === 400 || res.status === 401 ? "unauthorized" : "unavailable";
+    }
+    const body: unknown = await res.json();
+    return isPlainObject(body) ? body : "unavailable";
+  } catch {
+    return "unavailable";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Kakao unlink with the app admin key. Returns false when the key is missing or Kakao does not confirm. */
+async function unlinkKakao(
+  kakaoId: string,
+  adminKey: string | undefined,
+  deps: Deps,
+  onStatus: (status: number) => void,
+): Promise<boolean> {
+  if (!adminKey) return false;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), KAKAO_TIMEOUT_MS);
+  try {
+    const res = await deps.fetch(`${KAKAO_API}/v1/user/unlink`, {
+      method: "POST",
+      headers: { authorization: `KakaoAK ${adminKey}`, "content-type": "application/x-www-form-urlencoded;charset=utf-8" },
+      body: new URLSearchParams({ target_id_type: "user_id", target_id: kakaoId }).toString(),
+      signal: abort.signal,
+    });
+    onStatus(res.status);
+    await res.body?.cancel().catch(() => {});
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function sameKeys(obj: Record<string, unknown>, keys: string[]): boolean {
+  const own = Object.keys(obj);
+  return own.length === keys.length && keys.every((k) => own.includes(k));
+}

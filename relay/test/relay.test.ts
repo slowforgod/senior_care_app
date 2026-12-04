@@ -90,7 +90,7 @@ function harness(opts: { upstream?: () => Response | Promise<Response>; allow?: 
 }
 
 async function withTokenHash(env: Env): Promise<Env> {
-  return { APP_TOKEN_SHA256: `deadbeef, ${await sha256Hex(TOKEN)}`, ...env };
+  return { ALLOW_INSTALL_TOKEN: "1", APP_TOKEN_SHA256: `deadbeef, ${await sha256Hex(TOKEN)}`, ...env };
 }
 
 function post(body: string, headers: Record<string, string> = {}): Request {

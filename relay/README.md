@@ -4,16 +4,43 @@ Cloudflare Worker between the app and the OpenAI Chat Completions API (spec `doc
 Deployed with 현's approval on 2026-11-29: `https://carefull-relay.carefull-relay.workers.dev` (Cloudflare free tier).
 
 ## Contract (app side)
-`POST /v1/chat`, `Authorization: Bearer <install token>`, JSON `{"request_id","messages","stream":true}` and no other key.
+`POST /v1/chat`, `Authorization: Bearer <session token>` (see Accounts below; legacy install token while allowed), JSON `{"request_id","messages","stream":true}` and no other key.
 
 - Rejected before any upstream call, as HTTP status + `{"error":{"code"}}`: 401 `unauthorized`, 429 `rate_limited`
-  (per install token, `[[ratelimits]]`), 400 `bad_request`, 503 when a secret or the limiter binding is missing.
+  (per user, `[[ratelimits]]`), 400 `bad_request`, 503 when a secret or the limiter binding is missing.
 - Otherwise 200 `text/event-stream`: `data: {"delta":…}` … then exactly one `{"done":true,"usage":{"credits":…}}` or
   `{"error":{"code":"upstream_timeout|rate_limited|bad_request|upstream_error"}}`. Upstream HTTP errors also arrive this way.
   `credits` is always null with OpenAI; the field is kept so the app contract does not change.
 
+## Accounts: Kakao login (2026-12-04, MVP §6.1, §7.1; spec §0a)
+Server accounts in D1 (binding `DB`, schema `migrations/0001_users.sql`): `users` (random UUID id, Kakao member number,
+nickname, consent version), `consents` (per item and version), `sessions` (sha256 of the token only, 90-day expiry).
+Only the Kakao member number and nickname are stored. All app routes authenticate through one function,
+`authenticate(request, env)` in `src/worker.ts`; the rate-limit key is `sha256(user id)`.
+
+- `POST /v1/auth/kakao` `{"kakao_access_token","consents":{"version","items":[...]}}` and no other key. `items` must hold
+  all of `account`, `health_data_server_storage`, `external_ai_overseas_transfer` (else 403 `consent_required`, checked
+  before calling Kakao; unknown items are 400). The server calls Kakao `GET /v1/user/access_token_info` (requires
+  `app_id == KAKAO_APP_ID`) and `GET /v2/user/me` (same `id`), upserts the user and returns
+  `{"session_token","expires_at" (epoch ms),"user":{"nickname"}}`. Bad Kakao token or wrong app → 401 `unauthorized`;
+  Kakao down → 502 `upstream_error`; no `DB`/`KAKAO_APP_ID` → 503.
+- App routes then use `Authorization: Bearer <session_token>`. Expired or unknown → 401. A D1 failure → 503 (not 401,
+  so the app does not treat an outage as a logout).
+- `GET /v1/me` → `{"nickname","consents":[{"item","version","agreed_at"}]}`.
+- `POST /v1/auth/logout` deletes the current session only.
+- `DELETE /v1/me` (withdrawal) deletes the user's rows from every table in `USER_DATA_TABLES` (`src/auth.ts`; add new
+  per-user tables there), then the `users` row, then calls Kakao `POST /v1/user/unlink` with
+  `Authorization: KakaoAK ${KAKAO_ADMIN_KEY}`. Returns `{"deleted":true,"kakao_unlinked":true|false}`; without the admin
+  key the data is still deleted and `kakao_unlinked` is false.
+- Legacy: while `ALLOW_INSTALL_TOKEN = "1"` the shared install token (`APP_TOKEN_SHA256`) is still accepted on
+  `/v1/chat` and `/v1/speech` (rate key = token hash) so the current app keeps working until it ships login. Set it to
+  `"0"` afterwards. It never opens `/v1/me` or logout.
+- Proposed `wrangler.toml` change (D1 binding, `KAKAO_APP_ID`, `ALLOW_INSTALL_TOKEN`): `PROPOSED-wrangler.diff`, not
+  applied yet. Setup after review: `npx wrangler d1 create carefull`, paste the id,
+  `npx wrangler d1 migrations apply carefull --remote`, `npx wrangler secret put KAKAO_ADMIN_KEY`.
+
 ## Speech (answer read-aloud, 2026-12-03)
-`POST /v1/speech`, same bearer token, JSON `{"text": "<one answer sentence, 1-600 chars>"}` and no other key → `200 audio/mpeg`
+`POST /v1/speech`, same bearer token (session token), JSON `{"text": "<one answer sentence, 1-600 chars>"}` and no other key → `200 audio/mpeg`
 or `{"error":{"code"}}`. Upstream OpenAI `/v1/audio/speech` with `TTS_MODEL_ID`, `TTS_VOICE`, `TTS_INSTRUCTIONS`
 (wrangler.toml vars). Own per-token limit `TTS_RATE_LIMITER` (60/min). Same no-body-logging rule.
 
@@ -41,14 +68,15 @@ Not deployed from the `cloud-stt` branch.
   (sha256 hex of the install token, `.env` `carefull_RELAY_TOKEN`). Set with `npx wrangler secret put <NAME>`.
 
 ## Privacy
-One log line per request (`LogEntry`: status, latency, outcome, credits, upstream HTTP status). No bodies, keys, tokens
-or request ids; the upstream error body is discarded unread; `request_id`/token are not forwarded. Checked by
-`test/relay.test.ts`.
+One log line per request (`LogEntry`: status, latency, outcome, credits, upstream HTTP status). No bodies, keys, tokens,
+request ids, user ids, Kakao member numbers or nicknames; the upstream error body is discarded unread; `request_id`/token are not forwarded. Checked by
+`test/relay.test.ts` and `test/auth.test.ts`. Kakao access tokens are used for the two verification calls only and are
+never stored; session tokens are stored only as sha256. User ids never go to OpenAI or ElevenLabs.
 
 ## Commands
 ```
 npm install         # dev deps only: typescript, workers types, node types, wrangler
-npm test            # node:test with a fake upstream (Node >= 23.6, type stripping)
+npm test            # node:test with a fake upstream, fake Kakao and node:sqlite-backed D1 (Node >= 23.6)
 npm run typecheck
 npx wrangler deploy # needs `npx wrangler login` (현's Cloudflare account)
 ```
