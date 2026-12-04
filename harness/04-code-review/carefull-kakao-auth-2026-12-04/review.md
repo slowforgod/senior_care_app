@@ -135,3 +135,73 @@ Residual risk: F1, F2; native Kakao + Keychain unverified until the SDK diff is 
 Status: NEEDS_CHANGES — no P0/P1; two confirmed P2 defects (login atomicity auth.ts:106-128, install-token
 requirement IosQaPlatform.kt:114) go back to Implementation. Everything else, including all requested security items,
 is acceptable. After the two fixes, a delta review of those lines is enough. No review result is deployment approval.
+
+---
+
+## Delta review — attempt 2 (fix commit 4602d5e)
+
+```text
+Task / Stage / Attempt: carefull-kakao-auth-2026-12-04 / Code Review / 2 (delta)
+Role: independent delta reviewer (Claude, new session started by the coordinator; did not write 92236e5 or 4602d5e and
+  did not take part in attempt 1). Same provider/model family as the implementer — limitation recorded.
+Base / Candidate: 53d5401 .. 4602d5e (branch kakao-auth, worktree /Users/user/Desktop/harness/carefull-auth),
+  git status clean at review time, so results bind to commit 4602d5e.
+Read: attempt-1 review + QA, scope.md, design.md, full diff of the 13 changed files, and the unchanged code they touch
+  (auth.ts findSession/verifyKakao/unlinkKakao, migrations/0001_users.sql, AuthApi status mapping, AuthViewModel,
+  KeychainSessionStore, IosQaPlatform.create, LlmAnswerer error handling, MainViewController).
+Probes (scratchpad only, not committed): /private/tmp/claude-501/s/701952557072/scratchpad/probe/delta.test.ts,
+  run with `node --test` from relay/ against the real handle() and FakeD1 → 5/5 pass (see QA attempt 2, cases D-*).
+```
+
+### Prior findings
+
+| Finding | Result | Evidence |
+|---|---|---|
+| P2-1 login not atomic (`auth.ts:106-128`) | FIXED | `auth.ts:123-144`: user upsert, consents, expired-session delete and session insert are one `db.batch` (D1 batch = one transaction). Later statements resolve the user with `SELECT id FROM users WHERE kakao_id = ?`, so a new or existing id never leaves SQL. Existing user: `ON CONFLICT(kakao_id) DO UPDATE` keeps the old id; the fresh UUID is dropped. Consents PK `(user_id,item,version)` + `INSERT OR IGNORE` → no duplicates on re-login with the same version (probe D-1: 1 user, same id, nickname updated, 3 consents, 2 sessions). New accepted version → 3 more rows + `users.consent_version` updated (D-2). Failure at statement 0–5 stores nothing (repo test + D-3 for index 2); a failing re-login keeps the old rows. `kakao_id` is TEXT and bound as `String(me.id)` in every statement, so the lookups match. |
+| P2-2 iOS relayConfig requires install token (`IosQaPlatform.kt:114`) | FIXED | `IosQaPlatform.kt:111-117` needs only the URL, passes `token.orEmpty()`; `IosRelayConfigTest` covers session-only, blank token, neither, install only, missing/blank/non-HTTPS URL. Behavior change checked: a build with URL but no install token and no session now gets a non-null config, so `RelayClient` throws `LlmException(UNAUTHORIZED)` before any request; `LlmAnswerer.kt:77-80` maps every `LlmException` to `UNAVAILABLE`, the same outcome the null config gave; speech falls back to the device voice per sentence (`CloudTextToSpeech`). Only the `QA_PIPELINE … relay=` log line differs. Today's builds carry the install token, so no change in practice. |
+| P3 deploy ordering (README) | FIXED | `relay/README.md:49-52`: deploy the worker and the wrangler change together, with the order. |
+| P3 D1 failure on auth routes → 500 | FIXED | `auth.ts:173-176` → 503; test "auth routes answer 503 (not 500)…" covers GET/DELETE /v1/me and logout; login batch failure → 503. `AuthApi` maps 503 → `SERVER` (session kept). unlinkKakao/kakaoGet catch their own errors, so a 503 after withdrawal's delete cannot come from Kakao. |
+| P3 401 on chat/speech does not clear the session | FIXED | `RelayConfig.bearer()/rejected()` (`RelayClient.kt:55-69`), 401 handling at `RelayClient.kt:147-149` and `RelaySpeechClient.kt:41-43`; only a session bearer is reported, install-token 401 and non-401 errors clear nothing; iOS clears via `KeychainSessionStore().clearIfToken`. Tests: `a401ForTheSessionTokenClearsThatLocalSessionOnChatAndSpeech`, `clearIfTokenKeepsANewerSession`. See new D-P3-1/2. |
+| P3 4 KB read before check | FIXED | `auth.ts:108-110`: declared `Content-Length` > 4096 or non-numeric → 400 before `request.text()`; missing header (chunked) → 0, then `parseLoginRequest` re-checks the real size (probe D-4: 5 KB body without a declared length → 400). |
+| P3 server accepts any consent version | FIXED | `auth.ts:19-29, 114`: `ACCEPTED_CONSENT_VERSIONS` (default `["2026-12-04-draft"]`, equal to the app's `CONSENT_VERSION` in `Consent.kt:32`), env override; a blank override (" , ") falls back to the default (D-5). Rejected before Kakao. See D-P3-3. |
+| P3 bare "kakao" URL scheme | FIXED (proposal) | `PROPOSED-kakao-sdk.diff`: `KAKAO_URL_SCHEME` default `carefull-kakao-unset`. `git apply --check iosApp/PROPOSED-kakao-sdk.diff` on 4602d5e → ok. Swift fixes (no `return KotlinUnit()` in the Void closure, `@MainActor handleOpenUrl`) read correct; the reported xcodebuild run was not repeated here (diff not applied, per scope). See D-P3-4. |
+| P3 design.md order | FIXED | design.md "Login (actual order…)" matches `auth.ts:100-145`. |
+| P3 expired-session cleanup, Main-dispatcher scope | DEFERRED (documented) | design.md "Documented follow-ups". Acceptable. |
+
+### New findings (introduced or exposed by the fix)
+
+No P0/P1/P2.
+
+```text
+P3 D-P3-1 composeApp/src/commonMain/kotlin/carefull/auth/SessionStore.kt:36-38 — clearIfToken is load-then-clear,
+  not atomic. If a new login saves a session between load() (old token) and clear() on another thread (401 callback
+  runs on the Ktor/Default thread, login saves on the view-model scope), the new session is deleted. Window is
+  microseconds and needs a re-login racing a 401 for the dead token. Fix (optional): a lock in KeychainSessionStore,
+  or delete with a kSecValueData match.
+
+P3 D-P3-2 RelayClient.kt:67-69 / IosQaPlatform.kt:115 — clearing the Keychain on a chat/speech 401 does not tell
+  AuthViewModel, so a wired AccountScreen would still show "signed in" until the next restore(); with the install token
+  still in the build, later requests silently fall back to it. Not visible today (AuthGate not wired). When wiring,
+  route onSessionRejected through the view model (or let it observe the store).
+
+P3 D-P3-3 relay/src/auth.ts:114 + AuthViewModel.kt:198 — an app with an outdated consent version gets the same
+  403 consent_required as a missing item, and the app says "세 가지 필수 항목에 모두 동의해야 시작할 수 있어요" — the
+  user re-agrees and loops. Suggest a distinct code (e.g. consent_outdated → "앱을 업데이트해 주세요") before the
+  draft version is ever removed from the accepted list.
+
+P3 D-P3-4 iosApp/PROPOSED-kakao-sdk.diff (Secrets.xcconfig.example) — KAKAO_NATIVE_APP_KEY and KAKAO_URL_SCHEME are
+  set separately; a key without the matching scheme builds fine and Kakao login cannot return to the app. Optional:
+  KakaoLoginBridge.install() installs the starter only if Info.plist's scheme == "kakao" + key.
+```
+
+### Integration note (not a defect of this candidate)
+
+kakao-auth is based on 9b6d443, which does not contain `cloud-rag` 5e5b847 (app uses `POST /v1/ask` via
+`RelayQaPipeline`, relay `/v1/ask`). When merged into voice-qa-m0, `/v1/ask` on the relay must use `authenticate()`
+and the app's `/v1/ask` client must use `RelayConfig.bearer()` + `rejected()`, or the session token / 401 handling
+will not cover the main Q&A path. Re-review that merge.
+
+### Verdict
+
+Status: PASS — both P2 findings and all addressed P3s are fixed and covered by tests; no new P0–P2. Four new P3s and
+the merge note are follow-ups. No review result is deployment approval.
