@@ -2,6 +2,9 @@ package carefull.qa.integration
 
 import carefull.qa.llm.KtorRelayAudioTransport
 import carefull.qa.llm.KtorRelayTransport
+import carefull.qa.llm.KtorRelayUploadTransport
+import carefull.qa.llm.RelaySpeechToText
+import carefull.qa.llm.UnconfiguredSpeechToText
 import carefull.qa.llm.RelayClient
 import carefull.qa.llm.RelayConfig
 import carefull.qa.llm.RelaySpeechClient
@@ -19,7 +22,6 @@ import carefull.qa.platform.IosAudioCapture
 import carefull.qa.platform.IosNetworkMonitor
 import carefull.qa.platform.IosTextToSpeech
 import carefull.qa.platform.SpeechToText
-import carefull.qa.platform.WhisperSpeechToText
 import carefull.qa.rag.IosRagBundle
 import carefull.qa.rag.RagBundleException
 import carefull.qa.rules.QaRules
@@ -31,7 +33,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import platform.Foundation.NSBundle
-import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSUUID
 import kotlin.concurrent.Volatile
 import kotlin.time.TimeSource
@@ -40,9 +41,10 @@ import platform.Foundation.NSLog
 /**
  * iOS voice Q&A pieces. Default (2026-12-04): [RelayQaPipeline] — the relay's POST /v1/ask runs the rules, retrieval
  * and output checks; the device keeps the empty/emergency check and the 119 button. `onDeviceRag = true` restores the
- * on-device path from the app bundle (`<app>/rag/` RAG bundle, `e5-emb16.mlmodelc` Core ML); that code and the bundled
- * files stay until the integration thread removes them from the build. `whisper/` (Whisper model) is used by both.
- * [relay] null: answerable questions end in `unavailable` and nothing is sent.
+ * on-device path from the app bundle (`<app>/rag/` RAG bundle, `e5-emb16.mlmodelc` Core ML); that code stays, but the
+ * app build no longer bundles those files (2026-12-04), so it needs them added back. Speech recognition goes through the relay's
+ * POST /v1/transcribe on both paths. [relay] null: answerable questions end in `unavailable`, voice input falls back
+ * to text, and nothing is sent.
  */
 object IosQaPlatform {
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -77,19 +79,18 @@ object IosQaPlatform {
             val ms = started.elapsedNow().inWholeMilliseconds
             NSLog(if (e == null) "QA_PIPELINE ready ms=$ms relay=${relay != null} onDevice=$onDeviceRag" else "QA_PIPELINE failed ms=$ms ${e::class.simpleName}")
         }
-        val stt = lazy<SpeechToText> {
-            val path = (NSBundle.mainBundle.resourcePath ?: "") + "/whisper/ggml-small-q5_1.bin"
-            // Metal on a real iPhone; the Simulator's Metal path crashes ggml (SIGILL on this Intel Mac, 2026-11-30).
-            val simulator = NSProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] != null
-            WhisperSpeechToText.load(path, useGpu = !simulator)
-        }
+        // Speech recognition goes through the relay (MVP §6.9.1, 현 2026-12-04). The on-device Whisper engine
+        // (iosWhisper source set, WhisperSpeechToText) is still built but no longer on this path. Without a relay every
+        // recording falls back to text input and nothing is sent.
+        val stt: SpeechToText =
+            if (relay == null) UnconfiguredSpeechToText else RelaySpeechToText(relay, KtorRelayUploadTransport(relayHttpClient()))
         return QaPlatform(
             rules = rules,
             pipeline = pipeline,
             bundleSha = { bundleSha },
             online = { net.isOnline() },
             capture = IosAudioCapture(),
-            stt = { stt.value },
+            stt = { stt },
             tts = answerVoice(relay),
             conditions = conditions,
         )

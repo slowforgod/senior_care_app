@@ -17,9 +17,10 @@ import kotlinx.coroutines.Deferred
 
 /**
  * Platform pieces for voice Q&A, built by the platform entry. [pipeline] is started in the background and fails when
- * it cannot be built (on-device path: RAG bundle hash check, Core ML model load, exemplar embeddings); [stt] loads
- * Whisper on first use. [bundleSha] is the loaded RAG manifest's sha256 ("" until loaded), or
- * [carefull.qa.pipeline.RelayQaPipeline.BUNDLE_ID] on the default relay path.
+ * it cannot be built (on-device path: RAG bundle hash check, Core ML model load, exemplar embeddings); [stt] is the
+ * speech recognizer (the relay by default; an on-device engine may load its model on first use). [bundleSha] is the
+ * loaded RAG manifest's sha256 ("" until loaded), or [carefull.qa.pipeline.RelayQaPipeline.BUNDLE_ID] on the default
+ * relay path.
  */
 class QaPlatform(
     val rules: QaRules,

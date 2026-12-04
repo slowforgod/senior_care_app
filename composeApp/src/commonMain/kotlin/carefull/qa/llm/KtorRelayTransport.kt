@@ -8,6 +8,7 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentType
 import io.ktor.http.ContentType
+import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.content.TextContent
 import io.ktor.http.isSuccess
 import kotlinx.io.readByteArray
@@ -76,6 +77,34 @@ class KtorRelayAudioTransport(private val client: HttpClient) : RelayAudioTransp
     private companion object {
         /** A long answer sentence is well under 200 KB of MP3. */
         const val MAX_AUDIO = 2L * 1024 * 1024
+    }
+}
+
+/**
+ * [RelayUploadTransport] on the same approved client and relay host: the body goes from memory as one byte array (no
+ * file). Reads at most [MAX_JSON] bytes of the JSON answer.
+ */
+class KtorRelayUploadTransport(private val client: HttpClient) : RelayUploadTransport {
+    override suspend fun postBytes(request: RelayHttpRequest, body: ByteArray, contentType: String): String =
+        client.preparePost(request.url) {
+            for ((name, value) in request.headers) {
+                if (!name.equals("Content-Type", ignoreCase = true)) header(name, value)
+            }
+            setBody(ByteArrayContent(body, ContentType.parse(contentType)))
+        }.execute { response ->
+            val channel = response.bodyAsChannel()
+            if (!response.status.isSuccess()) {
+                val error = runCatching { channel.readRemaining(1024L).readString() }.getOrNull()
+                throw RelayHttpStatusException(response.status.value, error)
+            }
+            val bytes = channel.readRemaining(MAX_JSON + 1).readByteArray()
+            check(bytes.size <= MAX_JSON) { "answer too large" }
+            bytes.decodeToString()
+        }
+
+    private companion object {
+        /** A 30 s question is a few hundred bytes of JSON. */
+        const val MAX_JSON = 16L * 1024
     }
 }
 

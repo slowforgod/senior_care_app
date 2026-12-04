@@ -17,6 +17,23 @@ Deployed with 현's approval on 2026-11-29: `https://carefull-relay.carefull-rel
 or `{"error":{"code"}}`. Upstream OpenAI `/v1/audio/speech` with `TTS_MODEL_ID`, `TTS_VOICE`, `TTS_INSTRUCTIONS`
 (wrangler.toml vars). Own per-token limit `TTS_RATE_LIMITER` (60/min). Same no-body-logging rule.
 
+## Speech recognition (2026-12-04, replaces on-device Whisper)
+`POST /v1/transcribe`, same bearer token, `Content-Type: audio/wav`, body = WAV (16 kHz, mono, PCM16, at most 30 s and
+1.2 MB) → `200 {"text": "..."}` or `{"error":{"code"}}`: 401, 429 (`STT_RATE_LIMITER`, 10/min per caller), 413 (body over
+1.2 MB or audio over 30 s by the WAV header), 415 (not `audio/wav`, or a WAV in another format), 400 (not a WAV), 503
+(config missing), 502 (upstream failure; only the code, never the upstream body). Forwarded once to OpenAI
+`POST https://api.openai.com/v1/audio/transcriptions` as multipart (`file=audio.wav`, `model=STT_MODEL_ID`,
+`language=ko`, `response_format=json`). The audio is not stored and is zeroed after the request; the transcript is not
+logged; no caller identifier goes upstream. Tests: `test/transcribe.test.ts`.
+
+All routes authenticate through `authenticate(request, env)` in `src/worker.ts` (today the shared install token; the
+Kakao session-token work replaces only its body).
+
+## Speech recognition config
+`wrangler.toml` sets `STT_MODEL_ID = "gpt-4o-mini-transcribe"` in `[vars]` and the `STT_RATE_LIMITER` ratelimit
+(namespace `1003`, 10 per 60 s per caller), approved by 현 2026-12-04. No new secret: it uses `UPSTREAM_API_KEY`.
+Not deployed from the `cloud-stt` branch.
+
 ## Upstream
 - `UPSTREAM_BASE_URL` (`https://api.openai.com`) + `/v1/chat/completions`, `MODEL_ID` (`gpt-6-luna`), `REASONING_EFFORT`
   (`low`) are `[vars]` in `wrangler.toml`.

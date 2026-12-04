@@ -14,6 +14,7 @@ import carefull.qa.pipeline.StopReason
 import carefull.qa.platform.AudioCapture
 import carefull.qa.platform.MicrophonePermissionDeniedException
 import carefull.qa.platform.PcmBuffer
+import carefull.qa.platform.SpeechServiceUnavailableException
 import carefull.qa.platform.SpeechToText
 import carefull.qa.platform.TextToSpeech
 import carefull.qa.platform.transcribeAndWipe
@@ -69,9 +70,9 @@ class PipelineVoiceInput(private val capture: AudioCapture, private val stt: () 
     override suspend fun transcribe(audio: RecordedAudio): String {
         val pcm = (audio as? Audio)?.pcm ?: run { audio.wipe(); throw QaVoiceException("foreign audio") }
         return try {
-            // The first call loads the Whisper model (hundreds of MB): never on the main thread.
-            // Nothing that was not clearly spoken may enter the pipeline (2026-12-02 현): silence or noise never
-            // reaches Whisper, and a transcript Whisper itself doubts, or a known silence hallucination, is dropped.
+            // Off the main thread (the WAV encoding, or a model load for an on-device engine).
+            // Nothing that was not clearly spoken may enter the pipeline (2026-12-02 현): silence or noise is never
+            // sent for recognition, and a doubtful transcript or a known silence hallucination is dropped.
             if (!SpeechGate.hasSpeech(pcm)) throw QaVoiceException("no speech in recording")
             val engine = withContext(Dispatchers.Default) { stt() }
             val transcript = engine.transcribeAndWipe(pcm)
@@ -79,6 +80,8 @@ class PipelineVoiceInput(private val capture: AudioCapture, private val stt: () 
             transcript.text.trim()
         } catch (e: CancellationException) {
             pcm.wipe(); throw e
+        } catch (e: SpeechServiceUnavailableException) {
+            pcm.wipe(); throw QaVoiceException("speech service unavailable", e, serviceUnavailable = true)
         } catch (e: Exception) {
             pcm.wipe(); throw QaVoiceException("speech recognition failed", e)
         }

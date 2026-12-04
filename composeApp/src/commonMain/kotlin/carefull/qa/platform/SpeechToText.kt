@@ -3,11 +3,14 @@ package carefull.qa.platform
 import kotlinx.coroutines.CancellationException
 
 /**
- * S2 on-device speech recognition (spec §3, §10.4). Korean only, no translation, no timestamps, one segment.
- * Implementations run one request at a time off the main thread and never send audio off the device.
+ * S2 speech recognition (spec §3, §0a; MVP §6.9.1). Korean only. Default since 2026-12-04: [carefull.qa.llm.RelaySpeechToText]
+ * (our relay → OpenAI; audio goes only to the relay, in memory, never to a file). The on-device Whisper engine
+ * (iosWhisper source set) stays available but is off the default path.
  *
- * Failure (model missing or corrupt, decoding error, empty text) throws [SpeechToTextException]; the caller shows
- * "다시 말씀해 주세요" with text input. Implementations do not wipe the buffer; use [transcribeAndWipe].
+ * Failure (decoding error, empty text) throws [SpeechToTextException]; the caller shows "다시 말씀해 주세요".
+ * When the recognition service itself cannot be reached (offline, timeout, relay HTTP error) it throws
+ * [SpeechServiceUnavailableException] and the caller switches to text input. Implementations do not wipe the buffer;
+ * use [transcribeAndWipe].
  */
 interface SpeechToText {
     suspend fun transcribe(pcm: PcmBuffer): Transcript
@@ -21,7 +24,13 @@ interface SpeechToText {
  */
 data class Transcript(val text: String, val avgLogProb: Float, val durationMs: Long, val noSpeechProb: Float = 0f)
 
-class SpeechToTextException(message: String, cause: Throwable? = null) : Exception(message, cause)
+open class SpeechToTextException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** The recognition service could not be used for this recording; the screen offers text input instead. */
+class SpeechServiceUnavailableException(val reason: Reason, cause: Throwable? = null) :
+    SpeechToTextException("speech service unavailable: $reason", cause) {
+    enum class Reason { NETWORK, TIMEOUT, HTTP, PROTOCOL, NOT_CONFIGURED }
+}
 
 /** Runs S2 and wipes [pcm] afterwards on every path: success, failure and cancellation (spec §3 S2). */
 suspend fun SpeechToText.transcribeAndWipe(pcm: PcmBuffer): Transcript {
