@@ -98,11 +98,12 @@ app.build_configurations.each do |c|
   s['FRAMEWORK_SEARCH_PATHS'] = ['$(inherited)', '$(SRCROOT)/../composeApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)']
   s['OTHER_LDFLAGS'] = ['$(inherited)', '-framework', 'ComposeApp']
   s['COREML_CODEGEN_LANGUAGE'] = 'None'
+  # Voice questions are recorded and sent to the relay's POST /v1/transcribe (현 2026-12-04 wording).
+  s['INFOPLIST_KEY_NSMicrophoneUsageDescription'] = '질문을 글자로 바꾸는 데만 씁니다. 녹음은 글자로 바꾸기 위해 서버로 보내며, 저장하지 않습니다.'
   if WHISPER
     s['LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]'] = ['$(inherited)', '$(SRCROOT)/../build/third-party/whisper/whisper.xcframework/ios-x86_64-simulator']
     s['LIBRARY_SEARCH_PATHS[sdk=iphoneos*]'] = ['$(inherited)', '$(SRCROOT)/../build/third-party/whisper/whisper.xcframework/ios-arm64']
     s['OTHER_LDFLAGS'] += ['-lwhisper', '-framework', 'Metal', '-framework', 'Accelerate', '-lc++']
-    s['INFOPLIST_KEY_NSMicrophoneUsageDescription'] = '질문을 기기 안에서 글자로 바꾸는 데만 씁니다. 녹음은 저장하거나 보내지 않습니다.'
   end
   s['LD_RUNPATH_SEARCH_PATHS'] = ['$(inherited)', '@executable_path/Frameworks']
 end

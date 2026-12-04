@@ -40,7 +40,7 @@ import kotlin.math.ceil
  * memory. Nothing is written to disk: no AVAudioFile, no recorder, no temporary file. The session is switched to
  * `.playAndRecord`/`.measurement` while recording and back to `.playback` afterwards for TTS.
  *
- * The microphone usage string (NSMicrophoneUsageDescription) lives in iosApp/Info.plist.
+ * The microphone usage string (NSMicrophoneUsageDescription) is set by scripts/gen-ios-project.rb (INFOPLIST_KEY_NSMicrophoneUsageDescription).
  */
 class IosAudioCapture : AudioCapture {
     private val lock = NSLock()
