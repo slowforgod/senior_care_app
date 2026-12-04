@@ -1,5 +1,5 @@
 --- a/wrangler.toml	2026-12-04 15:55:28
-+++ b/wrangler.toml	2026-12-04 15:55:28
++++ b/wrangler.toml	2026-12-04 15:58:03
 @@ -1,7 +1,8 @@
  # Carefull relay (spec §7.4). Deployed to workers.dev with 현's approval (2026-11-29, Cloudflare free tier).
  # Secrets (never in this file or git):
@@ -10,7 +10,7 @@
  #   wrangler secret put ELEVENLABS_API_KEY  # only when TTS_PROVIDER = "elevenlabs"
  # Local dev reads the same names from relay/.dev.vars (git-ignored; see .dev.vars.example).
  name = "carefull-relay"
-@@ -25,14 +26,27 @@
+@@ -25,15 +26,34 @@
  TTS_MODEL_ID = "gpt-4o-mini-tts"
  TTS_VOICE = "coral"
  TTS_INSTRUCTIONS = "한국어 원어민처럼 자연스럽게 말하세요. 어르신께 건강 정보를 설명하듯 따뜻하고 차분하게, 조금 천천히 또박또박 읽으세요. 숫자와 단위는 한국어로 읽으세요."
@@ -36,7 +36,14 @@
  simple = { limit = 10, period = 60 }
  
 -# Speech is one call per answer sentence, so it has its own, larger per-token limit.
-+# Speech is one call per answer sentence, so it has its own, larger per-user limit.
++# Login has no user yet: per-client-IP limit on POST /v1/auth/kakao (key = sha256 of CF-Connecting-IP).
  [[ratelimits]]
++name = "AUTH_RATE_LIMITER"
++namespace_id = "1004"
++simple = { limit = 10, period = 60 }
++
++# Speech is one call per answer sentence, so it has its own, larger per-user limit.
++[[ratelimits]]
  name = "TTS_RATE_LIMITER"
  namespace_id = "1002"
+ simple = { limit = 60, period = 60 }

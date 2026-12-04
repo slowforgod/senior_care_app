@@ -18,11 +18,12 @@ interface Call {
   init: RequestInit;
 }
 
-function harness(opts: { appId?: number; tokenInfoStatus?: number; meId?: number; env?: Partial<Env> } = {}) {
+function harness(opts: { appId?: number; tokenInfoStatus?: number; meId?: number; authLimited?: boolean; env?: Partial<Env> } = {}) {
   const db = new FakeD1();
   const calls: Call[] = [];
   const logs: LogEntry[] = [];
   const rateKeys: string[] = [];
+  const authKeys: string[] = [];
   let t = 1_800_000_000_000;
   const env: Env = {
     DB: db.asD1(),
@@ -32,6 +33,7 @@ function harness(opts: { appId?: number; tokenInfoStatus?: number; meId?: number
     UPSTREAM_BASE_URL: "https://upstream.example/",
     MODEL_ID: "gpt-6-luna",
     RATE_LIMITER: { async limit({ key }) { rateKeys.push(key); return { success: true }; } },
+    AUTH_RATE_LIMITER: { async limit({ key }) { authKeys.push(key); return { success: !(opts.authLimited ?? false) }; } },
     ...opts.env,
   };
   const deps: Deps = {
@@ -54,7 +56,7 @@ function harness(opts: { appId?: number; tokenInfoStatus?: number; meId?: number
     log: (e) => logs.push(e),
     upstreamTimeoutMs: 30_000,
   };
-  return { db, env, deps, calls, logs, rateKeys, advance: (ms: number) => (t += ms), now: () => t };
+  return { db, env, deps, calls, logs, rateKeys, authKeys, advance: (ms: number) => (t += ms), now: () => t };
 }
 
 function loginBody(items: string[] = [...REQUIRED_CONSENTS], extra: Record<string, unknown> = {}): string {
@@ -135,6 +137,33 @@ test("login: any missing required consent -> 403 consent_required before calling
     assert.equal(h.calls.length, 0);
     assert.equal(h.db.count("users"), 0);
   }
+});
+
+test("login: rate-limited per client IP (hashed) before calling Kakao; missing limiter fails closed", async () => {
+  let h = harness();
+  const res = await handle(
+    new Request("https://relay.example/v1/auth/kakao", {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.7" },
+      body: loginBody(),
+    }),
+    h.env,
+    h.deps,
+  );
+  assert.equal(res.status, 200);
+  assert.deepEqual(h.authKeys, [await sha256Hex("ip:203.0.113.7")]);
+  assert.deepEqual(h.rateKeys, [], "login does not use the per-user chat limiter");
+  assert.ok(!JSON.stringify(h.logs).includes("203.0.113.7"));
+
+  h = harness({ authLimited: true });
+  const limited = await login(h);
+  assert.equal(limited.res.status, 429);
+  assert.deepEqual(limited.json, { error: { code: "rate_limited" } });
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.db.count("users"), 0);
+
+  h = harness({ env: { AUTH_RATE_LIMITER: undefined } });
+  assert.equal((await login(h)).res.status, 503);
 });
 
 test("login: body is strict; missing app id or DB fails closed", async () => {

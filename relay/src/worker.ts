@@ -22,6 +22,8 @@ export interface Env {
   KAKAO_APP_ID?: string;
   /** Kakao Admin key (secret), only for unlink on withdrawal. Missing -> data is still deleted, kakao_unlinked:false. */
   KAKAO_ADMIN_KEY?: string;
+  /** Per-client-IP limit on POST /v1/auth/kakao (key = sha256 of CF-Connecting-IP). */
+  AUTH_RATE_LIMITER?: RateLimiter;
   /** "1" keeps the legacy shared install token (APP_TOKEN_SHA256) working until the app ships login. */
   ALLOW_INSTALL_TOKEN?: string;
   /** Legacy: comma-separated lowercase sha256 hex of accepted app install tokens (secret). Only with ALLOW_INSTALL_TOKEN. */

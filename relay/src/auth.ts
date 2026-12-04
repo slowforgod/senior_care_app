@@ -26,7 +26,7 @@ export const USER_DATA_TABLES: ReadonlyArray<{ table: string; column: string }> 
   { table: "consents", column: "user_id" },
 ];
 
-export type AuthErrorCode = "bad_request" | "unauthorized" | "consent_required" | "upstream_error" | "not_found";
+export type AuthErrorCode = "bad_request" | "unauthorized" | "consent_required" | "rate_limited" | "upstream_error";
 
 export interface LoginRequest {
   kakaoAccessToken: string;
@@ -87,7 +87,11 @@ export async function handleAuthRoute(request: Request, env: Env, deps: Deps, pa
 
   try {
     if (pathname === "/v1/auth/kakao") {
-      if (!env.KAKAO_APP_ID) return fail(503, "misconfigured");
+      if (!env.KAKAO_APP_ID || !env.AUTH_RATE_LIMITER) return fail(503, "misconfigured");
+      // No user yet: limit per client IP (hashed; the IP itself is never stored or logged).
+      const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+      const { success } = await env.AUTH_RATE_LIMITER.limit({ key: await sha256Hex(`ip:${ip}`) });
+      if (!success) return fail(429, "rate_limited");
       const contentType = request.headers.get("content-type") ?? "";
       if (!contentType.toLowerCase().startsWith("application/json")) return fail(400, "bad_request");
       const login = parseLoginRequest(await request.text());

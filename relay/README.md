@@ -35,8 +35,10 @@ Only the Kakao member number and nickname are stored. All app routes authenticat
 - Legacy: while `ALLOW_INSTALL_TOKEN = "1"` the shared install token (`APP_TOKEN_SHA256`) is still accepted on
   `/v1/chat` and `/v1/speech` (rate key = token hash) so the current app keeps working until it ships login. Set it to
   `"0"` afterwards. It never opens `/v1/me` or logout.
-- Proposed `wrangler.toml` change (D1 binding, `KAKAO_APP_ID`, `ALLOW_INSTALL_TOKEN`): `PROPOSED-wrangler.diff`, not
-  applied yet. Setup after review: `npx wrangler d1 create carefull`, paste the id,
+- Login is limited per client IP (`AUTH_RATE_LIMITER`, 10/min, key = sha256 of `CF-Connecting-IP`; 429 `rate_limited`
+  before any Kakao call; no binding → 503). The IP is never stored or logged.
+- Proposed `wrangler.toml` change (D1 binding, `KAKAO_APP_ID`, `ALLOW_INSTALL_TOKEN`, `AUTH_RATE_LIMITER` 1004):
+  `PROPOSED-wrangler.diff`, not applied yet. Setup after review: `npx wrangler d1 create carefull`, paste the id,
   `npx wrangler d1 migrations apply carefull --remote`, `npx wrangler secret put KAKAO_ADMIN_KEY`.
 
 ## Speech (answer read-aloud, 2026-12-03)
