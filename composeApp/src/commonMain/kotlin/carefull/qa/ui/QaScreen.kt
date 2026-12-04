@@ -55,6 +55,7 @@ fun qaMessageText(m: QaMessage): String = when (m) {
     QaMessage.Offline -> "질의응답은 인터넷이 필요해요. 이전 기록은 볼 수 있어요."
     QaMessage.MicDenied -> "마이크를 쓸 수 없어요. 글자로 물어봐 주세요."
     QaMessage.SayAgain -> "잘 듣지 못했어요. 다시 말씀해 주세요. 글자로 물어봐도 돼요."
+    QaMessage.VoiceUnavailable -> "음성 인식이 안 돼요. 글자로 입력해 주세요."
     QaMessage.HistorySaveFailed -> "기록 저장 실패: 이 답은 기록에 남지 않았어요."
 }
 
@@ -83,6 +84,8 @@ fun QaScreen(
     var typing by remember { mutableStateOf(false) }
     // Fold the text field away once a question is sent, so the answer area keeps the screen (small phones).
     LaunchedEffect(s.question) { if (s.question != null) typing = false }
+    // Speech recognition could not be reached: open the text field right away (MVP §6.9.1).
+    LaunchedEffect(s.message) { if (s.message == QaMessage.VoiceUnavailable) typing = true }
     val scroll = rememberScrollState()
     // Keep the newest sentence in view while an answer streams in.
     LaunchedEffect(s.lines.size, s.phase, s.message) { scroll.animateScrollTo(scroll.maxValue) }

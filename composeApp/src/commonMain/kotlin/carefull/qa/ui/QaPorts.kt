@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 
 /*
  * The screen's only view of the pipeline. Each port is a thin adapter over a module built elsewhere:
- *   QaVoiceInput   -> AudioCapture + SpeechToText.transcribeAndWipe (M4)
+ *   QaVoiceInput   -> AudioCapture + SpeechToText.transcribeAndWipe (M4; relay STT since 2026-12-04)
  *   QaAnswerEngine -> TextRuleGate (M2) + Retriever (M1) + PromptBuilder/LlmAnswerer (M3) = QaPipeline (integration)
  *   QaReadoutFactory -> AnswerReadout over TextToSpeech (M5)
  * The adapters are wired by the integration step; nothing here talks to a platform API or the network directly.
@@ -17,7 +17,7 @@ interface RecordedAudio {
     fun wipe()
 }
 
-/** S1 + S2. Raw audio never leaves this port: no file, no network. */
+/** S1 + S2. Raw audio never goes to a file; it leaves the device only to our relay for recognition (MVP §6.9.1). */
 interface QaVoiceInput {
     /** False when the microphone permission is denied; the screen then offers text input. */
     suspend fun requestPermission(): Boolean
@@ -30,12 +30,13 @@ interface QaVoiceInput {
 
     /**
      * S2. Must wipe [audio] on every path (success, failure, cancellation). Returns non-blank text or throws
-     * [QaVoiceException] ("다시 말씀해 주세요").
+     * [QaVoiceException] ("다시 말씀해 주세요", or text input when [QaVoiceException.serviceUnavailable]).
      */
     suspend fun transcribe(audio: RecordedAudio): String
 }
 
-class QaVoiceException(message: String, cause: Throwable? = null) : Exception(message, cause)
+/** [serviceUnavailable]: speech recognition itself could not be reached (offline, timeout, relay error); offer text input. */
+class QaVoiceException(message: String, cause: Throwable? = null, val serviceUnavailable: Boolean = false) : Exception(message, cause)
 
 /** One shown sentence, already through S12. */
 sealed interface AnswerLine {

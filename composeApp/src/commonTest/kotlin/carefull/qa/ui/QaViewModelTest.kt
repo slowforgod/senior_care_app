@@ -280,6 +280,17 @@ class QaViewModelTest {
     }
 
     @Test
+    fun unreachableSpeechServiceSwitchesToTextInput() = runTest {
+        val f = fixture()
+        f.voice.transcript = { throw QaVoiceException("speech service unavailable", serviceUnavailable = true) }
+        f.vm.onMicTapped(); f.vm.onMicTapped(); advanceUntilIdle()
+        assertEquals(QaPhase.Idle, f.vm.state.value.phase)
+        assertEquals(QaMessage.VoiceUnavailable, f.vm.state.value.message)
+        assertTrue(f.voice.audio.wiped >= 1)
+        assertTrue(f.engine.asked.isEmpty())
+    }
+
+    @Test
     fun cancelDuringRecordingStopsAndReturnsToIdle() = runTest {
         val f = fixture()
         f.vm.onMicTapped()

@@ -25,7 +25,7 @@ enum class QaPhase {
 }
 
 /** Message kinds; the screen maps them to Korean text. */
-enum class QaMessage { Offline, MicDenied, SayAgain, HistorySaveFailed }
+enum class QaMessage { Offline, MicDenied, SayAgain, VoiceUnavailable, HistorySaveFailed }
 
 data class ShownLine(val text: String, val label: String?, val kind: Kind) {
     enum class Kind { Sourced, General, Notice }
@@ -103,6 +103,7 @@ class QaViewModel(
                 mutable.update { it.copy(phase = QaPhase.Idle, textOnly = true, message = QaMessage.MicDenied) }
                 return@launch
             }
+            var failure = QaMessage.SayAgain
             val text = try {
                 val audio = voice.record().also { pendingAudio = it }
                 mutable.update { it.copy(phase = QaPhase.Transcribing) }
@@ -110,14 +111,16 @@ class QaViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (e is QaVoiceException && e.serviceUnavailable) failure = QaMessage.VoiceUnavailable
                 null
             } finally {
                 pendingAudio?.wipe()
                 pendingAudio = null
             }
             if (text == null) {
-                // Model missing, decode error, empty text, or a capture failure: say again or type.
-                mutable.update { it.copy(phase = QaPhase.Idle, draft = "", message = QaMessage.SayAgain) }
+                // Decode error, empty text, or a capture failure: say again or type. Recognition service unreachable
+                // (offline, timeout, relay error): the screen opens text input (MVP §6.9.1).
+                mutable.update { it.copy(phase = QaPhase.Idle, draft = "", message = failure) }
                 return@launch
             }
             // No confirm step (2026-12-02 현): the transcript is asked straight away and shown as "질문: …".
