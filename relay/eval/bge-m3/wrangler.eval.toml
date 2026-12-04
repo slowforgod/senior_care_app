@@ -1,0 +1,6 @@
+# Eval-only config for run.ts (getPlatformProxy): just the Workers AI binding. Not deployed; wrangler.toml is untouched.
+name = "carefull-bge-m3-eval"
+compatibility_date = "2026-11-01"
+
+[ai]
+binding = "AI"
