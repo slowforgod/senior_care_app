@@ -63,7 +63,7 @@ export interface RateLimiter {
 export interface LogEntry {
   status: number;
   latency_ms: number;
-  outcome: "done" | ErrorCode | "consent_required" | "not_found" | "method_not_allowed" | "misconfigured";
+  outcome: "done" | ErrorCode | "consent_required" | "consent_version_outdated" | "not_found" | "method_not_allowed" | "misconfigured";
   credits: number | null;
   /** Upstream HTTP status, or null when no upstream call was made or it failed before a response. */
   upstream_status: number | null;

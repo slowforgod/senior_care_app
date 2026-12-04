@@ -2,6 +2,7 @@ package carefull.auth
 
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -83,6 +84,7 @@ class AuthViewModelTest {
             { h: Harness -> h.backend.loginResult = { throw AuthException(AuthFailure.NETWORK) } } to AuthMessage.Network,
             { h: Harness -> h.backend.loginResult = { throw AuthException(AuthFailure.RATE_LIMITED) } } to AuthMessage.RateLimited,
             { h: Harness -> h.backend.loginResult = { throw AuthException(AuthFailure.CONSENT_REQUIRED) } } to AuthMessage.ConsentRequired,
+            { h: Harness -> h.backend.loginResult = { throw AuthException(AuthFailure.CONSENT_OUTDATED) } } to AuthMessage.UpdateRequired,
             { h: Harness -> h.backend.loginResult = { throw AuthException(AuthFailure.UNAUTHORIZED) } } to AuthMessage.LoginFailed,
         )
         for ((setup, expected) in cases) {
@@ -173,5 +175,27 @@ class AuthViewModelTest {
         h.vm.confirmWithdraw(); advanceUntilIdle()
         assertEquals(AuthPhase.NeedsConsent, h.state.phase)
         assertNull(h.store.load())
+    }
+
+    @Test
+    fun aSessionRejectedElsewhereSignsOutUnlessANewerLoginReplacedIt() = runTest {
+        val rejections = SessionRejections()
+        val store = InMemorySessionStore(StoredSession("sess-1", 10_000, "순자"))
+        val backend = FakeBackend()
+        // backgroundScope: the rejection collector lives as long as the view model (runCurrent runs background work)
+        val vm = AuthViewModel(backend, store, { KakaoLoginResult.Cancelled }, { 1_000L }, backgroundScope, rejections.events)
+        vm.restore(); runCurrent()
+        assertEquals(AuthPhase.SignedIn, vm.state.value.phase)
+
+        // a 401 elsewhere for an old token while a newer login is stored: stay signed in
+        rejections.publish(); runCurrent()
+        assertEquals(AuthPhase.SignedIn, vm.state.value.phase)
+
+        // chat/speech 401 cleared the stored session
+        assertTrue(store.clearIfToken("sess-1"))
+        rejections.publish(); runCurrent()
+        assertEquals(AuthPhase.NeedsConsent, vm.state.value.phase)
+        assertEquals(AuthMessage.SessionExpired, vm.state.value.message)
+        assertNull(vm.state.value.nickname)
     }
 }

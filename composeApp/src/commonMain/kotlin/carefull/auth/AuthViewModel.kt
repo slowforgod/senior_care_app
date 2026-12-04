@@ -3,6 +3,7 @@ package carefull.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,6 +17,7 @@ enum class AuthMessage {
     LoginFailed,
     LoginNotAvailable,
     ConsentRequired,
+    UpdateRequired,
     RateLimited,
     Network,
     ServerError,
@@ -40,6 +42,10 @@ data class AuthUiState(
 /**
  * Consent → Kakao login → signed in; logout and withdrawal (MVP §6.1, scope AC-A01…A07). The Kakao access token is
  * passed straight to the relay and never stored; only the relay session goes to [store].
+ *
+ * [rejections] (the app passes SessionRejections.shared.events): a relay 401 elsewhere (chat, speech) cleared the
+ * stored session, so a signed-in screen switches to signed out with "다시 로그인해 주세요" unless a newer login replaced
+ * it. The collector runs in [scope] for the view model's lifetime.
  */
 class AuthViewModel(
     private val backend: AuthBackend,
@@ -47,9 +53,20 @@ class AuthViewModel(
     private val kakao: KakaoLoginProvider,
     private val nowMs: () -> Long,
     private val scope: CoroutineScope,
+    rejections: Flow<Unit>? = null,
 ) {
     private val mutable = MutableStateFlow(AuthUiState())
     val state: StateFlow<AuthUiState> = mutable.asStateFlow()
+
+    init {
+        if (rejections != null) scope.launch { rejections.collect { sessionRejected() } }
+    }
+
+    private fun sessionRejected() {
+        if (mutable.value.phase != AuthPhase.SignedIn) return
+        if (store.load() != null) return // a newer login replaced the rejected session
+        mutable.value = AuthUiState(phase = AuthPhase.NeedsConsent, message = AuthMessage.SessionExpired)
+    }
 
     /** On start: restore an unexpired session and confirm it with the relay; a 401 clears it (AC-A03, AC-A07). */
     fun restore(): Job = scope.launch {
@@ -196,6 +213,7 @@ class AuthViewModel(
 
     private fun failureMessage(reason: AuthFailure) = when (reason) {
         AuthFailure.CONSENT_REQUIRED -> AuthMessage.ConsentRequired
+        AuthFailure.CONSENT_OUTDATED -> AuthMessage.UpdateRequired
         AuthFailure.RATE_LIMITED -> AuthMessage.RateLimited
         AuthFailure.NETWORK -> AuthMessage.Network
         AuthFailure.UNAUTHORIZED -> AuthMessage.LoginFailed
@@ -208,6 +226,7 @@ fun authMessageText(m: AuthMessage): String = when (m) {
     AuthMessage.LoginFailed -> "카카오 로그인에 실패했어요. 다시 해 주세요."
     AuthMessage.LoginNotAvailable -> "이 버전에서는 아직 카카오 로그인을 쓸 수 없어요."
     AuthMessage.ConsentRequired -> "세 가지 필수 항목에 모두 동의해야 시작할 수 있어요."
+    AuthMessage.UpdateRequired -> "동의 내용이 바뀌었어요. 앱을 업데이트해 주세요."
     AuthMessage.RateLimited -> "잠시 뒤에 다시 해 주세요."
     AuthMessage.Network -> "인터넷 연결을 확인해 주세요."
     AuthMessage.ServerError -> "서버에 문제가 있어요. 잠시 뒤에 다시 해 주세요."

@@ -5,5 +5,10 @@
 // Host only, no scheme: "//" starts a comment in xcconfig, the app adds https://.
 CAREFULL_RELAY_HOST =
 CAREFULL_RELAY_TOKEN =
+// Kakao Developers native app key (2026-12-04 Kakao login). Empty: the login button says login is not available.
+KAKAO_NATIVE_APP_KEY =
+// URL scheme Kakao login returns through: kakao<native app key>, set in Secrets.xcconfig next to the key. The default
+// is a harmless app-specific placeholder so a build without a key never registers the bare, generic "kakao" scheme.
+KAKAO_URL_SCHEME = carefull-kakao-unset
 
 #include? "Secrets.xcconfig"

@@ -7,6 +7,7 @@ import carefull.platform.keychainAdd
 import carefull.platform.keychainDelete
 import carefull.platform.keychainRead
 import kotlinx.cinterop.ExperimentalForeignApi
+import platform.Foundation.NSRecursiveLock
 import platform.Security.errSecSuccess
 import platform.Security.kSecAttrAccessibleWhenUnlockedThisDeviceOnly
 
@@ -15,13 +16,39 @@ import platform.Security.kSecAttrAccessibleWhenUnlockedThisDeviceOnly
  * synchronizable, so it is not in iCloud Keychain or device backups restored elsewhere. The value is a small JSON
  * `{token, expires_at, nickname}`. An item with other attributes or an unreadable value is deleted and treated as no
  * session (the user logs in again). Nothing here is logged.
+ *
+ * Every call holds one process-wide lock (instances are created per use), so [clearIfToken]'s compare and delete are
+ * atomic against a login saving a new session on another thread (a 401 callback runs on a network thread).
  */
 @OptIn(ExperimentalForeignApi::class)
 class KeychainSessionStore(
     private val service: String = SERVICE,
     private val account: String = ACCOUNT,
 ) : SessionStore {
-    override fun load(): StoredSession? {
+    override fun load(): StoredSession? = locked { loadUnlocked() }
+
+    override fun save(session: StoredSession): Boolean = locked {
+        keychainDelete(service, account)
+        val bytes = encode(session).encodeToByteArray()
+        val status = keychainAdd(service, account, bytes, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, synchronizable = false)
+        bytes.fill(0)
+        status == errSecSuccess
+    }
+
+    override fun clear() {
+        locked { keychainDelete(service, account) }
+    }
+
+    override fun clearIfToken(rejectedToken: String): Boolean = locked {
+        if (loadUnlocked()?.token != rejectedToken) {
+            false
+        } else {
+            keychainDelete(service, account)
+            true
+        }
+    }
+
+    private fun loadUnlocked(): StoredSession? {
         val found = keychainRead(service, account) as? KeychainRead.Found ?: return null
         val bytes = found.secret
         val attrs = found.attributes
@@ -35,21 +62,20 @@ class KeychainSessionStore(
         return session
     }
 
-    override fun save(session: StoredSession): Boolean {
-        keychainDelete(service, account)
-        val bytes = encode(session).encodeToByteArray()
-        val status = keychainAdd(service, account, bytes, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, synchronizable = false)
-        bytes.fill(0)
-        return status == errSecSuccess
-    }
-
-    override fun clear() {
-        keychainDelete(service, account)
-    }
-
     companion object {
         const val SERVICE = "carefull.auth.session"
         const val ACCOUNT = "relay.session.v1"
+
+        private val lock = NSRecursiveLock()
+
+        private inline fun <T> locked(block: () -> T): T {
+            lock.lock()
+            try {
+                return block()
+            } finally {
+                lock.unlock()
+            }
+        }
 
         internal fun encode(s: StoredSession): String = StrictJson.write(
             JsonValue.JObject(

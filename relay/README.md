@@ -27,8 +27,8 @@ Only the Kakao member number and nickname are stored. All app routes authenticat
   one D1 batch (one transaction), so a failed login stores nothing. Bodies over 4 KB are 400 (a declared
   `Content-Length` over 4 KB is refused before the body is read).
 - `consents.version` must be one the server accepts: `ACCEPTED_CONSENT_VERSIONS` var (comma-separated) or, when unset,
-  the list in `src/auth.ts` (now `2026-12-04-draft`). Any other version → 403 `consent_required`, so an outdated app
-  cannot record consent to an old text. Add the approved version there when the final wording ships.
+  the list in `src/auth.ts` (now `2026-12-04-draft`). Any other version → 409 `consent_version_outdated` (the app
+  says "앱을 업데이트해 주세요" instead of asking for consent again), so an outdated app cannot record consent to an old text. Add the approved version there when the final wording ships.
 - App routes then use `Authorization: Bearer <session_token>`. Expired or unknown → 401. A D1 failure → 503 (not 401,
   so the app does not treat an outage as a logout). The same holds on `/v1/auth/*` and `/v1/me`: a D1 failure → 503.
   A 401 on chat/speech for a session token makes the app drop that local session.

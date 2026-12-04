@@ -165,14 +165,18 @@ test("login: consent version must be one the server accepts (default list or ACC
   const old = JSON.stringify({ kakao_access_token: KAKAO_TOKEN, consents: { version: "2025-01-01", items: [...REQUIRED_CONSENTS] } });
   let h = harness();
   const { res, json } = await login(h, old);
-  assert.equal(res.status, 403);
-  assert.deepEqual(json, { error: { code: "consent_required" } });
+  assert.equal(res.status, 409, "an outdated consent text is not a missing item: the app asks for an update");
+  assert.deepEqual(json, { error: { code: "consent_version_outdated" } });
   assert.equal(h.calls.length, 0, "rejected before calling Kakao");
   assert.equal(h.db.count("users"), 0);
 
   h = harness({ env: { ACCEPTED_CONSENT_VERSIONS: "2025-01-01, 2026-12-20" } });
   assert.equal((await login(h, old)).res.status, 200);
-  assert.equal((await login(h)).res.status, 403, "the env list replaces the default");
+  assert.equal((await login(h)).res.status, 409, "the env list replaces the default");
+
+  // a missing item is still consent_required, whatever the version
+  const oldAndMissing = JSON.stringify({ kakao_access_token: KAKAO_TOKEN, consents: { version: "2024-01-01", items: ["account"] } });
+  assert.deepEqual((await login(harness(), oldAndMissing)).json, { error: { code: "consent_required" } });
 });
 
 test("login: a declared body over 4 KB is rejected before the body is read", async () => {

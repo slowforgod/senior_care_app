@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -47,7 +48,9 @@ class LlmException(val reason: LlmFailureReason, cause: Throwable? = null) : Exc
  * ALLOW_INSTALL_TOKEN). With neither, no request is made (scope AC-A04).
  *
  * [onSessionRejected] is called with the session token when the relay answers 401 to a request that carried it
- * (session expired or deleted on the server), so the app can drop that local session instead of resending it.
+ * (session expired or deleted on the server), so the app can drop that local session instead of resending it. After
+ * such a rejection this config sends nothing (no silent fallback to the install token) until a session token is
+ * available again, i.e. the user signs in again.
  */
 class RelayConfig(
     val baseUrl: String,
@@ -63,9 +66,16 @@ class RelayConfig(
     /** The header to send and, when it is a session token, that token (for [onSessionRejected]). */
     class Bearer(val header: String, val sessionToken: String?)
 
-    /** `Bearer <session token>`, else `Bearer <install token>`, else null. */
+    @Volatile
+    private var sessionWasRejected = false
+
+    /** `Bearer <session token>`, else (unless a session was rejected) `Bearer <install token>`, else null. */
     fun bearer(): Bearer? {
-        sessionToken()?.takeIf { it.isNotBlank() }?.let { return Bearer("Bearer $it", it) }
+        sessionToken()?.takeIf { it.isNotBlank() }?.let {
+            sessionWasRejected = false
+            return Bearer("Bearer $it", it)
+        }
+        if (sessionWasRejected) return null
         return installToken.takeIf { it.isNotBlank() }?.let { Bearer("Bearer $it", null) }
     }
 
@@ -73,7 +83,9 @@ class RelayConfig(
 
     /** Call on an HTTP 401 for a request sent with [bearer]; only a session token is reported. */
     fun rejected(bearer: Bearer) {
-        bearer.sessionToken?.let(onSessionRejected)
+        val token = bearer.sessionToken ?: return
+        sessionWasRejected = true
+        onSessionRejected(token)
     }
 
     val chatUrl: String get() = baseUrl.trimEnd('/') + "/v1/chat"

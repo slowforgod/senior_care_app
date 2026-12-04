@@ -68,6 +68,7 @@ class AuthApiTest {
     fun loginErrorsMapToReasons(): TestResult = realTime {
         val cases = listOf(
             HttpStatusCode.Forbidden to """{"error":{"code":"consent_required"}}""" to AuthFailure.CONSENT_REQUIRED,
+            HttpStatusCode.Conflict to """{"error":{"code":"consent_version_outdated"}}""" to AuthFailure.CONSENT_OUTDATED,
             HttpStatusCode.Unauthorized to """{"error":{"code":"unauthorized"}}""" to AuthFailure.UNAUTHORIZED,
             HttpStatusCode.TooManyRequests to """{"error":{"code":"rate_limited"}}""" to AuthFailure.RATE_LIMITED,
             HttpStatusCode.BadGateway to """{"error":{"code":"upstream_error"}}""" to AuthFailure.SERVER,

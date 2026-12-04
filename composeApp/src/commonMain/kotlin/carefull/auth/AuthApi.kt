@@ -20,7 +20,8 @@ import kotlinx.io.readString
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-enum class AuthFailure { UNAUTHORIZED, CONSENT_REQUIRED, RATE_LIMITED, NETWORK, SERVER, PROTOCOL }
+/** [CONSENT_OUTDATED]: the relay no longer accepts this app's consent text version (409): the app must be updated. */
+enum class AuthFailure { UNAUTHORIZED, CONSENT_REQUIRED, CONSENT_OUTDATED, RATE_LIMITED, NETWORK, SERVER, PROTOCOL }
 
 class AuthException(val reason: AuthFailure, cause: Throwable? = null) : Exception(reason.name, cause)
 
@@ -121,6 +122,7 @@ class AuthApi(
         val code = ((obj?.get("error") as? JsonValue.JObject)?.members?.get("code") as? JsonValue.JString)?.value
         throw AuthException(
             when {
+                code == "consent_version_outdated" || status == 409 -> AuthFailure.CONSENT_OUTDATED
                 code == "consent_required" || status == 403 -> AuthFailure.CONSENT_REQUIRED
                 code == "unauthorized" || status == 401 -> AuthFailure.UNAUTHORIZED
                 code == "rate_limited" || status == 429 -> AuthFailure.RATE_LIMITED

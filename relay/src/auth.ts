@@ -18,7 +18,8 @@ const KAKAO_TIMEOUT_MS = 10_000;
 const MAX_LOGIN_BODY_BYTES = 4 * 1024;
 /**
  * Consent texts the server accepts (version strings the app sends with the three items). A login with any other
- * version is 403 consent_required, so an outdated app cannot record consent to an old text. Overridable with the
+ * version is 409 consent_version_outdated (distinct from a missing item, so the app asks for an update instead of
+ * asking the user to agree again), and an outdated app cannot record consent to an old text. Overridable with the
  * comma-separated var ACCEPTED_CONSENT_VERSIONS; add the approved version here (or there) when the wording ships.
  */
 export const ACCEPTED_CONSENT_VERSIONS: readonly string[] = ["2026-12-04-draft"];
@@ -37,7 +38,13 @@ export const USER_DATA_TABLES: ReadonlyArray<{ table: string; column: string }> 
   { table: "consents", column: "user_id" },
 ];
 
-export type AuthErrorCode = "bad_request" | "unauthorized" | "consent_required" | "rate_limited" | "upstream_error";
+export type AuthErrorCode =
+  | "bad_request"
+  | "unauthorized"
+  | "consent_required"
+  | "consent_version_outdated"
+  | "rate_limited"
+  | "upstream_error";
 
 export interface LoginRequest {
   kakaoAccessToken: string;
@@ -111,7 +118,7 @@ export async function handleAuthRoute(request: Request, env: Env, deps: Deps, pa
       const login = parseLoginRequest(await request.text());
       if (login === null) return fail(400, "bad_request");
       if (missingConsents(login.items).length > 0) return fail(403, "consent_required");
-      if (!acceptedConsentVersions(env).includes(login.consentVersion)) return fail(403, "consent_required");
+      if (!acceptedConsentVersions(env).includes(login.consentVersion)) return fail(409, "consent_version_outdated");
 
       const kakao = await verifyKakao(login.kakaoAccessToken, env.KAKAO_APP_ID, deps, (s) => (kakaoStatus = s));
       if (kakao === "unauthorized") return fail(401, "unauthorized");

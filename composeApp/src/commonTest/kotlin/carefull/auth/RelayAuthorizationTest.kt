@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -97,9 +98,38 @@ class RelayAuthorizationTest {
     @Test
     fun clearIfTokenKeepsANewerSession() {
         val store = InMemorySessionStore(StoredSession("new", 9_000, null))
-        store.clearIfToken("old")
+        assertFalse(store.clearIfToken("old"))
         assertEquals("new", store.load()?.token)
-        store.clearIfToken("new")
+        assertTrue(store.clearIfToken("new"))
         assertNull(store.load())
+    }
+
+    @Test
+    fun afterASessionIsRejectedNothingIsSentWithTheInstallTokenUntilSignInAgain() = runTest {
+        val store = InMemorySessionStore(StoredSession("dead-session", expiresAtMs = 9_000, nickname = null))
+        val config = RelayConfig("https://relay.test", "install-token-0123456789abcdef", onSessionRejected = { store.clearIfToken(it) }) {
+            store.liveToken(1_000)
+        }
+        val seen = mutableListOf<String?>()
+        val speech = RelaySpeechClient(config, RelayAudioTransport {
+            seen += it.headers["Authorization"]
+            if (it.headers["Authorization"] == "Bearer dead-session") throw RelayHttpStatusException(401, null)
+            byteArrayOf(1)
+        })
+
+        assertFailsWith<LlmException> { speech.synthesize("문장") }
+        assertNull(store.load())
+        assertNull(config.bearer(), "no silent fallback to the install token after the session was rejected")
+        val e = assertFailsWith<LlmException> { speech.synthesize("문장") }
+        assertEquals(LlmFailureReason.UNAUTHORIZED, e.reason)
+        val chat = RelayClient(config, RelayTransport { flow { seen += "chat"; throw IllegalStateException() } }, { "id" })
+        val request = LlmRequest(listOf(ChatMessage(ChatRole.SYSTEM, "s"), ChatMessage(ChatRole.USER, "질문")))
+        assertEquals(LlmFailureReason.UNAUTHORIZED, assertFailsWith<LlmException> { chat.stream(request).toList() }.reason)
+        assertEquals(listOf<String?>("Bearer dead-session"), seen, "nothing was sent after the rejection")
+
+        // signing in again resumes requests with the new session
+        store.save(StoredSession("new-session", expiresAtMs = 9_000, nickname = null))
+        speech.synthesize("문장")
+        assertEquals("Bearer new-session", seen.last())
     }
 }
