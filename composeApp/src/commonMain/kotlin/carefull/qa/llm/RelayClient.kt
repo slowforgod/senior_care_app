@@ -41,10 +41,24 @@ enum class LlmFailureReason { NETWORK, TIMEOUT, UNAUTHORIZED, RATE_LIMITED, BAD_
 
 class LlmException(val reason: LlmFailureReason, cause: Throwable? = null) : Exception(reason.name, cause)
 
-data class RelayConfig(val baseUrl: String, val installToken: String) {
+/**
+ * [sessionToken] returns the signed-in user's relay session (Keychain), read at request time. When it returns a token,
+ * that token is sent; otherwise the legacy shared [installToken] (until the app ships login, relay
+ * ALLOW_INSTALL_TOKEN). With neither, no request is made (scope AC-A04).
+ */
+class RelayConfig(
+    val baseUrl: String,
+    val installToken: String = "",
+    val sessionToken: () -> String? = { null },
+) {
     init {
         require(baseUrl.startsWith("https://") || isLoopback(baseUrl)) { "relay must be HTTPS" }
-        require(installToken.isNotBlank()) { "install token missing" }
+    }
+
+    /** `Bearer <session token>`, else `Bearer <install token>`, else null. */
+    fun authorization(): String? {
+        val token = sessionToken()?.takeIf { it.isNotBlank() } ?: installToken.takeIf { it.isNotBlank() }
+        return token?.let { "Bearer $it" }
     }
 
     val chatUrl: String get() = baseUrl.trimEnd('/') + "/v1/chat"
@@ -95,10 +109,11 @@ class RelayClient(
     fun ask(request: AskRequest): Flow<String> = post(config.askUrl) { askBody(newRequestId(), request) }
 
     private fun post(url: String, body: () -> String): Flow<String> = channelFlow {
+        val authorization = config.authorization() ?: throw LlmException(LlmFailureReason.UNAUTHORIZED)
         val http = RelayHttpRequest(
             url = url,
             headers = mapOf(
-                "Authorization" to "Bearer ${config.installToken}",
+                "Authorization" to authorization,
                 "Content-Type" to "application/json",
                 "Accept" to "text/event-stream",
             ),
