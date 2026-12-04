@@ -9,6 +9,7 @@ import carefull.qa.pipeline.Notice
 import carefull.qa.pipeline.PipelineEvent
 import carefull.qa.pipeline.PipelineLine
 import carefull.qa.pipeline.QaPipeline
+import carefull.qa.pipeline.QuestionPipeline
 import carefull.qa.pipeline.StopReason
 import carefull.qa.platform.AudioCapture
 import carefull.qa.platform.MicrophonePermissionDeniedException
@@ -95,13 +96,13 @@ class RulesNoticeTexts(private val rules: QaRules) : QaNoticeTexts {
 }
 
 /**
- * QaAnswerEngine over [QaPipeline]. [pipeline] is built in the background at start-up (bundle hash check, exemplar
- * embeddings); a failed build means Q&A stays off and every question ends in the `unavailable` notice without any
+ * QaAnswerEngine over a [QuestionPipeline] (default [carefull.qa.pipeline.RelayQaPipeline]; [QaPipeline] on the
+ * device). [pipeline] is built in the background at start-up; a failed build means Q&A stays off and every question ends in the `unavailable` notice without any
  * network call (spec §3 S8 "번들 무결성 오류 → 질의응답 비활성").
  */
 class PipelineAnswerEngine(
     private val rules: QaRules,
-    private val pipeline: Deferred<QaPipeline>,
+    private val pipeline: Deferred<QuestionPipeline>,
     private val bundleSha: () -> String,
     private val online: () -> Boolean,
 ) : QaAnswerEngine {

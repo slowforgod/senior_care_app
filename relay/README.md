@@ -84,7 +84,9 @@ Response: the `/v1/chat` SSE framing; every `delta` is one complete, already che
 | `{"t":"notice","code":"answer_blocked\|answer_incomplete"}` | S12 stopped the answer / the model's stream had no `end` |
 | `{"t":"end"}` | last line of every answer stream |
 
-New line types (`stop`, `sources`, `notice`) need an app update; the app's current SegmentParser treats them as malformed.
+The app reads these lines with `AskLineParser` (commonMain qa/llm) in `RelayQaPipeline`, its default Q&A path since
+2026-12-04; the model's own stream is still parsed by `SegmentParser`, where `stop`/`sources`/`notice` stay malformed.
+The device still ends empty and emergency questions itself (emergency notice and 119 work offline).
 
 Pipeline (src/ask.ts): gate (src/qa) with the bge-m3 nearest-neighbour refusal classifier (threshold 0.84,
 **provisional** until a reviewed refusal set exists — `eval/bge-m3/calibrate.ts`: lowest value with no allowed/golden

@@ -27,6 +27,14 @@ fun interface RelayTransport {
     fun postEventStream(request: RelayHttpRequest): Flow<String>
 }
 
+/** One question for POST /v1/ask: the confirmed text as spoken or typed; the relay normalizes and de-identifies it. */
+data class AskRequest(
+    val question: String,
+    val history: List<HistoryTurn>,
+    val conditions: List<String>,
+    val symptomFollowUp: Boolean,
+)
+
 class RelayHttpStatusException(val status: Int, val body: String?) : Exception("relay HTTP $status")
 
 enum class LlmFailureReason { NETWORK, TIMEOUT, UNAUTHORIZED, RATE_LIMITED, BAD_REQUEST, UPSTREAM, PROTOCOL }
@@ -40,6 +48,9 @@ data class RelayConfig(val baseUrl: String, val installToken: String) {
     }
 
     val chatUrl: String get() = baseUrl.trimEnd('/') + "/v1/chat"
+
+    /** Server-side checks and retrieval (relay README "Ask", 2026-12-04): question in, checked answer lines out. */
+    val askUrl: String get() = baseUrl.trimEnd('/') + "/v1/ask"
 
     /** Answer read-aloud (spec §7.4a): one sentence in, MP3 out. */
     val speechUrl: String get() = baseUrl.trimEnd('/') + "/v1/speech"
@@ -72,15 +83,23 @@ class RelayClient(
     private val firstDeltaTimeout: Duration = 8.seconds,
     private val totalTimeout: Duration = 30.seconds,
 ) {
-    fun stream(request: LlmRequest): Flow<String> = channelFlow {
+    fun stream(request: LlmRequest): Flow<String> = post(config.chatUrl) { requestBody(newRequestId(), request) }
+
+    /**
+     * POST /v1/ask: the relay runs the text rules, retrieval and the output checks and sends one checked NDJSON line
+     * per delta ([AskLineParser]). Same SSE framing, timeouts and failures as [stream].
+     */
+    fun ask(request: AskRequest): Flow<String> = post(config.askUrl) { askBody(newRequestId(), request) }
+
+    private fun post(url: String, body: () -> String): Flow<String> = channelFlow {
         val http = RelayHttpRequest(
-            url = config.chatUrl,
+            url = url,
             headers = mapOf(
                 "Authorization" to "Bearer ${config.installToken}",
                 "Content-Type" to "application/json",
                 "Accept" to "text/event-stream",
             ),
-            body = requestBody(newRequestId(), request),
+            body = body(),
         )
         val firstDelta = CompletableDeferred<Unit>()
         val watchdog = launch {
@@ -168,6 +187,31 @@ class RelayClient(
     }
 
     companion object {
+        /**
+         * `{"request_id","question","history","conditions","symptom_follow_up"}` and nothing else (the relay rejects
+         * extra keys). [AskRequest.conditions] only narrow retrieval on the relay; it never sends them upstream.
+         */
+        fun askBody(requestId: String, request: AskRequest): String = StrictJson.write(
+            JsonValue.JObject(
+                linkedMapOf(
+                    "request_id" to JsonValue.JString(requestId),
+                    "question" to JsonValue.JString(request.question),
+                    "history" to JsonValue.JArray(
+                        request.history.map {
+                            JsonValue.JObject(
+                                linkedMapOf(
+                                    "question" to JsonValue.JString(it.question),
+                                    "answer" to JsonValue.JArray(it.answerSentences.map(JsonValue::JString)),
+                                ),
+                            )
+                        },
+                    ),
+                    "conditions" to JsonValue.JArray(request.conditions.map(JsonValue::JString)),
+                    "symptom_follow_up" to JsonValue.JBool(request.symptomFollowUp),
+                ),
+            ),
+        )
+
         /** `{"request_id","messages","stream":true}` and nothing else (the relay rejects extra keys). */
         fun requestBody(requestId: String, request: LlmRequest): String = StrictJson.write(
             JsonValue.JObject(

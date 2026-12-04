@@ -11,6 +11,8 @@ import carefull.qa.platform.IosClipPlayer
 import carefull.qa.platform.TextToSpeech
 import carefull.qa.llm.relayHttpClient
 import carefull.qa.pipeline.QaPipelineFactory
+import carefull.qa.pipeline.QuestionPipeline
+import carefull.qa.pipeline.RelayQaPipeline
 import carefull.qa.platform.CoreMlIntegrity
 import carefull.qa.platform.CoreMlTextEmbedder
 import carefull.qa.platform.IosAudioCapture
@@ -22,7 +24,9 @@ import carefull.qa.rag.IosRagBundle
 import carefull.qa.rag.RagBundleException
 import carefull.qa.rules.QaRules
 import carefull.qa.ui.RegisteredConditions
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -34,9 +38,11 @@ import kotlin.time.TimeSource
 import platform.Foundation.NSLog
 
 /**
- * iOS voice Q&A pieces from the app bundle: `<app>/rag/` (RAG bundle), `e5-emb16.mlmodelc` (Core ML), `whisper/`
- * (Whisper model). [relay] is null until a relay is deployed and configured; then answerable questions end in
- * `unavailable` after the on-device steps and nothing is sent.
+ * iOS voice Q&A pieces. Default (2026-12-04): [RelayQaPipeline] — the relay's POST /v1/ask runs the rules, retrieval
+ * and output checks; the device keeps the empty/emergency check and the 119 button. `onDeviceRag = true` restores the
+ * on-device path from the app bundle (`<app>/rag/` RAG bundle, `e5-emb16.mlmodelc` Core ML); that code and the bundled
+ * files stay until the integration thread removes them from the build. `whisper/` (Whisper model) is used by both.
+ * [relay] null: answerable questions end in `unavailable` and nothing is sent.
  */
 object IosQaPlatform {
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -46,12 +52,16 @@ object IosQaPlatform {
 
     private val network by lazy { IosNetworkMonitor() }
 
-    fun create(relay: RelayConfig?): QaPlatform {
+    fun create(relay: RelayConfig?, onDeviceRag: Boolean = false): QaPlatform {
         val rules = QaRules.bundled()
         val net = network // start watching the network path now, before the first question
         val conditions = RegisteredConditions()
         val started = TimeSource.Monotonic.markNow()
-        val pipeline = background.async {
+        val client = relay?.let { RelayClient(it, KtorRelayTransport(relayHttpClient()), { NSUUID().UUIDString.lowercase() }) }
+        val pipeline: Deferred<QuestionPipeline> = if (!onDeviceRag) {
+            bundleSha = RelayQaPipeline.BUNDLE_ID
+            CompletableDeferred(RelayQaPipeline(rules, client, userConditions = { conditions.codes }))
+        } else background.async {
             val bundle = IosRagBundle.load()
             val modelUrl = NSBundle.mainBundle.URLForResource("e5-emb16", withExtension = "mlmodelc")
                 ?: throw RagBundleException("e5-emb16.mlmodelc missing from the app")
@@ -59,14 +69,13 @@ object IosQaPlatform {
                 ?: throw RagBundleException("e5-emb16.mlmodelc.sha256 missing from the app")
             CoreMlIntegrity.verify(modelUrl.path ?: throw RagBundleException("bad model path"), digest)
             val embedder = CoreMlTextEmbedder.load(modelUrl)
-            val client = relay?.let { RelayClient(it, KtorRelayTransport(relayHttpClient()), { NSUUID().UUIDString.lowercase() }) }
             QaPipelineFactory.create(bundle, embedder, client, userConditions = { conditions.codes }, rules = rules)
                 .also { bundleSha = bundle.manifestSha256 }
         }
         // Status only (never question text, paths or keys), so a device run shows whether Q&A came up and how fast.
         pipeline.invokeOnCompletion { e ->
             val ms = started.elapsedNow().inWholeMilliseconds
-            NSLog(if (e == null) "QA_PIPELINE ready ms=$ms relay=${relay != null}" else "QA_PIPELINE failed ms=$ms ${e::class.simpleName}")
+            NSLog(if (e == null) "QA_PIPELINE ready ms=$ms relay=${relay != null} onDevice=$onDeviceRag" else "QA_PIPELINE failed ms=$ms ${e::class.simpleName}")
         }
         val stt = lazy<SpeechToText> {
             val path = (NSBundle.mainBundle.resourcePath ?: "") + "/whisper/ggml-small-q5_1.bin"
