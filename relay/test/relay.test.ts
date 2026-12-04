@@ -329,7 +329,8 @@ test("handle: network failure reaching upstream -> upstream_error", async () => 
 test("source: the only console call is the structured LogEntry line in index.ts", () => {
   const dir = new URL("../src/", import.meta.url);
   const hits: string[] = [];
-  for (const file of readdirSync(dir)) {
+  for (const file of readdirSync(dir, { recursive: true, encoding: "utf8" })) {
+    if (!file.endsWith(".ts")) continue;
     const text = readFileSync(new URL(file, dir), "utf8");
     for (const line of text.split("\n")) if (/console\./.test(line)) hits.push(`${file}: ${line.trim()}`);
   }
