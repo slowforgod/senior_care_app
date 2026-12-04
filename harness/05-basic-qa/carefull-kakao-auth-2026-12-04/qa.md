@@ -1,0 +1,80 @@
+# carefull-kakao-auth-2026-12-04 — Basic QA
+
+```text
+Task / Mode / Candidate / Build: carefull-kakao-auth-2026-12-04 / Basic QA attempt 1 (Test only, no repairs) /
+  commit 92236e5 on kakao-auth, worktree /Users/user/Desktop/harness/carefull-auth, clean tree (git status empty).
+Role: independent QA (Claude, same session as the Code Review; did not write the code). AGENTS.md asks for a separate
+  QA agent after review PASS and gpt-6.1-terra/high — deviation per 현's 2026-12-04 06:59 decision (scope.md header).
+Environment: macOS (Darwin 25.6.0), Node v23.11.0 (node:test, node:sqlite fake D1), tsc from relay/node_modules,
+  Gradle :composeApp:iosX64Test on the iOS Simulator (x64) test runner. No real Kakao, no Cloudflare D1, no device.
+```
+
+## Commands
+
+| Command | Result |
+|---|---|
+| `cd relay && npm test` | 38 tests, 38 pass, 0 fail (11 auth tests + 27 existing relay/speech/contract tests) |
+| `cd relay && npx tsc --noEmit` (`npm run typecheck`) | exit 0, no output |
+| `./gradlew :composeApp:iosX64Test --tests 'carefull.auth.*'` | BUILD SUCCESSFUL in 2m 7s; AuthApiTest 3/3, AuthViewModelTest 6/6, RelayAuthorizationTest 2/2 (11 tests, 0 failures, 0 errors, 0 skipped; JUnit XML in composeApp/build/test-results/iosX64Test) |
+| Reviewer probe R-P1 (outside the repo, see below) | reproduces review finding F1 |
+
+## Cases
+
+Outcome / cause per harness/05-basic-qa/SKILL.md. "Evidence" names the test that ran.
+
+| # | AC | Expected | Actual | Outcome | Cause | Evidence |
+|---|---|---|---|---|---|---|
+| R-1 | AC-R01 | valid token + 3 consents → 200, session, 90-day expiry, only kakao_id+nickname stored | as expected | PASS | N/A | `login: verifies the Kakao token on the server…` |
+| R-2 | AC-R02 | wrong app_id / other user id / Kakao 401 → 401, nothing stored; Kakao down → 502 | as expected | PASS | N/A | `login: wrong app_id, mismatched user, rejected Kakao token…`, `auth.test.ts:128` |
+| R-3 | AC-R03 | missing consent → 403 before Kakao; unknown item / extra key → 400; items stored with version; GET /v1/me lists them | as expected | PASS | N/A | `login: any missing required consent…`, `login: body is strict…`, `GET /v1/me returns nickname and consents…` |
+| R-4 | AC-R04 | only sha256 stored; live session accepted on chat/speech; expired/unknown → 401; D1 down → 503; install token only with ALLOW_INSTALL_TOKEN=1 | as expected (speech D1-down path checked by code reading only: same `authenticate()` try/catch) | PASS | N/A | `authenticate: live session…`, `/v1/chat: accepts a session token…`, `auth.test.ts:223-226` |
+| R-5 | AC-R05 | logout deletes only the current session | as expected | PASS | N/A | `…logout deletes only the current session` |
+| R-6 | AC-R06 | all USER_DATA_TABLES rows + user deleted, other user untouched, unlink with KakaoAK; no key → data deleted, `kakao_unlinked:false`, no call | as expected | PASS | N/A | two `DELETE /v1/me…` tests |
+| R-7 | AC-R07 | per-user key sha256(userId); login per hashed IP, 429 before Kakao; no limiter → 503 | as expected | PASS | N/A | `login: rate-limited per client IP…`, `/v1/chat … rate-limits per user` |
+| R-8 | AC-R08 | logs carry no token, admin key, kakao_id, user id, nickname, IP | as expected | PASS | N/A | `logs never carry…`, `source: the only console call…` |
+| R-P1 | AC-R01/R03 (robustness) | a failed login stores nothing | D1 batch failure after the users upsert → 500 with `users 1, consents 0, sessions 0` | FAIL | PRODUCT_DEFECT | probe below; review F1 (P2) |
+| A-1 | AC-A01 | "다음" only with all three checked; each item separately toggled | as expected (view model) | PASS | N/A | `consentNeedsAllThreeItemsBeforeLogin` |
+| A-2 | AC-A02 | token goes only to /v1/auth/kakao with version + items, no bearer; cancel/failure/network/403/429/not-available → message, stays on login | as expected | PASS | N/A | `loginSendsKakaoTokenAndAllConsentsWithoutBearer`, `loginErrorsMapToReasons`, `loginStoresOnlyTheRelaySessionAndSendsAllConsents`, `loginFailuresStayOnLoginScreenWithAMessage` |
+| A-3 | AC-A03 | restore live session, clear expired | as expected (InMemorySessionStore) | PASS | N/A | `restoreKeepsLiveSessionClearsExpiredAndUnauthorized` |
+| A-4 | AC-A04 | session token wins, read per request; install token otherwise; neither → no request | as expected | PASS | N/A | `sessionTokenWinsOverInstallTokenAndIsReadPerRequest`, `noTokenAtAllMakesNoRequest` (see review F2 for the iOS config path) |
+| A-5 | AC-A05 | logout clears local session even when the call fails | as expected | PASS | N/A | `logoutClearsLocalSessionEvenWhenTheCallFails` |
+| A-6 | AC-A06 | confirmation required; success or 401 → cleared, back to consent; network → kept + error | as expected | PASS | N/A | `withdrawalNeedsConfirmationAndClearsOnlyOnSuccessOr401`, `meLogoutAndWithdrawSendTheSessionToken` |
+| A-7 | AC-A07 | 401 from /v1/me on restore clears session | as expected | PASS | N/A | `restoreKeepsLiveSessionClearsExpiredAndUnauthorized` |
+| N-1 | AC-A03 | KeychainSessionStore on Simulator: WhenUnlockedThisDeviceOnly, not synchronizable, survives relaunch, nothing in UserDefaults | — | NOT_RUN | N/A | no iosTest for KeychainSessionStore; app screens not wired (AuthGate unused) |
+| N-2 | AC-A01/A02 | consent + login screens on Simulator; Kakao SDK login (KakaoTalk / account) | — | NOT_RUN | N/A | out of scope for this candidate: SDK only proposed (`iosApp/PROPOSED-kakao-sdk.diff`, never compiled), no Kakao app keys |
+| N-3 | AC-R* | relay against real Cloudflare D1 + real Kakao | — | NOT_RUN | N/A | not deployed (scope: deploy needs 현's decision); wrangler change only proposed |
+
+Probe R-P1 (scratchpad, not committed; run with `node --test` from `relay/`):
+
+```ts
+const db = new FakeD1();
+db.batch = async () => { throw new Error("d1 batch failed"); };   // only the batch fails
+// env: DB, KAKAO_APP_ID "1", AUTH_RATE_LIMITER always success; fake Kakao: app_id 1, id 42
+// POST /v1/auth/kakao with all three consents through the real handle()
+// → output: "status 500 users 1 consents 0 sessions 0"
+```
+
+## Defects / Repairs
+
+- R-P1 / review F1 (P2, PRODUCT_DEFECT): login not atomic. Returned to Implementation; no repair in QA.
+- Review F2 (P2): iOS `relayConfig` requires the install token (not a failing test today; blocks the planned switch-off).
+- No code, test or config was changed by QA.
+
+## Original flow / Adjacent flow
+
+- Legacy install-token chat and speech still pass with `ALLOW_INSTALL_TOKEN=1` (`/v1/chat: … install token only with
+  ALLOW_INSTALL_TOKEN=1`, speech tests updated to the same path). Existing relay, speech and contract tests: all pass.
+
+## Review after repair
+
+Not applicable yet. After the F1/F2 fixes: delta Code Review of those lines, then re-run `npm test`, typecheck,
+`iosX64Test --tests 'carefull.auth.*'`, the R-P1 case as a real test, and the adjacent install-token cases.
+
+## Not tested / Blockers
+
+- N-1 Keychain on Simulator, N-2 Kakao SDK + screens, N-3 real D1/Kakao (reasons above).
+- Same-model-family limitation: implementer and reviewer/QA are both Claude.
+
+Status: NEEDS_CHANGES — every automated AC case passes (relay 38/38, typecheck clean, Kotlin auth 11/11), but R-P1
+fails (review F1), and the native cases N-1/N-2 are NOT_RUN until the screens are wired and the Kakao SDK diff is applied.
+Participant release: NOT_IN_SCOPE
