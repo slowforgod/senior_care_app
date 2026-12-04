@@ -46,3 +46,19 @@ replays them in `composeApp/src/iosTest/.../RealAnswerReplayTest.kt`.
 
 Not caught by the mechanical checks (residual risk, needs human review): a `sourced` sentence can carry advice that is
 not in the chunk; a `general` sentence may lack the "이건 AI의 일반적인 설명인데요," preface (spec §9 has the app add it).
+
+## Text rules and output checks on the server (branch cloud-rag, 2026-12-04)
+MVP §6.9.1-4/5/9 move refusal, de-identification and the S12 output checks to the server. `src/qa/` is a TypeScript
+port of the app's commonMain `qa/rules` (S4 normalisation, S5 emergency words, S6 refusal patterns + classifier slot,
+S7 scope, S9 de-identification, `TextRuleGate`) and `qa/llm/OutputChecker` (S12). Not wired into a route yet.
+
+- Rule data is the app's own `composeApp/src/commonMain/resources/qa-rules/*.json`, copied as raw text into
+  `src/qa/bundled-rules.ts` by `node scripts/gen-qa-rules.ts`; `test/qa-rules-files.test.ts` fails when they drift, and
+  `QaRules.version` equals the app's for the same bytes.
+- The patterns are Kotlin (java.util.regex) syntax. `src/qa/kotlin.ts` `javaRegex` translates them (ASCII `\s`, Java `.`
+  and `$`, code-point counting via `u`) and refuses constructs it does not know. `node scripts/kotlin-regex-diff.ts`
+  (needs a JDK) runs all 54 compiled patterns through real `java.util.regex` and the translation over ~6,000 texts
+  (eval sets, golden questions, KDCA chunks, recorded answers, NBSP/U+3000/U+0085/emoji/line-break variants) and
+  compares every match span: 0 differences on 2026-12-04.
+- Tests: `test/qa-rules.test.ts`, `test/qa-output-checker.test.ts` port the Kotlin commonTest cases one for one;
+  `test/qa-rules-files.test.ts` ports the iosTest golden/refusal-set checks (needs `build/app-assets`, skipped if absent).
