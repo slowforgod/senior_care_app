@@ -11,6 +11,7 @@ import { handleSpeech } from "./speech.ts";
 import { handleAsk } from "./ask.ts";
 import type { AiBinding } from "./rag/embed.ts";
 import type { RagBundle } from "./rag/bundle.ts";
+import { handleTranscribe } from "./transcribe.ts";
 
 export interface Env {
   UPSTREAM_API_KEY?: string;
@@ -35,6 +36,10 @@ export interface Env {
   AI?: AiBinding;
   /** /v1/ask retrieval: unset or "hybrid" (default, BM25 + bge-m3) or "dense" (bge-m3 only); other values → 503. */
   RETRIEVAL_MODE?: string;
+  /** Speech recognition (MVP §6.9.1, 2026-12-04): OpenAI transcription model, e.g. "gpt-4o-mini-transcribe". */
+  STT_MODEL_ID?: string;
+  /** Own per-caller limit for /v1/transcribe (one call per spoken question). */
+  STT_RATE_LIMITER?: RateLimiter;
 }
 
 export interface RateLimiter {
@@ -78,6 +83,7 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   const url = new URL(request.url);
   if (url.pathname === "/v1/speech") return handleSpeech(request, env, deps);
   if (url.pathname === "/v1/ask") return handleAsk(request, env, deps);
+  if (url.pathname === "/v1/transcribe") return handleTranscribe(request, env, deps);
   if (url.pathname !== "/v1/chat") {
     finish(404, "not_found");
     return new Response(null, { status: 404 });
