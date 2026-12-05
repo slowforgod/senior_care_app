@@ -30,7 +30,7 @@ STT_MODEL_ID = "gpt-4o-mini-transcribe"
 TTS_INSTRUCTIONS = "한국어 원어민처럼 자연스럽게 말하세요. 어르신께 건강 정보를 설명하듯 따뜻하고 차분하게, 조금 천천히 또박또박 읽으세요. 숫자와 단위는 한국어로 읽으세요."
 # Kakao login (MVP §6.1, 2026-12-04). Native app id from Kakao Developers; /v1/auth/kakao requires
 # access_token_info.app_id to equal it. Empty = login fails closed with 503.
-KAKAO_APP_ID = ""
+KAKAO_APP_ID = "1680531"
 # "1" keeps the shared install token (APP_TOKEN_SHA256) working until the app ships login; set "0" afterwards.
 ALLOW_INSTALL_TOKEN = "1"
 
