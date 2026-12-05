@@ -349,3 +349,79 @@ Status: NEEDS_CHANGES — the wiring itself is correct (gate order, Main scope, 
 shared config, KAKAO_APP_ID) and nothing crashes without relay/D1, but W-1 (P2) is a confirmed user-facing defect now
 that 탈퇴 is reachable: at least the confirmation text must be corrected (Implementation); whether 탈퇴 also deletes
 the device data is a scope decision for 현. W-2…W-6 are P3. No review result is deployment approval.
+
+## Delta review — attempt 5 (Implementation round 5, candidate 183d960 on kakao-auth-wire)
+
+```text
+Task / Stage / Attempt: carefull-kakao-auth-2026-12-04 / Code Review / 5 (delta: fixes for W-1…W-6)
+Role: independent reviewer (Claude, Remote Control session started by the coordinator session_01WYcL1HNyu8Xty2RA9GLzhf;
+  did not write 183d960 or 4d701e9). Same provider/model family as the implementer — limitation recorded.
+  AGENTS.md gpt-6.1-terra/high not used (현 2026-12-04 06:59: Claude implements, an agent that did not write it reviews).
+Base / Candidate: faeb4bd .. 4d701e9 (code commit 183d960; 4d701e9 = round5.md only), worktree
+  /Users/user/Desktop/harness/carefull-auth. git status clean before and after. No source/config changed, nothing
+  pushed or deployed, no remote wrangler/D1 command, Secrets.xcconfig not read.
+Read: full diff (21 files), round5.md, scope.md (AC-A06 amended, AC-A08, AC-A09, Scope changes), design.md (App wiring
+  decisions), review attempt 4; CareEngine.deleteAll, SqlStateCodec/SqlQaCodec tables, QaHistoryStore, QaViewModel,
+  IosMedicationNotifier, IosQaPlatform.relayConfig, DebugLaunch.swift; Kakao SDK 2.30.0 / Alamofire SPM checkouts.
+```
+
+### Prior findings
+
+| Finding | Result | Evidence |
+|---|---|---|
+| W-1 (P2) withdrawal text / device data | FIXED (P3 follow-ups R5-1…R5-3) | Text now says server: 계정·동의 기록 / this device: 질병 정보, 복약 일정·기록, 질문과 답변 기록, 복약 알림 (`AuthScreens.kt:170`); matches `USER_DATA_TABLES` on the relay. `confirmWithdraw` (`AuthViewModel.kt:193-237`): `available()` false → nothing called; `DELETE /v1/me` → `eraseAll()` → `store.clear()` → consent; network failure or 401 → `eraseAll` never called (asserted in `AuthViewModelTest`); erase failure after server success → session cleared + `WithdrawnDeviceDataLeft`. Completeness against the schema: medication delete-all (`CareEngine.deleteAll:143`) empties records, history, command receipts and payload outbox rows (keeps only tombstone ids/revisions and event-receipt fingerprints — no content, existing delete-all design); `deleteAllTurns` (qa_turn, qa_segment), `clearProfile` (qa_topic, qa_chunk), `setConditions(empty)` (qa_condition) cover every qa_* table; no other app files/UserDefaults hold records (grep of iosMain/iosApp); pending `carefull.`-prefixed notifications removed by `replaceAll(empty)`. Every step runs and failures are reported by step name only (`DeviceDataEraser.kt:27-44`). Phase rebuilt with fresh view models (`App.kt:108-117`). |
+| W-2 (P3) whole-app gate undocumented | FIXED | Decision and consequences recorded (scope.md "Scope changes", AC-A09; design.md). Offline start: `restore()` is SignedIn before `/v1/me`; new test with a `/v1/me` that never answers. |
+| W-3 (P3) deny-list in check-network-capability.sh | FIXED | Allow-list of tokens removed then re-checked against `$pat` (`check-network-capability.sh:56-62`); `auth_allowed` = AuthApi.kt / AuthApiTest.kt imports only. `scripts/test_check_network_sources.sh` 12/12; 7 extra probes of mine all as expected (nw_endpoint, nw_parameters next to an allowed nw_path_monitor token, Swift NWConnection, Ktor import in iosMain/auth/AuthApi.kt, trailing NSURLSession after an allowed import, AuthApiX.kt, Swift URLSession). Real run on the candidate: PASS, 68 hits. |
+| W-4 (P3) ios-symbols | OPEN (not touched, as stated in round5.md) | — |
+| W-5 (P3) notices | FIXED | `notice.html` byte copy: SHA-256 340b9794…f18d83 equals the SPM checkout (tag 2.30.0). levantAJ MIT text equals the `DecodingContainer+AnyCollection.swift` header (comment markers removed). Only other copyright holders in Sources are Kakao Corp. / "apiteam" (Kakao's own, Apache-2.0). |
+| W-6 (P3) UI tests stop at the gate | FIXED | `makeApp(login:)` `.off`/`.fakeSession`/`.gate`; namespaced Keychain service `carefull.auth.session.<ns>` for debug only (`KeychainSessionStore.kt:73-74`; null/blank → unchanged production service). Fake session: in-memory store, `UnreachableAuthBackend` (all calls throw NETWORK), Q&A `sessionToken` returns null so only the install token is sent (`MainViewController.kt:55-60`) — the fake token cannot reach the relay. Swift `DebugLaunch.fakeSession` is `false` under `#else`. Release binary: the launch-argument keys are absent (qa.md attempt 5). |
+
+### Findings
+
+No P0/P1/P2.
+
+```text
+P3 R5-1 composeApp/src/commonMain/kotlin/carefull/app/App.kt:108-117 — eraseAll() erases while the running phase's
+  scope is still live and cancels it only in `finally`. QaViewModel saves a finished answer with
+  `scope.launch { history.saveTurn(...) }` (QaViewModel.kt:234-236) and ConditionsViewModel writes conditions the same
+  way, both on that phase scope: an answer or a conditions save that completes after deleteAllTurns/setConditions(empty)
+  and before the cancel is written back and survives the withdrawal (it shows up for the next login on the device).
+  Window is short (between the Q&A steps and the cancel) but real while an answer is pending. Fix: cancel p.scope first,
+  then erase, then rebuild the phase.
+P3 R5-2 composeApp/src/iosMain/.../IosMedicationNotifier.kt:91-97 — replaceAll removes only pending requests; dose
+  notifications already delivered stay in Notification Center after withdrawal (generic text "복약 알림 / 약 드실 시간이에요",
+  no health detail) and their action can still be tapped. Suggest removeDeliveredNotificationsWithIdentifiers for the
+  Carefull prefix in the erase path. AC-A08 names "pending" notifications, so not an AC failure.
+P3 R5-3 composeApp/src/commonMain/kotlin/carefull/auth/AuthViewModel.kt:208-226 — server→device order is right, but not
+  durable: if the app is killed (or authScope cancelled) after DELETE /v1/me succeeds and before eraseAll finishes, the
+  session stays in the Keychain; next start restores offline, then /v1/me 401 → consent with "다시 로그인해 주세요", and
+  the device records are kept silently with no retry (round5.md only covers the thrown-error case). Suggest a
+  "withdrawal pending" marker written before DELETE and honoured at start (erase before anything else), or record the
+  risk in scope.md.
+P3 R5-4 (nit) composeApp/src/iosMain/kotlin/carefull/MainViewController.kt:51,85-95 — the fake-session code, the token
+  string "debug-ui-test-session" and UnreachableAuthBackend are compiled into the Release framework (found as UTF-16 in
+  the Release binary). Unreachable: Release Swift passes `false` and the `CAREFULL_TEST_SESSION` key is absent; even if
+  reached, the token is never sent (sessionToken → null). Same pattern as namespace/faults; acceptable, optional to move
+  behind a debug-only source set.
+```
+
+Coverage gaps (not defects): no automated test of the `App.kt` DeviceData adapter (phase rebuild, `available()` with an
+Unavailable store); DeviceDataEraserTest runs on the in-memory stores only (the SQL delete paths are covered by existing
+store tests); withdrawal success on screen needs a deployed relay with D1.
+
+### Acceptance (delta)
+
+| AC | Status | Evidence |
+|---|---|---|
+| AC-A06 withdrawal (amended) | DONE (unit, Simulator failure path) / success path UNVERIFIED on screen | AuthViewModelTest; UI test `testWithdrawConfirmation…OfflineDeletesNothing` |
+| AC-A08 device erase on withdrawal | DONE (unit + code), with P3 R5-1…R5-3 | DeviceDataEraserTest 2, AuthViewModelTest +5; schema coverage above |
+| AC-A09 gate, offline start, later 401 | DONE (unit, Simulator consent→login) | `aStoredSessionOpensTheAppWithoutNetworkAndALater401SignsOut`; UI test `testConsentThenNextShowsKakaoLoginScreen` |
+| AC-A01…A05, A07 | unchanged, tests still pass | qa.md attempt 5 |
+| AC-R01…R08 | unchanged (no relay diff), tests pass | relay npm test |
+
+### Verdict
+
+Status: PASS (with P3 follow-ups) — W-1, W-2, W-3, W-5, W-6 are fixed and verified; W-4 stays open (pre-existing,
+before release evidence). New findings R5-1…R5-4 are P3 and do not block this stage; R5-1 is a small ordering change
+worth doing before the withdrawal flow is used by participants. Same-model-family review limitation recorded. No review
+result is deployment or participant-release approval.
