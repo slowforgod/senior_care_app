@@ -38,13 +38,26 @@ class AuthViewModelTest {
         override suspend fun eraseAll() { calls += "erase"; eraseResult() }
     }
 
-    private class Harness(scope: TestScope, stored: StoredSession? = null, kakaoResult: KakaoLoginResult = KakaoLoginResult.Success("kakao-tok")) {
+    /** Records mark/clear into the same call list, so their place relative to the server call and the erase shows. */
+    private class RecordingPending(private val calls: MutableList<String>, var pending: Boolean = false) : PendingWithdrawal {
+        override fun isPending() = pending
+        override fun mark() { pending = true; calls += "mark" }
+        override fun clear() { if (pending) calls += "clear"; pending = false }
+    }
+
+    private class Harness(
+        scope: TestScope,
+        stored: StoredSession? = null,
+        kakaoResult: KakaoLoginResult = KakaoLoginResult.Success("kakao-tok"),
+        pendingAtStart: Boolean = false,
+    ) {
         val backend = FakeBackend()
         val store = InMemorySessionStore(stored)
         var kakao: KakaoLoginResult = kakaoResult
         var now = 1_000L
         val device = FakeDeviceData(backend.calls)
-        val vm = AuthViewModel(backend, store, { kakao }, { now }, scope, device)
+        val pending = RecordingPending(backend.calls, pendingAtStart)
+        val vm = AuthViewModel(backend, store, { kakao }, { now }, scope, device, pending)
         val state get() = vm.state.value
     }
 
@@ -195,7 +208,8 @@ class AuthViewModelTest {
         signUp(h)
         h.vm.askWithdraw()
         h.vm.confirmWithdraw(); advanceUntilIdle()
-        assertEquals(listOf("login:kakao-tok:$CONSENT_VERSION", "withdraw:sess-1", "erase"), h.backend.calls)
+        assertEquals(listOf("login:kakao-tok:$CONSENT_VERSION", "mark", "withdraw:sess-1", "erase", "clear"), h.backend.calls)
+        assertFalse(h.pending.isPending())
         assertEquals(AuthPhase.NeedsConsent, h.state.phase)
         assertEquals(AuthMessage.Withdrawn, h.state.message)
         assertNull(h.store.load())
@@ -248,7 +262,7 @@ class AuthViewModelTest {
             override suspend fun logout(sessionToken: String) = error("no network")
             override suspend fun withdraw(sessionToken: String) = error("no network")
         }
-        val vm = AuthViewModel(backend, store, { KakaoLoginResult.Failed }, { 1_000L }, backgroundScope, FakeDeviceData(mutableListOf()), rejections.events)
+        val vm = AuthViewModel(backend, store, { KakaoLoginResult.Failed }, { 1_000L }, backgroundScope, FakeDeviceData(mutableListOf()), InMemoryPendingWithdrawal(), rejections.events)
         vm.restore(); runCurrent()
         assertEquals(AuthPhase.SignedIn, vm.state.value.phase, "main screens open before the relay answers")
         assertEquals("순자", vm.state.value.nickname)
@@ -266,7 +280,7 @@ class AuthViewModelTest {
         val store = InMemorySessionStore(StoredSession("sess-1", 10_000, "순자"))
         val backend = FakeBackend()
         // backgroundScope: the rejection collector lives as long as the view model (runCurrent runs background work)
-        val vm = AuthViewModel(backend, store, { KakaoLoginResult.Cancelled }, { 1_000L }, backgroundScope, FakeDeviceData(backend.calls), rejections.events)
+        val vm = AuthViewModel(backend, store, { KakaoLoginResult.Cancelled }, { 1_000L }, backgroundScope, FakeDeviceData(backend.calls), InMemoryPendingWithdrawal(), rejections.events)
         vm.restore(); runCurrent()
         assertEquals(AuthPhase.SignedIn, vm.state.value.phase)
 
@@ -280,5 +294,112 @@ class AuthViewModelTest {
         assertEquals(AuthPhase.NeedsConsent, vm.state.value.phase)
         assertEquals(AuthMessage.SessionExpired, vm.state.value.message)
         assertNull(vm.state.value.nickname)
+    }
+
+    @Test
+    fun theWithdrawalFlagIsClearedOnServerFailureOr401AndKeptWhenTheEraseFails() = runTest {
+        for (failure in listOf(AuthFailure.NETWORK, AuthFailure.SERVER, AuthFailure.UNAUTHORIZED)) {
+            val h = Harness(this)
+            signUp(h)
+            h.backend.withdrawResult = { throw AuthException(failure) }
+            h.vm.askWithdraw()
+            h.vm.confirmWithdraw(); advanceUntilIdle()
+            assertEquals(listOf("mark", "withdraw:sess-1", "clear"), h.backend.calls.drop(1), failure.name)
+            assertFalse(h.pending.isPending(), failure.name)
+        }
+
+        val h = Harness(this)
+        signUp(h)
+        h.device.eraseResult = { throw IllegalStateException("disk") }
+        h.vm.askWithdraw()
+        h.vm.confirmWithdraw(); advanceUntilIdle()
+        assertTrue(h.pending.isPending(), "the erase is retried at the next start")
+        assertNull(h.store.load())
+    }
+
+    @Test
+    fun anAppStoppedDuringDeleteFinishesTheWithdrawalAtTheNextStart() = runTest {
+        val h = Harness(this)
+        signUp(h)
+        val relayNeverAnswers = CompletableDeferred<Boolean>()
+        h.backend.withdrawResult = { error("unused") }
+        val hanging = object : AuthBackend by h.backend {
+            override suspend fun withdraw(sessionToken: String): Boolean = relayNeverAnswers.await()
+        }
+        val pending = InMemoryPendingWithdrawal()
+        val first = AuthViewModel(hanging, h.store, { KakaoLoginResult.Failed }, { 1_000L }, this, h.device, pending)
+        first.restore(); advanceUntilIdle()
+        first.askWithdraw()
+        val job = first.confirmWithdraw()!!
+        runCurrent()
+        job.cancel() // the app is killed while DELETE /v1/me is in flight
+        advanceUntilIdle()
+        assertTrue(pending.isPending())
+        assertEquals("sess-1", h.store.load()?.token)
+
+        val callsBefore = h.backend.calls.size
+        val next = AuthViewModel(h.backend, h.store, { KakaoLoginResult.Failed }, { 1_000L }, this, h.device, pending)
+        h.backend.withdrawResult = { true }
+        next.restore(); advanceUntilIdle()
+        assertEquals(listOf("withdraw:sess-1", "erase"), h.backend.calls.drop(callsBefore), "DELETE retried once, then the device erased; no /v1/me")
+        assertEquals(AuthPhase.NeedsConsent, next.state.value.phase)
+        assertEquals(AuthMessage.WithdrawalResumed, next.state.value.message)
+        assertNull(h.store.load())
+        assertFalse(pending.isPending())
+    }
+
+    @Test
+    fun aResumedWithdrawalTreats401AsDeletedAndANetworkFailureAsUnconfirmed() = runTest {
+        val cases = listOf(
+            AuthFailure.UNAUTHORIZED to AuthMessage.WithdrawalResumed,
+            AuthFailure.NETWORK to AuthMessage.WithdrawalResumedServerUnconfirmed,
+            AuthFailure.SERVER to AuthMessage.WithdrawalResumedServerUnconfirmed,
+        )
+        for ((failure, expected) in cases) {
+            val h = Harness(this, StoredSession("sess-1", 10_000, "순자"), pendingAtStart = true)
+            h.backend.withdrawResult = { throw AuthException(failure) }
+            h.vm.restore(); advanceUntilIdle()
+            assertEquals(listOf("withdraw:sess-1", "erase", "clear"), h.backend.calls, failure.name)
+            assertEquals(AuthPhase.NeedsConsent, h.state.phase)
+            assertEquals(expected, h.state.message, failure.name)
+            assertNull(h.store.load())
+            assertFalse(h.pending.isPending())
+        }
+    }
+
+    @Test
+    fun aFlagWithoutASessionOnlyErasesTheDevice() = runTest {
+        val h = Harness(this, stored = null, pendingAtStart = true)
+        h.vm.restore(); advanceUntilIdle()
+        assertEquals(listOf("erase", "clear"), h.backend.calls, "the server had confirmed the deletion before the session was cleared")
+        assertEquals(AuthMessage.WithdrawalResumed, h.state.message)
+        assertTrue(authMessageText(AuthMessage.WithdrawalResumed).isNotBlank())
+    }
+
+    @Test
+    fun aResumedEraseThatFailsKeepsTheFlagAndLoginErasesBeforeANewSessionIsStored() = runTest {
+        val h = Harness(this, StoredSession("sess-1", 10_000, "순자"), pendingAtStart = true)
+        h.device.eraseResult = { throw IllegalStateException("disk") }
+        h.vm.restore(); advanceUntilIdle()
+        assertEquals(AuthPhase.NeedsConsent, h.state.phase)
+        assertEquals(AuthMessage.WithdrawalResumeDeviceDataLeft, h.state.message)
+        assertTrue(h.pending.isPending())
+        assertNull(h.store.load(), "the account is gone, so the session goes")
+
+        // login while the flag is set: the erase is tried first and still fails → no Kakao login, no session
+        ConsentItem.entries.forEach(h.vm::toggle)
+        h.vm.continueToLogin()
+        h.vm.login(); advanceUntilIdle()
+        assertEquals(AuthPhase.NeedsLogin, h.state.phase)
+        assertEquals(AuthMessage.WithdrawalResumeDeviceDataLeft, h.state.message)
+        assertTrue(h.backend.calls.none { it.startsWith("login") })
+        assertNull(h.store.load())
+
+        // the erase works now: flag cleared, then the normal login
+        h.device.eraseResult = {}
+        h.vm.login(); advanceUntilIdle()
+        assertEquals(AuthPhase.SignedIn, h.state.phase)
+        assertFalse(h.pending.isPending())
+        assertEquals(listOf("erase", "clear", "login:kakao-tok:$CONSENT_VERSION"), h.backend.calls.takeLast(3))
     }
 }

@@ -24,6 +24,7 @@ import carefull.core.time.SystemAppClock
 import carefull.data.sql.SQL_SCHEMA_VERSION
 import carefull.feature.medication.IdGenerator
 import carefull.feature.medication.MedicationFlowScreen
+import carefull.feature.medication.alarm.MedicationAlarmCoordinator
 import carefull.feature.medication.alarm.MedicationNotifier
 import carefull.feature.medication.alarm.MedicationSignals
 import carefull.feature.medication.alarm.NoopMedicationNotifier
@@ -43,8 +44,10 @@ import carefull.auth.AccountScreen
 import carefull.auth.AuthGate
 import carefull.auth.AuthViewModel
 import carefull.auth.DeviceData
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -92,6 +95,9 @@ fun App(
     fun phaseScope() = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
     // Built once, on first use (after the store opened); a phase rebuilt after withdrawal reuses it.
     val platformOnce = remember { lazy(LazyThreadSafetyMode.NONE) { qaPlatform?.invoke() } }
+    // The opened store (null: Unavailable); completed after the first phase is set. A withdrawal resumed at start
+    // waits on it (PhasedDeviceData).
+    val opened = remember { CompletableDeferred<StorageOpenResult.Ready?>() }
     fun running(result: StorageOpenResult.Ready): AppPhase.Running {
         val s = phaseScope()
         val qa = platformOnce.value?.let { QaFeature(it, result.qaHistory, clock, ids, s) }
@@ -102,26 +108,28 @@ fun App(
         val authScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
         DisposableEffect(authScope) { onDispose { authScope.cancel() } }
         remember(authScope) {
-            factory(authScope, object : DeviceData {
-                override fun available() = (phase as? AppPhase.Running)?.ready != null
-
-                override suspend fun eraseAll() {
-                    val p = phase as? AppPhase.Running ?: throw IllegalStateException("store not open")
-                    val ready = p.ready ?: throw IllegalStateException("store not open")
-                    try {
-                        DeviceDataEraser(ready.repository, ready.qaHistory, notifier, clock, ids).erase()
-                    } finally {
-                        // Fresh view models over what is left, so no screen shows the previous user's records.
-                        p.scope.cancel()
-                        phase = running(ready)
-                    }
-                }
-            })
+            factory(
+                authScope,
+                PhasedDeviceData(
+                    opened,
+                    // Screens and alarm upkeep leave the composition; their scope is cancelled and joined before the
+                    // erase, so no in-flight write lands after it (review R5-1).
+                    stopScreens = {
+                        val running = phase as? AppPhase.Running
+                        phase = AppPhase.Opening
+                        running?.scope
+                    },
+                    erase = { ready -> DeviceDataEraser(ready.repository, ready.qaHistory, notifier, clock, ids).erase() },
+                    // Fresh view models over what is left, so no screen shows the previous user's records.
+                    rebuild = { ready -> phase = running(ready) },
+                ),
+            )
         }
     }
     DisposableEffect(Unit) { onDispose(releaseStorage) }
     LaunchedEffect(Unit) {
-        phase = when (val result = openStorage()) {
+        val result = openStorage()
+        phase = when (result) {
             is StorageOpenResult.Ready -> {
                 log(graphMarker(GraphMode.EncryptedDevice, SQL_SCHEMA_VERSION, result.cipherVersion))
                 running(result)
@@ -132,6 +140,7 @@ fun App(
                 AppPhase.Running(AppContainer.unavailable(result.failure, clock, ids, s), qa = null, ready = null, scope = s)
             }
         }
+        opened.complete(result as? StorageOpenResult.Ready)
     }
     MaterialTheme {
         // The iOS host ignores safe areas (full-screen Compose) and Android 15+ is edge-to-edge, so content must
@@ -153,21 +162,27 @@ fun App(
 
 /** Keeps doses and notification requests current: at start, whenever the app returns to the foreground. */
 @Composable
-private fun AlarmUpkeep(container: AppContainer) {
+private fun AlarmUpkeep(container: AppContainer, phaseScope: CoroutineScope) {
     val alarms = container.alarms ?: return
-    LaunchedEffect(alarms) {
-        suspend fun syncOnce() {
-            try {
-                container.medicationFlow.onPermissionKnown(alarms.sync())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // a storage failure here is reported by the next user action; requests stay as they were
-            }
-        }
-        syncOnce()
-        MedicationSignals.foreground.collect { syncOnce() }
+    // On the phase scope (not the composition's), so a withdrawal can cancel and join it before erasing.
+    DisposableEffect(alarms) {
+        val job = phaseScope.launch { upkeep(container, alarms) }
+        onDispose { job.cancel() }
     }
+}
+
+private suspend fun upkeep(container: AppContainer, alarms: MedicationAlarmCoordinator) {
+    suspend fun syncOnce() {
+        try {
+            container.medicationFlow.onPermissionKnown(alarms.sync())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // a storage failure here is reported by the next user action; requests stay as they were
+        }
+    }
+    syncOnce()
+    MedicationSignals.foreground.collect { syncOnce() }
 }
 
 /**
@@ -176,7 +191,7 @@ private fun AlarmUpkeep(container: AppContainer) {
  */
 @Composable
 private fun RunningScreen(p: AppPhase.Running, auth: AuthViewModel?) {
-    AlarmUpkeep(p.container)
+    AlarmUpkeep(p.container, p.scope)
     val qa = p.qa
     if (qa == null && auth == null) {
         MedicationFlowScreen(p.container.medicationFlow)

@@ -51,6 +51,12 @@ interface MedicationNotifier {
     /** Removes every pending Carefull request ([NotificationPlanner.PREFIX]) and adds [plan]. */
     suspend fun replaceAll(plan: List<PlannedNotification>)
 
+    /**
+     * Removes Carefull notifications already delivered (still shown in Notification Center), e.g. on withdrawal.
+     * Default: nothing to remove (platforms without system notifications).
+     */
+    suspend fun removeDelivered() {}
+
     /** Opens the app's notification settings so the user can turn notifications on. */
     fun openSettings()
 }

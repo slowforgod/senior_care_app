@@ -33,6 +33,7 @@ import platform.UserNotifications.UNAuthorizationStatusNotDetermined
 import platform.UserNotifications.UNAuthorizationStatusProvisional
 import platform.UserNotifications.UNCalendarNotificationTrigger
 import platform.UserNotifications.UNMutableNotificationContent
+import platform.UserNotifications.UNNotification
 import platform.UserNotifications.UNNotificationAction
 import platform.UserNotifications.UNNotificationActionOptionAuthenticationRequired
 import platform.UserNotifications.UNNotificationCategory
@@ -86,6 +87,15 @@ object IosMedicationNotifier : MedicationNotifier {
             }
         }
         return permission()
+    }
+
+    override suspend fun removeDelivered() {
+        val delivered: List<String> = suspendCancellableCoroutine { cont ->
+            center.getDeliveredNotificationsWithCompletionHandler { list ->
+                cont.resume(list.orEmpty().mapNotNull { (it as? UNNotification)?.request?.identifier }.filter { it.startsWith(NotificationPlanner.PREFIX) })
+            }
+        }
+        if (delivered.isNotEmpty()) center.removeDeliveredNotificationsWithIdentifiers(delivered)
     }
 
     override suspend fun replaceAll(plan: List<PlannedNotification>) {

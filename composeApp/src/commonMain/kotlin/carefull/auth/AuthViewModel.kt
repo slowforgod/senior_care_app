@@ -30,6 +30,12 @@ enum class AuthMessage {
     WithdrawnDeviceDataLeft,
     /** The device store is not open, so withdrawal was not started (nothing deleted anywhere). */
     WithdrawDeviceUnavailable,
+    /** At start: a withdrawal left unfinished last time was finished (server deletion confirmed, device erased). */
+    WithdrawalResumed,
+    /** At start: the device records of an unfinished withdrawal were erased, but the server deletion is unconfirmed. */
+    WithdrawalResumedServerUnconfirmed,
+    /** At start or login: the device records of an unfinished withdrawal still could not all be erased. */
+    WithdrawalResumeDeviceDataLeft,
 }
 
 data class AuthUiState(
@@ -53,6 +59,11 @@ data class AuthUiState(
  *
  * A stored, unexpired session opens the main screens without network (restore does not wait for the relay); only the
  * first login needs network. [deviceData] is erased on withdrawal, after the server deleted the account.
+ *
+ * [pending] makes the withdrawal durable (review R5-3): set right before `DELETE /v1/me` and cleared once the device
+ * is erased (or the server call failed / answered 401). Still set at [restore] → the withdrawal is finished first (see
+ * [resumeWithdrawal]). While it is set and no session is stored, [login] erases the device first, so a new session is
+ * never stored next to the flag (the next start would otherwise delete the new account).
  */
 class AuthViewModel(
     private val backend: AuthBackend,
@@ -61,6 +72,7 @@ class AuthViewModel(
     private val nowMs: () -> Long,
     private val scope: CoroutineScope,
     private val deviceData: DeviceData,
+    private val pending: PendingWithdrawal,
     rejections: Flow<Unit>? = null,
 ) {
     private val mutable = MutableStateFlow(AuthUiState())
@@ -76,8 +88,15 @@ class AuthViewModel(
         mutable.value = AuthUiState(phase = AuthPhase.NeedsConsent, message = AuthMessage.SessionExpired)
     }
 
-    /** On start: restore an unexpired session and confirm it with the relay; a 401 clears it (AC-A03, AC-A07). */
+    /**
+     * On start: restore an unexpired session and confirm it with the relay; a 401 clears it (AC-A03, AC-A07). An
+     * unfinished withdrawal ([pending]) is finished first and the app opens on consent.
+     */
     fun restore(): Job = scope.launch {
+        if (pending.isPending()) {
+            resumeWithdrawal()
+            return@launch
+        }
         val session = store.load()
         if (session == null) {
             mutable.update { it.copy(phase = AuthPhase.NeedsConsent) }
@@ -101,6 +120,48 @@ class AuthViewModel(
             }
             // offline or server trouble: stay signed in on the stored session
         }
+    }
+
+    /**
+     * [pending] was set at start. With a stored session the `DELETE /v1/me` may not have been sent or answered, so it is
+     * sent once more (a 401 means the account is already gone). Without one the server had confirmed the deletion (the
+     * session is cleared only after that) and only the device erase was left. Either way the device records are erased
+     * and the session cleared; the flag stays only when the erase failed, so the next start tries again. A network or
+     * server failure of the retry does not stop the erase: the user is told the server deletion is unconfirmed and can
+     * log in and withdraw again.
+     */
+    private suspend fun resumeWithdrawal() {
+        val token = store.load()?.token
+        val serverConfirmed = token == null || try {
+            backend.withdraw(token)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: AuthException) {
+            e.reason == AuthFailure.UNAUTHORIZED
+        } catch (_: Exception) {
+            false
+        }
+        val erased = eraseDevice()
+        store.clear()
+        if (erased) pending.clear()
+        mutable.value = AuthUiState(
+            phase = AuthPhase.NeedsConsent,
+            message = when {
+                !erased -> AuthMessage.WithdrawalResumeDeviceDataLeft
+                serverConfirmed -> AuthMessage.WithdrawalResumed
+                else -> AuthMessage.WithdrawalResumedServerUnconfirmed
+            },
+        )
+    }
+
+    private suspend fun eraseDevice(): Boolean = try {
+        deviceData.eraseAll()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
     }
 
     fun toggle(item: ConsentItem) {
@@ -131,6 +192,14 @@ class AuthViewModel(
         if (s.phase != AuthPhase.NeedsLogin || s.busy || !s.allAgreed) return null
         mutable.update { it.copy(busy = true, message = null) }
         return scope.launch {
+            // a withdrawal whose device erase failed earlier: erase before a new session is stored (see class doc)
+            if (pending.isPending()) {
+                if (!eraseDevice()) {
+                    mutable.update { it.copy(busy = false, message = AuthMessage.WithdrawalResumeDeviceDataLeft) }
+                    return@launch
+                }
+                pending.clear()
+            }
             val message: AuthMessage? = try {
                 when (val r = kakao.login()) {
                     KakaoLoginResult.Cancelled -> AuthMessage.LoginCancelled
@@ -188,7 +257,8 @@ class AuthViewModel(
      * Withdrawal after confirmation (AC-A06, MVP §6.9.1/§7.1): `DELETE /v1/me` deletes the account and consents on the
      * server and cuts the Kakao connection; only then are the device records and dose notifications erased and the
      * Keychain session cleared. A failed server call deletes nothing on the device. Not started when the device store
-     * is not open, so the server account is never deleted while the device records cannot be.
+     * is not open, so the server account is never deleted while the device records cannot be. [pending] is set before
+     * the server call and cleared after the erase or a server failure; an erase failure keeps it (retried at start).
      */
     fun confirmWithdraw(): Job? {
         val s = mutable.value
@@ -205,17 +275,12 @@ class AuthViewModel(
                 mutable.value = AuthUiState(phase = AuthPhase.NeedsConsent, message = AuthMessage.SessionExpired)
                 return@launch
             }
+            pending.mark()
             try {
                 val unlinked = backend.withdraw(token)
-                val erased = try {
-                    deviceData.eraseAll()
-                    true
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    false
-                }
+                val erased = eraseDevice()
                 store.clear()
+                if (erased) pending.clear()
                 mutable.value = AuthUiState(
                     phase = AuthPhase.NeedsConsent,
                     message = when {
@@ -227,6 +292,7 @@ class AuthViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AuthException) {
+                pending.clear()
                 if (e.reason == AuthFailure.UNAUTHORIZED) {
                     // the server no longer knows this session: nothing left to delete with it
                     store.clear()
@@ -266,6 +332,11 @@ fun authMessageText(m: AuthMessage): String = when (m) {
         "탈퇴했어요. 서버의 계정·동의 기록과 이 기기의 기록은 모두 지웠지만 카카오 연결 끊기는 확인하지 못했어요."
     AuthMessage.WithdrawFailed -> "탈퇴하지 못했어요. 아무것도 지우지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요."
     AuthMessage.WithdrawnDeviceDataLeft ->
-        "탈퇴했어요. 서버의 계정·동의 기록은 지웠지만 이 기기의 기록 일부를 지우지 못했어요. 앱을 삭제하면 모두 지워져요."
+        "탈퇴했어요. 서버의 계정·동의 기록은 지웠지만 이 기기의 기록 일부를 지우지 못했어요. 앱을 다시 열면 다시 지워요. 앱을 삭제해도 모두 지워져요."
     AuthMessage.WithdrawDeviceUnavailable -> "기기 저장소를 열 수 없어 탈퇴하지 못했어요. 앱을 다시 열고 해 주세요."
+    AuthMessage.WithdrawalResumed -> "마치지 못한 탈퇴를 마쳤어요. 서버의 계정·동의 기록과 이 기기의 기록을 모두 지웠어요."
+    AuthMessage.WithdrawalResumedServerUnconfirmed ->
+        "마치지 못한 탈퇴를 이어서 이 기기의 기록을 지웠어요. 서버 기록 삭제는 확인하지 못했어요. 다시 로그인해서 탈퇴하면 서버 기록도 지워져요."
+    AuthMessage.WithdrawalResumeDeviceDataLeft ->
+        "마치지 못한 탈퇴가 있어요. 이 기기의 기록 일부를 아직 지우지 못했어요. 앱을 다시 열면 다시 지워요. 앱을 삭제해도 모두 지워져요."
 }
