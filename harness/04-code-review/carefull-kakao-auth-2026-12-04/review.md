@@ -268,3 +268,84 @@ cleanup cron, Main-dispatcher scope when wiring.
 Status: PASS — round-3 fixes are correct and the rebase integrates cleanly: all four app routes authenticate through
 the one `authenticate()` with 401/503/per-user limits and send nothing identifying upstream; nothing from voice-qa-m0
 was lost. Three P3 follow-ups. No review result is deployment approval.
+
+## Delta review — attempt 4 (login wiring, candidate 7969709 on kakao-auth-wire)
+
+```text
+Task / Stage / Attempt: carefull-kakao-auth-2026-12-04 / Code Review / 4 (delta: app wiring)
+Role: independent reviewer (Claude, Remote Control session started by the coordinator session_01WYcL1HNyu8Xty2RA9GLzhf;
+  did not write 9f7096e or 7969709). Same provider/model family as the implementer — limitation recorded.
+  AGENTS.md gpt-6.1-terra/high not used (현 2026-12-04 06:59: Claude implements, an agent that did not write it reviews).
+Base / Candidate: ae7e5dc (voice-qa-m0, kakao-auth merged) .. 7969709 (branch kakao-auth-wire, worktree
+  /Users/user/Desktop/harness/carefull-auth). git status clean before and after the runs. No source/config changed.
+Read: full diff (10 files), scope.md, review attempt 3, AuthViewModel.kt, AuthApi.kt, AuthScreens.kt, SessionStore.kt,
+  KeychainSessionStore.kt, IosQaPlatform.relayConfig, DebugLaunch.swift, CarefullFlowUITests.swift, relay/src/auth.ts,
+  MVP §6.1, §6.9.1, §7.1; Kakao SDK / Alamofire SPM checkouts in build/ios-derived/SourcePackages.
+```
+
+### Checked items
+
+| Item | Result | Evidence |
+|---|---|---|
+| AuthGate order: no session → consent → login → main | OK | `App.kt:114` wraps the whole main composable in `AuthGate`; `AuthGate` calls `restore()` once; phases Checking/NeedsConsent/NeedsLogin/SignedIn. Simulator: consent → three ticks → 다음 → login screen; 동의 화면으로 keeps the ticks (qa.md N-4). |
+| Restore / session rejection → back to login | OK | `restore()` keeps an unexpired session (offline or 5xx: stays signed in), clears it on 401 or expiry. `SessionRejections.shared.events` passed (`MainViewController.kt:52`), so a relay 401 elsewhere drops `RunningScreen` and shows consent with "다시 로그인해 주세요". |
+| No crash when relay / D1 unavailable | OK | `AuthApi.call` maps every non-cancellation exception to `AuthException(NETWORK)`; non-2xx → typed failure (D1 down = relay 503 → `SERVER` message). Every `AuthViewModel` path catches `AuthException` (login also `Exception`), so nothing escapes the SupervisorJob scope. |
+| Build with no relay opens main screens | OK | `authViewModel = relay?.let { … }` (`MainViewController.kt:43`); `relayConfig` is null for a blank/invalid URL → `auth == null` → `main()` directly; `RunningScreen` keeps the old single-screen path when `qa == null && auth == null` (`App.kt:147`). Android passes nothing. |
+| AuthViewModel on Main scope | OK | `CoroutineScope(SupervisorJob() + Dispatchers.Main)` remembered once, cancelled in `DisposableEffect` on dispose; VM remembered against that scope. `authViewModel` is a fixed parameter, so the conditional `remember` inside `?.let` is stable. |
+| 내 계정: logout / 탈퇴 with confirm | OK (UI) / see W-1 | Tab only when `auth != null`; logout clears the local session even if the call fails; 탈퇴 needs the confirm panel, success/401 clear, network failure keeps the session with a message. Local device data: see W-1. |
+| Relay config sharing | OK | One `remember { relayConfig(...) }` for Q&A and login, so the in-memory "rejected → no install-token fallback" flag (attempt 3, D-P3-2) is the same instance everywhere. |
+| KAKAO_APP_ID | OK | `wrangler.toml:33` "1680531" = the app id 현 sent 2026-12-05 11:50Z; relay compares `String(info.app_id) !== appId.trim()` (`auth.ts:223`). Built Debug Info.plist: `KakaoNativeAppKey` equals the native key in 현's message; `CFBundleURLSchemes[0]` = `kakao` + key (values not copied here). Not deployed. |
+| Third-party notices | Partly (W-5) | LICENSE copies are byte-identical to the SPM checkouts at 7a3aecd / bda9ed5. kakao-ios-sdk has no `NOTICE` file, so Apache-2.0 §4(d) adds nothing beyond §4(a) (license copy). Gaps in W-5. |
+| check-network-capability.sh `sources` | OK, not loosened elsewhere / W-3 | Probes on a scratch copy of ae7e5dc sources with the new script: `nw_connection` in IosNetworkMonitor → FAIL; `nw_path_monitor_create` in another file → FAIL; `NSURLSession` in carefull/auth → FAIL; non-import Ktor use in carefull/auth → FAIL; Ktor import in iosMain/carefull/auth → FAIL. Old script on ae7e5dc: FAIL (AuthApi/AuthApiTest imports); new script on the candidate: PASS. Gap in W-3. |
+
+### Findings
+
+No P0/P1.
+
+```text
+P2 W-1 composeApp/src/commonMain/kotlin/carefull/auth/AuthScreens.kt:149, AuthViewModel.kt:180-200 — the withdrawal
+  confirmation says "탈퇴하면 서버에 있는 질병 정보, 복약 기록, 질문과 답변 기록이 모두 지워지고…", but the server holds
+  none of these (USER_DATA_TABLES = sessions, consents; relay/src/auth.ts:36; server storage is out of scope), and the
+  records that do exist — on the device (medication schedule/doses, conditions, Q&A history) and the scheduled dose
+  notifications — are kept: confirmWithdraw() only clears the Keychain session. Now reachable from the 내 계정 tab.
+  Impact: an older user is told their health records are erased while they stay on the phone; the next Kakao account
+  signed in on the same device sees them; dose alarms keep firing. MVP §6.9.1 ("기기와 서버 양쪽에서 … 함께 삭제") and
+  §7.1 ("탈퇴 시 위 데이터는 … 즉시 삭제") ask for device deletion too; scope AC-A06 did not. Minimum fix: correct the
+  text. Full fix (needs 현's decision, scope change): after a confirmed withdrawal run the existing local delete-all
+  (the flow behind testDeleteCancelKeepsDataConfirmEmptiesAcrossRestart) plus Q&A history/conditions and pending
+  notification removal before returning to consent. Same question, smaller, for logout on a shared device.
+P3 W-2 App.kt:114 — the whole app (medication screens and AlarmUpkeep included) is now behind login. scope.md lists
+  "gating the whole app" as out of scope (open question 1); MVP §6.2 ("필수 미동의 시 앱을 쓸 수 없다") supports the
+  gate, but no decision record exists in the task docs. Consequences to accept or handle: first launch needs network;
+  an expired (90-day) session while offline locks the medication screens (notifications still fire); while signed out
+  AlarmUpkeep does not run. Record 현's decision (open question 1) in scope/implementation notes.
+P3 W-3 scripts/check-network-capability.sh:46-53 — the IosNetworkMonitor exemption is a deny-list (monitor_other):
+  inside IosNetworkMonitor.kt `nw_browser_*`, `nw_ws_*`, `nw_resolver_*` etc. still pass (probe: nw_browser_create →
+  PASS), which contradicts the comment "Any other nw_* call anywhere … fails". auth_allowed admits Ktor imports in any
+  carefull/auth/*.kt, while the comment says "AuthApi + its test". Suggested: for IosNetworkMonitor lines, delete
+  `nw_path_[a-z_]*` and `NWPathMonitor` tokens and re-test the rest against $pat; limit auth_allowed to
+  AuthApi(Test)?.kt. No other check was loosened (probes above).
+P3 W-4 (pre-existing, not touched by this diff) scripts/check-network-capability.sh ios-symbols FAILs: iosApp.debug.dylib
+  imports `_nw_path_*` (IosNetworkMonitor, since 2026-11-30) and Swift `NWPathMonitor` (Alamofire
+  NetworkReachabilityManager/OfflineRetrier); the Kakao SDK and Alamofire are linked into the app image (also
+  NSURLSessionWebSocketTask), so this image-level gate cannot separate SDK networking from app code. Attempt-3 R3-1
+  asked for ios-linkage/ios-symbols updates for MVP §11-15; only `sources` was done. Update before release evidence.
+P3 W-5 docs/third-party-notices.md:34-47 — incomplete for distribution: (a) the Kakao SDK sources embed MIT code
+  "Copyright (c) 2019 levantAJ" (KakaoSDKCommon/common/extension/{Encoding,Decoding}Container+AnyCollection.swift),
+  whose notice must accompany binary copies; (b) upstream notice.html (Alamofire MIT, "Apple MIT License" text) is
+  deliberately not copied. Add the levantAJ MIT text and keep notice.html (or its content) with the other texts.
+P3 W-6 iosApp/iosAppUITests/CarefullFlowUITests.swift — with Secrets.xcconfig present (relay host set), every test now
+  opens on the consent screen and waits 120 s for "복약 시간 관리"; the session Keychain item is not namespaced
+  (KeychainSessionStore.kt:66-67), so a real session left on the Simulator would instead let them pass while calling
+  the real /v1/me. Recommendation: medication-only tests launch with `-CAREFULL_RELAY_URL ""` (DebugLaunch returns "",
+  relayConfig → null → no gate; no code change); Q&A tests need a DEBUG-only seam (namespaced session store + fake
+  Kakao starter, or a test session argument); add one UI test for consent → 다음 → login screen (the case QA ran by
+  hand). There is no automated test of the App.kt wiring itself.
+```
+
+### Verdict
+
+Status: NEEDS_CHANGES — the wiring itself is correct (gate order, Main scope, restore, rejection, no-relay build,
+shared config, KAKAO_APP_ID) and nothing crashes without relay/D1, but W-1 (P2) is a confirmed user-facing defect now
+that 탈퇴 is reachable: at least the confirmation text must be corrected (Implementation); whether 탈퇴 also deletes
+the device data is a scope decision for 현. W-2…W-6 are P3. No review result is deployment approval.
