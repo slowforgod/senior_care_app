@@ -69,8 +69,22 @@ final class CarefullFlowUITests: XCTestCase {
         var n = 0
         while (!e.exists || !e.isHittable) && n < 10 {
             let area = ["settings_scroll", "medication_scroll", "qa_answer_area"].map { element(app, $0) }.first { $0.exists && $0.isHittable }
-            if let area = area { area.swipeUp() } else { app.swipeUp() }
+            // An element above the visible area (negative y, e.g. the first dose card after a save) needs a swipe down.
+            let above = e.exists && e.frame.maxY < (area?.frame.minY ?? 0)
+            let target = area ?? app
+            if above { target.swipeDown() } else { target.swipeUp() }
             n += 1
+        }
+    }
+
+    /// A button at the scroll area's bottom edge reports only its visible part; drag a little so all of it shows.
+    private func revealFully(_ app: XCUIApplication, _ e: XCUIElement) {
+        guard let area = ["medication_scroll", "settings_scroll"].map({ element(app, $0) }).first(where: { $0.exists }) else { return }
+        waitForStableFrame(e, timeout: 6)
+        if e.frame.maxY >= area.frame.maxY - 1 {
+            let from = area.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            from.press(forDuration: 0.05, thenDragTo: area.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
+            waitForStableFrame(e, timeout: 6)
         }
     }
 
@@ -323,6 +337,7 @@ final class CarefullFlowUITests: XCTestCase {
             let b = firstResult(app, wire)
             scrollTo(app, b)
             XCTAssertTrue(b.waitForExistence(timeout: 10), "\(wire) button missing on the card")
+            revealFully(app, b)
             recordTouchTarget(b, "result_\(wire)", min: 56)
         }
         XCTAssertTrue(text(app, containing: "약 안 먹음").exists && text(app, containing: "기억이 안남").exists, "result words")
