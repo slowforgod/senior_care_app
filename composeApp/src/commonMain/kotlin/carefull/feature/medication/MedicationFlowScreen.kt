@@ -1,6 +1,27 @@
 package carefull.feature.medication
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.FontWeight
+import carefull.domain.alarm.DEFAULT_ALARM_OFFSET_MINUTES
+import carefull.ui.CarefullColors
+import carefull.ui.CarefullSizes
+import carefull.ui.ChoiceRow
+import carefull.ui.DangerButton
+import carefull.ui.MoreBelowHint
+import carefull.ui.PrimaryButton
+import carefull.ui.ScreenHeader
+import carefull.ui.SecondaryButton
+import carefull.ui.Call119Button
+import carefull.ui.SafetyNotice
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,10 +31,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,25 +60,32 @@ import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.ExperimentalTime
 
-/** Minimum touch target: larger of Android 48dp and iOS 44pt. */
+/** Minimum touch target (지침 6: 56dp; the main button is 64dp, [carefull.ui.CarefullSizes]). */
 val MinTouchTarget = 56.dp
 
+/**
+ * The fixed notice on the medication screen (MVP §6.7, 지침 10). Different from the Q&A notice
+ * ([carefull.qa.integration.QaFeature.DISCLAIMER]); its wording is fixed by the project brief.
+ */
+const val MEDICATION_SAFETY_NOTICE =
+    "이 앱은 위험한 수치나 응급 상황을 감지하지 않습니다. 몸이 이상하면 앱과 관계없이 의료기관 또는 119에 연락하세요."
+
 fun messageText(m: UiMessage): String = when (m) {
-    UiMessage.SaveSucceeded -> "저장했습니다."
-    UiMessage.SaveFailed -> "저장하지 못했습니다. 다시 시도해 주세요."
-    UiMessage.ResultSucceeded -> "기록했습니다."
-    UiMessage.ResultFailed -> "기록하지 못했습니다. 다시 시도해 주세요."
-    UiMessage.DeleteSucceeded -> "모든 기록을 삭제했습니다."
-    UiMessage.DeleteFailed -> "삭제하지 못했습니다. 다시 시도해 주세요."
-    UiMessage.MealTimeInvalid -> "식사 시간을 시:분 형식(예: 08:00)으로 입력해 주세요."
-    UiMessage.MealTimeMissing -> "식사 시간을 먼저 입력해 주세요."
-    UiMessage.OffsetInvalid -> "알람 간격을 1분에서 1440분 사이 숫자로 입력해 주세요."
-    UiMessage.FixedTimeInvalid -> "알람 시각을 시:분 형식(예: 21:00)으로 입력해 주세요."
-    UiMessage.Stale -> "화면의 정보가 오래되었습니다. 다시 확인한 뒤 시도해 주세요."
-    UiMessage.Rejected -> "요청을 처리하지 못했습니다."
-    UiMessage.StorageUnavailable -> "이 기기에서 기록을 안전하게 저장할 수 없어 사용을 멈췄습니다. 앱을 완전히 종료한 뒤 다시 열어 주세요."
-    UiMessage.AlarmReviewNeeded -> "저장된 알람 설정을 확인한 뒤 알람 방식을 직접 선택해 주세요."
-    UiMessage.PeriodDaysInvalid -> "며칠 동안 드시는지 1에서 $MAX_PERIOD_DAYS 사이 숫자로 입력하거나 '종료일 없음'을 눌러 주세요."
+    UiMessage.SaveSucceeded -> "저장했어요."
+    UiMessage.SaveFailed -> "저장하지 못했어요. 다시 해 주세요."
+    UiMessage.ResultSucceeded -> "기록했어요."
+    UiMessage.ResultFailed -> "기록하지 못했어요. 다시 눌러 주세요."
+    UiMessage.DeleteSucceeded -> "모든 기록을 지웠어요."
+    UiMessage.DeleteFailed -> "지우지 못했어요. 다시 해 주세요."
+    UiMessage.MealTimeInvalid -> "식사 시간을 08:00처럼 시와 분으로 적어 주세요."
+    UiMessage.MealTimeMissing -> "식사 시간을 먼저 적어 주세요."
+    UiMessage.OffsetInvalid -> "알람 간격은 1분부터 1440분 사이 숫자로 적어 주세요."
+    UiMessage.FixedTimeInvalid -> "알람 시각을 21:00처럼 시와 분으로 적어 주세요."
+    UiMessage.Stale -> "화면 정보가 바뀌었어요. 다시 확인하고 눌러 주세요."
+    UiMessage.Rejected -> "요청을 처리하지 못했어요."
+    UiMessage.StorageUnavailable -> "이 기기에서 기록을 안전하게 저장할 수 없어 사용을 멈췄어요. 앱을 완전히 끄고 다시 열어 주세요."
+    UiMessage.AlarmReviewNeeded -> "저장된 알람 설정을 확인하고 알람 방식을 직접 골라 주세요."
+    UiMessage.PeriodDaysInvalid -> "며칠 동안 드시는지 1부터 $MAX_PERIOD_DAYS 사이 숫자로 적거나 '끝나는 날 없이 계속 먹어요'를 골라 주세요."
 }
 
 /** "12월 2일 (수)" */
@@ -77,10 +102,11 @@ fun koreanDate(d: LocalDate): String {
     return "${d.month.number}월 ${d.day}일 ($dow)"
 }
 
+/** Words for a dose result on screen and on the notification buttons (현 2026-12-06). Stored values stay `taken/skipped/unsure`. */
 fun resultLabel(r: UserResult) = when (r) {
-    UserResult.Taken -> "복용함"
-    UserResult.Skipped -> "건너뜀"
-    UserResult.Unsure -> "기억 안 남"
+    UserResult.Taken -> "약 먹음"
+    UserResult.Skipped -> "약 안 먹음"
+    UserResult.Unsure -> "기억이 안남"
 }
 
 fun mealLabel(s: MealSlot) = when (s) {
@@ -92,176 +118,316 @@ fun mealLabel(s: MealSlot) = when (s) {
 @OptIn(ExperimentalTime::class)
 fun statusLabel(o: OccurrenceEntry): String = when (o.systemStatus) {
     SystemStatus.Scheduled -> "예정"
-    SystemStatus.Responded -> "응답함: " + (o.userResult?.let(::resultLabel) ?: "")
-    SystemStatus.NoResponse -> "미응답"
+    SystemStatus.Responded -> o.userResult?.let(::resultLabel) ?: "기록함"
+    SystemStatus.NoResponse -> "아직 기록 안 함"
     SystemStatus.NotificationFailed -> "알림 실패"
+}
+
+/** Medication tab with its own settings sub-screen state (used where there are no tabs). */
+@Composable
+fun MedicationFlowScreen(viewModel: MedicationFlowViewModel) {
+    var open by remember { mutableStateOf(false) }
+    MedicationFlowScreen(viewModel, open) { open = it }
+}
+
+/**
+ * First screen "오늘 드실 약": each dose is a card with its result buttons (지침 5: the daily task on top). Alarm settings
+ * are a sub-screen in three steps (1/3 기간, 2/3 식사 시간, 3/3 알람 방식) with saving on the last step and erasing at
+ * its bottom. The safety notice and the 119 button stay visible below (지침 10). View-model behaviour is unchanged: a
+ * card button calls [MedicationFlowViewModel.openOccurrence] then [MedicationFlowViewModel.selectResult].
+ */
+@OptIn(ExperimentalTime::class)
+@Composable
+fun MedicationFlowScreen(viewModel: MedicationFlowViewModel, settingsOpen: Boolean, onSettingsOpenChange: (Boolean) -> Unit) {
+    val state by viewModel.state.collectAsState()
+    if (settingsOpen) AlarmSettingsScreen(viewModel, state) { onSettingsOpenChange(false) }
+    else TodayScreen(viewModel, state) { onSettingsOpenChange(true) }
 }
 
 @OptIn(ExperimentalTime::class)
 @Composable
-fun MedicationFlowScreen(viewModel: MedicationFlowViewModel) {
-    val state by viewModel.state.collectAsState()
+private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiState, openSettings: () -> Unit) {
     // Controls stay disabled until the persisted draft is shown, and for storage that cannot be used (or can no longer be
     // written safely); nothing claims success or emptiness before then.
     val editable = state.hydrated && !state.storageUnavailable
-    val focusManager = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
-    Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(16.dp).fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("복약 알람", style = MaterialTheme.typography.headlineMedium, fontSize = 28.sp)
-        if (!state.hydrated && !state.storageUnavailable) Text("저장된 설정을 불러오는 중입니다.", fontSize = 18.sp, modifier = Modifier.testTag("loading"))
+    var lastTapped by remember { mutableStateOf<String?>(null) }
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 12.dp)) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("medication_scroll"),
+            verticalArrangement = Arrangement.spacedBy(CarefullSizes.Gap),
+        ) {
+            ScreenHeader("복약", titleTag = "medication_title")
+            Text("오늘 드실 약", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("today_heading"))
+            state.today?.let { Text(koreanDate(it), fontSize = CarefullSizes.Small, color = CarefullColors.Ink2) }
+            if (!state.hydrated && !state.storageUnavailable) Text("저장된 설정을 불러오는 중이에요.", fontSize = CarefullSizes.Small, modifier = Modifier.testTag("loading"))
+            if (state.error == UiMessage.StorageUnavailable) {
+                Text(messageText(UiMessage.StorageUnavailable), color = CarefullColors.Danger, fontSize = CarefullSizes.Body, modifier = Modifier.testTag("error"))
+            }
+            if (state.notificationsDenied) {
+                Text(
+                    "알림을 허용하지 않아서 약 드실 시간에 알람을 들을 수 없어요. 알람을 들으려면 설정에서 알림을 켜 주세요.",
+                    color = CarefullColors.Danger, fontSize = CarefullSizes.Small, modifier = Modifier.testTag("notifications_denied"),
+                )
+                PrimaryButton("설정 열기", viewModel::openNotificationSettings, Modifier.fillMaxWidth().testTag("open_settings"))
+            }
 
-        Text("1. 약 먹는 기간", style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
-        val start = state.periodStart
+            val todays = state.snapshot.occurrences.filter { it.scheduledAt.toLocalDateTime(it.zone).date == state.today }
+            if (todays.isEmpty() && editable) {
+                Text("오늘 예정된 알람이 없어요.", fontSize = CarefullSizes.Body, modifier = Modifier.testTag("empty_today"))
+            }
+            todays.forEach { o ->
+                val feedback = if (lastTapped == o.recordId) {
+                    state.success?.takeIf { it == UiMessage.ResultSucceeded }
+                        ?: state.error?.takeIf { it == UiMessage.ResultFailed || it == UiMessage.Stale || it == UiMessage.Rejected }
+                } else null
+                DoseCard(o, enabled = editable && !state.isSaving, feedback = feedback) { r ->
+                    lastTapped = o.recordId
+                    viewModel.openOccurrence(o.recordId)
+                    viewModel.selectResult(r)
+                }
+            }
+            val noSchedule = state.snapshot.alarms.isEmpty()
+            if (noSchedule) PrimaryButton("알람 설정하기", openSettings, Modifier.fillMaxWidth().testTag("open_alarm_settings"), enabled = state.hydrated)
+            else SecondaryButton("알람 설정 바꾸기", openSettings, Modifier.fillMaxWidth().testTag("open_alarm_settings"), enabled = state.hydrated)
+        }
+        MoreBelowHint(scroll)
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SafetyNotice(listOf(MEDICATION_SAFETY_NOTICE), tag = "medication_disclaimer")
+            Call119Button("medication_call_119")
+        }
+    }
+}
+
+/** One dose of today: time, status in words, and the three result buttons right on the card. */
+@OptIn(ExperimentalTime::class)
+@Composable
+private fun DoseCard(o: OccurrenceEntry, enabled: Boolean, feedback: UiMessage?, onResult: (UserResult) -> Unit) {
+    val time = formatLocalTime(o)
+    val status = statusLabel(o)
+    Column(
+        Modifier.fillMaxWidth().border(2.dp, CarefullColors.Border, RoundedCornerShape(12.dp)).padding(16.dp).testTag("occurrence_${o.recordId}"),
+        verticalArrangement = Arrangement.spacedBy(CarefullSizes.Gap),
+    ) {
         Text(
-            "시작일: " + (start?.let { koreanDate(it) + if (it == state.today) " · 오늘" else "" } ?: "-"),
-            fontSize = 20.sp, modifier = Modifier.testTag("period_start"),
+            "$time · $status",
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.testTag("status_${o.recordId}").semantics { contentDescription = "$time $status" },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { viewModel.onPeriodStartShift(-1) }, enabled = editable, modifier = Modifier.heightIn(min = MinTouchTarget).testTag("period_start_minus")) {
-                Text("하루 전", fontSize = 18.sp)
-            }
-            OutlinedButton(onClick = viewModel::onPeriodStartToday, enabled = editable, modifier = Modifier.heightIn(min = MinTouchTarget).testTag("period_start_today")) {
-                Text("오늘", fontSize = 18.sp)
-            }
-            OutlinedButton(onClick = { viewModel.onPeriodStartShift(1) }, enabled = editable, modifier = Modifier.heightIn(min = MinTouchTarget).testTag("period_start_plus")) {
-                Text("하루 뒤", fontSize = 18.sp)
+        UserResult.entries.forEach { r ->
+            val chosen = o.systemStatus == SystemStatus.Responded && o.userResult == r
+            val tag = Modifier.fillMaxWidth().testTag("result_${r.wire}_${o.recordId}")
+            if (chosen) {
+                // The recorded answer: filled, with a check and "선택됨" (지침 1); pressing it again records it again.
+                PrimaryButton("✓ ${resultLabel(r)} · 선택됨", { onResult(r) }, tag.semantics { contentDescription = "${resultLabel(r)}, 선택됨" }, enabled = enabled)
+            } else {
+                SecondaryButton(resultLabel(r), { onResult(r) }, tag, enabled = enabled, fontSize = CarefullSizes.Body)
             }
         }
+        feedback?.let {
+            val ok = it == UiMessage.ResultSucceeded
+            Text(
+                messageText(it),
+                color = if (ok) CarefullColors.Success else CarefullColors.Danger,
+                fontSize = CarefullSizes.Body,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.testTag(if (ok) "success" else "error"),
+            )
+        }
+    }
+}
+
+private fun stepTitle(step: Int) = when (step) {
+    1 -> "약 먹는 기간"
+    2 -> "식사 시간"
+    else -> "알람 방식"
+}
+
+/** Alarm settings in three steps (지침 5), one task per screen; saving on the last step, erasing at its bottom. */
+@Composable
+private fun AlarmSettingsScreen(viewModel: MedicationFlowViewModel, state: MedicationUiState, onClose: () -> Unit) {
+    val editable = state.hydrated && !state.storageUnavailable
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    var step by remember { mutableStateOf(1) }
+    val scroll = rememberScrollState()
+    LaunchedEffect(step) { scroll.scrollTo(0) }
+    fun go(to: Int) { dismissKeyboard(focusManager, keyboard); step = to }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 12.dp)) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("settings_scroll"),
+            verticalArrangement = Arrangement.spacedBy(CarefullSizes.Gap),
+        ) {
+            ScreenHeader("알람 설정", onBack = { dismissKeyboard(focusManager, keyboard); onClose() }, backTag = "settings_back")
+            Text("$step/3 ${stepTitle(step)}", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = CarefullColors.Primary, modifier = Modifier.testTag("settings_step"))
+            if (state.error == UiMessage.StorageUnavailable) {
+                Text(messageText(UiMessage.StorageUnavailable), color = CarefullColors.Danger, fontSize = CarefullSizes.Body)
+            }
+            when (step) {
+                1 -> PeriodStep(viewModel, state, editable, focusManager, keyboard)
+                2 -> MealStep(viewModel, state, editable, focusManager, keyboard)
+                else -> AlarmModeStep(viewModel, state, editable, focusManager, keyboard)
+            }
+        }
+        MoreBelowHint(scroll)
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val shown = (state.success?.takeIf { it == UiMessage.SaveSucceeded }) ?: state.error?.takeIf {
+                it != UiMessage.StorageUnavailable && it != UiMessage.DeleteFailed && it != UiMessage.ResultFailed
+            }
+            shown?.let { m ->
+                val ok = m == UiMessage.SaveSucceeded
+                Text(
+                    messageText(m),
+                    color = if (ok) CarefullColors.Success else CarefullColors.Danger,
+                    fontSize = CarefullSizes.Body, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.testTag(if (ok) "success" else "error"),
+                )
+                // Point to the step that holds the field to fix.
+                val fixStep = when (m) {
+                    UiMessage.PeriodDaysInvalid -> 1
+                    UiMessage.MealTimeInvalid, UiMessage.MealTimeMissing -> 2
+                    else -> null
+                }
+                if (fixStep != null && fixStep != step) {
+                    SecondaryButton("$fixStep/3 ${stepTitle(fixStep)} 고치기", { go(fixStep) }, Modifier.fillMaxWidth().testTag("settings_fix"))
+                }
+                if (ok) SecondaryButton("오늘 드실 약 보기", onClose, Modifier.fillMaxWidth().testTag("settings_done"))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
+                if (step > 1) SecondaryButton("이전 단계", { go(step - 1) }, Modifier.weight(1f).testTag("settings_prev"))
+                if (step < 3) {
+                    PrimaryButton("다음 단계", { go(step + 1) }, Modifier.weight(1f).testTag("settings_next"))
+                } else {
+                    PrimaryButton(
+                        if (state.isSaving) "저장 중…" else "저장",
+                        { dismissKeyboard(focusManager, keyboard); viewModel.save() },
+                        Modifier.weight(1f).testTag("save"),
+                        enabled = !state.isSaving && editable,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepHeading(text: String) = Text(text, fontSize = CarefullSizes.Body, fontWeight = FontWeight.Bold)
+
+@Composable
+private fun Example(text: String, tag: String) = Text(text, fontSize = CarefullSizes.Small, color = CarefullColors.Ink2, modifier = Modifier.testTag(tag))
+
+@Composable
+private fun PeriodStep(viewModel: MedicationFlowViewModel, state: MedicationUiState, editable: Boolean, focusManager: FocusManager, keyboard: SoftwareKeyboardController?) {
+    StepHeading("약을 먹기 시작하는 날")
+    val start = state.periodStart
+    Text(
+        "시작일: " + (start?.let { koreanDate(it) + if (it == state.today) " · 오늘" else "" } ?: "-"),
+        fontSize = CarefullSizes.Body, modifier = Modifier.testTag("period_start"),
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
+        SecondaryButton("하루 전", { viewModel.onPeriodStartShift(-1) }, Modifier.weight(1f).testTag("period_start_minus"), enabled = editable)
+        SecondaryButton("오늘", viewModel::onPeriodStartToday, Modifier.weight(1f).testTag("period_start_today"), enabled = editable)
+        SecondaryButton("하루 뒤", { viewModel.onPeriodStartShift(1) }, Modifier.weight(1f).testTag("period_start_plus"), enabled = editable)
+    }
+    StepHeading("언제까지 드세요")
+    ChoiceRow("끝나는 날 없이 계속 먹어요 (기본값)", state.noEndDate, { viewModel.onNoEndDateChanged(true) }, Modifier.testTag("period_no_end"), enabled = editable)
+    ChoiceRow("정한 날 수만큼 먹어요", !state.noEndDate, { viewModel.onNoEndDateChanged(false) }, Modifier.testTag("period_has_end"), enabled = editable)
+    if (!state.noEndDate) {
         LabeledField(
-            label = "며칠 동안 드시나요? (예: 7)",
+            label = "먹는 날 수",
             tag = "period_days",
-            value = if (state.noEndDate) "" else state.periodDaysText,
+            value = state.periodDaysText,
             onValueChange = viewModel::onPeriodDaysChanged,
             focusManager = focusManager,
             keyboard = keyboard,
             keyboardType = KeyboardType.Number,
             enabled = editable,
         )
-        FilterChip(
-            selected = state.noEndDate,
-            onClick = { viewModel.onNoEndDateChanged(!state.noEndDate) },
+        Example("예시: 일주일 동안 먹으면 7", "period_days_example")
+    }
+    val end = viewModel.draftEndDate(state)
+    Text(
+        when {
+            state.noEndDate -> "끝나는 날 없이 매일 알람이 울려요."
+            end != null -> "${koreanDate(end)}까지 매일 알람이 울려요."
+            else -> "며칠 동안 드시는지 숫자로 적어 주세요."
+        },
+        fontSize = CarefullSizes.Body, modifier = Modifier.testTag("period_summary"),
+    )
+}
+
+@Composable
+private fun MealStep(viewModel: MedicationFlowViewModel, state: MedicationUiState, editable: Boolean, focusManager: FocusManager, keyboard: SoftwareKeyboardController?) {
+    Text("한 번만 적으면 매일 같은 시간으로 알람을 맞춰요.", fontSize = CarefullSizes.Body)
+    Example("예시: 아침 8시는 08:00, 저녁 6시 반은 18:30", "meal_example")
+    MealSlot.entries.forEach { slot ->
+        LabeledField(
+            label = "${mealLabel(slot)} 식사 시간",
+            tag = "meal_${slot.wire}",
+            value = state.mealInputs[slot] ?: "",
+            onValueChange = { viewModel.onMealChanged(slot, it) },
+            focusManager = focusManager,
+            keyboard = keyboard,
             enabled = editable,
-            label = { Text("종료일 없음 (계속 먹어요)", fontSize = 18.sp) },
-            modifier = Modifier.heightIn(min = MinTouchTarget).testTag("period_no_end"),
         )
-        val end = viewModel.draftEndDate(state)
+    }
+}
+
+@Composable
+private fun AlarmModeStep(viewModel: MedicationFlowViewModel, state: MedicationUiState, editable: Boolean, focusManager: FocusManager, keyboard: SoftwareKeyboardController?) {
+    StepHeading("알람을 울리는 때")
+    AlarmMode.entries.forEach { mode ->
+        ChoiceRow(
+            modeLabel(mode) + if (mode == AlarmMode.After) " (기본값)" else "",
+            state.alarmMode == mode,
+            { viewModel.onAlarmModeChanged(mode) },
+            Modifier.testTag("mode_${mode.name}"),
+            enabled = editable,
+        )
+    }
+    if (state.alarmMode == AlarmMode.Fixed) {
+        LabeledField(
+            label = "알람 시각",
+            tag = "fixed_time",
+            value = state.fixedTimeText,
+            onValueChange = viewModel::onFixedTimeChanged,
+            focusManager = focusManager,
+            keyboard = keyboard,
+            enabled = editable,
+        )
+        Example("예시: 밤 9시는 21:00", "fixed_time_example")
+    } else {
+        LabeledField(
+            label = "식사 몇 분 ${if (state.alarmMode == AlarmMode.Before) "전" else "후"}에 울릴지 (분)",
+            tag = "offset",
+            value = state.offsetText,
+            onValueChange = viewModel::onOffsetChanged,
+            focusManager = focusManager,
+            keyboard = keyboard,
+            keyboardType = KeyboardType.Number,
+            enabled = editable,
+        )
+        Example("기본값: ${DEFAULT_ALARM_OFFSET_MINUTES}분", "offset_default")
+    }
+
+    // Erasing is rare, so it sits at the very bottom of the settings (지침 5); it asks once more (지침 9).
+    Spacer(Modifier.height(24.dp))
+    StepHeading("기록 지우기")
+    if (state.confirmingDelete) {
+        Text("복약 일정, 식사 시간, 복용 기록이 모두 지워져요. 되돌릴 수 없어요.", fontSize = CarefullSizes.Body, color = CarefullColors.Danger, modifier = Modifier.testTag("delete_confirm_text"))
+        DangerButton("모두 지우기", viewModel::confirmDeleteAll, Modifier.fillMaxWidth().testTag("confirm_delete"), enabled = !state.isSaving && editable, filled = true)
+        SecondaryButton("취소", viewModel::cancelDeleteAll, Modifier.fillMaxWidth().testTag("cancel_delete"))
+    } else {
+        DangerButton("모든 기록 지우기", viewModel::requestDeleteAll, Modifier.fillMaxWidth().testTag("delete_all"), enabled = editable)
+    }
+    (state.success?.takeIf { it == UiMessage.DeleteSucceeded } ?: state.error?.takeIf { it == UiMessage.DeleteFailed })?.let { m ->
         Text(
-            when {
-                state.noEndDate -> "끝나는 날 없이 매일 알람이 울려요."
-                end != null -> "${koreanDate(end)}까지 매일 알람이 울려요."
-                else -> "며칠 동안 드시는지 숫자로 입력해 주세요."
-            },
-            fontSize = 18.sp, modifier = Modifier.testTag("period_summary"),
+            messageText(m),
+            color = if (m == UiMessage.DeleteSucceeded) CarefullColors.Success else CarefullColors.Danger,
+            fontSize = CarefullSizes.Body, fontWeight = FontWeight.Bold,
+            modifier = Modifier.testTag("delete_message"),
         )
-
-        Text("2. 식사 시간", style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
-        Text("한 번만 입력하면 매일 같은 시간으로 알람을 맞춰요.", fontSize = 18.sp)
-        MealSlot.entries.forEach { slot ->
-            LabeledField(
-                label = "${mealLabel(slot)} 식사 시간 (예: 08:00)",
-                tag = "meal_${slot.wire}",
-                value = state.mealInputs[slot] ?: "",
-                onValueChange = { viewModel.onMealChanged(slot, it) },
-                focusManager = focusManager,
-                keyboard = keyboard,
-                enabled = editable,
-            )
-        }
-        Text("3. 알람 방식", style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AlarmMode.entries.forEach { mode ->
-                FilterChip(
-                    selected = state.alarmMode == mode,
-                    onClick = { viewModel.onAlarmModeChanged(mode) },
-                    enabled = editable,
-                    label = { Text(modeLabel(mode), fontSize = 18.sp) },
-                    modifier = Modifier.heightIn(min = MinTouchTarget).testTag("mode_${mode.name}"),
-                )
-            }
-        }
-        if (state.alarmMode == AlarmMode.Fixed) {
-            LabeledField(
-                label = "알람 시각 (예: 21:00)",
-                tag = "fixed_time",
-                value = state.fixedTimeText,
-                onValueChange = viewModel::onFixedTimeChanged,
-                focusManager = focusManager,
-                keyboard = keyboard,
-                enabled = editable,
-            )
-        } else {
-            LabeledField(
-                label = "식사 몇 분 ${if (state.alarmMode == AlarmMode.Before) "전" else "후"} (기본 30분)",
-                tag = "offset",
-                value = state.offsetText,
-                onValueChange = viewModel::onOffsetChanged,
-                focusManager = focusManager,
-                keyboard = keyboard,
-                keyboardType = KeyboardType.Number,
-                enabled = editable,
-            )
-        }
-        Button(
-            onClick = { dismissKeyboard(focusManager, keyboard); viewModel.save() },
-            enabled = !state.isSaving && editable,
-            modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("save"),
-        ) { Text(if (state.isSaving) "저장 중…" else "저장", fontSize = 20.sp) }
-
-        state.success?.let { Text(messageText(it), color = MaterialTheme.colorScheme.primary, fontSize = 18.sp, modifier = Modifier.testTag("success")) }
-        state.error?.let { Text(messageText(it), color = MaterialTheme.colorScheme.error, fontSize = 18.sp, modifier = Modifier.testTag("error")) }
-        if (state.notificationsDenied) {
-            Text(
-                "알림을 허용하지 않아서 약 드실 시간에 알람을 들을 수 없어요. 알람을 들으려면 설정에서 알림을 켜 주세요.",
-                color = MaterialTheme.colorScheme.error, fontSize = 18.sp, modifier = Modifier.testTag("notifications_denied"),
-            )
-            Button(
-                onClick = viewModel::openNotificationSettings,
-                modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("open_settings"),
-            ) { Text("설정 열기", fontSize = 20.sp) }
-        }
-
-        Text("오늘 드실 약", style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
-        val todays = state.snapshot.occurrences.filter { it.scheduledAt.toLocalDateTime(it.zone).date == state.today }
-        if (todays.isEmpty() && editable) {
-            Text("오늘 예정된 알람이 없습니다.", fontSize = 18.sp, modifier = Modifier.testTag("empty_today"))
-        }
-        todays.forEach { o ->
-            val time = formatLocalTime(o)
-            Column(Modifier.fillMaxWidth().testTag("occurrence_${o.recordId}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("$time · ${statusLabel(o)}", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "$time ${statusLabel(o)}" })
-                OutlinedButton(
-                    onClick = { viewModel.openOccurrence(o.recordId) },
-                    enabled = editable,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("open_${o.recordId}"),
-                ) { Text("알람 열기", fontSize = 18.sp) }
-            }
-        }
-
-        state.selectedOccurrenceId?.let {
-            Text("복용 결과를 선택해 주세요", style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
-            UserResult.entries.forEach { r ->
-                Button(
-                    onClick = { viewModel.selectResult(r) },
-                    enabled = !state.isSaving && editable,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("result_${r.wire}"),
-                ) { Text(resultLabel(r), fontSize = 20.sp) }
-            }
-        }
-
-        if (state.confirmingDelete) {
-            Text("모든 기록을 삭제할까요? 되돌릴 수 없습니다.", fontSize = 18.sp)
-            Button(onClick = viewModel::confirmDeleteAll, enabled = !state.isSaving && editable, modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("confirm_delete")) {
-                Text("삭제", fontSize = 20.sp)
-            }
-            OutlinedButton(onClick = viewModel::cancelDeleteAll, modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget)) { Text("취소", fontSize = 20.sp) }
-        } else {
-            OutlinedButton(onClick = viewModel::requestDeleteAll, enabled = editable, modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("delete_all")) {
-                Text("모든 기록 삭제", fontSize = 18.sp)
-            }
-        }
     }
 }
 
@@ -287,14 +453,14 @@ private fun LabeledField(
     enabled: Boolean = true,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, fontSize = 18.sp, modifier = Modifier.testTag("${tag}_label"))
+        Text(label, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("${tag}_label"))
         val field: @Composable (Modifier) -> Unit = { m ->
             OutlinedTextField(
                 value = value,
                 onValueChange = onValueChange,
                 enabled = enabled,
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = CarefullSizes.Body),
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { dismissKeyboard(focusManager, keyboard) }),
                 modifier = m.heightIn(min = MinTouchTarget).testTag(tag)
@@ -307,11 +473,7 @@ private fun LabeledField(
             // The iOS number pad has no Done key: a visible 확인 button puts the keyboard away.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 field(Modifier.weight(1f))
-                Button(
-                    onClick = { dismissKeyboard(focusManager, keyboard) },
-                    enabled = enabled,
-                    modifier = Modifier.heightIn(min = MinTouchTarget).testTag("${tag}_done"),
-                ) { Text("확인", fontSize = 18.sp) }
+                SecondaryButton("확인", { dismissKeyboard(focusManager, keyboard) }, Modifier.testTag("${tag}_done"), enabled = enabled)
             }
         } else {
             field(Modifier.fillMaxWidth())
@@ -322,7 +484,7 @@ private fun LabeledField(
 private fun modeLabel(m: AlarmMode) = when (m) {
     AlarmMode.Before -> "식전"
     AlarmMode.After -> "식후"
-    AlarmMode.Fixed -> "시각 지정"
+    AlarmMode.Fixed -> "정한 시간에"
 }
 
 @OptIn(ExperimentalTime::class)

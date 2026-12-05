@@ -6,6 +6,7 @@ import carefull.app.RandomIdGenerator
 import carefull.app.StorageOpenResult
 import carefull.data.CareMaintenance
 import carefull.feature.medication.alarm.MedicationAlarmCoordinator
+import carefull.feature.medication.resultLabel
 import carefull.feature.medication.alarm.MedicationNotifier
 import carefull.feature.medication.alarm.MedicationSignals
 import carefull.feature.medication.alarm.NotificationPermission
@@ -55,12 +56,12 @@ object IosMedicationNotifier : MedicationNotifier {
     private val center get() = UNUserNotificationCenter.currentNotificationCenter()
 
     /**
-     * Registers the `복용함 / 건너뜀` category. Actions require an unlocked device (authenticationRequired): the
+     * Registers the `약 먹음 / 약 안 먹음` category (words from [resultLabel], 현 2026-12-06). Actions require an unlocked device (authenticationRequired): the
      * database key is a `WhenUnlockedThisDeviceOnly` Keychain item, so a locked phone could not record the answer.
      */
     fun registerCategories() {
-        val taken = UNNotificationAction.actionWithIdentifier(ACTION_TAKEN, "복용함", UNNotificationActionOptionAuthenticationRequired)
-        val skipped = UNNotificationAction.actionWithIdentifier(ACTION_SKIPPED, "건너뜀", UNNotificationActionOptionAuthenticationRequired)
+        val taken = UNNotificationAction.actionWithIdentifier(ACTION_TAKEN, resultLabel(UserResult.Taken), UNNotificationActionOptionAuthenticationRequired)
+        val skipped = UNNotificationAction.actionWithIdentifier(ACTION_SKIPPED, resultLabel(UserResult.Skipped), UNNotificationActionOptionAuthenticationRequired)
         val category = UNNotificationCategory.categoryWithIdentifier(CATEGORY, listOf(taken, skipped), emptyList<Any>(), UNNotificationCategoryOptionNone)
         center.setNotificationCategories(setOf(category))
     }
@@ -139,7 +140,7 @@ object IosMedicationNotifier : MedicationNotifier {
 }
 
 /**
- * Called from the Swift app delegate (UNUserNotificationCenterDelegate). Records `복용함 / 건너뜀` through the same
+ * Called from the Swift app delegate (UNUserNotificationCenterDelegate). Records `약 먹음 / 약 안 먹음` through the same
  * process-wide encrypted store the screens use, then calls [completion] on the main thread. A plain tap opens the
  * medication screen.
  */
