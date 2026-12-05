@@ -26,6 +26,10 @@ enum class AuthMessage {
     Withdrawn,
     WithdrawnKakaoNotUnlinked,
     WithdrawFailed,
+    /** The server account is gone but part of the device records could not be erased. */
+    WithdrawnDeviceDataLeft,
+    /** The device store is not open, so withdrawal was not started (nothing deleted anywhere). */
+    WithdrawDeviceUnavailable,
 }
 
 data class AuthUiState(
@@ -46,6 +50,9 @@ data class AuthUiState(
  * [rejections] (the app passes SessionRejections.shared.events): a relay 401 elsewhere (chat, speech) cleared the
  * stored session, so a signed-in screen switches to signed out with "다시 로그인해 주세요" unless a newer login replaced
  * it. The collector runs in [scope] for the view model's lifetime.
+ *
+ * A stored, unexpired session opens the main screens without network (restore does not wait for the relay); only the
+ * first login needs network. [deviceData] is erased on withdrawal, after the server deleted the account.
  */
 class AuthViewModel(
     private val backend: AuthBackend,
@@ -53,6 +60,7 @@ class AuthViewModel(
     private val kakao: KakaoLoginProvider,
     private val nowMs: () -> Long,
     private val scope: CoroutineScope,
+    private val deviceData: DeviceData,
     rejections: Flow<Unit>? = null,
 ) {
     private val mutable = MutableStateFlow(AuthUiState())
@@ -176,10 +184,19 @@ class AuthViewModel(
 
     fun cancelWithdraw() = mutable.update { it.copy(confirmingWithdraw = false) }
 
-    /** Withdrawal after confirmation (AC-A06). */
+    /**
+     * Withdrawal after confirmation (AC-A06, MVP §6.9.1/§7.1): `DELETE /v1/me` deletes the account and consents on the
+     * server and cuts the Kakao connection; only then are the device records and dose notifications erased and the
+     * Keychain session cleared. A failed server call deletes nothing on the device. Not started when the device store
+     * is not open, so the server account is never deleted while the device records cannot be.
+     */
     fun confirmWithdraw(): Job? {
         val s = mutable.value
         if (s.phase != AuthPhase.SignedIn || s.busy || !s.confirmingWithdraw) return null
+        if (!deviceData.available()) {
+            mutable.update { it.copy(confirmingWithdraw = false, message = AuthMessage.WithdrawDeviceUnavailable) }
+            return null
+        }
         mutable.update { it.copy(busy = true, confirmingWithdraw = false, message = null) }
         return scope.launch {
             val token = store.load()?.token
@@ -190,10 +207,22 @@ class AuthViewModel(
             }
             try {
                 val unlinked = backend.withdraw(token)
+                val erased = try {
+                    deviceData.eraseAll()
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
                 store.clear()
                 mutable.value = AuthUiState(
                     phase = AuthPhase.NeedsConsent,
-                    message = if (unlinked) AuthMessage.Withdrawn else AuthMessage.WithdrawnKakaoNotUnlinked,
+                    message = when {
+                        !erased -> AuthMessage.WithdrawnDeviceDataLeft
+                        unlinked -> AuthMessage.Withdrawn
+                        else -> AuthMessage.WithdrawnKakaoNotUnlinked
+                    },
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -232,7 +261,11 @@ fun authMessageText(m: AuthMessage): String = when (m) {
     AuthMessage.ServerError -> "서버에 문제가 있어요. 잠시 뒤에 다시 해 주세요."
     AuthMessage.SessionExpired -> "다시 로그인해 주세요."
     AuthMessage.LoggedOut -> "로그아웃했어요."
-    AuthMessage.Withdrawn -> "탈퇴했어요. 서버의 기록을 모두 지우고 카카오 연결을 끊었어요."
-    AuthMessage.WithdrawnKakaoNotUnlinked -> "탈퇴했어요. 서버의 기록은 모두 지웠지만 카카오 연결 끊기는 확인하지 못했어요."
-    AuthMessage.WithdrawFailed -> "탈퇴하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요."
+    AuthMessage.Withdrawn -> "탈퇴했어요. 서버의 계정·동의 기록과 이 기기의 기록을 모두 지우고 카카오 연결을 끊었어요."
+    AuthMessage.WithdrawnKakaoNotUnlinked ->
+        "탈퇴했어요. 서버의 계정·동의 기록과 이 기기의 기록은 모두 지웠지만 카카오 연결 끊기는 확인하지 못했어요."
+    AuthMessage.WithdrawFailed -> "탈퇴하지 못했어요. 아무것도 지우지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요."
+    AuthMessage.WithdrawnDeviceDataLeft ->
+        "탈퇴했어요. 서버의 계정·동의 기록은 지웠지만 이 기기의 기록 일부를 지우지 못했어요. 앱을 삭제하면 모두 지워져요."
+    AuthMessage.WithdrawDeviceUnavailable -> "기기 저장소를 열 수 없어 탈퇴하지 못했어요. 앱을 다시 열고 해 주세요."
 }

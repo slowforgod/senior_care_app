@@ -40,8 +40,9 @@ Swift Package Manager dependencies of the iOS app target (`iosApp.xcodeproj`, pi
 
 | Component | Platform | Version / source | Integrity pin | Complete license text kept in the repo |
 |---|---|---|---|---|
-| Kakao SDK for iOS (`KakaoSDKCommon`, `KakaoSDKAuth`, `KakaoSDKUser`) | iOS | `https://github.com/kakao/kakao-ios-sdk`, tag `2.30.0` | git revision `7a3aecd54167b56dddd29a52f581634db897b8e7` (Package.resolved) | [`docs/third-party/kakao-ios-sdk-2.30.0-LICENSE.txt`](third-party/kakao-ios-sdk-2.30.0-LICENSE.txt) — Apache-2.0. Upstream also ships `notice.html` (its own OSS notice listing Alamofire and Apple sample code); not copied here. |
+| Kakao SDK for iOS (`KakaoSDKCommon`, `KakaoSDKAuth`, `KakaoSDKUser`) | iOS | `https://github.com/kakao/kakao-ios-sdk`, tag `2.30.0` | git revision `7a3aecd54167b56dddd29a52f581634db897b8e7` (Package.resolved) | [`docs/third-party/kakao-ios-sdk-2.30.0-LICENSE.txt`](third-party/kakao-ios-sdk-2.30.0-LICENSE.txt) — Apache-2.0 (no upstream `NOTICE` file). Also kept: upstream OSS notice [`docs/third-party/kakao-ios-sdk-2.30.0-notice.html`](third-party/kakao-ios-sdk-2.30.0-notice.html) (byte copy, SHA-256 `340b9794b93c8db903facf04fa0baf097c4ece0272fdca721b27a29cb0f18d83`; Alamofire MIT and the "Apple MIT License" text for Apple sample code) and the MIT notice of code embedded in `KakaoSDKCommon/common/extension/{Encoding,Decoding}Container+AnyCollection.swift`, "Copyright (c) 2019 levantAJ": [`docs/third-party/kakao-ios-sdk-2.30.0-levantAJ-MIT.txt`](third-party/kakao-ios-sdk-2.30.0-levantAJ-MIT.txt) (file header text, comment markers removed). |
 | Alamofire (transitive, Kakao SDK's HTTP client) | iOS | `https://github.com/Alamofire/Alamofire.git`, tag `5.12.2` | git revision `bda9ed57d72988a3a2ada33d824583541f86eac6` (Package.resolved) | [`docs/third-party/Alamofire-5.12.2-LICENSE.txt`](third-party/Alamofire-5.12.2-LICENSE.txt) — MIT |
 
-License texts were copied from the Xcode SPM checkouts at exactly these revisions. Redistribution must ship both texts
-with the product, as for SQLCipher above.
+License texts were copied from the Xcode SPM checkouts at exactly these revisions. Redistribution must ship all four
+texts (Kakao SDK Apache-2.0, Kakao `notice.html` contents including the Apple MIT License, the levantAJ MIT notice,
+Alamofire MIT) with the product, as for SQLCipher above. An in-app license screen is not built yet (release item).

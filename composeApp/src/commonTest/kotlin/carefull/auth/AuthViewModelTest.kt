@@ -1,5 +1,6 @@
 package carefull.auth
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -29,12 +30,21 @@ class AuthViewModelTest {
         override suspend fun withdraw(sessionToken: String): Boolean { calls += "withdraw:$sessionToken"; return withdrawResult() }
     }
 
+    /** Records into the backend's call list so the order (server first, then device) is visible. */
+    private class FakeDeviceData(private val calls: MutableList<String>) : DeviceData {
+        var available = true
+        var eraseResult: () -> Unit = {}
+        override fun available() = available
+        override suspend fun eraseAll() { calls += "erase"; eraseResult() }
+    }
+
     private class Harness(scope: TestScope, stored: StoredSession? = null, kakaoResult: KakaoLoginResult = KakaoLoginResult.Success("kakao-tok")) {
         val backend = FakeBackend()
         val store = InMemorySessionStore(stored)
         var kakao: KakaoLoginResult = kakaoResult
         var now = 1_000L
-        val vm = AuthViewModel(backend, store, { kakao }, { now }, scope)
+        val device = FakeDeviceData(backend.calls)
+        val vm = AuthViewModel(backend, store, { kakao }, { now }, scope, device)
         val state get() = vm.state.value
     }
 
@@ -151,6 +161,7 @@ class AuthViewModelTest {
         assertEquals(AuthPhase.SignedIn, h.state.phase)
         assertEquals(AuthMessage.WithdrawFailed, h.state.message)
         assertEquals("sess-1", h.store.load()?.token)
+        assertTrue("erase" !in h.backend.calls, "a failed server call deletes nothing on the device")
 
         h.backend.withdrawResult = { false }
         h.vm.askWithdraw()
@@ -175,6 +186,78 @@ class AuthViewModelTest {
         h.vm.confirmWithdraw(); advanceUntilIdle()
         assertEquals(AuthPhase.NeedsConsent, h.state.phase)
         assertNull(h.store.load())
+        assertTrue("erase" !in h.backend.calls, "401: the account was not confirmed deleted, so the device keeps its records")
+    }
+
+    @Test
+    fun withdrawalErasesDeviceDataOnlyAfterTheServerDeletedTheAccount() = runTest {
+        val h = Harness(this)
+        signUp(h)
+        h.vm.askWithdraw()
+        h.vm.confirmWithdraw(); advanceUntilIdle()
+        assertEquals(listOf("login:kakao-tok:$CONSENT_VERSION", "withdraw:sess-1", "erase"), h.backend.calls)
+        assertEquals(AuthPhase.NeedsConsent, h.state.phase)
+        assertEquals(AuthMessage.Withdrawn, h.state.message)
+        assertNull(h.store.load())
+        assertTrue(h.state.agreed.isEmpty())
+    }
+
+    @Test
+    fun withdrawalWhenTheDeviceCouldNotBeErasedSaysSo() = runTest {
+        val h = Harness(this)
+        signUp(h)
+        h.device.eraseResult = { throw IllegalStateException("disk") }
+        h.vm.askWithdraw()
+        h.vm.confirmWithdraw(); advanceUntilIdle()
+        assertTrue("withdraw:sess-1" in h.backend.calls)
+        assertEquals(AuthPhase.NeedsConsent, h.state.phase, "the server account is gone, so the session goes too")
+        assertEquals(AuthMessage.WithdrawnDeviceDataLeft, h.state.message)
+        assertNull(h.store.load())
+    }
+
+    @Test
+    fun withdrawalIsNotStartedWhileTheDeviceStoreIsClosed() = runTest {
+        val h = Harness(this)
+        signUp(h)
+        h.device.available = false
+        h.vm.askWithdraw()
+        assertNull(h.vm.confirmWithdraw())
+        advanceUntilIdle()
+        assertTrue(h.backend.calls.none { it.startsWith("withdraw") } && "erase" !in h.backend.calls)
+        assertEquals(AuthPhase.SignedIn, h.state.phase)
+        assertEquals(AuthMessage.WithdrawDeviceUnavailable, h.state.message)
+        assertEquals("sess-1", h.store.load()?.token)
+    }
+
+    @Test
+    fun confirmationNamesWhatIsDeletedWhere() {
+        listOf("서버: 계정·동의 기록", "질병 정보", "복약 일정·기록", "질문과 답변 기록", "복약 알림", "카카오 연결").forEach {
+            assertTrue(it in WITHDRAW_CONFIRM_TEXT, it)
+        }
+        assertFalse("서버에 있는 질병 정보" in WITHDRAW_CONFIRM_TEXT)
+    }
+
+    @Test
+    fun aStoredSessionOpensTheAppWithoutNetworkAndALater401SignsOut() = runTest {
+        val rejections = SessionRejections()
+        val store = InMemorySessionStore(StoredSession("sess-1", 10_000, "순자"))
+        val relayNeverAnswers = CompletableDeferred<Me>()
+        val backend = object : AuthBackend {
+            override suspend fun login(kakaoAccessToken: String, consentVersion: String, items: Collection<ConsentItem>) = error("no network")
+            override suspend fun me(sessionToken: String): Me = relayNeverAnswers.await() // offline: the request hangs
+            override suspend fun logout(sessionToken: String) = error("no network")
+            override suspend fun withdraw(sessionToken: String) = error("no network")
+        }
+        val vm = AuthViewModel(backend, store, { KakaoLoginResult.Failed }, { 1_000L }, backgroundScope, FakeDeviceData(mutableListOf()), rejections.events)
+        vm.restore(); runCurrent()
+        assertEquals(AuthPhase.SignedIn, vm.state.value.phase, "main screens open before the relay answers")
+        assertEquals("순자", vm.state.value.nickname)
+
+        // later the relay answers 401 to some request (chat/speech), which clears the stored session
+        assertTrue(store.clearIfToken("sess-1"))
+        rejections.publish(); runCurrent()
+        assertEquals(AuthPhase.NeedsConsent, vm.state.value.phase)
+        assertEquals(AuthMessage.SessionExpired, vm.state.value.message)
     }
 
     @Test
@@ -183,7 +266,7 @@ class AuthViewModelTest {
         val store = InMemorySessionStore(StoredSession("sess-1", 10_000, "순자"))
         val backend = FakeBackend()
         // backgroundScope: the rejection collector lives as long as the view model (runCurrent runs background work)
-        val vm = AuthViewModel(backend, store, { KakaoLoginResult.Cancelled }, { 1_000L }, backgroundScope, rejections.events)
+        val vm = AuthViewModel(backend, store, { KakaoLoginResult.Cancelled }, { 1_000L }, backgroundScope, FakeDeviceData(backend.calls), rejections.events)
         vm.restore(); runCurrent()
         assertEquals(AuthPhase.SignedIn, vm.state.value.phase)
 

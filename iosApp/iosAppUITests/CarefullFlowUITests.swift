@@ -14,9 +14,25 @@ final class CarefullFlowUITests: XCTestCase {
         namespace = "ui-" + UUID().uuidString.prefix(12).lowercased()
     }
 
-    private func makeApp(_ extra: [String] = []) -> XCUIApplication {
+    /// How the login gate is set up for a test (2026-12-05, review W-6).
+    enum Login {
+        /// No relay (`-CAREFULL_RELAY_URL ""`): no login gate, no Q&A; the medication screen opens directly.
+        case off
+        /// The build's relay with a fake signed-in session (`-CAREFULL_TEST_SESSION 1`, Debug only): main screens and
+        /// Q&A tabs; account calls never leave the device, Q&A sends the build's install token.
+        case fakeSession
+        /// A relay URL that is never contacted, no stored session: the app opens on the consent screen.
+        case gate
+    }
+
+    private func makeApp(_ extra: [String] = [], login: Login = .off) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-CAREFULL_NAMESPACE", namespace] + extra
+        switch login {
+        case .off: app.launchArguments += ["-CAREFULL_RELAY_URL", ""]
+        case .fakeSession: app.launchArguments += ["-CAREFULL_TEST_SESSION", "1"]
+        case .gate: app.launchArguments += ["-CAREFULL_RELAY_URL", "https://relay.invalid"]
+        }
         return app
     }
 
@@ -414,7 +430,7 @@ final class CarefullFlowUITests: XCTestCase {
     /// Voice Q&A by text (2026-11-30): conditions screen, symptom follow-up questions, the follow-up answer reaching the
     /// real relay, and the answer area staying usable while the text field is open. Needs Secrets.xcconfig (relay).
     func testQaConditionsAndSymptomFollowUp() throws {
-        let app = makeApp()
+        let app = makeApp(login: .fakeSession)
         app.launch()
         let tab = element(app, "tab_qa")
         XCTAssertTrue(tab.waitForExistence(timeout: launchTimeout))
@@ -452,7 +468,7 @@ final class CarefullFlowUITests: XCTestCase {
     /// Cloud read-aloud (2026-12-03): a typed question's answer is read with "읽어 주기" through the relay's /v1/speech.
     /// The sound itself is not asserted (Simulator); the relay log shows the speech calls. Needs Secrets.xcconfig (relay).
     func testQaAnswerIsReadAloudByCloudVoice() throws {
-        let app = makeApp()
+        let app = makeApp(login: .fakeSession)
         app.launch()
         let tab = element(app, "tab_qa")
         XCTAssertTrue(tab.waitForExistence(timeout: launchTimeout))
@@ -472,5 +488,62 @@ final class CarefullFlowUITests: XCTestCase {
         sleep(20) // let the clips be fetched and played
         XCTAssertEqual(app.state, .runningForeground, "app went away while reading")
         screenshot(app, "qa-tts-02-after-reading")
+    }
+
+    /// Login gate (MVP §6.1, project decision 2026-12-04): with a relay and no stored session the app opens on the
+    /// consent screen; "다음" stays off until all three required items are checked, then leads to the Kakao login
+    /// screen; "동의 화면으로" goes back with the ticks kept. No network is used (the relay URL is never contacted).
+    func testConsentThenNextShowsKakaoLoginScreen() throws {
+        let app = makeApp(login: .gate)
+        app.launch()
+        let next = element(app, "consent_continue")
+        XCTAssertTrue(next.waitForExistence(timeout: launchTimeout), "consent screen not shown\n\(app.debugDescription)")
+        XCTAssertFalse(text(app, containing: "복약 시간 관리").exists, "main screen visible before login")
+        XCTAssertFalse(next.isEnabled, "다음 enabled with nothing checked")
+        let items = ["consent_account", "consent_health_data_server_storage", "consent_external_ai_overseas_transfer"]
+        for (i, id) in items.enumerated() {
+            let item = element(app, id)
+            scrollTo(app, item)
+            XCTAssertTrue(item.waitForExistence(timeout: 10), "\(id) missing")
+            item.tap()
+            if i < items.count - 1 { XCTAssertFalse(next.isEnabled, "다음 enabled after \(i + 1) of 3") }
+        }
+        screenshot(app, "auth-01-consent-all-checked")
+        scrollTo(app, next)
+        waitForStableFrame(next) // a tap during the swipe's fling only stops the scroll
+        XCTAssertTrue(next.isEnabled, "다음 still disabled after all three")
+        next.tap()
+        let kakao = element(app, "kakao_login")
+        XCTAssertTrue(kakao.waitForExistence(timeout: 20), "login screen not shown\n\(app.debugDescription)")
+        XCTAssertTrue(text(app, containing: "카카오로 로그인").exists)
+        recordTouchTarget(kakao, "kakao_login")
+        screenshot(app, "auth-02-login")
+        element(app, "login_back").tap()
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        scrollTo(app, next)
+        XCTAssertTrue(next.isEnabled, "ticks lost after going back")
+    }
+
+    /// 내 계정 with a signed-in session: the withdrawal confirmation names what is deleted where; when the server cannot
+    /// be reached nothing is deleted and the user stays signed in with an error (MVP §6.9.1, §7.1).
+    func testWithdrawConfirmationListsWhatIsDeletedAndOfflineDeletesNothing() throws {
+        let app = makeApp(login: .fakeSession)
+        app.launch()
+        let account = element(app, "tab_account")
+        XCTAssertTrue(account.waitForExistence(timeout: launchTimeout), "signed-in tabs not shown\n\(app.debugDescription)")
+        account.tap()
+        XCTAssertTrue(element(app, "account_nickname").waitForExistence(timeout: 10))
+        element(app, "account_withdraw").tap()
+        let confirmText = element(app, "account_withdraw_text")
+        XCTAssertTrue(confirmText.waitForExistence(timeout: 10))
+        for part in ["서버: 계정·동의 기록", "질병 정보", "복약 일정·기록", "질문과 답변 기록", "복약 알림", "카카오 연결"] {
+            XCTAssertTrue(text(app, containing: part).exists, "confirmation does not mention \(part)")
+        }
+        screenshot(app, "auth-03-withdraw-confirm")
+        element(app, "account_withdraw_confirm").tap()
+        XCTAssertTrue(text(app, containing: "탈퇴하지 못했어요").waitForExistence(timeout: 20), "no failure message\n\(app.debugDescription)")
+        XCTAssertTrue(element(app, "account_nickname").exists, "signed out although nothing was deleted")
+        XCTAssertTrue(element(app, "account_withdraw").exists, "withdrawal not offered again after the failure")
+        screenshot(app, "auth-04-withdraw-failed-kept")
     }
 }

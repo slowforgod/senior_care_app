@@ -32,6 +32,16 @@ enum DebugLaunch {
         return BuildRelay.token
     }
 
+    /// `-CAREFULL_TEST_SESSION 1` (UI tests of the signed-in screens): start signed in on a fake in-memory session whose
+    /// account calls never leave the device. Always false in Release.
+    static var fakeSession: Bool {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "CAREFULL_TEST_SESSION") == "1"
+        #else
+        return false
+        #endif
+    }
+
     static var faults: StorageFaultInjector? {
         #if DEBUG
         removeKeyIfRequested()

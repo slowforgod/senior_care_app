@@ -28,7 +28,7 @@ App (Compose Multiplatform, iOS first):
 - Participant code and its mapping table (MVP §6.1, later task). Encryption of server health data (comes with the
   conversation and medication tables). Server storage of conversations, medication records, conditions.
 - Guardian/child features (rolled back 2026-12-04). Sign in with Apple (MVP §11-8). Android Kakao login.
-- Gating the whole app behind login (the app keeps working on the install token until login ships; see open questions).
+- ~~Gating the whole app behind login~~ — moved into scope, see "Scope changes" below.
 
 ## Acceptance criteria
 
@@ -69,10 +69,32 @@ App
 - **AC-A05 logout** — Logout calls `/v1/auth/logout` and clears the local session even if the call fails.
 - **AC-A06 withdrawal** — Withdrawal asks for confirmation, calls `DELETE /v1/me`, clears the local session on success
   (or on 401) and returns to the consent screen; on network failure the session is kept and an error is shown.
+  Amended 2026-12-05 (see Scope changes): after `DELETE /v1/me` succeeds the device records are erased too.
+- **AC-A08 device erase on withdrawal** (2026-12-05) — The confirmation says exactly what is deleted: server: 계정·동의
+  기록; this device: 질병 정보, 복약 일정·기록, 질문과 답변 기록, 복약 알림; and that the Kakao connection is cut. Only
+  after `DELETE /v1/me` succeeds: the encrypted local store's medication schedule/doses/alarms, Q&A history and profile,
+  registered conditions are deleted, every pending dose notification is removed, the Keychain session is cleared, and
+  the app returns to the consent screen with no previous user's records in memory. A failed server call (or 401)
+  deletes nothing on the device. When the device store is not open, withdrawal is not started.
+- **AC-A09 login gate, offline start** (2026-12-05) — With login wired (iOS with a relay) the whole app is behind
+  consent + login. A stored unexpired session opens the main screens without waiting for the network; only the first
+  login needs network. A later relay 401 (`/v1/me` on restore, or chat/speech/transcribe) clears the session and
+  returns to the consent screen with "다시 로그인해 주세요".
 - **AC-A07 401 handling** — A 401 from `/v1/me` on restore clears the local session.
+
+## Scope changes (2026-12-05, review attempt 4 W-1/W-2, Implementation round 5)
+
+- **Whole-app login gate: in scope.** Project decision 2026-12-04 (MVP §6.1-1, §7 가입 동의: "필수 미동의 시 앱을 쓸
+  수 없다"; no consent = no app use), recorded here at the coordinator's instruction of 2026-12-05. Consequences
+  accepted: first launch needs network; a session past its 90-day expiry (cleared locally, AC-A03) needs network to log
+  in again, even for the medication screens; while signed out `AlarmUpkeep` does not run, but already scheduled
+  notifications keep firing. An unexpired stored session opens the app offline (AC-A09).
+- **Withdrawal erases the device records too** (MVP §6.9.1 "기기와 서버 양쪽에서 … 함께 삭제", §7.1 "탈퇴 시 …
+  즉시 삭제"): AC-A08. Logout keeps the device records (shared-device logout is not handled; follow-up if needed).
 
 ## Open questions (for 현)
 
-1. When should the app require login (gate the whole app) and switch `ALLOW_INSTALL_TOKEN` to "0"?
+1. When to switch `ALLOW_INSTALL_TOKEN` to "0" (the app gate is decided above; the relay still accepts the install
+   token for builds without login).
 2. Consent wording is a draft (`CONSENT_VERSION = "2026-12-04-draft"`) until the institution approves the text.
 3. Kakao native app key and admin key: 현 needs to create the Kakao Developers app.

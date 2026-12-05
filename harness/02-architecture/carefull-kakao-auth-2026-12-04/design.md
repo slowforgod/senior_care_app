@@ -67,6 +67,23 @@ iosMain: `KeychainSessionStore` (generic password, WhenUnlockedThisDeviceOnly, n
 Build changes (Kakao SDK SPM, URL scheme, LSApplicationQueriesSchemes, `KAKAO_NATIVE_APP_KEY` xcconfig, SDK init,
 `handleOpenUrl`): proposed in `iosApp/PROPOSED-kakao-sdk.diff` against `scripts/gen-ios-project.rb`; not applied.
 
+## App wiring decisions (2026-12-05, Implementation round 5)
+
+- Login gate: `App.kt` puts `AuthGate` in front of the whole app whenever the platform wires login (iOS with a relay
+  URL); decision and consequences in scope.md "Scope changes". `AuthViewModel.restore()` switches to `SignedIn` from
+  the Keychain before `/v1/me` is called, so an offline start opens the main screens; `/v1/me` 401 or a chat/speech
+  401 (`SessionRejections`) returns to consent.
+- Withdrawal: `AuthViewModel` gets a `DeviceData` port (`available()`, `eraseAll()`). Order: `available()` check →
+  `DELETE /v1/me` → `eraseAll()` → clear Keychain session → consent screen. Server failure/401 → no erase. Erase
+  failure after the server deleted the account → session cleared anyway, message says device records are left.
+  `App.kt` implements the port with `DeviceDataEraser` (medication delete-all with generation retry, notifier
+  `replaceAll(empty)`, Q&A `deleteAllTurns` + `clearProfile` + `setConditions(empty)`; every step runs, failures
+  reported at the end), then cancels the running phase's coroutine scope and composes fresh view models over the
+  store, so no previous user's records stay in memory.
+- Debug seams (iOS, Swift `#if DEBUG` only): the session Keychain item is namespaced by `-CAREFULL_NAMESPACE`;
+  `-CAREFULL_TEST_SESSION 1` starts on a seeded in-memory session with an account backend that always fails as
+  offline, and Q&A sends the install token instead of the fake session. Release passes null/false.
+
 ## Test strategy
 
 Relay: node:test with fake Kakao + node:sqlite D1 (AC-R01…R08). App: commonTest with Ktor MockEngine for `AuthApi`
