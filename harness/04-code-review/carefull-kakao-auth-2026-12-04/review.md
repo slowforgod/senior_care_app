@@ -205,3 +205,66 @@ will not cover the main Q&A path. Re-review that merge.
 
 Status: PASS — both P2 findings and all addressed P3s are fixed and covered by tests; no new P0–P2. Four new P3s and
 the merge note are follow-ups. No review result is deployment approval.
+
+---
+
+## Delta review — attempt 3 (round 3 c2c2242 + rebase onto voice-qa-m0, candidate 70f5af7)
+
+```text
+Task / Stage / Attempt: carefull-kakao-auth-2026-12-04 / Code Review / 3 (delta + rebase integration)
+Role: independent reviewer (Claude, Remote Control session started by the coordinator session_01WYcL1HNyu8Xty2RA9GLzhf;
+  did not write 92236e5, 4602d5e, c2c2242 or 70f5af7 and did not take part in attempts 1–2). Same provider/model
+  family as the implementer — limitation recorded. AGENTS.md gpt-6.1-terra/high not used (현 2026-12-04 06:59).
+Base / Candidate: 629d753 (voice-qa-m0) .. 70f5af7 (branch kakao-auth, worktree /Users/user/Desktop/harness/carefull-auth);
+  round-3 delta eea243b..c2c2242; pre-rebase backup kakao-auth-pre-rebase = 7c252b2. git status clean before review.
+Read: scope.md, design.md, round3.md, attempts 1–2; full diff 629d753..70f5af7 (relay/src, relay/test, composeApp qa/llm,
+  carefull/auth, IosQaPlatform, iosApp, scripts/gen-ios-project.rb, wrangler.toml).
+```
+
+### Round-3 changes
+
+| Item | Result | Evidence |
+|---|---|---|
+| Kakao SDK in gen-ios-project.rb + Package.resolved | OK | SPM `exactVersion` 2.30.0 (Common/Auth/User); Package.resolved pins kakao-ios-sdk 2.30.0 @7a3aecd and Alamofire 5.12.2 @bda9ed5. Regenerating with `ruby scripts/gen-ios-project.rb <git archive 70f5af7>` gives a pbxproj and scheme identical to the committed ones modulo object UUIDs; the committed pbxproj vs 629d753 differs only by the Kakao package/products and KakaoLoginBridge.swift (normalized diff). |
+| KakaoLoginBridge scheme check (D-P3-4) | OK | `install()` needs a non-empty, substituted key and `CFBundleURLTypes` containing `"kakao"+key`; otherwise no starter → `NotAvailable`. `handleOpenUrl` is `@MainActor` and only forwards Kakao URLs. Built Info.plist (empty key): scheme `carefull-kakao-unset`, key empty. |
+| clearIfToken lock (D-P3-1) | OK | `KeychainSessionStore`: load/save/clear/clearIfToken under one companion `NSRecursiveLock`; compare+delete atomic against a concurrent save. |
+| No install-token fallback after rejection + SessionRejections (D-P3-2) | OK | `RelayClient.kt:73-89`: after `rejected()` for a session bearer, `bearer()` returns null until a session token appears. One `RelayConfig` instance is shared by chat/ask/speech/STT in `IosQaPlatform.create`, so the flag covers all four. `AuthViewModel` collects `rejections`, switches SignedIn → NeedsConsent/SessionExpired only if the store is empty. Residual (documented): flag is in memory, so after an app restart the install token is used again while `ALLOW_INSTALL_TOKEN="1"`. |
+| 409 consent_version_outdated (D-P3-3) | OK | `auth.ts`: missing item → 403 first, then unaccepted version → 409; `AuthApi` maps 409 before 403 → `CONSENT_OUTDATED` → "앱을 업데이트해 주세요". LogEntry outcome extended. |
+| wrangler.toml D1 / 1004 | OK | D1 binding `DB` (carefull, 1819f2db-…, migrations_dir), `KAKAO_APP_ID=""` (login 503 until set), `ALLOW_INSTALL_TOKEN="1"`, `AUTH_RATE_LIMITER` 1004 10/60 s; namespaces 1001–1004 unique. `wrangler deploy --dry-run` lists all bindings. Not deployed. |
+
+### Rebase integration (629d753..70f5af7)
+
+| Check | Result | Evidence |
+|---|---|---|
+| All four routes use `authenticate(request, env, now)` | OK | `worker.ts:120` (/v1/chat), `speech.ts:90`, `ask.ts:352`, `transcribe.ts:108`: each fails closed with 503 when `!authConfigured(env)`, wraps authenticate in try/catch → 503 (D1 failure), null → 401, then the route's limiter with `auth.rateKey` (sha256(userId) or install-token hash). |
+| Nothing identifying upstream / in logs | OK | `auth.userId` is never read outside `worker.ts`; upstream Authorization headers carry only the provider key (`ask.ts:403`, `transcribe.ts:142`, `speech.ts:29/35`, `worker.ts:162`); only `console` call is `index.ts` (LogEntry). New ask/transcribe tests assert token and user id are absent from upstream bodies/forms. |
+| Rebase kept both sides | OK | Per-file comparison of `9b6d443..7c252b2` vs `629d753..0498762`: identical except worker.ts/speech.ts (expected conflict with cloud-stt's `authenticate`/`Principal` refactor, resolved to the kakao `AuthResult` version) and the regenerated pbxproj/scheme (UUIDs). ask.ts/transcribe.ts got the same pattern in 70f5af7. Every relay test name of 629d753 still exists and passes on 70f5af7 (the base's 3 failures/8 skips came from running it in an isolated export without sibling folders, not from the code). Test edits to relay/speech/transcribe/ask harnesses only add `ALLOW_INSTALL_TOKEN: "1"`; no assertion weakened. |
+| App: RelaySpeechToText and /v1/ask | OK | `RelaySpeechToText.kt:37,51`: `bearer()` or `NOT_CONFIGURED` before encoding the WAV; 401 → `rejected()`. `/v1/ask` goes through `RelayClient.post()` (`RelayClient.kt:139,182`). Test `askAndTranscribeSendTheSessionAndA401ClearsIt`. |
+| pbxproj regenerated, mic text | OK | see above; built Info.plist `NSMicrophoneUsageDescription` = 629d753's text ("…녹음은 글자로 바꾸기 위해 서버로 보내며, 저장하지 않습니다."); no rag/Core ML/whisper resources in the bundle (matches 629d753). |
+
+### Findings
+
+No P0/P1/P2.
+
+```text
+P3 R3-1 scripts/check-network-capability.sh:43 — `sources` gate now also fails on composeApp/src/commonMain/kotlin/
+  carefull/auth/AuthApi.kt (Ktor outside the allow-listed carefull/qa/llm). The gate already failed on 629d753
+  (IosNetworkMonitor.kt:14 mentions NWPathMonitor in a comment), so this is not a new red, but the allow-list still
+  reflects the pre-12-04 rule. MVP §11-15 (2026-12-04) approves the Kakao login/API hosts; the script (carefull/auth
+  path, Kakao SDK/Alamofire in ios-linkage, Kakao hosts) has not been updated. Known follow-up (round3.md); must be done
+  before this gate is used as release evidence.
+P3 R3-2 composeApp/src/iosMain/kotlin/carefull/auth/IosKakaoLoginProvider.kt:8 — KDoc still points to the deleted
+  iosApp/PROPOSED-kakao-sdk.diff and says "until the SDK is in the build"; the SDK is now in the build
+  (KakaoLoginBridge.swift). Doc only.
+P3 R3-3 (open since round 3) — third-party notices for Kakao iOS SDK (Apache-2.0) and Alamofire (MIT) are not in
+  docs/third-party-notices.md. Needed before any distribution build.
+```
+
+Carried over, unchanged: AuthGate/screens not wired (out of scope), in-memory no-fallback flag (above), expired-session
+cleanup cron, Main-dispatcher scope when wiring.
+
+### Verdict
+
+Status: PASS — round-3 fixes are correct and the rebase integrates cleanly: all four app routes authenticate through
+the one `authenticate()` with 401/503/per-user limits and send nothing identifying upstream; nothing from voice-qa-m0
+was lost. Three P3 follow-ups. No review result is deployment approval.
