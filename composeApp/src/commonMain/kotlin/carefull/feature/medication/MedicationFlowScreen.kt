@@ -1,6 +1,8 @@
 package carefull.feature.medication
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -152,12 +154,18 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
     val editable = state.hydrated && !state.storageUnavailable
     var lastTapped by remember { mutableStateOf<String?>(null) }
     val scroll = rememberScrollState()
+    // With little room (small phone, or the largest text sizes) a pinned notice would leave no space for the doses:
+    // the notice then opens the scrolling content right under the title and only the 119 button stays pinned.
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val roomy = maxHeight >= 520.dp && fontScale < 1.35f
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 12.dp)) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("medication_scroll"),
             verticalArrangement = Arrangement.spacedBy(CarefullSizes.Gap),
         ) {
             ScreenHeader("복약", titleTag = "medication_title")
+            if (!roomy) SafetyNotice(listOf(MEDICATION_SAFETY_NOTICE), tag = "medication_disclaimer")
             Text("오늘 드실 약", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("today_heading"))
             state.today?.let { Text(koreanDate(it), fontSize = CarefullSizes.Small, color = CarefullColors.Ink2) }
             if (!state.hydrated && !state.storageUnavailable) Text("저장된 설정을 불러오는 중이에요.", fontSize = CarefullSizes.Small, modifier = Modifier.testTag("loading"))
@@ -193,9 +201,10 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
         }
         MoreBelowHint(scroll)
         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SafetyNotice(listOf(MEDICATION_SAFETY_NOTICE), tag = "medication_disclaimer")
+            if (roomy) SafetyNotice(listOf(MEDICATION_SAFETY_NOTICE), tag = "medication_disclaimer")
             Call119Button("medication_call_119")
         }
+    }
     }
 }
 

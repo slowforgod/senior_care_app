@@ -88,6 +88,9 @@ final class CarefullFlowUITests: XCTestCase {
     private func type(_ app: XCUIApplication, _ id: String, _ value: String) {
         let field = element(app, id)
         XCTAssertTrue(field.waitForExistence(timeout: 20), "\(id) missing")
+        // Small phones: the keyboard can cover the next field; bring it up and let the scroll settle first.
+        scrollTo(app, field)
+        waitForStableFrame(field, timeout: 6)
         field.tap()
         field.typeText(value)
     }
@@ -106,8 +109,9 @@ final class CarefullFlowUITests: XCTestCase {
     /// Home → alarm settings, then forward to [step] (1/3 기간, 2/3 식사 시간, 3/3 알람 방식).
     private func openSettings(_ app: XCUIApplication, step: Int = 1) {
         let open = element(app, "open_alarm_settings")
-        scrollTo(app, open)
         XCTAssertTrue(open.waitForExistence(timeout: 20), "open_alarm_settings missing")
+        scrollTo(app, open)
+        waitForStableFrame(open, timeout: 6) // a tap during the swipe's fling only stops the scroll
         open.tap()
         XCTAssertTrue(element(app, "settings_step").waitForExistence(timeout: 10), "settings did not open")
         if step > 1 { goToStep(app, step) }
@@ -533,6 +537,8 @@ final class CarefullFlowUITests: XCTestCase {
         print("ANSWER_AREA_TYPING h=\(area.frame.size.height)")
         XCTAssertGreaterThanOrEqual(area.frame.size.height, 60, "answer area collapsed while typing")
         element(app, "qa_send").tap()
+        // The Korean IME can swallow the first tap while it commits the last syllable: tap again if nothing started.
+        if !element(app, "qa_question").waitForExistence(timeout: 5) { element(app, "qa_send").tap() }
         XCTAssertTrue(text(app, containing: "언제부터").waitForExistence(timeout: 90), "no follow-up questions\n\(app.debugDescription)")
         screenshot(app, "qa-03-follow-up")
 
@@ -587,6 +593,7 @@ final class CarefullFlowUITests: XCTestCase {
             let item = element(app, id)
             scrollTo(app, item)
             XCTAssertTrue(item.waitForExistence(timeout: 10), "\(id) missing")
+            waitForStableFrame(item) // a tap during the swipe's fling only stops the scroll
             item.tap()
             if i < items.count - 1 { XCTAssertFalse(next.isEnabled, "다음 enabled after \(i + 1) of 3") }
         }

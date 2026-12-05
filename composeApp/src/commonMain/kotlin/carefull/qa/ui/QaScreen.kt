@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.platform.LocalDensity
 import carefull.feature.medication.MinTouchTarget
 import carefull.ui.Call119Button
 import carefull.ui.CarefullColors
@@ -100,11 +101,13 @@ fun QaScreen(
     val entering = typing || s.textOnly
     BoxWithConstraints(modifier.fillMaxSize()) {
         // Small phone, or the keyboard is up (the app pads for the IME): keep the answer area usable.
-        val compact = maxHeight < CompactHeight
+        // ...or the largest text sizes, where the same pieces take far more room.
+        val compact = maxHeight < CompactHeight || LocalDensity.current.fontScale >= 1.35f
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
             Text("건강 질문", fontSize = CarefullSizes.Title, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-            // The two sub-screens, same width side by side (지침 1).
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
+            // The two sub-screens, same width side by side (지침 1). Folded away while typing on a short screen so the
+            // answer keeps its room; they come back when the keyboard goes.
+            if (!(compact && typing)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
                 HeaderButton("내 질환", "qa_conditions", Modifier.weight(1f), onOpenConditions)
                 HeaderButton("지난 대화", "qa_history", Modifier.weight(1f), onOpenHistory)
             }
