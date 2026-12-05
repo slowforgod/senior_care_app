@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,12 +32,11 @@ import carefull.qa.integration.QaPlatform
 import carefull.qa.ui.ConditionsScreen
 import carefull.qa.ui.QaHistoryScreen
 import carefull.qa.ui.QaScreen
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.fillMaxWidth
+import carefull.ui.BottomTab
+import carefull.ui.BottomTabBar
+import carefull.ui.CarefullTheme
 import carefull.auth.AccountScreen
 import carefull.auth.AuthGate
 import carefull.auth.AuthViewModel
@@ -133,14 +131,14 @@ fun App(
             }
         }
     }
-    MaterialTheme {
+    CarefullTheme {
         // The iOS host ignores safe areas (full-screen Compose) and Android 15+ is edge-to-edge, so content must
         // stay clear of the status bar, Dynamic Island, home indicator and keyboard here.
         Surface(Modifier.fillMaxSize()) {
             Box(Modifier.safeDrawingPadding()) {
                 val main = @Composable {
                     when (val p = phase) {
-                        AppPhase.Opening -> Text("저장소를 여는 중입니다…", fontSize = 20.sp, modifier = Modifier.padding(16.dp).testTag("storage_opening"))
+                        AppPhase.Opening -> Text("저장소를 여는 중이에요…", fontSize = 22.sp, modifier = Modifier.padding(16.dp).testTag("storage_opening"))
                         is AppPhase.Running -> RunningScreen(p, auth)
                     }
                 }
@@ -183,36 +181,46 @@ private fun RunningScreen(p: AppPhase.Running, auth: AuthViewModel?) {
         return
     }
     var tab by remember { mutableStateOf(Tab.Medication) }
-    // A tapped dose notification always lands on the medication screen.
+    var medicationSettings by remember { mutableStateOf(false) }
+    // A tapped dose notification always lands on today's doses.
     LaunchedEffect(Unit) {
         MedicationSignals.openMedication.collect {
             tab = Tab.Medication
+            medicationSettings = false
             MedicationSignals.consumeOpenMedication()
         }
     }
-    Column {
-        if (tab == Tab.Medication || tab == Tab.Qa) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TabButton("복약", tab == Tab.Medication, "tab_medication") { tab = Tab.Medication }
-                if (qa != null) TabButton("건강 질문", tab == Tab.Qa, "tab_qa") { tab = Tab.Qa }
-                if (auth != null) TabButton("내 계정", false, "tab_account") { tab = Tab.Account }
+    // Main screens are reached through the fixed bottom tabs (지침 8); sub-screens (settings, 지난 대화, 내 질환) hide
+    // them and offer "돌아가기" at the top left instead.
+    val showTabs = when (tab) {
+        Tab.Medication -> !medicationSettings
+        Tab.Qa, Tab.Account -> true
+        Tab.QaHistory, Tab.Conditions -> false
+    }
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (tab) {
+                Tab.Medication -> MedicationFlowScreen(
+                    p.container.medicationFlow,
+                    settingsOpen = medicationSettings,
+                    onSettingsOpenChange = { medicationSettings = it },
+                )
+                Tab.Qa -> if (qa != null) QaScreen(
+                    qa.qa, QaFeature.DISCLAIMER, onOpenHistory = { tab = Tab.QaHistory }, onOpenConditions = { tab = Tab.Conditions },
+                )
+                Tab.QaHistory -> if (qa != null) QaHistoryScreen(qa.history, onBack = { tab = Tab.Qa })
+                Tab.Conditions -> if (qa != null) ConditionsScreen(qa.conditions, onBack = { tab = Tab.Qa })
+                Tab.Account -> if (auth != null) AccountScreen(auth, onBack = null)
             }
         }
-        when (tab) {
-            Tab.Medication -> MedicationFlowScreen(p.container.medicationFlow)
-            Tab.Qa -> if (qa != null) QaScreen(
-                qa.qa, QaFeature.DISCLAIMER, onOpenHistory = { tab = Tab.QaHistory }, onOpenConditions = { tab = Tab.Conditions },
+        if (showTabs) {
+            BottomTabBar(
+                buildList {
+                    add(BottomTab("복약", "💊", "tab_medication", tab == Tab.Medication) { tab = Tab.Medication; medicationSettings = false })
+                    if (qa != null) add(BottomTab("건강 질문", "💬", "tab_qa", tab == Tab.Qa) { tab = Tab.Qa })
+                    if (auth != null) add(BottomTab("내 정보", "👤", "tab_account", tab == Tab.Account) { tab = Tab.Account })
+                },
             )
-            Tab.QaHistory -> if (qa != null) QaHistoryScreen(qa.history, onBack = { tab = Tab.Qa })
-            Tab.Conditions -> if (qa != null) ConditionsScreen(qa.conditions, onBack = { tab = Tab.Qa })
-            Tab.Account -> if (auth != null) AccountScreen(auth, onBack = { tab = Tab.Medication })
         }
     }
-}
-
-@Composable
-private fun TabButton(label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
-    val modifier = Modifier.heightIn(min = 48.dp).testTag(tag)
-    if (selected) Button(onClick = onClick, modifier = modifier) { Text(label, fontSize = 18.sp) }
-    else OutlinedButton(onClick = onClick, modifier = modifier) { Text(label, fontSize = 18.sp) }
 }
