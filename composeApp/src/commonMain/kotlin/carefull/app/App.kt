@@ -39,13 +39,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
+import carefull.auth.AccountScreen
+import carefull.auth.AuthGate
+import carefull.auth.AuthViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 private sealed interface AppPhase {
     data object Opening : AppPhase
     class Running(val container: AppContainer, val qa: QaFeature?) : AppPhase
 }
 
-private enum class Tab { Medication, Qa, QaHistory, Conditions }
+private enum class Tab { Medication, Qa, QaHistory, Conditions, Account }
 
 /**
  * The installed app. [openStorage] is the platform's encrypted-store opener; it is awaited once and its outcome is the
@@ -64,8 +71,19 @@ fun App(
     qaPlatform: (() -> QaPlatform)? = null,
     /** Local notifications for dose alarms; Android passes nothing yet (no-op). */
     notifier: MedicationNotifier = NoopMedicationNotifier,
+    /**
+     * Kakao login (MVP §6.1). Given a Main-dispatcher scope, builds the view model; null where login is not wired
+     * (Android for now, tests, or a build without a relay): the app then opens straight to the main screens.
+     */
+    authViewModel: ((CoroutineScope) -> AuthViewModel)? = null,
 ) {
     val scope = rememberCoroutineScope()
+    // Kakao login must start on the main thread (IosKakaoLoginProvider), so the view model runs on Dispatchers.Main.
+    val auth = authViewModel?.let { factory ->
+        val authScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
+        DisposableEffect(authScope) { onDispose { authScope.cancel() } }
+        remember(authScope) { factory(authScope) }
+    }
     DisposableEffect(Unit) { onDispose(releaseStorage) }
     var phase by remember { mutableStateOf<AppPhase>(AppPhase.Opening) }
     LaunchedEffect(Unit) {
@@ -86,10 +104,14 @@ fun App(
         // stay clear of the status bar, Dynamic Island, home indicator and keyboard here.
         Surface(Modifier.fillMaxSize()) {
             Box(Modifier.safeDrawingPadding()) {
-                when (val p = phase) {
-                    AppPhase.Opening -> Text("저장소를 여는 중입니다…", fontSize = 20.sp, modifier = Modifier.padding(16.dp).testTag("storage_opening"))
-                    is AppPhase.Running -> RunningScreen(p)
+                val main = @Composable {
+                    when (val p = phase) {
+                        AppPhase.Opening -> Text("저장소를 여는 중입니다…", fontSize = 20.sp, modifier = Modifier.padding(16.dp).testTag("storage_opening"))
+                        is AppPhase.Running -> RunningScreen(p, auth)
+                    }
                 }
+                // No stored session: consent → Kakao login first; the main screens only once signed in.
+                if (auth == null) main() else AuthGate(auth) { main() }
             }
         }
     }
@@ -114,12 +136,15 @@ private fun AlarmUpkeep(container: AppContainer) {
     }
 }
 
-/** Medication flow and, when wired, the voice Q&A screens. Q&A is reached only by an explicit tap. */
+/**
+ * Medication flow and, when wired, the voice Q&A screens and the account screen (logout, 탈퇴). Q&A is reached only
+ * by an explicit tap.
+ */
 @Composable
-private fun RunningScreen(p: AppPhase.Running) {
+private fun RunningScreen(p: AppPhase.Running, auth: AuthViewModel?) {
     AlarmUpkeep(p.container)
     val qa = p.qa
-    if (qa == null) {
+    if (qa == null && auth == null) {
         MedicationFlowScreen(p.container.medicationFlow)
         return
     }
@@ -132,19 +157,21 @@ private fun RunningScreen(p: AppPhase.Running) {
         }
     }
     Column {
-        if (tab != Tab.QaHistory && tab != Tab.Conditions) {
+        if (tab == Tab.Medication || tab == Tab.Qa) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TabButton("복약", tab == Tab.Medication, "tab_medication") { tab = Tab.Medication }
-                TabButton("건강 질문", tab == Tab.Qa, "tab_qa") { tab = Tab.Qa }
+                if (qa != null) TabButton("건강 질문", tab == Tab.Qa, "tab_qa") { tab = Tab.Qa }
+                if (auth != null) TabButton("내 계정", false, "tab_account") { tab = Tab.Account }
             }
         }
         when (tab) {
             Tab.Medication -> MedicationFlowScreen(p.container.medicationFlow)
-            Tab.Qa -> QaScreen(
+            Tab.Qa -> if (qa != null) QaScreen(
                 qa.qa, QaFeature.DISCLAIMER, onOpenHistory = { tab = Tab.QaHistory }, onOpenConditions = { tab = Tab.Conditions },
             )
-            Tab.QaHistory -> QaHistoryScreen(qa.history, onBack = { tab = Tab.Qa })
-            Tab.Conditions -> ConditionsScreen(qa.conditions, onBack = { tab = Tab.Qa })
+            Tab.QaHistory -> if (qa != null) QaHistoryScreen(qa.history, onBack = { tab = Tab.Qa })
+            Tab.Conditions -> if (qa != null) ConditionsScreen(qa.conditions, onBack = { tab = Tab.Qa })
+            Tab.Account -> if (auth != null) AccountScreen(auth, onBack = { tab = Tab.Medication })
         }
     }
 }

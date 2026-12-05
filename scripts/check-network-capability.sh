@@ -39,12 +39,22 @@ android-manifest)
 sources)
   # Allow-list (spec §12.3, MVP §11-15): one approved HTTP client (Ktor) used only by the relay client code in
   # carefull/qa/llm/, at most one approved host, no other network API anywhere (recording/STT/storage included).
-  pat='URLSession|NSURLSession|NSURLConnection|CFNetwork|NWConnection|NWPathMonitor|Alamofire|HttpURLConnection|OkHttp|okhttp3|java\.net\.(URL|Socket)|java\.net\.http|ktor|Retrofit|WebSocket|InetAddress|NSStream'
+  # 2026-12-04 (MVP §11-15, Kakao login): the relay account routes in carefull/auth/ (AuthApi + its test) may import
+  # Ktor and nothing else; they reuse the relay host from RelayConfig, so the one-host rule below is unchanged. The
+  # Kakao login/API hosts are reached only by the Kakao iOS SDK (and its Alamofire) inside the SDK, never by app sources.
+  # 2026-11-30 (online detection): IosNetworkMonitor.kt may use the NWPathMonitor C API (nw_path_*) to read the path
+  # status; it contacts no host. Any other nw_* call anywhere (e.g. nw_connection) fails.
+  pat='URLSession|NSURLSession|NSURLConnection|CFNetwork|NWConnection|NWPathMonitor|nw_[a-z_]+|Alamofire|HttpURLConnection|OkHttp|okhttp3|java\.net\.(URL|Socket)|java\.net\.http|ktor|Retrofit|WebSocket|InetAddress|NSStream'
   allowed='^composeApp/src/(commonMain|iosMain|androidMain|commonTest)/kotlin/carefull/qa/llm/'
+  auth_allowed='^composeApp/src/(commonMain|commonTest)/kotlin/carefull/auth/[A-Za-z]+\.kt:[0-9]+:import io\.ktor\.[A-Za-z.]+$'
+  monitor_allowed='^composeApp/src/iosMain/kotlin/carefull/qa/platform/IosNetworkMonitor\.kt:[0-9]+:'
+  monitor_other='URLSession|NSURLConnection|CFNetwork|NWConnection|nw_connection|nw_endpoint|nw_parameters|nw_listener|Alamofire|ktor|WebSocket|NSStream'
   hits=$(grep -rnE "$pat" composeApp/src iosApp/iosApp iosApp/iosAppTests 2>/dev/null | grep -v "^composeApp/src/androidInstrumentedTest" | grep -v "scripts/")
-  bad=$(echo "$hits" | grep -vE "$allowed" | grep -v '^$')
-  [ -z "$bad" ] || { echo "$bad"; fail "network client symbol outside the approved relay client (carefull/qa/llm)"; }
-  echo "app sources: network client symbols only in carefull/qa/llm ($(echo "$hits" | grep -c . | tr -d ' ') allowed hits)"
+  bad=$(echo "$hits" | grep -vE "$allowed" | grep -vE "$auth_allowed" | grep -v '^$')
+  bad=$(echo "$bad" | grep -vE "$monitor_allowed" | grep -v '^$'; echo "$bad" | grep -E "$monitor_allowed" | grep -E "$monitor_other")
+  bad=$(echo "$bad" | grep -v '^$')
+  [ -z "$bad" ] || { echo "$bad"; fail "network client symbol outside the approved relay client (carefull/qa/llm, Ktor imports in carefull/auth, path status in IosNetworkMonitor)"; }
+  echo "app sources: network client symbols only in carefull/qa/llm, Ktor imports in carefull/auth, path status in IosNetworkMonitor ($(echo "$hits" | grep -c . | tr -d ' ') allowed hits)"
   hosts=$(grep -rhoE 'https?://[A-Za-z0-9.-]+' composeApp/src/commonMain composeApp/src/iosMain composeApp/src/androidMain 2>/dev/null | grep -v 'schemas.android.com' | grep -vE '^https?://(127\.0\.0\.1|localhost)$' | sort -u)
   outside=$(grep -rlE 'https?://[A-Za-z0-9.-]+' composeApp/src/commonMain composeApp/src/iosMain composeApp/src/androidMain 2>/dev/null | grep -v 'AndroidManifest.xml' | grep -vE "$allowed")
   [ -z "$outside" ] || { echo "$outside"; fail "URL literal outside carefull/qa/llm"; }

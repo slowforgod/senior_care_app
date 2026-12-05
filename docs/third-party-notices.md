@@ -30,3 +30,18 @@ Redistribution (e.g. a future TestFlight/Play build) must ship the two license t
 Development-only tools (never shipped, never app dependencies): coremltools 9.0, ONNX, ONNX Runtime 1.23.2 (Python
 reference and conversion). Ktor is the single approved network client (spec §12.3); `scripts/check-network-capability.sh`
 allows it only in `carefull/qa/llm`.
+
+## Kakao login (MVP §6.1, added 2026-12-05)
+
+Swift Package Manager dependencies of the iOS app target (`iosApp.xcodeproj`, pinned in
+`iosApp/iosApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`). Used only by
+`iosApp/iosApp/KakaoLoginBridge.swift` for Kakao login; the app's own sources still reach only the relay through Ktor
+(`scripts/check-network-capability.sh sources`).
+
+| Component | Platform | Version / source | Integrity pin | Complete license text kept in the repo |
+|---|---|---|---|---|
+| Kakao SDK for iOS (`KakaoSDKCommon`, `KakaoSDKAuth`, `KakaoSDKUser`) | iOS | `https://github.com/kakao/kakao-ios-sdk`, tag `2.30.0` | git revision `7a3aecd54167b56dddd29a52f581634db897b8e7` (Package.resolved) | [`docs/third-party/kakao-ios-sdk-2.30.0-LICENSE.txt`](third-party/kakao-ios-sdk-2.30.0-LICENSE.txt) — Apache-2.0. Upstream also ships `notice.html` (its own OSS notice listing Alamofire and Apple sample code); not copied here. |
+| Alamofire (transitive, Kakao SDK's HTTP client) | iOS | `https://github.com/Alamofire/Alamofire.git`, tag `5.12.2` | git revision `bda9ed57d72988a3a2ada33d824583541f86eac6` (Package.resolved) | [`docs/third-party/Alamofire-5.12.2-LICENSE.txt`](third-party/Alamofire-5.12.2-LICENSE.txt) — MIT |
+
+License texts were copied from the Xcode SPM checkouts at exactly these revisions. Redistribution must ship both texts
+with the product, as for SQLCipher above.
