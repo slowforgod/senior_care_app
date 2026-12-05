@@ -55,11 +55,12 @@ final class CarefullFlowUITests: XCTestCase {
         add(a)
     }
 
-    /// Prints the frame in points so the xcodebuild log carries it as evidence; asserts the 44pt iOS minimum.
-    private func recordTouchTarget(_ e: XCUIElement, _ id: String) {
+    /// Prints the frame in points so the xcodebuild log carries it as evidence; asserts the minimum height
+    /// (지침 6: 56 for every control, 64 for the main button).
+    private func recordTouchTarget(_ e: XCUIElement, _ id: String, min: CGFloat = 56) {
         let f = e.frame
         print("TOUCH_TARGET \(id) x=\(f.origin.x) y=\(f.origin.y) w=\(f.size.width) h=\(f.size.height) pt")
-        XCTAssertGreaterThanOrEqual(f.size.height, 44, "\(id) height \(f.size.height)pt < 44pt")
+        XCTAssertGreaterThanOrEqual(f.size.height, min, "\(id) height \(f.size.height)pt < \(min)pt")
         XCTAssertGreaterThanOrEqual(f.size.width, 44, "\(id) width \(f.size.width)pt < 44pt")
     }
 
@@ -99,13 +100,60 @@ final class CarefullFlowUITests: XCTestCase {
         return XCTWaiter().wait(for: [ex], timeout: timeout) == .completed
     }
 
+    /// The medication tab's first screen (docs/ux/시니어-UX-UI-지침.md): "오늘 드실 약".
+    private func homeTitle(_ app: XCUIApplication) -> XCUIElement { element(app, "today_heading") }
+
+    /// Home → alarm settings, then forward to [step] (1/3 기간, 2/3 식사 시간, 3/3 알람 방식).
+    private func openSettings(_ app: XCUIApplication, step: Int = 1) {
+        let open = element(app, "open_alarm_settings")
+        scrollTo(app, open)
+        XCTAssertTrue(open.waitForExistence(timeout: 20), "open_alarm_settings missing")
+        open.tap()
+        XCTAssertTrue(element(app, "settings_step").waitForExistence(timeout: 10), "settings did not open")
+        if step > 1 { goToStep(app, step) }
+    }
+
+    /// Moves within settings with "다음 단계"/"이전 단계" until the step label reads "[step]/3".
+    private func goToStep(_ app: XCUIApplication, _ step: Int) {
+        for _ in 0..<3 {
+            let label = element(app, "settings_step").label
+            guard let current = Int(label.prefix(1)) else { break }
+            if current == step { return }
+            element(app, current < step ? "settings_next" : "settings_prev").tap()
+            _ = text(app, containing: "\(current < step ? current + 1 : current - 1)/3").waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(element(app, "settings_step").label.hasPrefix("\(step)/3"), "not on step \(step)")
+    }
+
+    /// Settings → back to "오늘 드실 약".
+    private func closeSettings(_ app: XCUIApplication) {
+        let back = element(app, "settings_back")
+        scrollUpTo(app, back)
+        back.tap()
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: 10), "home not shown after 돌아가기")
+    }
+
+    private func scrollUpTo(_ app: XCUIApplication, _ e: XCUIElement) {
+        var n = 0
+        while (!e.exists || !e.isHittable) && n < 8 {
+            app.swipeDown()
+            n += 1
+        }
+    }
+
+    /// The result button of the first (earliest) dose card for a stored value (taken / skipped / unsure).
+    private func firstResult(_ app: XCUIApplication, _ wire: String) -> XCUIElement {
+        firstElement(app, prefix: "result_\(wire)_")
+    }
+
     /// Regression guard for the launch crash (missing CADisableMinimumFrameDurationOnPhone): the app must come up
     /// and render the first screen with its title below the status bar.
     func testLaunchRendersMedicationScreen() throws {
         let app = makeApp()
         app.launch()
-        let title = text(app, containing: "복약 시간 관리")
+        let title = homeTitle(app)
         XCTAssertTrue(title.waitForExistence(timeout: launchTimeout), "title not rendered\n\(app.debugDescription)")
+        XCTAssertTrue(text(app, containing: "오늘 드실 약").exists)
         print("APP_TREE_BEGIN\n\(app.debugDescription)\nAPP_TREE_END")
         let statusBarBottom = app.statusBars.firstMatch.exists ? app.statusBars.firstMatch.frame.maxY : 0
         print("TITLE_FRAME y=\(title.frame.minY) h=\(title.frame.size.height) statusBarMaxY=\(statusBarBottom)")
@@ -114,19 +162,24 @@ final class CarefullFlowUITests: XCTestCase {
     }
 
     /// D-01: every text input must expose a meaningful accessible name (VoiceOver label) and Xcode's accessibility
-    /// audit must not report "Element has no description". The visible Korean label stays on screen.
+    /// audit must not report "Element has no description". The visible Korean label stays on screen. The fields now sit
+    /// on settings steps 2/3 (meal times) and 3/3 (alarm), so each step is audited.
     @available(iOS 17.0, *) // performAccessibilityAudit; the Simulator runtime here is iOS 26.5
     func testTextInputsExposeAccessibleNames() throws {
         let app = makeApp()
         app.launch()
-        XCTAssertTrue(text(app, containing: "복약 시간 관리").waitForExistence(timeout: launchTimeout))
-        let expected: [(String, String)] = [
-            ("meal_breakfast", "아침 식사 시간"),
-            ("meal_lunch", "점심 식사 시간"),
-            ("meal_dinner", "저녁 식사 시간"),
-            ("offset", "식사 몇 분"),
-        ]
-        for (id, name) in expected {
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
+        var noDescription: [String] = []
+        func audit() throws {
+            try app.performAccessibilityAudit(for: .sufficientElementDescription) { issue in
+                print("A11Y_AUDIT_ISSUE \(issue.compactDescription) element=\(issue.element?.identifier ?? "?")")
+                noDescription.append(issue.compactDescription)
+                return false
+            }
+        }
+        try audit() // home: dose cards, 119, tabs
+        openSettings(app, step: 2)
+        for (id, name) in [("meal_breakfast", "아침 식사 시간"), ("meal_lunch", "점심 식사 시간"), ("meal_dinner", "저녁 식사 시간")] {
             let field = element(app, id)
             scrollTo(app, field)
             XCTAssertTrue(field.waitForExistence(timeout: 20), "\(id) missing")
@@ -134,27 +187,32 @@ final class CarefullFlowUITests: XCTestCase {
             XCTAssertTrue(field.label.contains(name), "\(id) accessible label '\(field.label)' lacks '\(name)'")
             XCTAssertTrue(text(app, containing: name).exists, "visible label '\(name)' missing")
         }
-        element(app, "mode_Fixed").tap()
+        XCTAssertTrue(text(app, containing: "예시:").exists, "example must be outside the fields, marked 예시")
+        try audit()
+        goToStep(app, 3)
+        let offset = element(app, "offset")
+        XCTAssertTrue(offset.waitForExistence(timeout: 10))
+        XCTAssertTrue(offset.label.contains("식사 몇 분"), "offset accessible label '\(offset.label)'")
+        XCTAssertTrue(text(app, containing: "기본값").exists, "the prefilled 30 must be marked 기본값")
+        let fixedMode = element(app, "mode_Fixed")
+        scrollTo(app, fixedMode)
+        fixedMode.tap()
         let fixed = element(app, "fixed_time")
         scrollTo(app, fixed)
         XCTAssertTrue(fixed.waitForExistence(timeout: 10), "fixed_time missing")
         print("A11Y_NAME fixed_time label='\(fixed.label)'")
         XCTAssertTrue(fixed.label.contains("알람 시각"), "fixed_time accessible label '\(fixed.label)'")
-
-        var noDescription: [String] = []
-        try app.performAccessibilityAudit(for: .sufficientElementDescription) { issue in
-            print("A11Y_AUDIT_ISSUE \(issue.compactDescription) element=\(issue.element?.identifier ?? "?")")
-            noDescription.append(issue.compactDescription)
-            return false
-        }
+        XCTAssertTrue(text(app, containing: "선택됨").exists, "the chosen mode must say 선택됨")
+        try audit()
         XCTAssertTrue(noDescription.isEmpty, "audit 'no description' issues: \(noDescription)")
     }
 
-    /// D-02: at the largest Dynamic Type size, one tap on the next field after Return must focus it.
+    /// D-02: at the largest Dynamic Type size, one tap on the next field after Return must focus it (meal step).
     func testLargestTextNextFieldFocusesOnFirstTapAfterReturn() throws {
         let app = makeApp(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         app.launch()
-        XCTAssertTrue(text(app, containing: "복약 시간 관리").waitForExistence(timeout: launchTimeout))
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
+        openSettings(app, step: 2)
         let breakfast = element(app, "meal_breakfast")
         scrollTo(app, breakfast)
         breakfast.tap()
@@ -163,35 +221,33 @@ final class CarefullFlowUITests: XCTestCase {
         breakfast.typeText("\n")
         XCTAssertTrue(keyboardGone(app), "keyboard still shown after Return")
         sleep(2) // QA probe timing: let the post-keyboard layout settle before reading frames
-        // QA repro (D-02): tap the offset field exactly once right after Return; its frame moves while the layout settles.
-        let offset = element(app, "offset")
-        scrollTo(app, offset)
-        waitForStableFrame(offset) // a tap while the list still decelerates only stops the scroll; measure that separately
-        print("D02_BEFORE_TAP offset frame=\(offset.frame) hittable=\(offset.isHittable)")
-        offset.tap() // exactly one tap
+        let next = element(app, "meal_lunch")
+        scrollTo(app, next)
+        waitForStableFrame(next) // a tap while the list still decelerates only stops the scroll; measure that separately
+        print("D02_BEFORE_TAP meal_lunch frame=\(next.frame) hittable=\(next.isHittable)")
+        next.tap() // exactly one tap
         sleep(2)
-        let focused = (offset.value(forKey: "hasKeyboardFocus") as? Bool) ?? false
-        print("D02_AFTER_TAP offset frame=\(offset.frame) keyboards=\(app.keyboards.count) hasKeyboardFocus=\(focused)")
-        XCTAssertFalse(keyboardGone(app, timeout: 5), "first tap on offset after Return did not focus it")
+        let focused = (next.value(forKey: "hasKeyboardFocus") as? Bool) ?? false
+        print("D02_AFTER_TAP meal_lunch frame=\(next.frame) keyboards=\(app.keyboards.count) hasKeyboardFocus=\(focused)")
+        XCTAssertFalse(keyboardGone(app, timeout: 5), "first tap on meal_lunch after Return did not focus it")
     }
 
-    /// Largest accessibility text size: records the title/button frames so they can be compared with the default
-    /// launch (whether Compose follows Dynamic Type is observed, not assumed), and checks touch targets stay >= 44pt.
+    /// Largest accessibility text size: records frames (whether Compose follows Dynamic Type is observed, not assumed),
+    /// checks touch targets stay >= 56pt (지침 6) and that the offset label does not overlap its field or the mode rows.
     func testLargestAccessibilityTextSizeKeepsTargetsUsable() throws {
         let app = makeApp(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         app.launch()
-        let title = text(app, containing: "복약 시간 관리")
+        let title = homeTitle(app)
         XCTAssertTrue(title.waitForExistence(timeout: launchTimeout), "title not rendered at largest text size")
         print("LARGE_TEXT title h=\(title.frame.size.height) w=\(title.frame.size.width) pt")
+        XCTAssertTrue(element(app, "medication_call_119").isHittable, "119 not visible at largest text size")
         screenshot(app, "06-large-text-top")
+        openSettings(app, step: 3)
         let save = element(app, "save")
-        scrollTo(app, save)
-        XCTAssertTrue(save.exists, "save button not reachable at largest text size")
-        recordTouchTarget(save, "save_large_text")
+        XCTAssertTrue(save.waitForExistence(timeout: 10) && save.isHittable, "save button not reachable at largest text size")
+        recordTouchTarget(save, "save_large_text", min: 56)
         screenshot(app, "07-large-text-save")
 
-        // The offset label must sit between the mode chips and its field without overlapping either (it used to
-        // wrap inside a floating label and overlap the chips).
         let offset = element(app, "offset")
         let label = element(app, "offset_label")
         scrollTo(app, offset)
@@ -200,23 +256,29 @@ final class CarefullFlowUITests: XCTestCase {
         print("LARGE_TEXT_LAYOUT chip=\(chip.frame) label=\(label.frame) field=\(offset.frame)")
         XCTAssertLessThanOrEqual(label.frame.maxY, offset.frame.minY, "offset label overlaps its field")
         if chip.exists && chip.frame.minY < label.frame.minY {
-            XCTAssertLessThanOrEqual(chip.frame.maxY, label.frame.minY, "offset label overlaps the mode chips")
+            XCTAssertLessThanOrEqual(chip.frame.maxY, label.frame.minY, "offset label overlaps the mode rows")
         }
         screenshot(app, "08-large-text-offset-label")
     }
 
-    /// Meal times -> after-meal 30 min (default) -> save -> today's schedule -> open alarm -> pick result.
+    /// Settings 1/3 → 2/3 meal times → 3/3 after-meal 30 min (기본값) → save → today's cards → a result straight from the card.
     func testAfterMealFlowSavesScheduleAndRecordsResult() throws {
         let app = makeApp()
         app.launch()
-        XCTAssertTrue(text(app, containing: "복약 시간 관리").waitForExistence(timeout: launchTimeout))
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
+        XCTAssertTrue(element(app, "medication_disclaimer").exists, "safety notice missing on the medication screen")
+        XCTAssertTrue(element(app, "medication_call_119").exists, "119 missing on the medication screen")
 
+        openSettings(app)
+        XCTAssertTrue(element(app, "period_no_end").exists, "period step missing")
+        goToStep(app, 2)
         type(app, "meal_breakfast", "08:00")
         type(app, "meal_lunch", "12:00")
         type(app, "meal_dinner", "18:00")
         XCTAssertFalse(keyboardGone(app, timeout: 2), "keyboard was not shown while typing (hardware keyboard connected?)")
         element(app, "meal_dinner").typeText("\n") // Return/Done commits the time
         XCTAssertTrue(keyboardGone(app), "keyboard still shown after committing the time with Done")
+        goToStep(app, 3)
         element(app, "mode_After").tap()
         let offset = element(app, "offset")
         XCTAssertEqual(offset.value as? String ?? offset.label, "30", "default after-meal offset is not 30")
@@ -226,37 +288,35 @@ final class CarefullFlowUITests: XCTestCase {
         offset.tap()
         XCTAssertFalse(keyboardGone(app, timeout: 2), "keyboard not shown for the offset field")
         let save = element(app, "save")
-        scrollTo(app, save)
-        recordTouchTarget(save, "save")
+        recordTouchTarget(save, "save", min: 64)
         save.tap()
         XCTAssertTrue(keyboardGone(app), "keyboard still shown after Save")
-        XCTAssertTrue(text(app, containing: "저장했습니다.").waitForExistence(timeout: 20), "save success message missing")
+        XCTAssertTrue(text(app, containing: "저장했어요.").waitForExistence(timeout: 20), "save success message missing")
+        element(app, "settings_done").tap()
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: 10))
         for t in ["08:30", "12:30", "18:30"] {
-            XCTAssertTrue(text(app, containing: "\(t) 예정").waitForExistence(timeout: 10), "occurrence \(t) not scheduled")
+            let e = text(app, containing: "\(t) 예정")
+            scrollTo(app, e)
+            XCTAssertTrue(e.waitForExistence(timeout: 10), "occurrence \(t) not scheduled")
         }
         screenshot(app, "03-saved-today")
 
-        let open = firstElement(app, prefix: "open_")
-        scrollTo(app, open)
-        waitForStableFrame(open)
-        recordTouchTarget(open, "open_alarm")
-        open.tap()
-        // Opening the alarm alone must not record anything.
-        XCTAssertFalse(text(app, containing: "응답함").exists, "opening an alarm changed the status")
-
-        for id in ["result_taken", "result_skipped", "result_unsure"] {
-            let b = element(app, id)
+        for wire in ["taken", "skipped", "unsure"] {
+            let b = firstResult(app, wire)
             scrollTo(app, b)
-            XCTAssertTrue(b.waitForExistence(timeout: 10), "\(id) missing")
-            recordTouchTarget(b, id)
+            XCTAssertTrue(b.waitForExistence(timeout: 10), "\(wire) button missing on the card")
+            recordTouchTarget(b, "result_\(wire)", min: 56)
         }
+        XCTAssertTrue(text(app, containing: "약 안 먹음").exists && text(app, containing: "기억이 안남").exists, "result words")
+        XCTAssertFalse(text(app, containing: "08:30 약 먹음").exists, "showing the card recorded something")
         screenshot(app, "04-result-choices")
 
-        element(app, "result_taken").tap()
-        XCTAssertTrue(text(app, containing: "기록했습니다.").waitForExistence(timeout: 20), "result success message missing")
-        let responded = text(app, containing: "08:30 응답함: 복용함")
+        tapStable(app, firstResult(app, "taken"))
+        XCTAssertTrue(text(app, containing: "기록했어요.").waitForExistence(timeout: 20), "result success message missing")
+        let responded = text(app, containing: "08:30 약 먹음")
         scrollTo(app, responded)
-        XCTAssertTrue(responded.exists, "08:30 not shown as responded/taken")
+        XCTAssertTrue(responded.exists, "08:30 not shown as 약 먹음")
+        XCTAssertTrue(text(app, containing: "선택됨").exists, "the recorded answer must say 선택됨")
         XCTAssertTrue(text(app, containing: "12:30 예정").exists, "other occurrences must stay scheduled")
         screenshot(app, "05-result-recorded")
     }
@@ -282,55 +342,69 @@ final class CarefullFlowUITests: XCTestCase {
         app.terminate()
         XCTAssertEqual(app.state, .notRunning, "app process still alive after terminate")
         app.launch()
-        XCTAssertTrue(text(app, containing: "복약 시간 관리").waitForExistence(timeout: launchTimeout), "relaunch did not render")
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout), "relaunch did not render")
     }
 
     private func enterScheduleAndSave(_ app: XCUIApplication) {
+        openSettings(app, step: 2)
         type(app, "meal_breakfast", "08:00")
         type(app, "meal_lunch", "12:00")
         type(app, "meal_dinner", "18:00")
         element(app, "meal_dinner").typeText("\n")
+        goToStep(app, 3)
         element(app, "mode_After").tap()
         tapStable(app, element(app, "save"))
-        XCTAssertTrue(text(app, containing: "저장했습니다.").waitForExistence(timeout: 20), "save success message missing")
+        XCTAssertTrue(text(app, containing: "저장했어요.").waitForExistence(timeout: 20), "save success message missing")
+        element(app, "settings_done").tap()
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: 10))
     }
 
-    private func chooseResultForFirstAlarm(_ app: XCUIApplication, _ id: String, message: String) {
-        tapStable(app, firstElement(app, prefix: "open_"))
-        let b = element(app, id)
-        XCTAssertTrue(b.waitForExistence(timeout: 10), "\(id) missing")
-        tapStable(app, b)
+    private func chooseResultForFirstAlarm(_ app: XCUIApplication, _ wire: String, message: String) {
+        tapStable(app, firstResult(app, wire))
         XCTAssertTrue(text(app, containing: message).waitForExistence(timeout: 20), "'\(message)' missing")
+    }
+
+    /// Meal times (2/3) and offset (3/3) as the settings show them after a restart.
+    private func savedSettings(_ app: XCUIApplication) -> (String, String, String, String) {
+        openSettings(app, step: 2)
+        let meals = (fieldValue(app, "meal_breakfast"), fieldValue(app, "meal_lunch"), fieldValue(app, "meal_dinner"))
+        goToStep(app, 3)
+        let offset = fieldValue(app, "offset")
+        closeSettings(app)
+        return (meals.0, meals.1, meals.2, offset)
     }
 
     func testRestartKeepsMealTimesAlarmTodayAndTheChosenResult() throws {
         let app = makeApp()
         app.launch()
-        XCTAssertTrue(text(app, containing: "복약 시간 관리").waitForExistence(timeout: launchTimeout))
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
         enterScheduleAndSave(app)
-        chooseResultForFirstAlarm(app, "result_taken", message: "기록했습니다.")
-        XCTAssertTrue(text(app, containing: "08:30 응답함: 복용함").exists)
+        chooseResultForFirstAlarm(app, "taken", message: "기록했어요.")
+        XCTAssertTrue(text(app, containing: "08:30 약 먹음").exists)
         screenshot(app, "10-before-restart")
 
         restart(app)
-        XCTAssertEqual(fieldValue(app, "meal_breakfast"), "08:00")
-        XCTAssertEqual(fieldValue(app, "meal_lunch"), "12:00")
-        XCTAssertEqual(fieldValue(app, "meal_dinner"), "18:00")
-        XCTAssertEqual(fieldValue(app, "offset"), "30")
-        let responded = text(app, containing: "08:30 응답함: 복용함")
+        let s = savedSettings(app)
+        XCTAssertEqual(s.0, "08:00")
+        XCTAssertEqual(s.1, "12:00")
+        XCTAssertEqual(s.2, "18:00")
+        XCTAssertEqual(s.3, "30")
+        let responded = text(app, containing: "08:30 약 먹음")
         scrollTo(app, responded)
         XCTAssertTrue(responded.waitForExistence(timeout: 20), "taken result lost after restart")
-        XCTAssertTrue(text(app, containing: "12:30 예정").exists, "unanswered occurrence must stay scheduled")
-        XCTAssertTrue(text(app, containing: "18:30 예정").exists, "unanswered occurrence must stay scheduled")
-        XCTAssertFalse(text(app, containing: "12:30 응답함").exists)
+        for t in ["12:30", "18:30"] {
+            let e = text(app, containing: "\(t) 예정")
+            scrollTo(app, e)
+            XCTAssertTrue(e.exists, "unanswered occurrence \(t) must stay scheduled")
+        }
+        XCTAssertFalse(text(app, containing: "12:30 약").exists)
         screenshot(app, "11-after-restart")
 
         // change the same occurrence's result, restart again: the latest value wins
-        tapStable(app, firstElement(app, prefix: "open_"))
-        tapStable(app, element(app, "result_skipped"))
-        XCTAssertTrue(text(app, containing: "기록했습니다.").waitForExistence(timeout: 20))
+        tapStable(app, firstResult(app, "skipped"))
+        XCTAssertTrue(text(app, containing: "기록했어요.").waitForExistence(timeout: 20))
         restart(app)
-        let changed = text(app, containing: "08:30 응답함: 건너뜀")
+        let changed = text(app, containing: "08:30 약 안 먹음")
         scrollTo(app, changed)
         XCTAssertTrue(changed.waitForExistence(timeout: 20), "skipped result lost after restart")
     }
@@ -338,62 +412,61 @@ final class CarefullFlowUITests: XCTestCase {
     func testInjectedStorageFailureShowsErrorNeverSuccessAndRestartKeepsThePreviousValue() throws {
         let app = makeApp(["-CAREFULL_FAIL_ONCE", "record_result:record_history"])
         app.launch()
-        XCTAssertTrue(text(app, containing: "복약 시간 관리").waitForExistence(timeout: launchTimeout))
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
         enterScheduleAndSave(app) // the armed fault only matches a result write, so saving works
-        tapStable(app, firstElement(app, prefix: "open_"))
-        tapStable(app, element(app, "result_taken"))
-        XCTAssertTrue(text(app, containing: "기록하지 못했습니다.").waitForExistence(timeout: 20), "failure message missing")
-        XCTAssertFalse(text(app, containing: "기록했습니다.").exists, "success shown for a failed write")
-        XCTAssertFalse(text(app, containing: "응답함").exists, "result shown although the write failed")
+        tapStable(app, firstResult(app, "taken"))
+        XCTAssertTrue(text(app, containing: "기록하지 못했어요.").waitForExistence(timeout: 20), "failure message missing")
+        XCTAssertFalse(text(app, containing: "기록했어요.").exists, "success shown for a failed write")
+        XCTAssertFalse(text(app, containing: "08:30 약 먹음").exists, "result shown although the write failed")
         screenshot(app, "12-injected-failure")
 
         // the app (new process, no fault armed) still shows the previous value; the same action then works
         app.terminate()
         let again = makeApp()
         again.launch()
-        XCTAssertTrue(text(again, containing: "복약 시간 관리").waitForExistence(timeout: launchTimeout))
+        XCTAssertTrue(homeTitle(again).waitForExistence(timeout: launchTimeout))
         XCTAssertTrue(text(again, containing: "08:30 예정").waitForExistence(timeout: 20), "previous value lost")
-        XCTAssertFalse(text(again, containing: "응답함").exists)
-        chooseResultForFirstAlarm(again, "result_taken", message: "기록했습니다.")
+        XCTAssertFalse(text(again, containing: "08:30 약 먹음").exists)
+        chooseResultForFirstAlarm(again, "taken", message: "기록했어요.")
     }
 
     func testPostCommitSafetyFailureStopsWritingAndRestartShowsTheCommittedResult() throws {
         let app = makeApp(["-CAREFULL_FAIL_ONCE", "record_result:after_commit"])
         app.launch()
-        XCTAssertTrue(text(app, containing: "복약 시간 관리").waitForExistence(timeout: launchTimeout))
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
         enterScheduleAndSave(app)
-        tapStable(app, firstElement(app, prefix: "open_"))
-        tapStable(app, element(app, "result_taken"))
+        tapStable(app, firstResult(app, "taken"))
         XCTAssertTrue(text(app, containing: "안전하게 저장할 수 없어").waitForExistence(timeout: 20), "unavailable message missing")
-        XCTAssertFalse(text(app, containing: "기록했습니다.").exists, "success shown although storage became unavailable")
-        let save = element(app, "save")
-        scrollTo(app, save)
-        XCTAssertFalse(save.isEnabled, "writes must stay disabled")
+        XCTAssertFalse(text(app, containing: "기록했어요.").exists, "success shown although storage became unavailable")
+        XCTAssertFalse(firstResult(app, "skipped").isEnabled, "result buttons must stay disabled")
+        openSettings(app, step: 3)
+        XCTAssertFalse(element(app, "save").isEnabled, "writes must stay disabled")
         screenshot(app, "13-committed-unavailable")
 
         app.terminate()
         let again = makeApp()
         again.launch()
-        let responded = text(again, containing: "08:30 응답함: 복용함")
+        let responded = text(again, containing: "08:30 약 먹음")
         XCTAssertTrue(responded.waitForExistence(timeout: launchTimeout), "the committed action must be durable after restart")
     }
 
     func testLostKeyShowsUnavailableAndNeverCreatesNewData() throws {
         let app = makeApp()
         app.launch()
-        XCTAssertTrue(text(app, containing: "복약 시간 관리").waitForExistence(timeout: launchTimeout))
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
         enterScheduleAndSave(app)
         app.terminate()
 
         let lost = makeApp(["-CAREFULL_REMOVE_KEY", "1"])
         lost.launch()
         XCTAssertTrue(text(lost, containing: "안전하게 저장할 수 없어").waitForExistence(timeout: launchTimeout), "unavailable message missing")
-        let save = element(lost, "save")
-        scrollTo(lost, save)
-        XCTAssertFalse(save.isEnabled, "save must be disabled")
-        XCTAssertFalse(text(lost, containing: "저장했습니다.").exists)
-        XCTAssertFalse(text(lost, containing: "오늘 예정된 알람이 없습니다.").exists, "an empty-state claim would be false")
-        XCTAssertFalse(element(lost, "delete_all").isEnabled)
+        XCTAssertFalse(text(lost, containing: "오늘 예정된 알람이 없어요.").exists, "an empty-state claim would be false")
+        openSettings(lost, step: 3)
+        XCTAssertFalse(element(lost, "save").isEnabled, "save must be disabled")
+        XCTAssertFalse(text(lost, containing: "저장했어요.").exists)
+        let delete = element(lost, "delete_all")
+        scrollTo(lost, delete)
+        XCTAssertFalse(delete.isEnabled)
         screenshot(lost, "14-key-lost")
 
         // relaunch without removing again: the key must not have been re-created, still unavailable
@@ -406,24 +479,28 @@ final class CarefullFlowUITests: XCTestCase {
     func testDeleteCancelKeepsDataConfirmEmptiesAcrossRestart() throws {
         let app = makeApp()
         app.launch()
-        XCTAssertTrue(text(app, containing: "복약 시간 관리").waitForExistence(timeout: launchTimeout))
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
         enterScheduleAndSave(app)
-        chooseResultForFirstAlarm(app, "result_taken", message: "기록했습니다.")
+        chooseResultForFirstAlarm(app, "taken", message: "기록했어요.")
 
+        openSettings(app, step: 3)
         tapStable(app, element(app, "delete_all"))
-        tapStable(app, app.buttons["취소"].firstMatch)
+        XCTAssertTrue(text(app, containing: "되돌릴 수 없어요").exists, "the confirmation must say it cannot be undone")
+        tapStable(app, element(app, "cancel_delete"))
         restart(app)
-        XCTAssertTrue(text(app, containing: "08:30 응답함: 복용함").waitForExistence(timeout: 20), "cancelled delete must keep data")
-        XCTAssertEqual(fieldValue(app, "meal_breakfast"), "08:00")
+        XCTAssertTrue(text(app, containing: "08:30 약 먹음").waitForExistence(timeout: 20), "cancelled delete must keep data")
+        XCTAssertEqual(savedSettings(app).0, "08:00")
 
+        openSettings(app, step: 3)
         tapStable(app, element(app, "delete_all"))
         tapStable(app, element(app, "confirm_delete"))
-        XCTAssertTrue(text(app, containing: "모든 기록을 삭제했습니다.").waitForExistence(timeout: 20))
+        XCTAssertTrue(text(app, containing: "모든 기록을 지웠어요.").waitForExistence(timeout: 20))
         restart(app)
-        XCTAssertTrue(text(app, containing: "오늘 예정된 알람이 없습니다.").waitForExistence(timeout: 20), "data came back after delete+restart")
-        XCTAssertEqual(fieldValue(app, "meal_breakfast"), "")
-        XCTAssertEqual(fieldValue(app, "offset"), "30")
-        XCTAssertFalse(text(app, containing: "응답함").exists)
+        XCTAssertTrue(text(app, containing: "오늘 예정된 알람이 없어요.").waitForExistence(timeout: 20), "data came back after delete+restart")
+        let s = savedSettings(app)
+        XCTAssertEqual(s.0, "")
+        XCTAssertEqual(s.3, "30")
+        XCTAssertFalse(text(app, containing: "08:30 약").exists)
         screenshot(app, "15-after-delete-restart")
     }
 
@@ -492,13 +569,13 @@ final class CarefullFlowUITests: XCTestCase {
 
     /// Login gate (MVP §6.1, project decision 2026-12-04): with a relay and no stored session the app opens on the
     /// consent screen; "다음" stays off until all three required items are checked, then leads to the Kakao login
-    /// screen; "동의 화면으로" goes back with the ticks kept. No network is used (the relay URL is never contacted).
+    /// screen; the top-left "돌아가기" goes back with the ticks kept. No network is used (the relay URL is never contacted).
     func testConsentThenNextShowsKakaoLoginScreen() throws {
         let app = makeApp(login: .gate)
         app.launch()
         let next = element(app, "consent_continue")
         XCTAssertTrue(next.waitForExistence(timeout: launchTimeout), "consent screen not shown\n\(app.debugDescription)")
-        XCTAssertFalse(text(app, containing: "복약 시간 관리").exists, "main screen visible before login")
+        XCTAssertFalse(homeTitle(app).exists, "main screen visible before login")
         XCTAssertFalse(next.isEnabled, "다음 enabled with nothing checked")
         let items = ["consent_account", "consent_health_data_server_storage", "consent_external_ai_overseas_transfer"]
         for (i, id) in items.enumerated() {
@@ -524,7 +601,7 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertTrue(next.isEnabled, "ticks lost after going back")
     }
 
-    /// 내 계정 with a signed-in session: the withdrawal confirmation names what is deleted where; when the server cannot
+    /// 내 정보 tab with a signed-in session: the withdrawal confirmation names what is deleted where; when the server cannot
     /// be reached nothing is deleted and the user stays signed in with an error (MVP §6.9.1, §7.1).
     func testWithdrawConfirmationListsWhatIsDeletedAndOfflineDeletesNothing() throws {
         let app = makeApp(login: .fakeSession)
@@ -533,6 +610,7 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertTrue(account.waitForExistence(timeout: launchTimeout), "signed-in tabs not shown\n\(app.debugDescription)")
         account.tap()
         XCTAssertTrue(element(app, "account_nickname").waitForExistence(timeout: 10))
+        XCTAssertTrue(text(app, containing: "내 정보").exists, "screen title must match the tab name")
         element(app, "account_withdraw").tap()
         let confirmText = element(app, "account_withdraw_text")
         XCTAssertTrue(confirmText.waitForExistence(timeout: 10))
@@ -545,5 +623,58 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertTrue(element(app, "account_nickname").exists, "signed out although nothing was deleted")
         XCTAssertTrue(element(app, "account_withdraw").exists, "withdrawal not offered again after the failure")
         screenshot(app, "auth-04-withdraw-failed-kept")
+    }
+    // ---- senior UI evidence (docs/ux/시니어-UX-UI-지침.md 지침 5: smallest device, largest text) ----------------------
+
+    /// Saves PNGs of the main screens to $SENIOR_UI_SHOTS (pass TEST_RUNNER_SENIOR_UI_SHOTS to xcodebuild); file names
+    /// start with $SENIOR_UI_TAG (device and text size). SENIOR_UI_LARGE=1 launches at the largest accessibility size.
+    /// Without SENIOR_UI_SHOTS the screenshots are kept only as test attachments.
+    func testSeniorUiScreenshots() throws {
+        let env = ProcessInfo.processInfo.environment
+        let dir = env["SENIOR_UI_SHOTS"] ?? ""
+        let tag = env["SENIOR_UI_TAG"] ?? "shot"
+        let large = env["SENIOR_UI_LARGE"] == "1"
+        let app = makeApp(large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : [], login: .fakeSession)
+        app.launch()
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout), "home not shown\n\(app.debugDescription)")
+        if !dir.isEmpty { try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true) }
+        func save(_ name: String) {
+            sleep(1)
+            screenshot(app, "\(tag)-\(name)")
+            guard !dir.isEmpty else { return }
+            let url = URL(fileURLWithPath: dir).appendingPathComponent("\(tag)-\(name).png")
+            do { try app.screenshot().pngRepresentation.write(to: url) } catch { XCTFail("could not write \(url): \(error)") }
+            print("SENIOR_SHOT \(url.path)")
+        }
+        save("01-medication-empty")
+        openSettings(app)
+        save("02-settings-1-period")
+        goToStep(app, 2)
+        type(app, "meal_breakfast", "08:00")
+        type(app, "meal_lunch", "12:00")
+        type(app, "meal_dinner", "18:00")
+        element(app, "meal_dinner").typeText("\n")
+        _ = keyboardGone(app)
+        save("03-settings-2-meals")
+        goToStep(app, 3)
+        save("04-settings-3-alarm")
+        let delete = element(app, "delete_all")
+        scrollTo(app, delete)
+        save("05-settings-3-bottom")
+        tapStable(app, element(app, "save"))
+        XCTAssertTrue(text(app, containing: "저장했어요.").waitForExistence(timeout: 20))
+        save("06-settings-saved")
+        element(app, "settings_done").tap()
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: 10))
+        save("07-medication-today")
+        tapStable(app, firstResult(app, "taken"))
+        XCTAssertTrue(text(app, containing: "기록했어요.").waitForExistence(timeout: 20))
+        save("08-medication-recorded")
+        element(app, "tab_qa").tap()
+        XCTAssertTrue(element(app, "qa_disclaimer").waitForExistence(timeout: 20))
+        save("09-qa")
+        element(app, "tab_account").tap()
+        XCTAssertTrue(element(app, "account_nickname").waitForExistence(timeout: 20))
+        save("10-my-info")
     }
 }
