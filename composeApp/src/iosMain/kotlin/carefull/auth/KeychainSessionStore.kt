@@ -66,6 +66,13 @@ class KeychainSessionStore(
         const val SERVICE = "carefull.auth.session"
         const val ACCOUNT = "relay.session.v1"
 
+        /**
+         * The app's store; a debug [namespace] (UI tests, `-CAREFULL_NAMESPACE`, Swift `#if DEBUG` only) gets its own
+         * item, as the database key does, so tests never read or clear a real session. Release passes null.
+         */
+        fun forNamespace(namespace: String?): KeychainSessionStore =
+            if (namespace.isNullOrBlank()) KeychainSessionStore() else KeychainSessionStore(service = "$SERVICE.$namespace")
+
         private val lock = NSRecursiveLock()
 
         private inline fun <T> locked(block: () -> T): T {

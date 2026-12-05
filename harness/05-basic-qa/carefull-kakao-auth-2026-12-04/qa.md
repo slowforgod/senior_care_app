@@ -207,3 +207,106 @@ Environment: macOS (Darwin 25.6.0), Node v23.11.0, wrangler 4.168.0 (dry run onl
 
 Status: PASS (automated) — every automated AC case passes on 70f5af7 (relay 121/0, typecheck clean, Kotlin iOS 411/0,
 simulator Debug build with empty key, wrangler dry run). N-1/N-2/N-3 remain NOT_RUN. Participant release: NOT_IN_SCOPE.
+
+## Basic QA — attempt 4 (login wiring, candidate 7969709 on kakao-auth-wire)
+
+```text
+Task / Mode / Candidate: carefull-kakao-auth-2026-12-04 / Basic QA attempt 4 (Test only, no repairs) / commit 7969709
+  on kakao-auth-wire (base ae7e5dc), worktree /Users/user/Desktop/harness/carefull-auth, git status clean before/after.
+Role: independent QA (Claude, same session as Code Review attempt 4; did not write the code). AGENTS.md wants a
+  separate QA agent and gpt-6.1-terra/high — deviation per 현's 2026-12-04 06:59 decision.
+Environment: macOS (Darwin 25.6.0), Node v23.11.0, Gradle (iosX64Test, Android assemble with ANDROID_HOME=~/Library/
+  Android/sdk), Xcode, iPhone 17 Simulator (D381E8EA-…, iOS 26.5). Secrets.xcconfig present (relay host/token, Kakao
+  native key; values not printed). No real Kakao login, no remote wrangler/D1 command, no deploy, no device.
+  No earlier PASS reused.
+```
+
+### Commands
+
+| Command | Result |
+|---|---|
+| `cd relay && npm test` | 123 tests: 121 pass, 0 fail, 2 skipped (bge-m3 cache missing, same as attempt 3) |
+| `cd relay && npx tsc --noEmit` (= `npm run typecheck`) | exit 0 |
+| `./gradlew :composeApp:iosX64Test --rerun` | BUILD SUCCESSFUL in 5m 56s; JUnit XML (67 files, all 2026-12-05T12:3xZ): 410 testcases, 0 failures/errors/skipped. Auth/relay: AuthApiTest 3, AuthViewModelTest 7, RelayAuthorizationTest 7, IosRelayConfigTest 1, RelaySpeechToTextTest 7, RelayClientTest 12. Note: test sources are identical to 70f5af7 (attempt 3: 411); the missing case is `IosTextToSpeechTest.noKoreanVoiceIsScreenOnlyAndEveryCallIsANoOp`, absent from the XML (suite reports 3 of 4; its system-out carries a garbled byte after an NSLog line). Not counted as PASS; unrelated to this diff (iosTest TTS, untouched). |
+| `xcodebuild build -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug -destination 'platform=iOS Simulator,id=D381E8EA-…' -derivedDataPath build/ios-derived` | `** BUILD SUCCEEDED **`. Built Info.plist: `KakaoNativeAppKey` = the key 현 sent 2026-12-05 11:50Z, `CFBundleURLSchemes[0]` = `kakao`+key, `LSApplicationQueriesSchemes=[kakaokompassauth,kakaolink]`, `CarefullRelayHost` set |
+| `./gradlew :composeApp:assembleDebug :composeApp:assembleRelease` (ANDROID_HOME set; first try without it failed: SDK location not found) | BUILD SUCCESSFUL in 2m 45s (App.kt change compiles for Android) |
+| `scripts/check-network-capability.sh sources` | exit 0: "network client symbols only in carefull/qa/llm, Ktor imports in carefull/auth, path status in IosNetworkMonitor (68 allowed hits)"; hosts `<none yet>`; Android classpath only Ktor + its OkHttp engine. Same sources with the old script (ae7e5dc): FAIL. Negative probes on a scratch copy: see review attempt 4 (W-3) |
+| `scripts/check-network-capability.sh ios-linkage` | exit 0: SQLCipher 4.10.0 embedded; CFNetwork and Network.framework linked directly (reported, not gated) |
+| `scripts/check-network-capability.sh ios-symbols` | FAIL (exit 1), pre-existing: `iosApp.debug.dylib` imports `_nw_path_*` (IosNetworkMonitor) and Swift `NWPathMonitor` (Alamofire); `iosApp` itself clean (review W-4) |
+| `scripts/check-network-capability.sh ios-release D381E8EA-…` | exit 0: debug injection strings 5, Release 0 |
+| `scripts/check-network-capability.sh android-manifest` | FAIL (exit 1), pre-existing / not touched: debug merged manifest has `android.permission.INTERNET` (from the approved Ktor/OkHttp client; androidMain unchanged by this diff). Gate predates cloud Q&A |
+| `scripts/check-network-capability.sh release-apk` | exit 0: debug APK injection strings 4, release 0 |
+| `git diff --check ae7e5dc kakao-auth-wire` | clean |
+
+### Cases
+
+| # | AC | Expected | Actual | Outcome | Evidence |
+|---|---|---|---|---|---|
+| A-1..A-7 | AC-A01…A07 | unit cases of attempt 3 | all pass again on 7969709 | PASS | iosX64Test above (AuthViewModelTest 7, AuthApiTest 3, RelayAuthorizationTest 7) |
+| R-1..R-8 | AC-R01…R08 | relay cases of attempt 3 | all pass again | PASS | relay npm test above |
+| N-4 | AC-A01 | Debug build with key + relay, fresh launch with no session: consent screen first; tap all three items → 다음 enabled → login screen ("카카오로 로그인", yellow 카카오 로그인 button, 동의 화면으로) | as expected; 동의 화면으로 returns to consent with the three ticks kept; no crash | PASS | Simulator screenshots in this session (consent, all ticked + 다음, login screen). Kakao button NOT tapped (brief) |
+| N-5 | AC-A02 | real Kakao login → signed in → main screens with 내 계정 | — | NOT_RUN | brief: do not complete a real Kakao login |
+| N-6 | AC-A05/A06 | 내 계정 logout / 탈퇴 confirm on Simulator | — | NOT_RUN | needs a signed-in session (N-5) |
+| N-1 | AC-A03 | KeychainSessionStore on Simulator | — | NOT_RUN | still no iosTest; needs N-5 for the app path |
+| N-3 | AC-R* | relay on real D1 + Kakao | — | NOT_RUN | not deployed; remote commands not run (brief) |
+| U-1 | — | CarefullFlowUITests | — | NOT_RUN | by code reading they now stop at the consent screen whenever the build has a relay host (review W-6, with the recommended `-CAREFULL_RELAY_URL ""` launch argument) |
+
+### Defects / Repairs
+
+- No automated case fails because of this diff. Review attempt 4: W-1 (P2, withdrawal text vs device data), W-2…W-6 (P3).
+- Pre-existing gate failures recorded, not caused by this diff: ios-symbols (W-4), android-manifest (INTERNET).
+- No code, test or config was changed by QA; build outputs only under ignored build/ directories.
+
+Status: PASS (automated + Simulator consent→login) on 7969709 — relay 121/0, typecheck clean, Kotlin iOS 410/0 (one
+TTS case missing from the report, see above), Debug Simulator build with key, Android assemble, consent → login screen
+on Simulator. Real Kakao login, logout/탈퇴 on Simulator, UI tests: NOT_RUN. Overall stage result follows review
+attempt 4 (NEEDS_CHANGES for W-1). Participant release: NOT_IN_SCOPE.
+
+## Basic QA — attempt 5 (Implementation round 5, candidate 183d960 / 4d701e9 on kakao-auth-wire)
+
+```text
+Task / Mode / Candidate: carefull-kakao-auth-2026-12-04 / Basic QA attempt 5 (Test only, no repairs) / 4d701e9
+  (code 183d960, base faeb4bd), worktree /Users/user/Desktop/harness/carefull-auth, git status clean before/after.
+Role: independent QA (Claude, same session as Code Review attempt 5; did not write the code). AGENTS.md wants a
+  separate QA agent and gpt-6.1-terra/high — deviation per 현's 2026-12-04 06:59 decision.
+Environment: macOS (Darwin 25.6.0), Gradle, Xcode, iPhone 17 Simulator (D381E8EA-…, iOS 26.5). Secrets.xcconfig present
+  (not read/printed). No real Kakao login, no remote wrangler/D1, no deploy. No earlier PASS reused.
+```
+
+### Commands
+
+| Command | Result |
+|---|---|
+| `cd relay && npm test` | exit 0: 123 tests, 121 pass, 0 fail, 2 skipped (bge-m3 cache missing, pre-existing) |
+| `./gradlew :composeApp:iosX64Test --rerun-tasks` | exit 0; JUnit XML: 418 testcases, 0 failures/errors/skipped (includes DeviceDataEraserTest, AuthViewModelTest) |
+| `scripts/check-network-capability.sh sources` | exit 0: 68 allowed hits, hosts `<none yet>`, Android classpath Ktor/OkHttp only |
+| `scripts/test_check_network_sources.sh` | 12/12 probes as expected; plus 7 extra reviewer probes all as expected (review attempt 5, W-3) |
+| `ANDROID_HOME=… ./gradlew :composeApp:assembleDebug` | exit 0 (App.kt signature change compiles for Android) |
+| `xcodebuild build-for-testing … -configuration Debug -destination 'platform=iOS Simulator,id=D381E8EA-…' -derivedDataPath build/ios-derived` | `** TEST BUILD SUCCEEDED **` |
+| `xcodebuild test-without-building … -only-testing` the 3 tests below | `** TEST EXECUTE SUCCEEDED **` |
+| `xcodebuild build … -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath <scratch>` | `** BUILD SUCCEEDED **` |
+| Release `iosApp.app` scan (ASCII and UTF-16) | `CAREFULL_TEST_SESSION`, `CAREFULL_NAMESPACE`, `CAREFULL_RELAY_URL`, `CAREFULL_FAIL_ONCE`, `CAREFULL_REMOVE_KEY`: absent (Swift debug seam compiled out). Kotlin `debug-ui-test-session`, `UnreachableAuthBackend`: present but unreachable (review R5-4). Production Keychain service `carefull.auth.session` present; no namespaced variant literal. |
+| `git diff --check faeb4bd 4d701e9` | clean |
+
+### Cases
+
+| # | AC | Expected | Actual | Outcome | Evidence |
+|---|---|---|---|---|---|
+| W-1 | AC-A08 | erase after server success only; failure/401/unavailable store → nothing erased | as expected | PASS (unit) | AuthViewModelTest withdrawal cases; DeviceDataEraserTest 2 |
+| W-2 | AC-A09 | stored session opens without network; later 401 → consent | as expected | PASS (unit) | `aStoredSessionOpensTheAppWithoutNetworkAndALater401SignsOut` |
+| U-2 | AC-A01/A09 | `.gate` launch: consent first, 다음 off until 3 ticks, → login screen, back keeps ticks | as expected | PASS (22 s) | `testConsentThenNextShowsKakaoLoginScreen`; screenshots auth-01/02 |
+| U-3 | AC-A06/A08 | fake session: confirmation lists server + device items; offline confirm → "탈퇴하지 못했어요. 아무것도 지우지 않았어요…", still signed in, 탈퇴하기 offered again | as expected (screenshots checked: text fits, no overlap) | PASS (13 s) | `testWithdrawConfirmationListsWhatIsDeletedAndOfflineDeletesNothing`; auth-03/04 |
+| U-4 | — | Q&A tab reachable with fake session, read-aloud | passes | PASS (38 s; answer is the fixed fallback because deployed relay /v1/ask is 404 — known) | `testQaAnswerIsReadAloudByCloudVoice` |
+| U-5 | — | `testQaConditionsAndSymptomFollowUp` | — | NOT_RUN | fails on deployed /v1/ask 404 (known, unrelated) |
+| U-6 | — | medication UI tests | — | NOT_RUN | stale since e473a77 (known, separate task) |
+| N-6 | AC-A06/A08 | withdrawal success on screen, records gone | — | NOT_RUN | needs deployed kakao-auth relay with D1 + real login |
+| S-1 | — | ios-symbols | — | NOT_RUN | W-4 open, unchanged |
+
+### Defects / Repairs
+
+- No automated case fails because of this diff. Review attempt 5: R5-1…R5-4 (P3), W-4 still open.
+- No code, test or config changed by QA; outputs only under ignored build/ and the session scratch directory.
+
+Status: PASS on 4d701e9 — relay 121/0, Kotlin iOS 418/0, sources check + 19 probes, Android assemble, Debug and Release
+Simulator builds, Release seam keys absent, 3 UI tests (consent→login, withdrawal confirmation/offline, read-aloud) pass.
+Withdrawal success on screen, real Kakao login: NOT_RUN. Participant release: NOT_IN_SCOPE.

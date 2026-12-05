@@ -7,7 +7,7 @@ sealed interface KakaoLoginResult {
     }
     data object Cancelled : KakaoLoginResult
     data object Failed : KakaoLoginResult
-    /** The Kakao SDK is not in this build yet (iosApp/PROPOSED-kakao-sdk.diff). */
+    /** This build cannot log in with Kakao (no native app key or no "kakao<key>" URL scheme; see KakaoLoginBridge.swift). */
     data object NotAvailable : KakaoLoginResult
 }
 

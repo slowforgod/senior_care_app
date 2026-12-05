@@ -32,8 +32,9 @@ import androidx.compose.ui.unit.sp
 import carefull.feature.medication.MinTouchTarget
 
 /**
- * Sign-in flow: consent → Kakao login. Shows [signedIn] once there is a session. Not wired into App.kt yet (the app
- * keeps working on the install token until login ships; scope open question 1).
+ * Sign-in flow: consent → Kakao login. Shows [signedIn] once there is a session. App.kt puts it in front of the main
+ * screens when the platform wires login (iOS with a relay); the relay keeps accepting the install token while
+ * ALLOW_INSTALL_TOKEN = "1".
  */
 @Composable
 fun AuthGate(vm: AuthViewModel, modifier: Modifier = Modifier, signedIn: @Composable () -> Unit) {
@@ -145,9 +146,10 @@ fun AccountScreen(vm: AuthViewModel, onBack: () -> Unit, modifier: Modifier = Mo
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    "탈퇴하면 서버에 있는 질병 정보, 복약 기록, 질문과 답변 기록이 모두 지워지고 되돌릴 수 없어요. 카카오 연결도 끊어요.",
+                    WITHDRAW_CONFIRM_TEXT,
                     fontSize = 19.sp,
                     color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.testTag("account_withdraw_text"),
                 )
                 Button(
                     onClick = { vm.confirmWithdraw() },
@@ -163,3 +165,10 @@ fun AccountScreen(vm: AuthViewModel, onBack: () -> Unit, modifier: Modifier = Mo
         s.message?.let { Text(authMessageText(it), fontSize = 20.sp, modifier = Modifier.testTag("auth_message")) }
     }
 }
+
+/** What withdrawal deletes (MVP §6.9.1, §7.1): the server holds only the account and consents. */
+const val WITHDRAW_CONFIRM_TEXT =
+    "탈퇴하면 아래 기록이 모두 지워지고 되돌릴 수 없어요.\n" +
+        "• 서버: 계정·동의 기록\n" +
+        "• 이 기기: 질병 정보, 복약 일정·기록, 질문과 답변 기록, 복약 알림\n" +
+        "카카오 연결도 끊어요."
