@@ -12,10 +12,23 @@ import { handleAsk } from "./ask.ts";
 import type { AiBinding } from "./rag/embed.ts";
 import type { RagBundle } from "./rag/bundle.ts";
 import { handleTranscribe } from "./transcribe.ts";
+import { findSession, handleAuthRoute } from "./auth.ts";
 
 export interface Env {
   UPSTREAM_API_KEY?: string;
-  /** Comma-separated lowercase sha256 hex of accepted app install tokens (secret). */
+  /** Accounts, consents and sessions (migrations/0001_users.sql). */
+  DB?: D1Database;
+  /** Kakao native app id; /v1/auth/kakao requires access_token_info.app_id to equal it. */
+  KAKAO_APP_ID?: string;
+  /** Kakao Admin key (secret), only for unlink on withdrawal. Missing -> data is still deleted, kakao_unlinked:false. */
+  KAKAO_ADMIN_KEY?: string;
+  /** Per-client-IP limit on POST /v1/auth/kakao (key = sha256 of CF-Connecting-IP). */
+  AUTH_RATE_LIMITER?: RateLimiter;
+  /** "1" keeps the legacy shared install token (APP_TOKEN_SHA256) working until the app ships login. */
+  ALLOW_INSTALL_TOKEN?: string;
+  /** Optional comma-separated consent versions accepted at login; default ACCEPTED_CONSENT_VERSIONS in src/auth.ts. */
+  ACCEPTED_CONSENT_VERSIONS?: string;
+  /** Legacy: comma-separated lowercase sha256 hex of accepted app install tokens (secret). Only with ALLOW_INSTALL_TOKEN. */
   APP_TOKEN_SHA256?: string;
   UPSTREAM_BASE_URL?: string;
   MODEL_ID?: string;
@@ -50,7 +63,7 @@ export interface RateLimiter {
 export interface LogEntry {
   status: number;
   latency_ms: number;
-  outcome: "done" | ErrorCode | "not_found" | "method_not_allowed" | "misconfigured";
+  outcome: "done" | ErrorCode | "consent_required" | "consent_version_outdated" | "not_found" | "method_not_allowed" | "misconfigured";
   credits: number | null;
   /** Upstream HTTP status, or null when no upstream call was made or it failed before a response. */
   upstream_status: number | null;
@@ -84,6 +97,9 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   if (url.pathname === "/v1/speech") return handleSpeech(request, env, deps);
   if (url.pathname === "/v1/ask") return handleAsk(request, env, deps);
   if (url.pathname === "/v1/transcribe") return handleTranscribe(request, env, deps);
+  if (url.pathname === "/v1/auth/kakao" || url.pathname === "/v1/auth/logout" || url.pathname === "/v1/me") {
+    return handleAuthRoute(request, env, deps, url.pathname);
+  }
   if (url.pathname !== "/v1/chat") {
     finish(404, "not_found");
     return new Response(null, { status: 404 });
@@ -94,18 +110,24 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   }
 
   const config = upstreamConfig(env);
-  if (config === null || !env.APP_TOKEN_SHA256 || !env.RATE_LIMITER) {
+  if (config === null || !authConfigured(env) || !env.RATE_LIMITER) {
     finish(503, "misconfigured");
     return jsonError(503, "upstream_error");
   }
 
-  const principal = await authenticate(request, env);
-  if (principal === null) {
+  let auth: AuthResult | null;
+  try {
+    auth = await authenticate(request, env, deps.now());
+  } catch {
+    finish(503, "misconfigured");
+    return jsonError(503, "upstream_error");
+  }
+  if (auth === null) {
     finish(401, "unauthorized");
     return jsonError(401, "unauthorized");
   }
 
-  const { success } = await env.RATE_LIMITER.limit({ key: principal.key });
+  const { success } = await env.RATE_LIMITER.limit({ key: auth.rateKey });
   if (!success) {
     finish(429, "rate_limited");
     return jsonError(429, "rate_limited");
@@ -225,26 +247,35 @@ export function jsonError(status: number, code: ErrorCode): Response {
   });
 }
 
-export async function sha256Hex(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+export interface AuthResult {
+  /** Our server user id; null only for the legacy shared install token (no account). */
+  userId: string | null;
+  /** Per-user rate-limit key: sha256(userId), or sha256(install token) for the legacy path. */
+  rateKey: string;
 }
 
-/** Who is calling. `key` is the per-caller rate-limit key and never leaves the Worker. */
-export interface Principal {
-  key: string;
+/** Whether any accepted way to authenticate is configured (else routes fail closed with 503). */
+export function authConfigured(env: Env): boolean {
+  return Boolean(env.DB) || (env.ALLOW_INSTALL_TOKEN === "1" && Boolean(env.APP_TOKEN_SHA256));
 }
 
 /**
- * The app's credential check, shared by every route. Today: the shared install token (Bearer), accepted when its
- * sha256 is listed in APP_TOKEN_SHA256; `key` is that sha256. Kakao session tokens replace this later (MVP §6.1).
- * Null when the caller is not accepted (or APP_TOKEN_SHA256 is not configured).
+ * The one authentication check for app routes (/v1/chat, /v1/speech, /v1/ask, /v1/transcribe).
+ * A live session token in D1 wins; the shared install token is accepted only when ALLOW_INSTALL_TOKEN is "1".
+ * Returns null when the request is not authenticated. Throws only when D1 itself fails.
  */
-export async function authenticate(request: Request, env: Env): Promise<Principal | null> {
-  if (!env.APP_TOKEN_SHA256) return null;
+export async function authenticate(request: Request, env: Env, now: number = Date.now()): Promise<AuthResult | null> {
+  const session = await findSession(request, env, now);
+  if (session !== null) return { userId: session.userId, rateKey: await sha256Hex(session.userId) };
+  if (env.ALLOW_INSTALL_TOKEN !== "1" || !env.APP_TOKEN_SHA256) return null;
   const tokenHash = await bearerTokenHash(request.headers.get("authorization"));
   if (tokenHash === null || !tokenAccepted(tokenHash, env.APP_TOKEN_SHA256)) return null;
-  return { key: tokenHash };
+  return { userId: null, rateKey: tokenHash };
+}
+
+export async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 export async function bearerTokenHash(header: string | null): Promise<string | null> {

@@ -8,7 +8,7 @@
 
 import type { ErrorCode } from "./contract.ts";
 import { mapUpstreamStatus } from "./upstream.ts";
-import { authenticate, jsonError, type Deps, type Env, type LogEntry } from "./worker.ts";
+import { authConfigured, authenticate, jsonError, type AuthResult, type Deps, type Env, type LogEntry } from "./worker.ts";
 
 export const TRANSCRIBE_UPSTREAM_URL = "https://api.openai.com/v1/audio/transcriptions";
 export const TRANSCRIBE_TIMEOUT_MS = 20_000;
@@ -99,16 +99,22 @@ export async function handleTranscribe(request: Request, env: Env, deps: Deps): 
     finish(405, "method_not_allowed");
     return new Response(null, { status: 405, headers: { allow: "POST" } });
   }
-  if (!env.UPSTREAM_API_KEY || !env.APP_TOKEN_SHA256 || !env.STT_MODEL_ID || !env.STT_RATE_LIMITER) {
+  if (!env.UPSTREAM_API_KEY || !authConfigured(env) || !env.STT_MODEL_ID || !env.STT_RATE_LIMITER) {
     finish(503, "misconfigured");
     return jsonError(503, "upstream_error");
   }
-  const principal = await authenticate(request, env);
-  if (principal === null) {
+  let auth: AuthResult | null;
+  try {
+    auth = await authenticate(request, env, deps.now());
+  } catch {
+    finish(503, "misconfigured");
+    return jsonError(503, "upstream_error");
+  }
+  if (auth === null) {
     finish(401, "unauthorized");
     return jsonError(401, "unauthorized");
   }
-  const { success } = await env.STT_RATE_LIMITER.limit({ key: principal.key });
+  const { success } = await env.STT_RATE_LIMITER.limit({ key: auth.rateKey });
   if (!success) {
     finish(429, "rate_limited");
     return jsonError(429, "rate_limited");

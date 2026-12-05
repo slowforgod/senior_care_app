@@ -29,7 +29,7 @@ end
 
 app = proj.new_target(:application, 'iosApp', :ios, '16.0')
 grp = proj.main_group.new_group('iosApp', 'iosApp')
-%w[iOSApp.swift ContentView.swift DebugLaunch.swift].each { |f| app.source_build_phase.add_file_reference(grp.new_file(f)) }
+%w[iOSApp.swift ContentView.swift DebugLaunch.swift KakaoLoginBridge.swift].each { |f| app.source_build_phase.add_file_reference(grp.new_file(f)) }
 grp.new_file('Info.plist') # merged into the generated Info.plist; not a bundle resource
 # Relay host/token for every configuration (2026-11-30 현): Config.xcconfig includes the git-ignored Secrets.xcconfig
 # (scripts/write-ios-secrets.sh); Info.plist carries them as CarefullRelayHost/CarefullRelayToken.
@@ -52,6 +52,24 @@ embed.dst_subfolder_spec = '10'
 embed_file = embed.add_file_reference(sqlcipher_ref)
 embed_file.settings = { 'ATTRIBUTES' => %w[CodeSignOnCopy RemoveHeadersOnCopy] }
 app.frameworks_build_phase.add_file_reference(sqlcipher_ref)
+
+# Kakao login (MVP §6.1, 2026-12-04): official Kakao iOS SDK via Swift Package Manager, pinned to an exact version.
+# KakaoSDKCommon (initSDK), KakaoSDKAuth (OAuth token, handleOpenUrl), KakaoSDKUser (loginWithKakaoTalk/Account).
+# The app key comes from KAKAO_NATIVE_APP_KEY (Config.xcconfig <- git-ignored Secrets.xcconfig) through Info.plist.
+KAKAO_SDK_VERSION = '2.30.0'
+kakao_pkg = proj.new(Xcodeproj::Project::Object::XCRemoteSwiftPackageReference)
+kakao_pkg.repositoryURL = 'https://github.com/kakao/kakao-ios-sdk'
+kakao_pkg.requirement = { 'kind' => 'exactVersion', 'version' => KAKAO_SDK_VERSION }
+proj.root_object.package_references << kakao_pkg
+%w[KakaoSDKCommon KakaoSDKAuth KakaoSDKUser].each do |product|
+  dep = proj.new(Xcodeproj::Project::Object::XCSwiftPackageProductDependency)
+  dep.package = kakao_pkg
+  dep.product_name = product
+  app.package_product_dependencies << dep
+  build_file = proj.new(Xcodeproj::Project::Object::PBXBuildFile)
+  build_file.product_ref = dep
+  app.frameworks_build_phase.files << build_file
+end
 
 # On-device RAG assets (e5 Core ML model, `<app>/rag/` bundle, Core ML digest) are no longer built into the app
 # (현 2026-12-04): Q&A runs on the relay's POST /v1/ask. The source stays (IosQaPlatform.create(onDeviceRag = true),

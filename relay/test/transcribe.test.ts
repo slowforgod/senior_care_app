@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkWav, parseTranscript, TRANSCRIBE_UPSTREAM_URL, WAV_LIMITS } from "../src/transcribe.ts";
 import { handle, sha256Hex, type Deps, type Env, type LogEntry } from "../src/worker.ts";
+import { SESSION_TOKEN, SESSION_USER_ID, sessionDb } from "./session-fixture.ts";
 
 const TOKEN = "install-token-for-tests-0123456789";
 const SECRET_KEY = "ck-test-upstream-key";
@@ -61,7 +62,7 @@ function harness(opts: { upstream?: () => Response | Promise<Response>; allow?: 
 }
 
 async function withToken(env: Env): Promise<Env> {
-  return { APP_TOKEN_SHA256: `deadbeef, ${await sha256Hex(TOKEN)}`, ...env };
+  return { ALLOW_INSTALL_TOKEN: "1", APP_TOKEN_SHA256: `deadbeef, ${await sha256Hex(TOKEN)}`, ...env };
 }
 
 function post(body: Uint8Array | string, headers: Record<string, string> = {}): Request {
@@ -228,4 +229,25 @@ test("transcribe: missing model, key, limiter or token config fails closed with 
   }
   const h = harness();
   assert.equal((await handle(new Request("https://relay.example/v1/transcribe"), await withToken(h.env), h.deps)).status, 405);
+});
+
+test("transcribe: a Kakao session token is accepted without any install token and rate-limited per user", async () => {
+  const db = await sessionDb();
+  let h = harness({ env: { DB: db.asD1() } });
+  let res = await handle(post(wav(1000), { authorization: `Bearer ${SESSION_TOKEN}` }), h.env, h.deps);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { text: TRANSCRIPT });
+  assert.deepEqual(h.sttKeys, [await sha256Hex(SESSION_USER_ID)]);
+  const form = h.calls[0].init.body as FormData;
+  for (const [, value] of form.entries()) if (typeof value === "string") assert.ok(!value.includes(SESSION_TOKEN) && !value.includes(SESSION_USER_ID));
+
+  // install token refused without ALLOW_INSTALL_TOKEN; expired session 401; D1 outage 503 — none reach OpenAI
+  h = harness({ env: { DB: db.asD1(), APP_TOKEN_SHA256: await sha256Hex(TOKEN) } });
+  assert.equal((await handle(post(wav(1000)), h.env, h.deps)).status, 401);
+  h = harness({ env: { DB: (await sessionDb({ expiresAt: 1 })).asD1() } });
+  assert.equal((await handle(post(wav(1000), { authorization: `Bearer ${SESSION_TOKEN}` }), h.env, h.deps)).status, 401);
+  db.failing = true;
+  h = harness({ env: { DB: db.asD1() } });
+  assert.equal((await handle(post(wav(1000), { authorization: `Bearer ${SESSION_TOKEN}` }), h.env, h.deps)).status, 503);
+  assert.equal(h.calls.length, 0);
 });

@@ -1,0 +1,165 @@
+package carefull.auth
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import carefull.feature.medication.MinTouchTarget
+
+/**
+ * Sign-in flow: consent → Kakao login. Shows [signedIn] once there is a session. Not wired into App.kt yet (the app
+ * keeps working on the install token until login ships; scope open question 1).
+ */
+@Composable
+fun AuthGate(vm: AuthViewModel, modifier: Modifier = Modifier, signedIn: @Composable () -> Unit) {
+    val s by vm.state.collectAsState()
+    LaunchedEffect(Unit) { vm.restore() }
+    when (s.phase) {
+        AuthPhase.Checking -> Text("확인하는 중이에요…", fontSize = 20.sp, modifier = modifier.padding(16.dp).testTag("auth_checking"))
+        AuthPhase.NeedsConsent -> ConsentScreen(vm, modifier)
+        AuthPhase.NeedsLogin -> LoginScreen(vm, modifier)
+        AuthPhase.SignedIn -> signedIn()
+    }
+}
+
+/** Three required items, each with its own checkbox and explanation; "다음" only when all are checked (AC-A01). */
+@Composable
+fun ConsentScreen(vm: AuthViewModel, modifier: Modifier = Modifier) {
+    val s by vm.state.collectAsState()
+    Column(
+        modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("시작하기 전에 동의가 필요해요", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "아래 세 가지는 서비스에 꼭 필요해서 모두 동의해야 쓸 수 있어요. 탈퇴하면 언제든 기록을 모두 지울 수 있어요.",
+            fontSize = 18.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ConsentItem.entries.forEach { item ->
+            val checked = item in s.agreed
+            Column(
+                Modifier.fillMaxWidth()
+                    .toggleable(value = checked, role = Role.Checkbox) { vm.toggle(item) }
+                    .testTag("consent_${item.wire}"),
+            ) {
+                Row(Modifier.heightIn(min = MinTouchTarget), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = checked, onCheckedChange = null)
+                    Text(item.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+                }
+                Text(item.explanation, fontSize = 18.sp, modifier = Modifier.padding(start = 48.dp))
+            }
+        }
+        s.message?.let { Text(authMessageText(it), fontSize = 20.sp, modifier = Modifier.testTag("auth_message")) }
+        Button(
+            onClick = { vm.continueToLogin() },
+            enabled = s.allAgreed,
+            modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("consent_continue"),
+        ) { Text("다음", fontSize = 22.sp) }
+    }
+}
+
+private val KakaoYellow = Color(0xFFFEE500)
+private val KakaoLabel = Color(0xD9000000)
+
+/** Kakao button (AC-A02); messages stay on this screen. */
+@Composable
+fun LoginScreen(vm: AuthViewModel, modifier: Modifier = Modifier) {
+    val s by vm.state.collectAsState()
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("카카오로 로그인", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "카카오 계정으로 로그인해요. 카카오에서는 회원번호와 닉네임만 받아요.",
+            fontSize = 18.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(
+            onClick = { vm.login() },
+            enabled = !s.busy,
+            colors = ButtonDefaults.buttonColors(containerColor = KakaoYellow, contentColor = KakaoLabel),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("kakao_login"),
+        ) { Text(if (s.busy) "로그인하는 중…" else "카카오 로그인", fontSize = 22.sp) }
+        s.message?.let { Text(authMessageText(it), fontSize = 20.sp, modifier = Modifier.testTag("auth_message")) }
+        OutlinedButton(
+            onClick = { vm.backToConsent() },
+            enabled = !s.busy,
+            modifier = Modifier.heightIn(min = MinTouchTarget).testTag("login_back"),
+        ) { Text("동의 화면으로", fontSize = 18.sp) }
+    }
+}
+
+/** Nickname, logout and withdrawal with a confirmation step (AC-A05, AC-A06). */
+@Composable
+fun AccountScreen(vm: AuthViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val s by vm.state.collectAsState()
+    Column(
+        modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("내 계정", fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            OutlinedButton(onClick = onBack, modifier = Modifier.heightIn(min = MinTouchTarget).testTag("account_back")) {
+                Text("돌아가기", fontSize = 18.sp)
+            }
+        }
+        Text("${s.nickname ?: "이름 없음"} 님으로 로그인했어요.", fontSize = 20.sp, modifier = Modifier.testTag("account_nickname"))
+        OutlinedButton(
+            onClick = { vm.logout() },
+            enabled = !s.busy,
+            modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("account_logout"),
+        ) { Text("로그아웃", fontSize = 20.sp) }
+        if (!s.confirmingWithdraw) {
+            OutlinedButton(
+                onClick = { vm.askWithdraw() },
+                enabled = !s.busy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("account_withdraw"),
+            ) { Text("탈퇴하기", fontSize = 20.sp) }
+        } else {
+            Column(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    "탈퇴하면 서버에 있는 질병 정보, 복약 기록, 질문과 답변 기록이 모두 지워지고 되돌릴 수 없어요. 카카오 연결도 끊어요.",
+                    fontSize = 19.sp,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                Button(
+                    onClick = { vm.confirmWithdraw() },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("account_withdraw_confirm"),
+                ) { Text("모두 지우고 탈퇴", fontSize = 20.sp) }
+                OutlinedButton(
+                    onClick = { vm.cancelWithdraw() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("account_withdraw_cancel"),
+                ) { Text("취소", fontSize = 20.sp) }
+            }
+        }
+        s.message?.let { Text(authMessageText(it), fontSize = 20.sp, modifier = Modifier.testTag("auth_message")) }
+    }
+}

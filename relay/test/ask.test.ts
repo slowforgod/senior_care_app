@@ -10,6 +10,7 @@ import { bm25Tokenize, type Bm25Index } from "../src/rag/retrieval.ts";
 import { EMBED_DIM, EMBED_MODEL, type AiBinding } from "../src/rag/embed.ts";
 import { SseParser } from "../src/upstream.ts";
 import { handle, sha256Hex, type Deps, type Env, type LogEntry } from "../src/worker.ts";
+import { SESSION_TOKEN, SESSION_USER_ID, sessionDb } from "./session-fixture.ts";
 
 const TOKEN = "install-token-for-tests-0123456789";
 const REQUEST_ID = "3f2b8a4e-6c1d-4e2f-9a7b-1c2d3e4f5a6b";
@@ -124,6 +125,7 @@ async function harness(opts: Opts = {}) {
     UPSTREAM_BASE_URL: "https://upstream.example/",
     MODEL_ID: "gpt-6-luna",
     REASONING_EFFORT: "low",
+    ALLOW_INSTALL_TOKEN: "1",
     APP_TOKEN_SHA256: await sha256Hex(TOKEN),
     RATE_LIMITER: { limit: async () => ({ success: opts.allow ?? true }) },
     AI: ai,
@@ -366,4 +368,35 @@ test("ask: log lines never carry question, history or answer text", async () => 
   const logged = JSON.stringify(r.logs);
   for (const piece of ["홍길동", "혈압약", "비밀", "드시면"]) assert.ok(!logged.includes(piece), piece);
   assert.deepEqual(Object.keys(r.logs[0]).sort(), ["credits", "latency_ms", "outcome", "qa", "status", "upstream_status"]);
+});
+
+test("ask: a Kakao session token is accepted without any install token and rate-limited per user", async () => {
+  const keys: string[] = [];
+  const db = await sessionDb();
+  const env: Partial<Env> = {
+    DB: db.asD1(),
+    ALLOW_INSTALL_TOKEN: undefined,
+    APP_TOKEN_SHA256: undefined,
+    RATE_LIMITER: { async limit({ key }) { keys.push(key); return { success: true }; } },
+  };
+  const h = await harness({ env });
+  const body = { question: "혈압약은 언제 먹어요?", conditions: ["hypertension"] };
+  let res = await handle(ask(body, { authorization: `Bearer ${SESSION_TOKEN}` }), h.env, h.deps);
+  assert.equal(res.status, 200);
+  assert.deepEqual((await read(res)).last, DONE);
+  assert.deepEqual(keys, [await sha256Hex(SESSION_USER_ID)]);
+  for (const c of h.calls) assert.ok(!c.body.includes(SESSION_TOKEN) && !c.body.includes(SESSION_USER_ID), "nothing identifying goes upstream");
+
+  // the legacy install token is refused unless ALLOW_INSTALL_TOKEN is "1"
+  res = await handle(ask(body), { ...h.env, APP_TOKEN_SHA256: await sha256Hex(TOKEN) }, h.deps);
+  assert.equal(res.status, 401);
+
+  // an expired session is 401 (the app clears it); a D1 outage is 503, not 401
+  const expired = await harness({ env: { ...env, DB: (await sessionDb({ expiresAt: 1 })).asD1() } });
+  res = await handle(ask(body, { authorization: `Bearer ${SESSION_TOKEN}` }), expired.env, expired.deps);
+  assert.equal(res.status, 401);
+  assert.equal(expired.calls.length + expired.aiTexts.length, 0, "no AI or upstream call before auth");
+  db.failing = true;
+  res = await handle(ask(body, { authorization: `Bearer ${SESSION_TOKEN}` }), h.env, h.deps);
+  assert.equal(res.status, 503);
 });

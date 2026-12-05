@@ -21,8 +21,9 @@ fun interface RelayUploadTransport {
 
 /**
  * S2 through the relay (MVP §6.9.1, spec §0a; 현 2026-12-04, replaces on-device Whisper). The recording is encoded as
- * an in-memory WAV, POSTed once to `/v1/transcribe` with the same bearer token as the chat route, and zeroed right
- * after. Nothing else is sent: no question id, no condition, no device id. The relay forwards it to OpenAI and keeps
+ * an in-memory WAV, POSTed once to `/v1/transcribe` with the same bearer as the chat route ([RelayConfig.bearer]: the
+ * signed-in session, else the install token), and zeroed right after. With no bearer nothing is sent
+ * ([Reason.NOT_CONFIGURED]); a 401 for the session is reported with [RelayConfig.rejected] like chat and speech. Nothing else is sent: no question id, no condition, no device id. The relay forwards it to OpenAI and keeps
  * nothing. Offline, timeout or any relay HTTP failure throws [SpeechServiceUnavailableException] so the screen can
  * switch to text input.
  */
@@ -33,10 +34,11 @@ class RelaySpeechToText(
 ) : SpeechToText {
     override suspend fun transcribe(pcm: PcmBuffer): Transcript {
         val durationMs = pcm.durationMs
+        val bearer = config.bearer() ?: throw SpeechServiceUnavailableException(Reason.NOT_CONFIGURED)
         val wav = WavEncoder.encode(pcm)
         val request = RelayHttpRequest(
             url = config.transcribeUrl,
-            headers = mapOf("Authorization" to "Bearer ${config.installToken}", "Accept" to "application/json"),
+            headers = mapOf("Authorization" to bearer.header, "Accept" to "application/json"),
             body = "",
         )
         val raw = try {
@@ -46,6 +48,7 @@ class RelaySpeechToText(
         } catch (e: CancellationException) {
             throw e
         } catch (e: RelayHttpStatusException) {
+            if (e.status == 401) config.rejected(bearer)
             throw SpeechServiceUnavailableException(Reason.HTTP, e)
         } catch (e: Exception) {
             throw SpeechServiceUnavailableException(Reason.NETWORK, e)

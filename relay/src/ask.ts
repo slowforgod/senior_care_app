@@ -34,7 +34,7 @@ import type { HistoryTurn } from "./qa/types.ts";
 import { retrievalMode, type RagBundle, type Retrieved, type RetrievalMode } from "./rag/bundle.ts";
 import { embed, EMBED_MODEL, type AiBinding } from "./rag/embed.ts";
 import { buildUpstreamBody, mapUpstreamStatus, translateUpstream, upstreamUrl } from "./upstream.ts";
-import { authenticate, jsonError, type Deps, type Env, type LogEntry } from "./worker.ts";
+import { authConfigured, authenticate, jsonError, type AuthResult, type Deps, type Env, type LogEntry } from "./worker.ts";
 
 /**
  * PROVISIONAL (2026-12-04, keep until a reviewed refusal set exists): bge-m3 cosine threshold for the refusal
@@ -343,17 +343,23 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
   const rag = deps.rag?.() ?? null;
   const base = env.UPSTREAM_BASE_URL;
   const mode = retrievalMode(env.RETRIEVAL_MODE);
-  if (mode === null || !env.UPSTREAM_API_KEY || !base?.startsWith("https://") || !env.MODEL_ID || !env.APP_TOKEN_SHA256 || !env.RATE_LIMITER || !env.AI || rag === null) {
+  if (mode === null || !env.UPSTREAM_API_KEY || !base?.startsWith("https://") || !env.MODEL_ID || !authConfigured(env) || !env.RATE_LIMITER || !env.AI || rag === null) {
     finish(503, "misconfigured");
     return jsonError(503, "upstream_error");
   }
-  const principal = await authenticate(request, env);
-  if (principal === null) {
+  let auth: AuthResult | null;
+  try {
+    auth = await authenticate(request, env, deps.now());
+  } catch {
+    finish(503, "misconfigured");
+    return jsonError(503, "upstream_error");
+  }
+  if (auth === null) {
     finish(401, "unauthorized");
     return jsonError(401, "unauthorized");
   }
   // One /v1/ask is one upstream chat call, so it shares the chat limiter (no new namespace).
-  const { success } = await env.RATE_LIMITER.limit({ key: principal.key });
+  const { success } = await env.RATE_LIMITER.limit({ key: auth.rateKey });
   if (!success) {
     finish(429, "rate_limited");
     return jsonError(429, "rate_limited");

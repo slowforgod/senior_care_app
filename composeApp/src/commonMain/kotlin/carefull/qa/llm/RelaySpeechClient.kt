@@ -26,9 +26,10 @@ class RelaySpeechClient(
     suspend fun synthesize(sentence: String): ByteArray {
         val text = sentence.trim()
         if (text.isEmpty() || text.length > MAX_CHARS) throw LlmException(LlmFailureReason.BAD_REQUEST)
+        val bearer = config.bearer() ?: throw LlmException(LlmFailureReason.UNAUTHORIZED)
         val request = RelayHttpRequest(
             url = config.speechUrl,
-            headers = mapOf("Authorization" to "Bearer ${config.installToken}", "Content-Type" to "application/json"),
+            headers = mapOf("Authorization" to bearer.header, "Content-Type" to "application/json"),
             body = requestBody(text),
         )
         return try {
@@ -38,6 +39,7 @@ class RelaySpeechClient(
         } catch (e: CancellationException) {
             throw e
         } catch (e: RelayHttpStatusException) {
+            if (e.status == 401) config.rejected(bearer)
             throw LlmException(if (e.status == 429) LlmFailureReason.RATE_LIMITED else LlmFailureReason.UPSTREAM, e)
         } catch (e: Exception) {
             throw LlmException(LlmFailureReason.NETWORK, e)

@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         MedicationNotificationBridge.shared.install()
+        KakaoLoginBridge.install()
         return true
     }
 
@@ -49,6 +50,7 @@ struct iOSApp: App {
         WindowGroup {
             ContentView()
                 .ignoresSafeArea(.keyboard)
+                .onOpenURL { url in KakaoLoginBridge.handleOpenUrl(url) }
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active { MedicationNotificationBridge.shared.appBecameActive() }
