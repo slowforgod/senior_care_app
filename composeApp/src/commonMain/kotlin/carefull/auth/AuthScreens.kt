@@ -30,7 +30,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import carefull.feature.medication.MinTouchTarget
+import carefull.ui.Call119Button
 import carefull.ui.CarefullColors
+import carefull.ui.MoreBelowHint
 import carefull.ui.DangerButton
 import carefull.ui.PrimaryButton
 import carefull.ui.ScreenHeader
@@ -57,15 +59,17 @@ fun AuthGate(vm: AuthViewModel, modifier: Modifier = Modifier, signedIn: @Compos
 @Composable
 fun ConsentScreen(vm: AuthViewModel, modifier: Modifier = Modifier) {
     val s by vm.state.collectAsState()
+    val scroll = rememberScrollState()
+    Column(modifier.fillMaxSize().padding(16.dp)) {
     Column(
-        modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ScreenHeader("시작하기 전에 동의가 필요해요")
         Text(
             "아래 세 가지는 서비스에 꼭 필요해서 모두 동의해야 쓸 수 있어요. 탈퇴하면 언제든 기록을 모두 지울 수 있어요.",
-            fontSize = 18.sp,
-            color = CarefullColors.Ink2,
+            fontSize = 22.sp,
+            color = CarefullColors.Ink,
         )
         ConsentItem.entries.forEach { item ->
             val checked = item in s.agreed
@@ -78,11 +82,15 @@ fun ConsentScreen(vm: AuthViewModel, modifier: Modifier = Modifier) {
                     Checkbox(checked = checked, onCheckedChange = null)
                     Text(item.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
                 }
-                Text(item.explanation, fontSize = 18.sp, modifier = Modifier.padding(start = 48.dp))
+                Text(item.explanation, fontSize = 22.sp, modifier = Modifier.padding(start = 48.dp))
             }
         }
         s.message?.let { Text(authMessageText(it), fontSize = 20.sp, modifier = Modifier.testTag("auth_message")) }
+        // Why "다음" cannot be pressed yet, in words (지침 3).
+        if (!s.allAgreed) Text("세 가지에 모두 동의하면 '다음'을 누를 수 있어요.", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("consent_hint"))
         PrimaryButton("다음", { vm.continueToLogin() }, Modifier.fillMaxWidth().testTag("consent_continue"), enabled = s.allAgreed)
+    }
+    MoreBelowHint(scroll)
     }
 }
 
@@ -95,11 +103,11 @@ fun LoginScreen(vm: AuthViewModel, modifier: Modifier = Modifier) {
     val s by vm.state.collectAsState()
     Column(modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         // Back to the consent screen: the same top-left "돌아가기" as every sub-screen (지침 8).
-        ScreenHeader("카카오로 로그인", onBack = { if (!s.busy) vm.backToConsent() }, backTag = "login_back")
+        ScreenHeader("카카오로 로그인", onBack = { vm.backToConsent() }, backTag = "login_back", backEnabled = !s.busy)
         Text(
             "카카오 계정으로 로그인해요. 카카오에서는 회원번호와 닉네임만 받아요.",
-            fontSize = 18.sp,
-            color = CarefullColors.Ink2,
+            fontSize = 22.sp,
+            color = CarefullColors.Ink,
         )
         Button(
             onClick = { vm.login() },
@@ -122,7 +130,7 @@ fun AccountScreen(vm: AuthViewModel, onBack: (() -> Unit)?, modifier: Modifier =
         modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        ScreenHeader("내 정보", onBack = onBack, backTag = "account_back")
+        ScreenHeader("내 정보", onBack = onBack, backTag = "account_back", titleTag = "account_title")
         Text("${s.nickname ?: "이름 없음"} 님으로 로그인했어요.", fontSize = 22.sp, modifier = Modifier.testTag("account_nickname"))
         SecondaryButton("로그아웃", { vm.logout() }, Modifier.fillMaxWidth().testTag("account_logout"), enabled = !s.busy)
         if (!s.confirmingWithdraw) {
@@ -143,6 +151,8 @@ fun AccountScreen(vm: AuthViewModel, onBack: (() -> Unit)?, modifier: Modifier =
             }
         }
         s.message?.let { Text(authMessageText(it), fontSize = 20.sp, modifier = Modifier.testTag("auth_message")) }
+        // 119 is one press away on every main screen (지침 10).
+        Call119Button("account_call_119")
     }
 }
 

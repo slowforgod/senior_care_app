@@ -26,6 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import carefull.feature.medication.MinTouchTarget
 import carefull.ui.CarefullColors
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import carefull.ui.DangerButton
 import carefull.ui.ScreenHeader
 import carefull.ui.SecondaryButton
@@ -54,6 +57,7 @@ fun QaHistoryScreen(
     modifier: Modifier = Modifier,
 ) {
     val s by vm.state.collectAsState()
+    var confirmClearProfile by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.refresh() }
     Column(modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ScreenHeader("지난 대화", onBack = onBack, backTag = "history_back")
@@ -94,7 +98,16 @@ fun QaHistoryScreen(
             ProfileRow("${chunkTitle(c.chunkId)} · ${c.count}번", "history_chunk_${c.chunkId}") { vm.deleteCitedChunk(c.chunkId) }
         }
         if (s.profile.topics.isNotEmpty() || s.profile.chunks.isNotEmpty()) {
-            DangerButton("관심 주제 모두 지우기", vm::clearProfile, Modifier.fillMaxWidth().testTag("history_clear_profile"))
+            // Asks once more before erasing (지침 9).
+            if (confirmClearProfile) {
+                Text("관심 주제와 자주 본 자료가 모두 지워져요. 되돌릴 수 없어요.", fontSize = 20.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DangerButton("모두 지우기", { confirmClearProfile = false; vm.clearProfile() }, Modifier.weight(1f).testTag("history_clear_profile_confirm"), filled = true)
+                    SecondaryButton("취소", { confirmClearProfile = false }, Modifier.weight(1f))
+                }
+            } else {
+                DangerButton("관심 주제 모두 지우기", { confirmClearProfile = true }, Modifier.fillMaxWidth().testTag("history_clear_profile"))
+            }
         }
     }
 }

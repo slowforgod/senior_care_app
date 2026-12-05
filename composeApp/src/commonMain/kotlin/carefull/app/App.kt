@@ -34,6 +34,9 @@ import carefull.qa.ui.QaHistoryScreen
 import carefull.qa.ui.QaScreen
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.platform.LocalDensity
 import carefull.ui.BottomTab
 import carefull.ui.BottomTabBar
 import carefull.ui.CarefullTheme
@@ -192,7 +195,9 @@ private fun RunningScreen(p: AppPhase.Running, auth: AuthViewModel?) {
     }
     // Main screens are reached through the fixed bottom tabs (지침 8); sub-screens (settings, 지난 대화, 내 질환) hide
     // them and offer "돌아가기" at the top left instead.
-    val showTabs = when (tab) {
+    // While the keyboard is up the tab bar steps aside so the answer area keeps its room (small phones).
+    val imeUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val showTabs = !imeUp && when (tab) {
         Tab.Medication -> !medicationSettings
         Tab.Qa, Tab.Account -> true
         Tab.QaHistory, Tab.Conditions -> false

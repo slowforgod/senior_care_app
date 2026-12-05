@@ -116,18 +116,22 @@ fun QaScreen(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("qa_answer_area"),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (disclaimerInScroll) Disclaimer(disclaimer, compact = true)
+                if (disclaimerInScroll) {
+                    Disclaimer(disclaimer, compact = true)
+                    if (!s.showEmergencyCall) Call119Button("qa_call_119")
+                }
                 s.question?.let { q ->
                     Text("질문: $q", fontSize = BodySize, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("qa_question"))
                 }
                 s.lines.forEachIndexed { i, line -> AnswerLineView(line, Modifier.testTag("qa_line_$i")) }
-                qaPhaseText(s.phase)?.let { Text(it, fontSize = BodySize, modifier = Modifier.testTag("qa_phase")) }
+                qaPhaseText(s.phase)?.let { Text(it, fontSize = BodySize, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("qa_phase")) }
                 s.message?.let { Text(qaMessageText(it), fontSize = BodySize, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("qa_message")) }
                 if (!entering) ReadingToggle(s.readingEnabled, vm::onReadingEnabledChanged)
             }
 
-            // Always reachable (지침 10); larger when an emergency expression was detected.
-            Call119Button("qa_call_119", emphasized = s.showEmergencyCall)
+            // Always reachable (지침 10); larger when an emergency expression was detected. On a short screen while
+            // typing it sits at the top of the answer area with the notice, so the answer keeps room.
+            if (!(disclaimerInScroll && !s.showEmergencyCall)) Call119Button("qa_call_119", emphasized = s.showEmergencyCall)
 
             when (s.phase) {
                 QaPhase.Recording -> MicButton("말하기 끝", recording = true, compact = compact, onClick = vm::onMicTapped)

@@ -48,6 +48,8 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
         enabled = enabled,
         shape = ButtonShape,
         contentPadding = ButtonPadding,
+        colors = ButtonDefaults.buttonColors(disabledContainerColor = CarefullColors.Quiet, disabledContentColor = CarefullColors.Ink2),
+        border = if (enabled) null else BorderStroke(2.dp, CarefullColors.Border),
         modifier = modifier.heightIn(min = CarefullSizes.PrimaryButtonHeight),
     ) { Text(text, fontSize = CarefullSizes.Body, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
 }
@@ -66,7 +68,7 @@ fun SecondaryButton(
         shape = ButtonShape,
         contentPadding = ButtonPadding,
         border = BorderStroke(2.dp, if (enabled) CarefullColors.Primary else CarefullColors.Border),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = CarefullColors.Primary),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = CarefullColors.Primary, disabledContainerColor = CarefullColors.Quiet, disabledContentColor = CarefullColors.Ink2),
         modifier = modifier.heightIn(min = CarefullSizes.ButtonHeight),
     ) { Text(text, fontSize = fontSize, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
 }
@@ -80,7 +82,11 @@ fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
             enabled = enabled,
             shape = ButtonShape,
             contentPadding = ButtonPadding,
-            colors = ButtonDefaults.buttonColors(containerColor = CarefullColors.Danger, contentColor = CarefullColors.Paper),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = CarefullColors.Danger, contentColor = CarefullColors.Paper,
+                disabledContainerColor = CarefullColors.Quiet, disabledContentColor = CarefullColors.Ink2,
+            ),
+            border = if (enabled) null else BorderStroke(2.dp, CarefullColors.Border),
             modifier = modifier.heightIn(min = CarefullSizes.ButtonHeight),
         ) { Text(text, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
     } else {
@@ -89,8 +95,8 @@ fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
             enabled = enabled,
             shape = ButtonShape,
             contentPadding = ButtonPadding,
-            border = BorderStroke(2.dp, CarefullColors.Danger),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = CarefullColors.Danger),
+            border = BorderStroke(2.dp, if (enabled) CarefullColors.Danger else CarefullColors.Border),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = CarefullColors.Danger, disabledContainerColor = CarefullColors.Quiet, disabledContentColor = CarefullColors.Ink2),
             modifier = modifier.heightIn(min = CarefullSizes.ButtonHeight),
         ) { Text(text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
     }
@@ -104,7 +110,8 @@ fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
 fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Row(
         modifier.fillMaxWidth().heightIn(min = CarefullSizes.ButtonHeight)
-            .background(if (selected) CarefullColors.PrimaryContainer else CarefullColors.Paper, ButtonShape)
+            // Disabled rows are greyed (dark text stays readable) so they do not look pressable (지침 1, 7).
+            .background(if (!enabled) CarefullColors.Quiet else if (selected) CarefullColors.PrimaryContainer else CarefullColors.Paper, ButtonShape)
             .border(if (selected) 3.dp else 2.dp, if (selected) CarefullColors.Primary else CarefullColors.Border, ButtonShape)
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .semantics(mergeDescendants = true) { stateDescription = if (selected) "선택됨" else "선택 안 됨" }
@@ -131,10 +138,17 @@ fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, modifier: M
  * (지침 8). [backTag] keeps each screen's existing test tag.
  */
 @Composable
-fun ScreenHeader(title: String, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, backTag: String = "back", titleTag: String? = null) {
+fun ScreenHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    backTag: String = "back",
+    titleTag: String? = null,
+    backEnabled: Boolean = true,
+) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (onBack != null) {
-            SecondaryButton("← 돌아가기", onBack, Modifier.testTag(backTag).semantics { contentDescription = "돌아가기" })
+            SecondaryButton("← 돌아가기", onBack, Modifier.testTag(backTag).semantics { contentDescription = "돌아가기" }, enabled = backEnabled)
         }
         Text(
             title,

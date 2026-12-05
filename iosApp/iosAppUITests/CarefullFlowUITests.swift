@@ -151,13 +151,14 @@ final class CarefullFlowUITests: XCTestCase {
     func testLaunchRendersMedicationScreen() throws {
         let app = makeApp()
         app.launch()
-        let title = homeTitle(app)
-        XCTAssertTrue(title.waitForExistence(timeout: launchTimeout), "title not rendered\n\(app.debugDescription)")
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout), "home not rendered\n\(app.debugDescription)")
         XCTAssertTrue(text(app, containing: "오늘 드실 약").exists)
+        let title = element(app, "medication_title") // the topmost text: it must sit below the status bar
         print("APP_TREE_BEGIN\n\(app.debugDescription)\nAPP_TREE_END")
         let statusBarBottom = app.statusBars.firstMatch.exists ? app.statusBars.firstMatch.frame.maxY : 0
         print("TITLE_FRAME y=\(title.frame.minY) h=\(title.frame.size.height) statusBarMaxY=\(statusBarBottom)")
-        XCTAssertGreaterThanOrEqual(title.frame.minY, 44, "title overlaps the status bar area")
+        // Status bar height differs by device (iPhone SE 20pt, notched phones 44pt+): compare with the real one.
+        XCTAssertGreaterThanOrEqual(title.frame.minY, max(statusBarBottom, 20), "title overlaps the status bar area")
         screenshot(app, "01-launch")
     }
 
@@ -202,7 +203,10 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertTrue(fixed.waitForExistence(timeout: 10), "fixed_time missing")
         print("A11Y_NAME fixed_time label='\(fixed.label)'")
         XCTAssertTrue(fixed.label.contains("알람 시각"), "fixed_time accessible label '\(fixed.label)'")
-        XCTAssertTrue(text(app, containing: "선택됨").exists, "the chosen mode must say 선택됨")
+        // ChoiceRow reports "선택됨" as its accessibility value (stateDescription), not in the label.
+        let fixedValue = fixedMode.value as? String ?? ""
+        print("A11Y_CHOICE mode_Fixed value='\(fixedValue)' selected=\(fixedMode.isSelected)")
+        XCTAssertTrue(fixedValue.contains("선택됨") || fixedMode.isSelected, "the chosen mode must report 선택됨")
         try audit()
         XCTAssertTrue(noDescription.isEmpty, "audit 'no description' issues: \(noDescription)")
     }
@@ -351,6 +355,7 @@ final class CarefullFlowUITests: XCTestCase {
         type(app, "meal_lunch", "12:00")
         type(app, "meal_dinner", "18:00")
         element(app, "meal_dinner").typeText("\n")
+        _ = keyboardGone(app) // the pinned buttons move while the keyboard goes down
         goToStep(app, 3)
         element(app, "mode_After").tap()
         tapStable(app, element(app, "save"))
@@ -610,7 +615,7 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertTrue(account.waitForExistence(timeout: launchTimeout), "signed-in tabs not shown\n\(app.debugDescription)")
         account.tap()
         XCTAssertTrue(element(app, "account_nickname").waitForExistence(timeout: 10))
-        XCTAssertTrue(text(app, containing: "내 정보").exists, "screen title must match the tab name")
+        XCTAssertEqual(element(app, "account_title").label, "내 정보", "screen title must match the tab name")
         element(app, "account_withdraw").tap()
         let confirmText = element(app, "account_withdraw_text")
         XCTAssertTrue(confirmText.waitForExistence(timeout: 10))
