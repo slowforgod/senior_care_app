@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import carefull.feature.medication.MinTouchTarget
 import carefull.ui.Call119Button
 import carefull.ui.CarefullColors
@@ -92,7 +93,9 @@ fun QaScreen(
     val s by vm.state.collectAsState()
     var typing by remember { mutableStateOf(false) }
     // Fold the text field away once a question is sent, so the answer area keeps the screen (small phones).
-    LaunchedEffect(s.question) { if (s.question != null) typing = false }
+    val focusManager = LocalFocusManager.current
+    // Put the keyboard away too, so the answer gets the screen back (small phones).
+    LaunchedEffect(s.question) { if (s.question != null) { typing = false; focusManager.clearFocus(force = true) } }
     // Speech recognition could not be reached: open the text field right away (MVP §6.9.1).
     LaunchedEffect(s.message) { if (s.message == QaMessage.VoiceUnavailable) typing = true }
     val scroll = rememberScrollState()
@@ -112,7 +115,9 @@ fun QaScreen(
                 HeaderButton("지난 대화", "qa_history", Modifier.weight(1f), onOpenHistory)
             }
             // The fixed notice stays on screen; while typing on a short screen it moves to the top of the answer area.
-            val disclaimerInScroll = compact && entering
+            // On a short screen (or the largest text) the notice opens the answer area instead of taking fixed room;
+            // the 119 button stays pinned except while typing.
+            val disclaimerInScroll = compact
             if (!disclaimerInScroll) Disclaimer(disclaimer, compact)
 
             Column(
@@ -121,7 +126,7 @@ fun QaScreen(
             ) {
                 if (disclaimerInScroll) {
                     Disclaimer(disclaimer, compact = true)
-                    if (!s.showEmergencyCall) Call119Button("qa_call_119")
+                    if (entering && !s.showEmergencyCall) Call119Button("qa_call_119")
                 }
                 s.question?.let { q ->
                     Text("질문: $q", fontSize = BodySize, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("qa_question"))
@@ -134,7 +139,7 @@ fun QaScreen(
 
             // Always reachable (지침 10); larger when an emergency expression was detected. On a short screen while
             // typing it sits at the top of the answer area with the notice, so the answer keeps room.
-            if (!(disclaimerInScroll && !s.showEmergencyCall)) Call119Button("qa_call_119", emphasized = s.showEmergencyCall)
+            if (!(compact && entering && !s.showEmergencyCall)) Call119Button("qa_call_119", emphasized = s.showEmergencyCall)
 
             when (s.phase) {
                 QaPhase.Recording -> MicButton("말하기 끝", recording = true, compact = compact, onClick = vm::onMicTapped)

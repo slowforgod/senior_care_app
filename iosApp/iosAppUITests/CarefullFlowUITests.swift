@@ -64,10 +64,12 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(f.size.width, 44, "\(id) width \(f.size.width)pt < 44pt")
     }
 
+    /// Swipes on the screen's own scrolling area (pinned buttons and the tab bar do not scroll), else on the app.
     private func scrollTo(_ app: XCUIApplication, _ e: XCUIElement) {
         var n = 0
-        while (!e.exists || !e.isHittable) && n < 8 {
-            app.swipeUp()
+        while (!e.exists || !e.isHittable) && n < 10 {
+            let area = ["settings_scroll", "medication_scroll", "qa_answer_area"].map { element(app, $0) }.first { $0.exists && $0.isHittable }
+            if let area = area { area.swipeUp() } else { app.swipeUp() }
             n += 1
         }
     }
@@ -93,6 +95,13 @@ final class CarefullFlowUITests: XCTestCase {
         waitForStableFrame(field, timeout: 6)
         field.tap()
         field.typeText(value)
+    }
+
+    /// Types, then Return (commits the time and puts the keyboard away, as a user does before the next field).
+    private func typeAndCommit(_ app: XCUIApplication, _ id: String, _ value: String) {
+        type(app, id, value)
+        element(app, id).typeText("\n")
+        _ = keyboardGone(app)
     }
 
     /// Software keyboard visibility. The Simulator may be set to a hardware keyboard, so a missing keyboard before
@@ -139,8 +148,9 @@ final class CarefullFlowUITests: XCTestCase {
 
     private func scrollUpTo(_ app: XCUIApplication, _ e: XCUIElement) {
         var n = 0
-        while (!e.exists || !e.isHittable) && n < 8 {
-            app.swipeDown()
+        while (!e.exists || !e.isHittable) && n < 10 {
+            let area = ["settings_scroll", "medication_scroll"].map { element(app, $0) }.first { $0.exists && $0.isHittable }
+            if let area = area { area.swipeDown() } else { app.swipeDown() }
             n += 1
         }
     }
@@ -280,8 +290,8 @@ final class CarefullFlowUITests: XCTestCase {
         openSettings(app)
         XCTAssertTrue(element(app, "period_no_end").exists, "period step missing")
         goToStep(app, 2)
-        type(app, "meal_breakfast", "08:00")
-        type(app, "meal_lunch", "12:00")
+        typeAndCommit(app, "meal_breakfast", "08:00")
+        typeAndCommit(app, "meal_lunch", "12:00")
         type(app, "meal_dinner", "18:00")
         XCTAssertFalse(keyboardGone(app, timeout: 2), "keyboard was not shown while typing (hardware keyboard connected?)")
         element(app, "meal_dinner").typeText("\n") // Return/Done commits the time
@@ -355,11 +365,9 @@ final class CarefullFlowUITests: XCTestCase {
 
     private func enterScheduleAndSave(_ app: XCUIApplication) {
         openSettings(app, step: 2)
-        type(app, "meal_breakfast", "08:00")
-        type(app, "meal_lunch", "12:00")
-        type(app, "meal_dinner", "18:00")
-        element(app, "meal_dinner").typeText("\n")
-        _ = keyboardGone(app) // the pinned buttons move while the keyboard goes down
+        typeAndCommit(app, "meal_breakfast", "08:00")
+        typeAndCommit(app, "meal_lunch", "12:00")
+        typeAndCommit(app, "meal_dinner", "18:00") // the pinned buttons move while the keyboard goes down
         goToStep(app, 3)
         element(app, "mode_After").tap()
         tapStable(app, element(app, "save"))
@@ -662,11 +670,9 @@ final class CarefullFlowUITests: XCTestCase {
         openSettings(app)
         save("02-settings-1-period")
         goToStep(app, 2)
-        type(app, "meal_breakfast", "08:00")
-        type(app, "meal_lunch", "12:00")
-        type(app, "meal_dinner", "18:00")
-        element(app, "meal_dinner").typeText("\n")
-        _ = keyboardGone(app)
+        typeAndCommit(app, "meal_breakfast", "08:00")
+        typeAndCommit(app, "meal_lunch", "12:00")
+        typeAndCommit(app, "meal_dinner", "18:00")
         save("03-settings-2-meals")
         goToStep(app, 3)
         save("04-settings-3-alarm")

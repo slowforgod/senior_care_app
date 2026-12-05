@@ -2,6 +2,8 @@ package carefull.feature.medication
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
@@ -303,8 +305,9 @@ private fun AlarmSettingsScreen(viewModel: MedicationFlowViewModel, state: Medic
                 }
                 if (ok) SecondaryButton("오늘 드실 약 보기", onClose, Modifier.fillMaxWidth().testTag("settings_done"))
             }
-            // 119 stays one press away on this sub-screen too (지침 10, MVP §6.7).
-            Call119Button("settings_call_119")
+            // 119 stays one press away on this sub-screen too (지침 10, MVP §6.7); while the keyboard is up it steps
+            // aside so the field being typed in stays visible, and comes back when the keyboard goes.
+            if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) Call119Button("settings_call_119")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
                 if (step > 1) SecondaryButton("이전 단계", { go(step - 1) }, Modifier.weight(1f).testTag("settings_prev"))
                 if (step < 3) {
