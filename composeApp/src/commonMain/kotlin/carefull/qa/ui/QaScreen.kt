@@ -43,13 +43,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.heading
 import carefull.feature.medication.MinTouchTarget
+import carefull.ui.Call119Button
+import carefull.ui.CarefullColors
+import carefull.ui.CarefullSizes
+import carefull.ui.PrimaryButton
+import carefull.ui.SafetyNotice
+import carefull.ui.SecondaryButton
 
 /** Text sizes: large by default (MVP §8). */
 private val BodySize = 22.sp
-private val LabelSize = 16.sp
-private val NoticeSize = 17.sp
-private val CompactNoticeSize = 15.sp
+/** Smallest text (지침 6): labels, notices and secondary buttons are never below 18sp. */
+private val LabelSize = 20.sp
+private val NoticeSize = 18.sp
+private val CompactNoticeSize = 18.sp
 
 fun qaMessageText(m: QaMessage): String = when (m) {
     QaMessage.Offline -> "질의응답은 인터넷이 필요해요. 이전 기록은 볼 수 있어요."
@@ -60,7 +68,7 @@ fun qaMessageText(m: QaMessage): String = when (m) {
 }
 
 fun qaPhaseText(p: QaPhase): String? = when (p) {
-    QaPhase.Recording -> "듣고 있어요. 다 말씀하시면 마이크를 한 번 더 누르세요."
+    QaPhase.Recording -> "다 말씀하시면 아래 '말하기 끝'을 누르세요."
     QaPhase.Transcribing -> "말씀을 글자로 바꾸고 있어요…"
     QaPhase.Checking, QaPhase.Retrieving -> "질문을 확인하고 있어요…"
     QaPhase.Waiting -> "답을 준비하고 있어요…"
@@ -68,7 +76,7 @@ fun qaPhaseText(p: QaPhase): String? = when (p) {
 }
 
 /**
- * The Q&A screen (spec §9, §11). Big text, high contrast, every control ≥ 44 pt. No source text cards and no
+ * The Q&A screen (spec §9, §11; docs/ux/시니어-UX-UI-지침.md). Big text (≥ 18sp), high contrast, every control ≥ 56dp. No source text cards and no
  * "전체 보기": each sentence carries only its small source label. [disclaimer] is the fixed two-sentence notice that is
  * always visible (MVP §6.7); its wording is data supplied by the caller.
  */
@@ -94,10 +102,11 @@ fun QaScreen(
         // Small phone, or the keyboard is up (the app pads for the IME): keep the answer area usable.
         val compact = maxHeight < CompactHeight
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("건강 질문", fontSize = if (compact) 22.sp else 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                HeaderButton("내 질환", "qa_conditions", onOpenConditions)
-                HeaderButton("지난 대화", "qa_history", onOpenHistory)
+            Text("건강 질문", fontSize = CarefullSizes.Title, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            // The two sub-screens, same width side by side (지침 1).
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
+                HeaderButton("내 질환", "qa_conditions", Modifier.weight(1f), onOpenConditions)
+                HeaderButton("지난 대화", "qa_history", Modifier.weight(1f), onOpenHistory)
             }
             // The fixed notice stays on screen; while typing on a short screen it moves to the top of the answer area.
             val disclaimerInScroll = compact && entering
@@ -117,7 +126,8 @@ fun QaScreen(
                 if (!entering) ReadingToggle(s.readingEnabled, vm::onReadingEnabledChanged)
             }
 
-            if (s.showEmergencyCall) EmergencyCallButton()
+            // Always reachable (지침 10); larger when an emergency expression was detected.
+            Call119Button("qa_call_119", emphasized = s.showEmergencyCall)
 
             when (s.phase) {
                 QaPhase.Recording -> MicButton("말하기 끝", recording = true, compact = compact, onClick = vm::onMicTapped)
@@ -136,23 +146,13 @@ fun QaScreen(
 private val CompactHeight = 640.dp
 
 @Composable
-private fun HeaderButton(label: String, tag: String, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 10.dp),
-        modifier = Modifier.heightIn(min = MinTouchTarget).testTag(tag),
-    ) { Text(label, fontSize = LabelSize) }
-}
+private fun HeaderButton(label: String, tag: String, modifier: Modifier, onClick: () -> Unit) =
+    SecondaryButton(label, onClick, modifier.testTag(tag))
 
+/** Plain text, no box: it cannot be pressed (지침 1). */
 @Composable
-private fun Disclaimer(lines: List<String>, compact: Boolean) {
-    Column(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-            .padding(if (compact) 8.dp else 12.dp).testTag("qa_disclaimer"),
-    ) {
-        lines.forEach { Text(it, fontSize = if (compact) CompactNoticeSize else NoticeSize, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    }
-}
+private fun Disclaimer(lines: List<String>, @Suppress("UNUSED_PARAMETER") compact: Boolean) =
+    SafetyNotice(lines, tag = "qa_disclaimer")
 
 @Composable
 fun AnswerLineView(line: ShownLine, modifier: Modifier = Modifier) {
@@ -162,8 +162,10 @@ fun AnswerLineView(line: ShownLine, modifier: Modifier = Modifier) {
             fontSize = BodySize,
             fontWeight = if (line.kind == ShownLine.Kind.Notice) FontWeight.SemiBold else FontWeight.Normal,
         )
+        // Plain text, 18sp (지침 1, 6): "출처: 질병관리청 · 고혈압", or the no-source label for general knowledge.
         line.label?.let {
-            Text(it, fontSize = LabelSize, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { contentDescription = "출처: $it" })
+            val shown = if (line.kind == ShownLine.Kind.Sourced) "출처: $it" else it
+            Text(shown, fontSize = CarefullSizes.Small, color = CarefullColors.Ink2, modifier = Modifier.testTag("answer_label"))
         }
     }
 }
@@ -195,36 +197,27 @@ private fun IdleControls(s: QaUiState, vm: QaViewModel, typing: Boolean, compact
         return
     }
     MicButton(if (s.finished) "다음 질문 말하기" else "눌러서 말하기", recording = false, compact = compact, onClick = vm::onMicTapped)
-    OutlinedButton(onClick = { setTyping(true) }, modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("qa_type")) {
-        Text("글자로 묻기", fontSize = LabelSize)
-    }
+    SecondaryButton("글자로 묻기", { setTyping(true) }, Modifier.fillMaxWidth().testTag("qa_type"), fontSize = LabelSize)
 }
 
 @Composable
 private fun MicButton(label: String, recording: Boolean, compact: Boolean, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        // Recording is told by colour, shape and words together (지침 3).
+        if (recording) {
+            Text("듣고 있어요…", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = CarefullColors.Danger, modifier = Modifier.testTag("qa_listening"))
+            Spacer(Modifier.size(if (compact) 2.dp else 6.dp))
+        }
         Button(
             onClick = onClick,
             shape = CircleShape,
-            colors = if (recording) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error) else ButtonDefaults.buttonColors(),
+            colors = if (recording) ButtonDefaults.buttonColors(containerColor = CarefullColors.Danger, contentColor = CarefullColors.Paper) else ButtonDefaults.buttonColors(),
             modifier = Modifier.size(if (compact) 84.dp else 112.dp).testTag("qa_mic").semantics { contentDescription = label },
         ) {
             Text(if (recording) "■" else "🎤", fontSize = if (compact) 32.sp else 40.sp)
         }
         Spacer(Modifier.size(if (compact) 2.dp else 6.dp))
-        Text(label, fontSize = BodySize, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun EmergencyCallButton() {
-    val uri = LocalUriHandler.current
-    Button(
-        onClick = { runCatching { uri.openUri("tel:119") } },
-        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB00020), contentColor = Color.White),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag("qa_call_119"),
-    ) {
-        Text("119에 전화하기", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(label, fontSize = BodySize, fontWeight = FontWeight.Bold, color = if (recording) CarefullColors.Danger else CarefullColors.Ink)
     }
 }
 
@@ -234,17 +227,17 @@ private fun CancelButton(vm: QaViewModel) = BigOutlined("취소", Modifier.fillM
 @Composable
 private fun ReadingToggle(enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = MinTouchTarget), verticalAlignment = Alignment.CenterVertically) {
-        Text("답을 소리로 읽어 주기", fontSize = LabelSize, modifier = Modifier.weight(1f))
+        Text("답을 소리로 읽어 주기", fontSize = LabelSize, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         Switch(checked = enabled, onCheckedChange = onChange, modifier = Modifier.testTag("qa_reading_toggle"))
     }
 }
 
 @Composable
 private fun BigButton(label: String, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = MinTouchTarget)) { Text(label, fontSize = BodySize) }
+    PrimaryButton(label, onClick, modifier, enabled = enabled)
 }
 
 @Composable
 private fun BigOutlined(label: String, modifier: Modifier, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = modifier.heightIn(min = MinTouchTarget)) { Text(label, fontSize = BodySize) }
+    SecondaryButton(label, onClick, modifier, fontSize = BodySize)
 }
