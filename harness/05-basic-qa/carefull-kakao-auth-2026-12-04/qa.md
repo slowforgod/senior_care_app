@@ -310,3 +310,62 @@ Environment: macOS (Darwin 25.6.0), Gradle, Xcode, iPhone 17 Simulator (D381E8EA
 Status: PASS on 4d701e9 — relay 121/0, Kotlin iOS 418/0, sources check + 19 probes, Android assemble, Debug and Release
 Simulator builds, Release seam keys absent, 3 UI tests (consent→login, withdrawal confirmation/offline, read-aloud) pass.
 Withdrawal success on screen, real Kakao login: NOT_RUN. Participant release: NOT_IN_SCOPE.
+
+## Basic QA — attempt 6 (Implementation round 6, candidate 03bf111 on kakao-auth-followup)
+
+```text
+Task / Mode / Candidate: carefull-kakao-auth-2026-12-04 / Basic QA attempt 6 (Test only, no repairs) / 03bf111
+  (base 42ebb9c), worktree /Users/user/Desktop/harness/carefull-auth, git status clean before/after (records only).
+Role: independent QA (Claude subagent, same run as Code Review attempt 6; did not write the code). AGENTS.md wants a
+  separate QA agent and gpt-6.1-terra/high — deviation per 현's 2026-12-04 06:59 decision.
+Environment: macOS (Darwin 25.6.0), Gradle, Xcode, iPhone 17 Simulator (D381E8EA-…, iOS 26.5). Secrets.xcconfig present
+  (not read/printed). No real Kakao login, no remote wrangler/D1, no deploy. Gradle and xcodebuild run one at a time;
+  `check-network-capability.sh sources` (read-only `gradlew --no-daemon dependencies`) overlapped the iosX64Test run.
+  No earlier PASS reused.
+```
+
+### Commands
+
+| Command | Result |
+|---|---|
+| `cd relay && npm test` | exit 0: 123 tests, 121 pass, 0 fail, 2 skipped (bge-m3 cache, pre-existing). No relay diff. |
+| `./gradlew :composeApp:iosX64Test` | exit 0, BUILD SUCCESSFUL in 12m 42s; JUnit XML (`composeApp/build/test-results/iosX64Test/*.xml`): 430 testcases, 0 failures, 0 errors, 0 skipped. New/changed: PhasedDeviceDataTest 4, DeviceDataEraserTest 3, AuthViewModelTest 17, UserDefaultsPendingWithdrawalTest 2. |
+| `scripts/check-network-capability.sh sources` | exit 0: 68 allowed hits, hosts `<none yet>`, Android classpath Ktor/OkHttp only |
+| `scripts/test_check_network_sources.sh` | exit 0, all probes as expected |
+| `xcodebuild build-for-testing … -configuration Debug -destination 'platform=iOS Simulator,id=D381E8EA-…' -derivedDataPath build/ios-derived` | `** TEST BUILD SUCCEEDED **` |
+| `xcodebuild test-without-building …` same args `-only-testing` the 3 auth UI tests | `** TEST EXECUTE SUCCEEDED **`, 3/3 passed |
+| `xcodebuild build … -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath <scratch>/release-dd` | `** BUILD SUCCEEDED **` |
+| Release `iosApp.app` scan, every file, ASCII and UTF-16LE (scratch `scan.py`) | 33 files. Absent: `debug-ui-test-session`, `UnreachableAuthBackend`, `unreachableAuthBackend`, `CAREFULL_TEST_SESSION`, `CAREFULL_NAMESPACE`, `CAREFULL_RELAY_URL`, `CAREFULL_RELAY_TOKEN`, `CAREFULL_FAIL_ONCE`, `CAREFULL_REMOVE_KEY`, `FAKE_SESSION`. Present (expected): `fakeSession` (the exported `MainViewController` parameter name; Release Swift passes `false`), `InMemorySessionStore` / `InMemoryPendingWithdrawal` (public common classes, also used by tests), production keys `carefull.auth.withdrawal_pending` and `carefull.auth.session`. |
+| Manual probe (Debug app from the UI-test install): flag `carefull.auth.withdrawal_pending.r6probe` written into the app container's preferences, launch `-CAREFULL_NAMESPACE r6probe -CAREFULL_RELAY_URL https://127.0.0.1:9` (unreachable, nothing leaves the Mac), no stored session | consent screen with "마치지 못한 탈퇴를 마쳤어요. 서버의 계정·동의 기록과 이 기기의 기록을 모두 지웠어요."; after terminate the container plist is `{}` and the next launch shows consent without the message (flag cleared and persisted). Note: a flag written with `simctl spawn defaults write <bundle-id>` lands in the device-level domain, which the app reads but cannot remove (probe artifact, not a product defect; cleaned up). The message shown although no DELETE was ever sent illustrates review R6-1. |
+| `git diff --check 42ebb9c 03bf111` | clean |
+
+### Cases
+
+| # | AC | Expected | Actual | Outcome | Evidence |
+|---|---|---|---|---|---|
+| R5-1 | AC-A08 | old phase scope cancelled and joined before the erase; an in-flight write lands before it; rebuild after a failed erase; Unavailable store → nothing touched | as expected | PASS (unit) | PhasedDeviceDataTest 4/4 |
+| R5-2 | AC-A08 | delivered `carefull.` notifications removed; failure reported as `delivered_notifications`, other steps run | as expected | PASS (unit; iOS path built only) | DeviceDataEraserTest 3/3 |
+| R5-3a | AC-A06/A08 | mark → DELETE → erase → clear; NETWORK/SERVER/401 clear; erase failure keeps the flag | as expected | PASS (unit) | AuthViewModelTest |
+| R5-3b | AC-A08 | killed during DELETE → next start retries DELETE once, erases, consent + WithdrawalResumed; 401 → Resumed, NETWORK/SERVER → ServerUnconfirmed; no session → erase only; failed resume erase keeps flag and login erases first | as expected | PASS (unit) | AuthViewModelTest |
+| R5-3c | AC-A08 | flag durable across instances, namespaced, null/blank → production key | as expected | PASS (unit, iOS Simulator) | UserDefaultsPendingWithdrawalTest 2/2 |
+| R5-3d | AC-A08 | real app start with the flag set and no session finishes the withdrawal and clears the flag | as expected (message over-claims server deletion, R6-1) | PASS (manual probe) | screenshots in session scratch |
+| R5-4 | — | fake session only in a debug binary; no fake-session literal/type in Release | see Release scan | PASS | scan above |
+| U-2 | AC-A01/A09 | `.gate`: consent → login screen | passed (24.0 s) | PASS | `testConsentThenNextShowsKakaoLoginScreen` |
+| U-3 | AC-A06/A08 | fake session: confirmation text; offline confirm deletes nothing | passed (14.5 s) | PASS | `testWithdrawConfirmationListsWhatIsDeletedAndOfflineDeletesNothing` |
+| U-4 | — | Q&A tab with fake session, read-aloud | passed (38.4 s) | PASS | `testQaAnswerIsReadAloudByCloudVoice` |
+| U-5/U-6 | — | `testQaConditionsAndSymptomFollowUp`, medication UI tests | — | NOT_RUN | known unrelated (deployed /v1/ask 404; stale since e473a77) |
+| N-6 | AC-A06/A08 | withdrawal success on screen against a deployed relay; real app kill mid-DELETE | — | NOT_RUN | needs deployed kakao-auth relay with D1 + real login |
+| N-7 | — | delivered-notification removal on a real Notification Center | — | NOT_RUN | no delivered dose notification fixture |
+| S-1 | — | ios-symbols | — | NOT_RUN | W-4 open, unchanged |
+
+### Defects / Repairs
+
+- No automated case fails. Review attempt 6: R6-1 (P3, resumed-withdrawal message can claim an unconfirmed server
+  deletion; seen in the manual probe), R6-2 (P3, in-memory registered conditions not reset by the erase). W-4 open.
+- No code, test or config changed by QA; outputs only under ignored build/ and the session scratch directory
+  (/private/tmp/claude-501/s/383567630735/scratchpad/r6/). Simulator probe key removed.
+
+Status: PASS on 03bf111 — relay 121/0 (2 skipped), Kotlin iOS 430/0, sources check + probes, Debug and Release
+Simulator builds, Release has no fake-session literal/type, 3 auth UI tests pass, manual resume probe finishes the
+withdrawal and clears the flag. P3 R6-1/R6-2 recorded (review). Withdrawal success against a deployed relay, real app
+kill mid-DELETE, real Notification Center removal: NOT_RUN. Participant release: NOT_IN_SCOPE.

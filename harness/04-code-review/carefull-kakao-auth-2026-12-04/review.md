@@ -425,3 +425,82 @@ Status: PASS (with P3 follow-ups) — W-1, W-2, W-3, W-5, W-6 are fixed and veri
 before release evidence). New findings R5-1…R5-4 are P3 and do not block this stage; R5-1 is a small ordering change
 worth doing before the withdrawal flow is used by participants. Same-model-family review limitation recorded. No review
 result is deployment or participant-release approval.
+
+## Delta review — attempt 6 (Implementation round 6, candidate 03bf111 on kakao-auth-followup)
+
+```text
+Task / Stage / Attempt: carefull-kakao-auth-2026-12-04 / Code Review / 6 (delta: fixes for R5-1…R5-4)
+Role: independent reviewer (Claude subagent started by the coordinator session_01WYcL1HNyu8Xty2RA9GLzhf; did not write
+  03bf111). Same provider/model family as the implementer — limitation recorded below.
+  AGENTS.md gpt-6.1-terra/high not used (현 2026-12-04 06:59: Claude implements, an agent that did not write it reviews).
+Base / Candidate: 42ebb9c .. 03bf111 (code + round6.md in one commit), worktree /Users/user/Desktop/harness/carefull-auth,
+  branch kakao-auth-followup. git status clean before; no source/test/config changed by the reviewer, nothing pushed
+  or deployed, no remote wrangler/D1 command, Secrets.xcconfig not read.
+Read: full diff (14 files), round6.md (notes only, not evidence), review attempt 5; App.kt, AppContainer, QaFeature,
+  QaViewModel.saveTurn, ConditionsViewModel, QaHistoryViewModel, MedicationFlowViewModel launches, AuthScreens.AuthGate,
+  AuthApi.call/withdraw, IosMedicationNotifier + MedicationNotificationBridge, IosQaPlatform, relay auth.ts session TTL,
+  DebugLaunch.swift.
+```
+
+### Prior findings
+
+| Finding | Result | Evidence |
+|---|---|---|
+| R5-1 (P3) erase while the phase scope is live | FIXED | `PhasedDeviceData.eraseAll` (`PhasedDeviceData.kt:28-36`): `opened.await()` → `stopScreens()` (phase = `Opening`, returns the old phase scope, `App.kt:117-121`) → `cancelAndJoin()` of that scope's SupervisorJob → `erase` → `rebuild` in `finally` (also after a failed erase). Every screen writer runs on the phase scope: `QaViewModel` ask/answer and `saveTurn` (`QaViewModel.kt:101,160,234`), `ConditionsViewModel.load/toggle` (`:50,65`), `QaHistoryViewModel` retention/deletes, `MedicationFlowViewModel` (`:119,263,281`), and now `AlarmUpkeep` (`App.kt:165-172`, `DisposableEffect` + `phaseScope.launch`, previously the composition's `LaunchedEffect`). No `rememberCoroutineScope`/`LaunchedEffect` writer elsewhere in commonMain. A store write inside `withContext(Dispatchers.IO)` finishes before the join returns, so it lands before the erase; writes not yet started are cancelled. No self-join: `eraseAll` runs on `authScope` (separate `SupervisorJob`, not a child of the phase scope); `join` suspends on Main, no blocking. `opened.complete` runs right after `phase = running(…)` in the same Main coroutine without a suspension point, so a waiter always sees the Running phase; `available()` = completed and non-null (Unavailable → false, `eraseAll` throws before touching the screens). Residual (not part of R5-1, which named screen writers): `MedicationNotificationBridge.handleResponse` (`IosMedicationNotifier.kt:184`) records a 복용함/건너뜀 action on its own process scope; an action tapped during the erase could land after it (window: seconds, and R5-2 now removes delivered notifications). |
+| R5-2 (P3) delivered notifications stay | FIXED | New step `delivered_notifications` (`DeviceDataEraser.kt:40`) after `notifications`; iOS `removeDelivered` (`IosMedicationNotifier.kt:92-99`) filters `getDeliveredNotifications` identifiers by `NotificationPlanner.PREFIX` (`"carefull."`) and removes only those; failure reported by step name, the other steps still run (`aFailedDeliveredNotificationRemovalIsReportedAndTheRestStillRuns`). Real Notification Center behaviour not exercised (no automated test, built only). |
+| R5-3 (P3) withdrawal not durable | FIXED, with P3 R6-1 | Flag placement (`AuthViewModel.kt:263-305`): `mark()` after the token check and right before `DELETE /v1/me`; success → erase → `store.clear()` → `clear()` only if erased; `AuthException` (NETWORK/SERVER/PROTOCOL/401) → `clear()`; cancellation → flag kept (retried at start). `AuthApi.call` maps every non-cancellation failure to `AuthException`, so no other throw leaves `busy` stuck with the flag set. `restore()` checks the flag before anything else (`:95-99`); `resumeWithdrawal` (`:133-156`) retries DELETE when a session is stored, then erase, `store.clear()`, `clear()` only if erased; messages per case. `login()` (`:194-202`): flag set → erase first; failure → stays on login with `WithdrawalResumeDeviceDataLeft`, no Kakao call, so no new session can be stored next to the flag (the flag is only ever marked in `confirmWithdraw`, which needs SignedIn). Erasing at login can only remove data left by the withdrawing user (single-user device store), which is the intent. `sessionRejected` cannot interfere: it only acts in SignedIn, and resume runs from Checking. Restore waits for the store (`opened`) while the gate shows "확인하는 중이에요…". `UserDefaultsPendingWithdrawal`: boolean only, `synchronize()` after each write, `carefull.auth.withdrawal_pending[.<namespace>]`; fake session uses the in-memory flag. See R6-1 for an over-claiming message. |
+| R5-4 (P3 nit) fake session in Release | FIXED | `fake = fakeSession && Platform.isDebugBinary` (`MainViewController.kt:57`); token `NSUUID().UUIDString()` at run time; backend an anonymous `object : AuthBackend` throwing NETWORK; Q&A `sessionToken` → null when fake, so neither the fake token nor any session reaches the relay. Release scan (qa.md attempt 6): `debug-ui-test-session`, `UnreachableAuthBackend`, `unreachableAuthBackend`, `CAREFULL_TEST_SESSION` absent. Debug UI tests with the fake session pass, so `isDebugBinary` is true in the Debug framework. |
+
+### Findings
+
+No P0/P1/P2.
+
+```text
+P3 R6-1 composeApp/src/commonMain/kotlin/carefull/auth/AuthViewModel.kt:134-141 — resumeWithdrawal takes "no stored
+  session" and "DELETE retry answered 401" as proof that the server deleted the account, and then shows
+  WithdrawalResumed ("서버의 계정·동의 기록과 이 기기의 기록을 모두 지웠어요"). Both can be false:
+  (a) first resume with a session: DELETE retry fails (NETWORK/SERVER) and the erase fails → store.clear() at :146
+      removes the session but the flag stays; the next start has no session → serverConfirmed = true → if the erase
+      now works the user is told the server records were deleted, although no DELETE ever succeeded;
+  (b) the stored session expired on the relay (SESSION_TTL_MS 90 days) before the retry → 401 means "unknown session",
+      not "account deleted";
+  (c) (noted in round6.md) a 401 elsewhere clears the session while DELETE is in flight, then the app is killed.
+  Device data is still erased correctly in every case; only the server claim is wrong, and the user is not told to
+  log in and withdraw again. Fix: keep the session (or a second persisted state "server deleted") until the DELETE is
+  confirmed — e.g. store.clear() in resumeWithdrawal only when serverConfirmed, or persist mark(serverDeleted=true)
+  after a 2xx DELETE and treat flag-without-that-state as unconfirmed; treat 401 on the retry as unconfirmed unless
+  the session is unexpired. Add a test for the (a) sequence (two starts).
+P3 R6-2 composeApp/src/commonMain/kotlin/carefull/app/App.kt:97,124 — the erase does not reset the in-memory
+  RegisteredConditions owned by the reused platformOnce QaPlatform; the rebuilt phase relies on
+  ConditionsViewModel.load() (QaFeature.kt:53) to overwrite registered.codes from the now empty store. If that load
+  fails (store error), the previous user's condition codes stay in memory and are sent as userConditions with the next
+  user's questions. Narrow (needs a failing load after a withdrawal) and only a condition code ("hypertension");
+  existed in round 5 too. Fix: clear registered.codes in the erase/rebuild path (or before load).
+```
+
+Test quality: the new tests fail on the old behaviour — `PhasedDeviceDataTest` would see "late write" after "erase" and a
+non-empty store if the scope were cancelled after the erase; `DeviceDataEraserTest` asserts `removeDelivered` once and
+the step name; the `AuthViewModelTest` cases assert the exact `mark/withdraw/erase/clear` order, resume after a cancelled
+job, 401/NETWORK/SERVER resume messages and login-erases-first. Gaps (not defects): the App.kt wiring itself (that
+`stopScreens` returns the running phase's scope, that `AlarmUpkeep` is on it) has no automated test;
+`UserDefaultsPendingWithdrawal` is tested in-process only (no real app kill on the Simulator); delivered-notification
+removal is not run against a real Notification Center; no two-start test for R6-1 (a).
+
+### Acceptance (delta)
+
+| AC | Status | Evidence |
+|---|---|---|
+| AC-A06 withdrawal (amended) | DONE (unit, Simulator failure path) / success path UNVERIFIED on screen | AuthViewModelTest 17; UI test `testWithdrawConfirmation…OfflineDeletesNothing` |
+| AC-A08 device erase on withdrawal | DONE (unit + code); R5-1…R5-3 fixed; P3 R6-1 (message), R6-2 (in-memory codes) | PhasedDeviceDataTest 4, DeviceDataEraserTest 3, AuthViewModelTest, UserDefaultsPendingWithdrawalTest 2; manual resume probe (qa.md attempt 6) |
+| AC-A09 gate, offline start, later 401 | DONE (unit, Simulator consent→login) | unchanged tests pass; `testConsentThenNextShowsKakaoLoginScreen` |
+| AC-A01…A05, A07 | unchanged, tests still pass | qa.md attempt 6 |
+| AC-R01…R08 | unchanged (no relay diff), tests pass | relay npm test |
+
+### Verdict
+
+Status: PASS (with P3 follow-ups) — R5-1…R5-4 are fixed and verified; no P0–P2. R6-1 (a resumed withdrawal can claim
+a server deletion that was never confirmed) and R6-2 are P3 and do not block this stage; R6-1 should be fixed before
+the withdrawal flow is used by participants because it is user-facing text about deletion. W-4 (`ios-symbols`) stays
+open. Limitation: reviewer and implementer are the same provider/model family (Claude), so this is not a
+cross-model independent review; it was done in a fresh context by an agent that did not write the code. No review
+result is deployment or participant-release approval.
