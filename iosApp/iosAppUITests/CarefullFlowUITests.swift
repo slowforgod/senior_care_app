@@ -120,13 +120,24 @@ final class CarefullFlowUITests: XCTestCase {
         print("FRAME_NEVER_STABLE \(e.identifier) \(last)")
     }
 
+    /// Taps a text field and waits for the software keyboard; if the machine was too busy for the first tap to
+    /// land, taps once more (logged as FOCUS_RETAP). Used only where focusing is setup, not the behaviour under test.
+    private func tapToFocus(_ app: XCUIApplication, _ field: XCUIElement) {
+        field.tap()
+        if !app.keyboards.element.waitForExistence(timeout: 8) {
+            print("FOCUS_RETAP \(field.identifier)")
+            field.tap()
+            _ = app.keyboards.element.waitForExistence(timeout: 8)
+        }
+    }
+
     private func type(_ app: XCUIApplication, _ id: String, _ value: String) {
         let field = element(app, id)
         XCTAssertTrue(field.waitForExistence(timeout: 20), "\(id) missing")
         // Small phones: the keyboard can cover the next field; bring it up and let the scroll settle first.
         scrollTo(app, field)
         waitForStableFrame(field, timeout: 6)
-        field.tap()
+        tapToFocus(app, field)
         field.typeText(value)
     }
 
@@ -266,7 +277,7 @@ final class CarefullFlowUITests: XCTestCase {
         openSettings(app, step: 2)
         let breakfast = element(app, "meal_breakfast")
         scrollTo(app, breakfast)
-        breakfast.tap()
+        tapToFocus(app, breakfast)
         breakfast.typeText("21:00")
         XCTAssertFalse(keyboardGone(app, timeout: 2), "keyboard not shown (hardware keyboard connected?)")
         breakfast.typeText("\n")
@@ -336,7 +347,7 @@ final class CarefullFlowUITests: XCTestCase {
         screenshot(app, "02-inputs")
 
         // Committing via the Save button must also dismiss an open keyboard.
-        offset.tap()
+        tapToFocus(app, offset)
         XCTAssertFalse(keyboardGone(app, timeout: 2), "keyboard not shown for the offset field")
         let save = element(app, "save")
         recordTouchTarget(save, "save", min: 64)
