@@ -73,6 +73,7 @@ class MedicationWordingTest {
         assertTrue(MEDICATION_SAFETY_NOTICE_FIRST.contains("감지하지 않습니다"))
         // The pinned form at the largest text sizes: still says it cannot detect an emergency and points to 119 / a hospital.
         assertTrue(MEDICATION_SAFETY_NOTICE_SHORT.contains("감지"))
+        assertTrue(MEDICATION_SAFETY_NOTICE_SHORT.contains("감지 못"))
         assertTrue(MEDICATION_SAFETY_NOTICE_SHORT.contains("119"))
         assertTrue(MEDICATION_SAFETY_NOTICE_SHORT.contains("병원"))
         QaFeature.DISCLAIMER.forEach { assertNotEquals(it, MEDICATION_SAFETY_NOTICE) }

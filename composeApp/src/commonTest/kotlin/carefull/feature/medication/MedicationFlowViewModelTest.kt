@@ -91,6 +91,53 @@ class MedicationFlowViewModelTest {
     }
 
     @Test
+    fun sameResultIsRecordedAfterTheFirstWriteFailed() = runTest {
+        var failResult = false
+        val store = InMemoryCareStore { _, _ -> if (failResult) throw IllegalStateException("write failed") }
+        val vm = vm(store)
+        vm.fillMeals()
+        vm.save()
+        advanceUntilIdle()
+        val id = vm.state.value.snapshot.occurrences.first().recordId
+        vm.openOccurrence(id)
+        failResult = true
+        vm.selectResult(UserResult.Taken)
+        advanceUntilIdle()
+        assertEquals(UiMessage.ResultFailed, vm.state.value.error)
+        failResult = false
+        vm.openOccurrence(id)
+        vm.selectResult(UserResult.Taken) // nothing was stored, so this is not "already recorded"
+        advanceUntilIdle()
+        assertEquals(UiMessage.ResultSucceeded, vm.state.value.success)
+        assertEquals(UserResult.Taken, vm.state.value.snapshot.occurrences.first().userResult)
+    }
+
+    @Test
+    fun skippedAndUnsureSamePressesGetTheirOwnAlreadyMessages() = runTest {
+        val store = InMemoryCareStore()
+        val vm = vm(store)
+        vm.fillMeals()
+        vm.save()
+        advanceUntilIdle()
+        val ids = vm.state.value.snapshot.occurrences.take(2).map { it.recordId }
+        listOf(
+            Triple(ids[0], UserResult.Skipped, UiMessage.AlreadySkipped to "이미 '약 안 먹음'으로 기록했어요."),
+            Triple(ids[1], UserResult.Unsure, UiMessage.AlreadyUnsure to "이미 '기억이 안남'으로 기록했어요."),
+        ).forEach { (id, result, expected) ->
+            vm.openOccurrence(id)
+            vm.selectResult(result)
+            advanceUntilIdle()
+            val writes = store.pending(1000).size
+            vm.openOccurrence(id)
+            vm.selectResult(result)
+            advanceUntilIdle()
+            assertEquals(writes, store.pending(1000).size)
+            assertEquals(expected.first, vm.state.value.error)
+            assertEquals(expected.second, messageText(expected.first))
+        }
+    }
+
+    @Test
     fun openingAnOccurrenceChangesNothingInTheRepository() = runTest {
         val store = InMemoryCareStore()
         val vm = vm(store)
