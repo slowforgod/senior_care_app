@@ -29,9 +29,10 @@ import kotlin.time.Instant
  * v2 (2026-11-27) adds the Q&A tables of [SqlQaCodec]; v3 (2026-11-30) adds `qa_condition`; v4 (2026-12-02) adds the
  * `start_date`/`end_date` payload columns of `medication_period` to record_current, record_history and outbox. Older
  * stores are migrated one step at a time by [SqlStateCodec.migrateV1ToV2], [SqlStateCodec.migrateV2ToV3] and
- * [SqlStateCodec.migrateV3ToV4].
+ * [SqlStateCodec.migrateV3ToV4]. v5 (2026-12-06, cloud-history) adds `cloud_state` ([SqlCloudCodec]), migrated by
+ * [SqlStateCodec.migrateV4ToV5].
  */
-internal const val SQL_SCHEMA_VERSION = 4
+internal const val SQL_SCHEMA_VERSION = 5
 
 /** One bound statement and the number of rows it must change; a different count is a failed write. */
 internal class SqlStatement(val sql: String, val args: List<Any?>, val expectedChanges: Int)
@@ -73,7 +74,8 @@ internal object SqlStateCodec {
     )
 
     private fun expectedColumns(version: Int): Map<String, List<String>> = when {
-        version >= 4 -> CARE_COLUMNS.mapValues { (t, cols) -> if (t in PAYLOAD_TABLES) cols + DATE_COLUMNS else cols } +
+        version >= 5 -> expectedColumns(4) + SqlCloudCodec.EXPECTED_COLUMNS_V5
+        version == 4 -> CARE_COLUMNS.mapValues { (t, cols) -> if (t in PAYLOAD_TABLES) cols + DATE_COLUMNS else cols } +
             SqlQaCodec.EXPECTED_COLUMNS + SqlQaCodec.EXPECTED_COLUMNS_V3
         version == 3 -> CARE_COLUMNS + SqlQaCodec.EXPECTED_COLUMNS + SqlQaCodec.EXPECTED_COLUMNS_V3
         version == 2 -> CARE_COLUMNS + SqlQaCodec.EXPECTED_COLUMNS
@@ -106,7 +108,7 @@ internal object SqlStateCodec {
     fun createSchema(session: SqlSession, beforeCommit: () -> Unit = {}) {
         session.begin()
         try {
-            (CREATE_CARE + SqlQaCodec.CREATE + SqlQaCodec.CREATE_V3 + ALTER_V4).forEach { session.execute(it) }
+            (CREATE_CARE + SqlQaCodec.CREATE + SqlQaCodec.CREATE_V3 + ALTER_V4 + SqlCloudCodec.CREATE_V5).forEach { session.execute(it) }
             check(session.execute("INSERT INTO store_meta(id, generation, schema_version) VALUES (1, 0, ?)", listOf(SQL_SCHEMA_VERSION.toLong())) == 1)
             session.execute("PRAGMA user_version = $SQL_SCHEMA_VERSION")
             beforeCommit() // the rollback journal exists now: file-security checks run before the schema becomes durable
@@ -192,6 +194,22 @@ internal object SqlStateCodec {
         } catch (e: Throwable) {
             runCatching { session.rollback() }
             throw SqlStoreException(PersistenceFailure.DatabaseReadFailed, "migrate_v4", e)
+        }
+    }
+
+    /** An exact v4 store gains the empty `cloud_state` table in one transaction; nothing else is touched. */
+    fun migrateV4ToV5(session: SqlSession, beforeCommit: () -> Unit = {}) {
+        verifyExistingSchema(session, version = 4)
+        session.begin()
+        try {
+            SqlCloudCodec.CREATE_V5.forEach { session.execute(it) }
+            check(session.execute("UPDATE store_meta SET schema_version = 5 WHERE id = 1") == 1)
+            session.execute("PRAGMA user_version = 5")
+            beforeCommit()
+            session.commit()
+        } catch (e: Throwable) {
+            runCatching { session.rollback() }
+            throw SqlStoreException(PersistenceFailure.DatabaseReadFailed, "migrate_v5", e)
         }
     }
 

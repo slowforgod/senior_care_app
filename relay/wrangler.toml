@@ -2,8 +2,6 @@
 # Secrets (never in this file or git):
 #   wrangler secret put UPSTREAM_API_KEY    # OpenAI API key (현's carefull_OPEN_API)
 #   wrangler secret put APP_TOKEN_SHA256    # legacy shared install token(s), only read while ALLOW_INSTALL_TOKEN = "1"
-# Version of HEALTH_DATA_KEY, stored with every encrypted row (key_version). Change together with the secret.
-HEALTH_DATA_KEY_VERSION = "1"
 #   wrangler secret put KAKAO_ADMIN_KEY     # Kakao Admin key, only for unlink on withdrawal (DELETE /v1/me)
 #   wrangler secret put ELEVENLABS_API_KEY  # only when TTS_PROVIDER = "elevenlabs"
 #   wrangler secret put HEALTH_DATA_KEY     # cloud-history: base64 of 32 random bytes (AES-256-GCM, src/crypto.ts);

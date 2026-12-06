@@ -58,8 +58,12 @@ sealed interface PipelineEvent {
 interface QuestionPipeline {
     val rulesVersion: String
 
-    /** [symptomFollowUp]: the previous turn asked the symptom follow-up questions (see [TextRuleGate.evaluate]). */
-    fun ask(confirmedText: String, history: List<HistoryTurn>, symptomFollowUp: Boolean = false): Flow<PipelineEvent>
+    /**
+     * [symptomFollowUp]: the previous turn asked the symptom follow-up questions (see [TextRuleGate.evaluate]).
+     * [turnId]: the id the turn will be saved under; the relay stores the answered turn under it for a signed-in user
+     * (cloud-history, 7 days). The on-device path ignores it.
+     */
+    fun ask(confirmedText: String, history: List<HistoryTurn>, symptomFollowUp: Boolean = false, turnId: String? = null): Flow<PipelineEvent>
 }
 
 /** Notice codes and wording shared by both pipelines. */
@@ -106,7 +110,7 @@ class QaPipeline(
 
     override val rulesVersion: String get() = rules.version
 
-    override fun ask(confirmedText: String, history: List<HistoryTurn>, symptomFollowUp: Boolean): Flow<PipelineEvent> = flow {
+    override fun ask(confirmedText: String, history: List<HistoryTurn>, symptomFollowUp: Boolean, turnId: String?): Flow<PipelineEvent> = flow {
         emit(PipelineEvent.Checking)
         val gated = withContext(work) { gate.evaluate(confirmedText, history, symptomFollowUp) }
         val proceed = when (gated) {

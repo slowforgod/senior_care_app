@@ -84,8 +84,11 @@ interface QaAnswerEngine {
     /** Fixed notice for a failure the screen itself detects (offline, engine error): qa-rules `unavailable`. */
     fun unavailableNotice(): AnswerLine.Notice
 
-    /** [recent] are this session's earlier turns, oldest first (the engine keeps the last two, spec §14-4). */
-    fun ask(question: String, recent: List<QaTurn>): Flow<QaEvent>
+    /**
+     * [recent] are this session's earlier turns, oldest first (the engine keeps the last two, spec §14-4). [turnId] is
+     * the id the finished turn is saved under (sent to the relay, which keeps a signed-in user's turn for 7 days).
+     */
+    fun ask(question: String, recent: List<QaTurn>, turnId: String): Flow<QaEvent>
 }
 
 /** Current wording of a stored notice code (qa-rules); used to show old turns with revised wording. */

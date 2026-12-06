@@ -51,6 +51,11 @@ class InMemoryCareStore(
 
     override suspend fun applyRemote(event: SyncEvent): ApplySyncResult = transact { CareEngine.applyRemote(it, event) }
 
+    override suspend fun acknowledge(eventIds: Set<String>): Int = transact { CareEngine.acknowledge(it, eventIds) }
+
+    override suspend fun restoreSnapshot(records: List<SyncEvent>, fences: Map<String, Long>): Int? =
+        transact { CareEngine.restoreSnapshot(it, records, fences) }
+
     private suspend fun <R> transact(block: (CareState) -> Transition<R>): R = mutex.withLock {
         val transition = block(state)
         if (transition.state !== state) {

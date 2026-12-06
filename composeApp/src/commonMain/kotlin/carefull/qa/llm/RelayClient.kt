@@ -34,6 +34,8 @@ data class AskRequest(
     val history: List<HistoryTurn>,
     val conditions: List<String>,
     val symptomFollowUp: Boolean,
+    /** The app's turn id (UUID); with a session the relay stores the answered turn under it (first write wins). */
+    val turnId: String? = null,
 )
 
 class RelayHttpStatusException(val status: Int, val body: String?) : Exception("relay HTTP $status")
@@ -234,13 +236,14 @@ class RelayClient(
 
     companion object {
         /**
-         * `{"request_id","question","history","conditions","symptom_follow_up"}` and nothing else (the relay rejects
-         * extra keys). [AskRequest.conditions] only narrow retrieval on the relay; it never sends them upstream.
+         * `{"request_id","turn_id"?,"question","history","conditions","symptom_follow_up"}` and nothing else (the relay
+         * rejects extra keys). [AskRequest.conditions] only narrow retrieval on the relay; it never sends them upstream.
          */
         fun askBody(requestId: String, request: AskRequest): String = StrictJson.write(
             JsonValue.JObject(
                 linkedMapOf(
                     "request_id" to JsonValue.JString(requestId),
+                    *(request.turnId?.let { arrayOf("turn_id" to JsonValue.JString(it)) } ?: emptyArray()),
                     "question" to JsonValue.JString(request.question),
                     "history" to JsonValue.JArray(
                         request.history.map {

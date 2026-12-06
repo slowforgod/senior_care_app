@@ -362,6 +362,75 @@ object CareEngine {
         return Transition(next, ApplySyncResult.Applied)
     }
 
+    // ---- cloud sync (cloud-history design §5) ----------------------------------------------------------------
+
+    /**
+     * Removes [eventIds] from the outbox: the server answered applied/duplicate, or refused them for good. Receipts
+     * stay (a later echo of the same event is still a duplicate). Returns how many were removed.
+     */
+    fun acknowledge(state: CareState, eventIds: Set<String>): Transition<Int> {
+        val kept = state.outbox.filter { it.eventId !in eventIds }
+        if (kept.size == state.outbox.size) return Transition(state, 0)
+        return Transition(state.copy(outbox = kept), state.outbox.size - kept.size)
+    }
+
+    /**
+     * Restore after login on an empty device (AC-S05): takes the server's current records at their server revision
+     * (normal [applyRemote] would refuse revision > 1 as a gap) and its tombstone fences. Only an empty store
+     * (nothing ever written) accepts it; otherwise nothing changes and the result is null. Logical keys are rebuilt
+     * as [saveSchedule] makes them; a dose result gets its alarm link when one restored alarm puts an occurrence at
+     * exactly its scheduled time (so [refreshOccurrences] does not create it again), otherwise it is shown unlinked.
+     * Nothing goes to the outbox (the server already has it). Returns the number of restored records.
+     */
+    fun restoreSnapshot(state: CareState, records: List<SyncEvent>, fences: Map<String, Long>): Transition<Int?> {
+        val empty = state.generation == 0L && state.records.isEmpty() && state.history.isEmpty() && state.outbox.isEmpty() &&
+            state.fences.isEmpty() && state.eventReceipts.isEmpty()
+        if (!empty) return Transition(state, null)
+        val live = records.filter { it.operation == Operation.Upsert && it.payload != null && it.recordId !in fences }
+            .associateBy { it.recordId }.values.sortedBy { it.recordId }
+        if (live.isEmpty() && fences.isEmpty()) return Transition(state, 0)
+        val meals = live.mapNotNull { it.payload as? SyncPayload.MealTime }.associate { it.mealSlot to LocalTime.parse(it.localTime) }
+        val alarms = live.mapNotNull { e ->
+            val setting = alarmSettingOf(e.payload!!) ?: return@mapNotNull null
+            val zone = when (val p = e.payload) {
+                is SyncPayload.AlarmRelative -> p.timeZone
+                is SyncPayload.AlarmFixed -> p.timeZone
+                else -> return@mapNotNull null
+            }
+            Triple(alarmKey(setting), setting, TimeZone.of(zone))
+        }
+        fun link(p: SyncPayload.MedicationResult): Pair<String, OccurrenceMeta>? {
+            for ((key, setting, zone) in alarms) {
+                val day = p.scheduledAt.instant.toLocalDateTime(zone).date
+                val found = try {
+                    AlarmCalculator.occurrencesOn(setting, meals, day, zone).firstOrNull { it.second.scheduledAt == p.scheduledAt.instant }
+                } catch (e: DomainValidationException) {
+                    null
+                } ?: continue
+                return "occ:$key:${found.first}" to OccurrenceMeta(key, found.first, zone.id)
+            }
+            return null
+        }
+        val current = live.associate { e ->
+            val p = e.payload!!
+            val (key, meta) = when (p) {
+                is SyncPayload.MedicationPeriod -> PERIOD_KEY to null
+                is SyncPayload.MealTime -> "meal:${p.mealSlot.wire}" to null
+                is SyncPayload.AlarmRelative, is SyncPayload.AlarmFixed -> (alarmSettingOf(p)?.let(::alarmKey)) to null
+                is SyncPayload.MedicationResult -> link(p)?.let { it.first to it.second } ?: (null to null)
+            }
+            e.recordId to RecordCurrent(e.recordId, e.revision, p, key, meta, e.occurredAt.instant)
+        }
+        val next = CareState(
+            generation = 1,
+            records = current,
+            history = live.map { HistoryEntry(it.recordId, it.revision, it.payload!!, DEVELOPER_FIXTURE_ACTOR, it.occurredAt.instant) },
+            eventReceipts = live.associate { it.eventId to receiptOf(it) },
+            fences = fences,
+        )
+        return Transition(next, live.size)
+    }
+
     // ---- projection -----------------------------------------------------------------------------------------
 
     fun snapshot(state: CareState): CareSnapshot {

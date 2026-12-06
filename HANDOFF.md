@@ -1,3 +1,24 @@
+# HANDOFF — carefull-cloud-history-2026-12-06 (Implementation attempt 2 done, 2026-12-07)
+
+Branch `cloud-history`, worktree `/Users/user/Desktop/harness/carefull-auth`, rebased onto `voice-qa-m0` `b7fb223`.
+Commits: `4896227` docs, `3f06bdb` relay, `581e659` relay consent bump, then the app commit that adds this section.
+Nothing pushed or deployed; no remote wrangler/D1; `iosApp/iosApp/Secrets.xcconfig` untouched and git-ignored.
+
+**Status: READY_FOR_REVIEW.** Round record with changed files, tests, Self-Check, AC table, deviations, risks and QA
+targets: `harness/03-implementation/carefull-cloud-history-2026-12-06/round1.md`. Review base `b7fb223`, candidate =
+branch tip. Next: a fresh Opus 5.5 session does Code Review, then Basic QA (local `wrangler dev` with a test key).
+
+## For the integration thread (only on 현's go)
+1. `cd relay && npx wrangler d1 migrations apply carefull --remote` → applies `migrations/0002_cloud_history.sql`
+   (six tables: conversation_turns, care_records, care_record_history, care_event_receipts, care_tombstones,
+   user_conditions).
+2. `npx wrangler secret put HEALTH_DATA_KEY` (base64 of 32 random bytes, kept offline by 현).
+3. Deploy with the `wrangler.toml` diff vs voice-qa-m0: `HEALTH_DATA_KEY_VERSION = "1"` in `[vars]`,
+   `[[ratelimits]] DATA_RATE_LIMITER` (namespace 1005, 60/60 s), `[triggers] crons = ["0 18 * * *"]`, comments.
+4. The relay then accepts only consent `2026-12-06-draft` at login; ship the app build with it at the same time.
+
+---
+
 # HANDOFF — carefull-cloud-history-2026-12-06 (stopped 2026-12-06 12:10Z on 현's "현재 작업들을 일단 중지")
 
 Branch `cloud-history`, worktree `/Users/user/Desktop/harness/carefull-auth`, now rebased onto `voice-qa-m0` `43a1593`

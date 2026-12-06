@@ -40,8 +40,15 @@ sealed interface ApplySyncResult {
     data class ContractError(val code: String) : ApplySyncResult
 }
 
-/** Same adapter as [CareRepository]. No transport, no acknowledge: pending is read-only. */
+/** Same adapter as [CareRepository]. The transport is carefull.sync.CloudSync (cloud-history). */
 interface SyncEventStore {
+    /** The oldest [limit] unsent events, in the order they were written. */
     suspend fun pending(limit: Int): List<SyncEvent>
     suspend fun applyRemote(event: SyncEvent): ApplySyncResult
+
+    /** Removes these events from the outbox (server answered applied/duplicate, or refused them for good). */
+    suspend fun acknowledge(eventIds: Set<String>): Int
+
+    /** Server restore on an empty store (CareEngine.restoreSnapshot): null when the store was not empty. */
+    suspend fun restoreSnapshot(records: List<SyncEvent>, fences: Map<String, Long>): Int?
 }

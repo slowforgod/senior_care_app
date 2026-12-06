@@ -152,8 +152,10 @@ class QaViewModel(
         mutable.update {
             QaUiState(readingEnabled = it.readingEnabled, textOnly = it.textOnly, phase = QaPhase.Checking, question = question, canRead = r.canRead)
         }
+        // One id for the request and the saved turn, so the relay's copy and the device copy are the same turn.
+        val turnId = ids.newId()
         if (!engine.isOnline()) {
-            finish(question, input, emptyList(), engine.unavailableNotice().let { listOf(it) }, QaPhase.Error, "unavailable", message = QaMessage.Offline)
+            finish(turnId, question, input, emptyList(), engine.unavailableNotice().let { listOf(it) }, QaPhase.Error, "unavailable", message = QaMessage.Offline)
             return
         }
         val recent = sessionTurns.takeLast(2)
@@ -161,7 +163,7 @@ class QaViewModel(
             val shown = mutableListOf<AnswerLine>()
             var topics = emptyList<String>()
             try {
-                engine.ask(question, recent).collect { event ->
+                engine.ask(question, recent, turnId).collect { event ->
                     when (event) {
                         QaEvent.Checking -> phase(QaPhase.Checking)
                         QaEvent.Retrieving -> phase(QaPhase.Retrieving)
@@ -193,7 +195,7 @@ class QaViewModel(
                                 StopKind.REFUSED -> QaPhase.Refused to "refused"
                                 else -> QaPhase.OutOfScope to "out_of_scope"
                             }
-                            finish(question, input, emptyList(), listOf(notice), phase, outcome)
+                            finish(turnId, question, input, emptyList(), listOf(notice), phase, outcome)
                         }
                         is QaEvent.Finished -> {
                             val phase = when (event.outcome) {
@@ -206,7 +208,7 @@ class QaViewModel(
                                 r.acceptFixed(n.text, replaceAll = true)
                                 shown += n
                             }
-                            finish(question, input, topics, shown.toList(), phase, event.outcome)
+                            finish(turnId, question, input, topics, shown.toList(), phase, event.outcome)
                         }
                     }
                 }
@@ -216,18 +218,19 @@ class QaViewModel(
                 // fail-closed: whatever went wrong, show the fixed "지금은 답할 수 없어요" and nothing unchecked
                 val n = engine.unavailableNotice()
                 r.acceptFixed(n.text, replaceAll = true)
-                finish(question, input, emptyList(), listOf(n), QaPhase.Error, "unavailable")
+                finish(turnId, question, input, emptyList(), listOf(n), QaPhase.Error, "unavailable")
             }
         }
     }
 
     private fun finish(
+        turnId: String,
         question: String, input: QaInput, topics: List<String>, lines: List<AnswerLine>, phase: QaPhase, outcome: String,
         message: QaMessage? = null,
     ) {
         mutable.update { it.copy(phase = phase, lines = lines.map(::toShown), message = message) }
         val turn = QaTurn(
-            id = ids.newId(), createdAt = clock.now(), question = question, input = input, segments = lines.map(::toStored),
+            id = turnId, createdAt = clock.now(), question = question, input = input, segments = lines.map(::toStored),
             outcome = outcome, rulesVersion = engine.rulesVersion, bundleSha256 = engine.bundleSha256,
         )
         sessionTurns += turn

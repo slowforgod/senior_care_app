@@ -36,6 +36,8 @@ enum class AuthMessage {
     WithdrawalResumedServerUnconfirmed,
     /** At start or login: the device records of an unfinished withdrawal still could not all be erased. */
     WithdrawalResumeDeviceDataLeft,
+    /** At start: the consent text changed since this account agreed; the user reads and agrees again. */
+    ConsentUpdated,
 }
 
 data class AuthUiState(
@@ -110,6 +112,14 @@ class AuthViewModel(
         mutable.update { it.copy(phase = AuthPhase.SignedIn, nickname = session.nickname) }
         try {
             val me = backend.me(session.token)
+            if (!consentIsCurrent(me)) {
+                // The consent text changed since this account agreed: ask again instead of locking the user out. The
+                // session ends (best effort on the server too); consent → Kakao login records the new version.
+                runCatching { backend.logout(session.token) }.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+                store.clear()
+                mutable.value = AuthUiState(phase = AuthPhase.NeedsConsent, message = AuthMessage.ConsentUpdated)
+                return@launch
+            }
             mutable.update { it.copy(nickname = me.nickname) }
         } catch (e: CancellationException) {
             throw e
@@ -309,13 +319,17 @@ class AuthViewModel(
 
     fun dismissMessage() = mutable.update { it.copy(message = null) }
 
+    /** Every required item agreed at the current [CONSENT_VERSION]. */
+    private fun consentIsCurrent(me: Me): Boolean =
+        ConsentItem.entries.all { item -> me.consents.any { it.item == item.wire && it.version == CONSENT_VERSION } }
+
     private fun failureMessage(reason: AuthFailure) = when (reason) {
         AuthFailure.CONSENT_REQUIRED -> AuthMessage.ConsentRequired
         AuthFailure.CONSENT_OUTDATED -> AuthMessage.UpdateRequired
         AuthFailure.RATE_LIMITED -> AuthMessage.RateLimited
         AuthFailure.NETWORK -> AuthMessage.Network
         AuthFailure.UNAUTHORIZED -> AuthMessage.LoginFailed
-        AuthFailure.SERVER, AuthFailure.PROTOCOL -> AuthMessage.ServerError
+        AuthFailure.SERVER, AuthFailure.PROTOCOL, AuthFailure.NOT_FOUND -> AuthMessage.ServerError
     }
 }
 
@@ -342,4 +356,5 @@ fun authMessageText(m: AuthMessage): String = when (m) {
         "마치지 못한 탈퇴를 이어서 이 기기의 기록을 지웠어요. 서버 기록 삭제는 확인하지 못했어요. 다시 로그인해서 탈퇴하면 서버 기록도 지워져요."
     AuthMessage.WithdrawalResumeDeviceDataLeft ->
         "마치지 못한 탈퇴가 있어요. 이 기기의 기록 일부를 아직 지우지 못했어요. 앱을 다시 열면 다시 지워요. 앱을 삭제해도 모두 지워져요."
+    AuthMessage.ConsentUpdated -> "동의 내용이 바뀌었어요. 다시 읽어 보시고 동의한 뒤 로그인해 주세요."
 }

@@ -51,6 +51,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.drop
+import carefull.data.SyncEventStore
+import carefull.sync.CloudBackend
+import carefull.sync.CloudLocalState
+import carefull.sync.CloudSync
+import carefull.sync.SyncingQaHistoryStore
+
+/**
+ * What the app needs for cloud sync (cloud-history): the relay data routes, the live session token, the pending
+ * withdrawal flag (no sync while set) and what to do with a rejected (401) token.
+ */
+class CloudWiring(
+    val backend: CloudBackend,
+    val token: () -> String?,
+    val blocked: () -> Boolean,
+    val onRejected: (String) -> Unit,
+)
 
 private sealed interface AppPhase {
     data object Opening : AppPhase
@@ -60,7 +77,13 @@ private sealed interface AppPhase {
      * withdrawal it is cancelled and a fresh phase is composed over the (now empty) store, so nothing from the
      * previous user stays in memory.
      */
-    class Running(val container: AppContainer, val qa: QaFeature?, val ready: StorageOpenResult.Ready?, val scope: CoroutineScope) : AppPhase
+    class Running(
+        val container: AppContainer,
+        val qa: QaFeature?,
+        val ready: StorageOpenResult.Ready?,
+        val scope: CoroutineScope,
+        val sync: CloudSync? = null,
+    ) : AppPhase
 }
 
 private enum class Tab { Medication, Qa, QaHistory, Conditions, Account }
@@ -89,6 +112,8 @@ fun App(
      * no consent, no use); a stored session opens the main screens without network.
      */
     authViewModel: ((CoroutineScope, DeviceData) -> AuthViewModel)? = null,
+    /** Cloud sync of records, conditions and conversation deletes; null where login is not wired (and in UI tests). */
+    cloud: CloudWiring? = null,
 ) {
     val scope = rememberCoroutineScope()
     var phase by remember { mutableStateOf<AppPhase>(AppPhase.Opening) }
@@ -100,8 +125,26 @@ fun App(
     val opened = remember { CompletableDeferred<StorageOpenResult.Ready?>() }
     fun running(result: StorageOpenResult.Ready): AppPhase.Running {
         val s = phaseScope()
-        val qa = platformOnce.value?.let { QaFeature(it, result.qaHistory, clock, ids, s) }
-        return AppPhase.Running(AppContainer(GraphMode.EncryptedDevice, result.repository, clock, ids, s, notifier = notifier, log = log), qa, result, s)
+        val events = result.repository as? SyncEventStore
+        val local = result.repository as? CloudLocalState
+        var qa: QaFeature? = null
+        val sync = if (cloud != null && events != null && local != null) {
+            CloudSync(
+                cloud.backend, cloud.token, cloud.blocked, cloud.onRejected, events, local, result.qaHistory, clock::now, s,
+                // restored records: alarms are planned again and the conditions screen reloads
+                onRestored = { MedicationSignals.appBecameActive(); qa?.conditions?.load() },
+                log = log,
+            )
+        } else null
+        val history = if (sync != null) SyncingQaHistoryStore(result.qaHistory) { sync.request() } else result.qaHistory
+        qa = platformOnce.value?.let { QaFeature(it, history, clock, ids, s) }
+        if (sync != null) {
+            // at start, after each local change of the care records, and when the app returns to the foreground
+            s.launch { result.repository.observeSnapshot().drop(1).collect { sync.request() } }
+            s.launch { MedicationSignals.foreground.collect { sync.request() } }
+            sync.request()
+        }
+        return AppPhase.Running(AppContainer(GraphMode.EncryptedDevice, result.repository, clock, ids, s, notifier = notifier, log = log), qa, result, s, sync)
     }
     // Kakao login must start on the main thread (IosKakaoLoginProvider), so the view model runs on Dispatchers.Main.
     val auth = authViewModel?.let { factory ->
@@ -121,7 +164,9 @@ fun App(
                     },
                     // The Q&A platform is reused by the next phase: drop the previous user's in-memory state (R6-2).
                     forgetMemory = { if (platformOnce.isInitialized()) platformOnce.value?.forgetUser() },
-                    erase = { ready -> DeviceDataEraser(ready.repository, ready.qaHistory, notifier, clock, ids).erase() },
+                    erase = { ready ->
+                        DeviceDataEraser(ready.repository, ready.qaHistory, notifier, clock, ids, ready.repository as? CloudLocalState).erase()
+                    },
                     // Fresh view models over what is left, so no screen shows the previous user's records.
                     rebuild = { ready -> phase = running(ready) },
                 ),
@@ -194,6 +239,11 @@ private suspend fun upkeep(container: AppContainer, alarms: MedicationAlarmCoord
 @Composable
 private fun RunningScreen(p: AppPhase.Running, auth: AuthViewModel?) {
     AlarmUpkeep(p.container, p.scope)
+    // A new login (or a restored session) starts a sync: restore on an empty device, then sending.
+    val sync = p.sync
+    if (sync != null && auth != null) {
+        LaunchedEffect(sync) { auth.state.collect { if (it.phase == carefull.auth.AuthPhase.SignedIn) sync.request() } }
+    }
     val qa = p.qa
     if (qa == null && auth == null) {
         MedicationFlowScreen(p.container.medicationFlow)

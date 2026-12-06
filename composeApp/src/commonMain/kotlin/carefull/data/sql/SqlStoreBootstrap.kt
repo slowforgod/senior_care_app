@@ -43,6 +43,7 @@ internal object SqlStoreBootstrap {
             if (SqlStateCodec.userVersion(session) == 1L) SqlStateCodec.migrateV1ToV2(session, hooks.beforeCommit)
             if (SqlStateCodec.userVersion(session) == 2L) SqlStateCodec.migrateV2ToV3(session, hooks.beforeCommit)
             if (SqlStateCodec.userVersion(session) == 3L) SqlStateCodec.migrateV3ToV4(session, hooks.beforeCommit)
+            if (SqlStateCodec.userVersion(session) == 4L) SqlStateCodec.migrateV4ToV5(session, hooks.beforeCommit)
             SqlStateCodec.verifyExistingSchema(session)
             state = SqlStateCodec.load(session)
             applySecurityPragmas(session)

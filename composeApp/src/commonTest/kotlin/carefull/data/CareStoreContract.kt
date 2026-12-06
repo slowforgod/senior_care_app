@@ -358,4 +358,78 @@ abstract class CareStoreContract {
         assertEquals(MutationResult.Rejected(RejectionReason.GenerationMismatch, "generation_mismatch"), s.saveSchedule(stale))
         assertTrue(s.snap().meals.isEmpty() && s.snap().occurrences.isEmpty())
     }
+
+    // ---- cloud sync: acknowledge and restore (cloud-history AC-S03, AC-S05) ---------------------------------------
+
+    /** The server's current state as GET /v1/sync/records returns it: the latest event of each live record. */
+    private fun currentRecords(events: List<SyncEvent>): List<SyncEvent> =
+        events.groupBy { it.recordId }.values.map { e -> e.maxBy { it.revision } }.filter { it.operation == Operation.Upsert }
+
+    @Test
+    fun acknowledgeRemovesOnlyTheGivenEventsAndSurvivesReopen() = runTest {
+        var s = create()
+        s.saveSchedule(save(1, 0)).ok()
+        val all = s.pending(100)
+        assertTrue(all.size >= 3)
+        val sent = all.take(2).map { it.eventId }.toSet()
+        assertEquals(2, s.acknowledge(sent))
+        assertEquals(0, s.acknowledge(sent), "a second acknowledge removes nothing")
+        assertEquals(0, s.acknowledge(setOf(uuid(999))), "unknown ids are ignored")
+        assertEquals(all.drop(2), s.pending(100))
+        s = reopen(s)
+        assertEquals(all.drop(2), s.pending(100), "the outbox stays short after reopen")
+        // the receipt stays: the server echoing an acknowledged event back is still a duplicate, not a new write
+        assertEquals(ApplySyncResult.DuplicateEvent, s.applyRemote(all.first()))
+    }
+
+    @Test
+    fun restoreSnapshotRebuildsScheduleAndAnsweredResultsOnAnEmptyStore() = runTest {
+        val source = create()
+        source.saveSchedule(save(1, 0)).ok()
+        val occ = source.snap().occurrences.single()
+        source.recordResult(RecordResultCommand(uuid(2), source.snap().generation, t0, occ.recordId, UserResult.Taken)).ok()
+        val server = currentRecords(source.pending(1000))
+        val want = source.snap()
+
+        var s = create()
+        assertEquals(server.size, s.restoreSnapshot(server, emptyMap()))
+        assertTrue(s.pending(100).isEmpty(), "restored records are not sent back")
+        s = reopen(s)
+        val got = s.snap()
+        assertEquals(want.meals, got.meals)
+        assertEquals(want.alarms, got.alarms)
+        assertEquals(want.occurrences, got.occurrences, "the answered dose comes back linked to its alarm")
+        assertEquals(UserResult.Taken, got.occurrences.single().userResult)
+        assertTrue(got.generation > 0)
+
+        // the user keeps going from the server revision: the next answer is revision 3 of that dose record
+        s.recordResult(RecordResultCommand(uuid(3), got.generation, t0, occ.recordId, UserResult.Skipped)).ok()
+        assertEquals(listOf(3L), s.pending(100).filter { it.recordId == occ.recordId }.map { it.revision })
+        // a store that holds anything refuses a second restore
+        assertEquals(null, s.restoreSnapshot(server, emptyMap()))
+    }
+
+    @Test
+    fun restoreSnapshotKeepsTombstoneFencesAndSkipsFencedRecords() = runTest {
+        val source = create()
+        val base = seededMeal(source)
+        val server = currentRecords(source.pending(1000))
+        val s = create()
+        // the server lists breakfast as deleted (fence 2): it is not restored and never comes back
+        val restored = s.restoreSnapshot(server, mapOf(base.recordId to 2L))
+        assertEquals(server.size - 1, restored)
+        assertTrue(s.snap().meals.none { it.recordId == base.recordId })
+        assertEquals(ApplySyncResult.RejectedByTombstone, s.applyRemote(mealEvent(60, base, 3)))
+    }
+
+    @Test
+    fun restoreSnapshotIsRefusedByAStoreWithRecords() = runTest {
+        val s = create()
+        s.saveSchedule(save(1, 0)).ok()
+        val before = s.snap()
+        val outbox = s.pending(100)
+        assertEquals(null, s.restoreSnapshot(currentRecords(outbox), emptyMap()))
+        assertEquals(before, s.snap())
+        assertEquals(outbox, s.pending(100))
+    }
 }

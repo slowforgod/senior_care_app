@@ -68,6 +68,17 @@ class ContractFixtureTest {
         }
     }
 
+    /** The same string relay/test/cloud-history.test.ts pins for the relay's canonicalBody (cloud-history parity). */
+    @Test
+    fun canonicalBodyMatchesTheRelayVector() {
+        val event = SyncEventCodec.decode(GeneratedContractFixtures.valid.getValue("13-timestamp-offset-fraction.json"))
+        assertEquals(
+            "{\"occurred_at\":\"1791327600.500000000\",\"operation\":\"upsert\",\"payload\":{\"scheduled_at\":\"1791325800.123456789\"," +
+                "\"system_status\":\"scheduled\",\"type\":\"medication_result\"},\"record_id\":\"22222222-2222-4222-8222-222222222222\",\"revision\":1,\"schema_version\":\"1.0\"}",
+            SyncEventCanonical.body(event),
+        )
+    }
+
     @Test
     fun fingerprintIgnoresEventIdKeyOrderAndWhitespaceButNotMeaning() {
         val base = GeneratedContractFixtures.valid.getValue("01-meal-time-breakfast.json")

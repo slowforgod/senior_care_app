@@ -45,7 +45,11 @@ class FakeAskServer(private val script: Script) : RelayTransport {
         assertEquals(setOf("Authorization", "Content-Type", "Accept"), request.headers.keys)
         assertTrue(request.headers.getValue("Authorization").startsWith("Bearer "))
         val m = body(request).members
-        assertEquals(setOf("request_id", "question", "history", "conditions", "symptom_follow_up"), m.keys, "relay rejects any other key")
+        // turn_id is optional (cloud-history: the relay stores the answered turn under it for a signed-in user)
+        assertEquals(setOf("request_id", "question", "history", "conditions", "symptom_follow_up"), m.keys - "turn_id", "relay rejects any other key")
+        (m["turn_id"] as? JsonValue.JString)?.let {
+            assertTrue(Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$").matches(it.value), "turn_id")
+        }
         assertTrue(Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$").matches((m["request_id"] as JsonValue.JString).value))
         val question = (m["question"] as JsonValue.JString).value
         assertTrue(question.isNotEmpty() && question.length <= 1_000)

@@ -48,7 +48,7 @@ class RelayQaPipeline(
 
     override val rulesVersion: String get() = rules.version
 
-    override fun ask(confirmedText: String, history: List<HistoryTurn>, symptomFollowUp: Boolean): Flow<PipelineEvent> = flow {
+    override fun ask(confirmedText: String, history: List<HistoryTurn>, symptomFollowUp: Boolean, turnId: String?): Flow<PipelineEvent> = flow {
         emit(PipelineEvent.Checking)
         // S4–S5 on the device, in TextRuleGate's order and failure handling.
         val question = try {
@@ -81,6 +81,7 @@ class RelayQaPipeline(
             history = history.map { carefull.qa.llm.HistoryTurn(it.question, it.answerSentences) },
             conditions = userConditions().toList(),
             symptomFollowUp = symptomFollowUp,
+            turnId = turnId,
         )
         val parser = AskLineParser()
         var chunks: Map<String, RetrievedChunk>? = null

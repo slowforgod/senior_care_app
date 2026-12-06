@@ -8,6 +8,7 @@ import carefull.domain.care.RejectionReason
 import carefull.feature.medication.IdGenerator
 import carefull.feature.medication.alarm.MedicationNotifier
 import carefull.qa.history.QaHistoryStore
+import carefull.sync.CloudLocalState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
@@ -23,6 +24,8 @@ class DeviceDataEraser(
     private val notifier: MedicationNotifier,
     private val clock: AppClock,
     private val ids: IdGenerator,
+    /** Cloud-sync state of the store (cloud-history): unsent events, pending server work, the account binding. */
+    private val cloud: CloudLocalState? = null,
 ) {
     suspend fun erase() {
         val failed = mutableListOf<String>()
@@ -41,6 +44,9 @@ class DeviceDataEraser(
         step("qa_history") { qaHistory.deleteAllTurns() }
         step("qa_profile") { qaHistory.clearProfile() }
         step("conditions") { qaHistory.setConditions(emptySet(), clock.now()) }
+        // last: the steps above queued server work (deletes, conditions) and tombstones that must never reach the next
+        // account; the server copy is already gone with the account
+        if (cloud != null) step("cloud") { cloud.forgetCloud() }
         if (failed.isNotEmpty()) throw DeviceEraseException(failed)
     }
 

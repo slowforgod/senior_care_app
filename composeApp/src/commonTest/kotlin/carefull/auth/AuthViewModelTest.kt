@@ -15,7 +15,7 @@ class AuthViewModelTest {
     private class FakeBackend : AuthBackend {
         val calls = mutableListOf<String>()
         var loginResult: () -> LoginResponse = { LoginResponse(StoredSession("sess-1", 10_000, "순자")) }
-        var meResult: () -> Me = { Me("순자", emptyList()) }
+        var meResult: () -> Me = { Me("순자", ConsentItem.entries.map { ConsentRecord(it.wire, CONSENT_VERSION, 1) }) }
         var logoutResult: () -> Unit = {}
         var withdrawResult: () -> Boolean = { true }
         var loginItems: Collection<ConsentItem> = emptyList()
@@ -121,6 +121,46 @@ class AuthViewModelTest {
             assertFalse(h.state.busy)
             assertNull(h.store.load())
         }
+    }
+
+    @Test
+    fun aSessionAgreedToAnOlderConsentTextIsAskedToAgreeAgain() = runTest {
+        val old = ConsentItem.entries.map { ConsentRecord(it.wire, "2026-12-04-draft", 1) }
+        val cases = listOf(
+            old,
+            // one item at the current version is not enough: every item must be
+            old.drop(1) + ConsentRecord(ConsentItem.entries.first().wire, CONSENT_VERSION, 2),
+        )
+        for (consents in cases) {
+            val h = Harness(this, StoredSession("sess-1", 10_000, "순자"))
+            h.backend.meResult = { Me("순자", consents) }
+            h.vm.restore(); advanceUntilIdle()
+            assertEquals(AuthPhase.NeedsConsent, h.state.phase)
+            assertEquals(AuthMessage.ConsentUpdated, h.state.message)
+            assertNull(h.store.load(), "the old session is dropped on the device")
+            assertEquals(listOf("me:sess-1", "logout:sess-1"), h.backend.calls)
+            assertFalse(h.state.allAgreed, "the user reads and ticks the items again")
+            assertEquals("동의 내용이 바뀌었어요. 다시 읽어 보시고 동의한 뒤 로그인해 주세요.", authMessageText(AuthMessage.ConsentUpdated))
+        }
+        // a server-side logout failure does not keep the user signed in
+        val h = Harness(this, StoredSession("sess-1", 10_000, "순자"))
+        h.backend.meResult = { Me("순자", old) }
+        h.backend.logoutResult = { throw AuthException(AuthFailure.NETWORK) }
+        h.vm.restore(); advanceUntilIdle()
+        assertEquals(AuthPhase.NeedsConsent, h.state.phase)
+        assertNull(h.store.load())
+        // agreeing again logs in with the current version
+        ConsentItem.entries.forEach(h.vm::toggle)
+        h.vm.continueToLogin()
+        h.vm.login(); advanceUntilIdle()
+        assertEquals(AuthPhase.SignedIn, h.state.phase)
+        assertEquals("login:kakao-tok:$CONSENT_VERSION", h.backend.calls.last())
+    }
+
+    @Test
+    fun theConsentTextStatesTheBackupDeletion() {
+        assertEquals("2026-12-06-draft", CONSENT_VERSION)
+        assertTrue(ConsentItem.HEALTH_DATA.explanation.endsWith("삭제한 기록은 백업에서 30일 안에 완전히 지워져요."))
     }
 
     @Test

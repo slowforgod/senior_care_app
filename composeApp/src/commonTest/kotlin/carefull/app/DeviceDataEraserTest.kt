@@ -17,6 +17,7 @@ import carefull.qa.history.QaInput
 import carefull.qa.history.QaProfile
 import carefull.qa.history.QaTurn
 import carefull.qa.history.StoredSegment
+import carefull.sync.CloudLocalState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -112,6 +113,40 @@ class DeviceDataEraserTest {
         assertEquals(listOf("delivered_notifications"), e.steps)
         assertEquals(1, notifier.deliveredRemoved)
         assertTrue(qa.turns(now).isEmpty() && qa.conditions().isEmpty())
+        assertTrue(care.observeSnapshot().first().alarms.isEmpty())
+    }
+
+    /** Records when the cloud state was forgotten relative to the other steps. */
+    private class RecordingCloud(private val qa: QaHistoryStore, var fail: Boolean = false) : CloudLocalState {
+        var forgotAfterHistoryEmpty: Boolean? = null
+        override suspend fun pendingTurnDeletes(): List<String> = emptyList()
+        override suspend fun clearTurnDelete(item: String) = Unit
+        override suspend fun conditionsMarker(): String? = null
+        override suspend fun clearConditionsMarker(marker: String) = Unit
+        override suspend fun owner(): String? = null
+        override suspend fun bindOwner(ref: String) = Unit
+        override suspend fun restoreConditions(codes: Set<String>, now: Instant) = Unit
+        override suspend fun forgetCloud() {
+            forgotAfterHistoryEmpty = qa.turns(Instant.parse("2026-12-05T01:00:00Z")).isEmpty() && qa.conditions().isEmpty()
+            if (fail) throw IllegalStateException("disk")
+        }
+    }
+
+    @Test
+    fun theCloudStateIsForgottenLastAfterEverythingThatQueuesServerWork() = runTest {
+        val (care, qa) = filled()
+        val cloud = RecordingCloud(qa)
+        DeviceDataEraser(care, qa, RecordingNotifier(), clock, ids, cloud).erase()
+        assertEquals(true, cloud.forgotAfterHistoryEmpty)
+    }
+
+    @Test
+    fun aFailedCloudForgetIsReported() = runTest {
+        val (care, qa) = filled()
+        val e = assertFailsWith<DeviceEraseException> {
+            DeviceDataEraser(care, qa, RecordingNotifier(), clock, ids, RecordingCloud(qa, fail = true)).erase()
+        }
+        assertEquals(listOf("cloud"), e.steps)
         assertTrue(care.observeSnapshot().first().alarms.isEmpty())
     }
 }

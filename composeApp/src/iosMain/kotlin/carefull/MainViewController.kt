@@ -9,6 +9,8 @@ import carefull.platform.IosStorage
 import carefull.platform.StorageFaultInjector
 import carefull.qa.integration.IosQaPlatform
 import carefull.auth.AuthApi
+import carefull.auth.CloudApi
+import carefull.app.CloudWiring
 import carefull.auth.AuthBackend
 import carefull.auth.AuthException
 import carefull.auth.AuthFailure
@@ -76,6 +78,15 @@ fun MainViewController(
         log = { marker -> NSLog(marker.replace("%", "%%")) }, // K/N varargs cannot carry a Kotlin String for %@
         qaPlatform = { IosQaPlatform.create(relay) },
         notifier = IosMedicationNotifier,
+        // Cloud sync (cloud-history) only with a real session: a fake-session build never reaches the relay's data routes.
+        cloud = relay?.takeIf { !fake }?.let { config ->
+            CloudWiring(
+                backend = CloudApi(config, relayHttpClient()),
+                token = { sessions.liveToken(nowMs()) },
+                blocked = { pendingWithdrawal.isPending() },
+                onRejected = { if (sessions.clearIfToken(it)) SessionRejections.shared.publish() },
+            )
+        },
         authViewModel = relay?.let { config ->
             { scope, deviceData ->
                 AuthViewModel(
