@@ -114,20 +114,17 @@ fun QaScreen(
                 HeaderButton("내 질환", "qa_conditions", Modifier.weight(1f), onOpenConditions)
                 HeaderButton("지난 대화", "qa_history", Modifier.weight(1f), onOpenHistory)
             }
-            // The fixed notice stays on screen; while typing on a short screen it moves to the top of the answer area.
-            // On a short screen (or the largest text) the notice opens the answer area instead of taking fixed room;
-            // the 119 button stays pinned except while typing.
+            // The notice is always on screen (지침 10). On a short screen (or the largest text) only its first sentence
+            // is pinned, word for word; the whole notice opens the answer area. Unsourced answers carry their own label.
             val disclaimerInScroll = compact
-            if (!disclaimerInScroll) Disclaimer(disclaimer, compact)
+            if (disclaimerInScroll) SafetyNotice(disclaimer.take(1), tag = "qa_disclaimer")
+            else SafetyNotice(disclaimer, tag = "qa_disclaimer")
 
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("qa_answer_area"),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (disclaimerInScroll) {
-                    Disclaimer(disclaimer, compact = true)
-                    if (entering && !s.showEmergencyCall) Call119Button("qa_call_119")
-                }
+                if (disclaimerInScroll) SafetyNotice(disclaimer, tag = "qa_disclaimer_full")
                 s.question?.let { q ->
                     Text("질문: $q", fontSize = BodySize, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("qa_question"))
                 }
@@ -137,9 +134,8 @@ fun QaScreen(
                 if (!entering) ReadingToggle(s.readingEnabled, vm::onReadingEnabledChanged)
             }
 
-            // Always reachable (지침 10); larger when an emergency expression was detected. On a short screen while
-            // typing it sits at the top of the answer area with the notice, so the answer keeps room.
-            if (!(compact && entering && !s.showEmergencyCall)) Call119Button("qa_call_119", emphasized = s.showEmergencyCall)
+            // Always pinned, one press away in every state (지침 10); larger when an emergency expression was detected.
+            Call119Button("qa_call_119", emphasized = s.showEmergencyCall)
 
             when (s.phase) {
                 QaPhase.Recording -> MicButton("말하기 끝", recording = true, compact = compact, onClick = vm::onMicTapped)
@@ -160,11 +156,6 @@ private val CompactHeight = 640.dp
 @Composable
 private fun HeaderButton(label: String, tag: String, modifier: Modifier, onClick: () -> Unit) =
     SecondaryButton(label, onClick, modifier.testTag(tag))
-
-/** Plain text, no box: it cannot be pressed (지침 1). */
-@Composable
-private fun Disclaimer(lines: List<String>, @Suppress("UNUSED_PARAMETER") compact: Boolean) =
-    SafetyNotice(lines, tag = "qa_disclaimer")
 
 @Composable
 fun AnswerLineView(line: ShownLine, modifier: Modifier = Modifier) {

@@ -88,6 +88,25 @@ final class CarefullFlowUITests: XCTestCase {
         }
     }
 
+    /// Taps a bottom tab once its frame is still; retaps (logged as TAB_RETAP) if the screen did not change.
+    private func selectTab(_ app: XCUIApplication, _ tab: String, until marker: String) -> Bool {
+        let t = element(app, tab)
+        guard t.waitForExistence(timeout: 10) else { return false }
+        for attempt in 0..<3 {
+            if attempt > 0 { print("TAB_RETAP \(tab) attempt=\(attempt)") }
+            waitForStableFrame(t, timeout: 4)
+            t.tap()
+            if element(app, marker).waitForExistence(timeout: 8) { return true }
+        }
+        return false
+    }
+
+    /// On screen, not merely in the tree: the safety notice and 119 must be visible without scrolling (지침 10).
+    private func assertOnScreen(_ app: XCUIApplication, _ id: String, _ message: String) {
+        let e = element(app, id)
+        XCTAssertTrue(e.waitForExistence(timeout: 10) && e.isHittable, "\(message)\n\(e.exists ? "\(e.frame)" : "missing")")
+    }
+
     /// Polls until the element's frame is unchanged across two reads 0.4s apart (scroll/layout has settled).
     private func waitForStableFrame(_ e: XCUIElement, timeout: TimeInterval = 10) {
         let end = Date().addingTimeInterval(timeout)
@@ -298,8 +317,8 @@ final class CarefullFlowUITests: XCTestCase {
         let app = makeApp()
         app.launch()
         XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
-        XCTAssertTrue(element(app, "medication_disclaimer").exists, "safety notice missing on the medication screen")
-        XCTAssertTrue(element(app, "medication_call_119").exists, "119 missing on the medication screen")
+        assertOnScreen(app, "medication_disclaimer", "safety notice not on screen (medication)")
+        assertOnScreen(app, "medication_call_119", "119 not on screen (medication)")
 
         openSettings(app)
         XCTAssertTrue(element(app, "period_no_end").exists, "period step missing")
@@ -559,11 +578,16 @@ final class CarefullFlowUITests: XCTestCase {
         let area = element(app, "qa_answer_area")
         print("ANSWER_AREA_TYPING h=\(area.frame.size.height)")
         XCTAssertGreaterThanOrEqual(area.frame.size.height, 60, "answer area collapsed while typing")
+        assertOnScreen(app, "qa_disclaimer", "safety notice not on screen while typing (Q&A)")
+        assertOnScreen(app, "qa_call_119", "119 not on screen while typing (Q&A)")
         element(app, "qa_send").tap()
         // The Korean IME can swallow the first tap while it commits the last syllable: tap again if nothing started.
         if !element(app, "qa_question").waitForExistence(timeout: 5) { element(app, "qa_send").tap() }
         XCTAssertTrue(text(app, containing: "언제부터").waitForExistence(timeout: 90), "no follow-up questions\n\(app.debugDescription)")
         screenshot(app, "qa-03-follow-up")
+        // The answer scrolls to its newest line; the notice and 119 must stay on screen (지침 10).
+        assertOnScreen(app, "qa_disclaimer", "safety notice scrolled away under the answer (Q&A)")
+        assertOnScreen(app, "qa_call_119", "119 scrolled away under the answer (Q&A)")
 
         element(app, "qa_type").tap()
         type(app, "qa_text_input", "사흘 전부터 아침에 일어날 때 핑 돌아. 혈압약 먹고 있어.")
@@ -703,11 +727,9 @@ final class CarefullFlowUITests: XCTestCase {
         tapStable(app, firstResult(app, "taken"))
         XCTAssertTrue(text(app, containing: "기록했어요.").waitForExistence(timeout: 20))
         save("08-medication-recorded")
-        element(app, "tab_qa").tap()
-        XCTAssertTrue(element(app, "qa_disclaimer").waitForExistence(timeout: 20))
+        XCTAssertTrue(selectTab(app, "tab_qa", until: "qa_disclaimer"), "건강 질문 tab did not open")
         save("09-qa")
-        element(app, "tab_account").tap()
-        XCTAssertTrue(element(app, "account_nickname").waitForExistence(timeout: 20))
+        XCTAssertTrue(selectTab(app, "tab_account", until: "account_nickname"), "내 정보 tab did not open")
         save("10-my-info")
     }
 }

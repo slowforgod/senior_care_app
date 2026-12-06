@@ -71,8 +71,10 @@ val MinTouchTarget = 56.dp
  * The fixed notice on the medication screen (MVP §6.7, 지침 10). Different from the Q&A notice
  * ([carefull.qa.integration.QaFeature.DISCLAIMER]); its wording is fixed by the project brief.
  */
+/** First sentence of [MEDICATION_SAFETY_NOTICE], pinned by itself when the screen has little room. */
+const val MEDICATION_SAFETY_NOTICE_FIRST = "이 앱은 위험한 수치나 응급 상황을 감지하지 않습니다."
 const val MEDICATION_SAFETY_NOTICE =
-    "이 앱은 위험한 수치나 응급 상황을 감지하지 않습니다. 몸이 이상하면 앱과 관계없이 의료기관 또는 119에 연락하세요."
+    "$MEDICATION_SAFETY_NOTICE_FIRST 몸이 이상하면 앱과 관계없이 의료기관 또는 119에 연락하세요."
 
 fun messageText(m: UiMessage): String = when (m) {
     UiMessage.SaveSucceeded -> "저장했어요."
@@ -167,7 +169,7 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
             verticalArrangement = Arrangement.spacedBy(CarefullSizes.Gap),
         ) {
             ScreenHeader("복약", titleTag = "medication_title")
-            if (!roomy) SafetyNotice(listOf(MEDICATION_SAFETY_NOTICE), tag = "medication_disclaimer")
+            if (!roomy) SafetyNotice(listOf(MEDICATION_SAFETY_NOTICE), tag = "medication_disclaimer_full")
             Text("오늘 드실 약", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("today_heading"))
             state.today?.let { Text(koreanDate(it), fontSize = CarefullSizes.Small, color = CarefullColors.Ink2) }
             if (!state.hydrated && !state.storageUnavailable) Text("저장된 설정을 불러오는 중이에요.", fontSize = CarefullSizes.Small, modifier = Modifier.testTag("loading"))
@@ -203,7 +205,8 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
         }
         MoreBelowHint(scroll)
         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (roomy) SafetyNotice(listOf(MEDICATION_SAFETY_NOTICE), tag = "medication_disclaimer")
+            // Always on screen (지침 10): the whole notice, or with little room its first sentence word for word.
+            SafetyNotice(listOf(if (roomy) MEDICATION_SAFETY_NOTICE else MEDICATION_SAFETY_NOTICE_FIRST), tag = "medication_disclaimer")
             Call119Button("medication_call_119")
         }
     }
@@ -265,6 +268,10 @@ private fun AlarmSettingsScreen(viewModel: MedicationFlowViewModel, state: Medic
     val scroll = rememberScrollState()
     LaunchedEffect(step) { scroll.scrollTo(0) }
     fun go(to: Int) { dismissKeyboard(focusManager, keyboard); step = to }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // The app pads for the keyboard, so maxHeight is the room left above it.
+    val shortWithKeyboard = WindowInsets.ime.getBottom(LocalDensity.current) > 0 &&
+        (maxHeight < 420.dp || LocalDensity.current.fontScale >= 1.35f)
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 12.dp)) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("settings_scroll"),
@@ -305,9 +312,9 @@ private fun AlarmSettingsScreen(viewModel: MedicationFlowViewModel, state: Medic
                 }
                 if (ok) SecondaryButton("오늘 드실 약 보기", onClose, Modifier.fillMaxWidth().testTag("settings_done"))
             }
-            // 119 stays one press away on this sub-screen too (지침 10, MVP §6.7); while the keyboard is up it steps
-            // aside so the field being typed in stays visible, and comes back when the keyboard goes.
-            if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) Call119Button("settings_call_119")
+            // 119 stays one press away on this sub-screen too (지침 10, MVP §6.7). Only on a short screen (or the
+            // largest text) with the keyboard up does it step aside, so the field being typed in stays visible.
+            if (!shortWithKeyboard) Call119Button("settings_call_119")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
                 if (step > 1) SecondaryButton("이전 단계", { go(step - 1) }, Modifier.weight(1f).testTag("settings_prev"))
                 if (step < 3) {
@@ -322,6 +329,7 @@ private fun AlarmSettingsScreen(viewModel: MedicationFlowViewModel, state: Medic
                 }
             }
         }
+    }
     }
 }
 

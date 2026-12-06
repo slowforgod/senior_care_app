@@ -68,6 +68,9 @@ class MedicationWordingTest {
     fun medicationNoticeIsItsOwnTextAndNamesTheEmergencyNumber() {
         assertTrue(MEDICATION_SAFETY_NOTICE.contains("119"))
         assertTrue(MEDICATION_SAFETY_NOTICE.contains("감지하지 않습니다"))
+        // The short pinned form is the notice's own first sentence, word for word.
+        assertTrue(MEDICATION_SAFETY_NOTICE.startsWith(MEDICATION_SAFETY_NOTICE_FIRST))
+        assertTrue(MEDICATION_SAFETY_NOTICE_FIRST.contains("감지하지 않습니다"))
         QaFeature.DISCLAIMER.forEach { assertNotEquals(it, MEDICATION_SAFETY_NOTICE) }
     }
 }
