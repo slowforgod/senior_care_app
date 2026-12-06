@@ -1,5 +1,26 @@
 # HANDOFF: senior UI rework (senior-ui branch)
 
+## 라운드 4 (2026-12-07): 짧은 고정 고지, 설정 119, 알림 세 번째 버튼, 같은 답 재입력, Q&A 고지 문구
+
+- Not merged; main folder and build settings untouched. Last test candidate = the HEAD commit before this HANDOFF commit.
+- Commits: f3e7b67 (short pinned notice + compact 119), 648b4c7 (UI test + keyboard shot), 9f42491 (notification 3rd button), 3cf0486 (Q&A notice wording), 328e79e + follow-up (same result pressed again), then docs.
+- **Pinned short notice** at fontScale >= 1.35: wording (a) "위험 수치·응급을 감지 못 해요. 이상하면 119·병원에" renders in 2 lines on SE at the largest text (screenshot SE3-largest-07: 2 lines, about 100pt vs 166.5pt before). The full notice is at the top of the scroll. The medication scroll area grew from about 131pt to roughly 190-200pt (estimated from the screenshot; not measured by a test).
+- **Settings 119**: always present. Keyboard up on a short window or at largest text: `Call119Button(compact = true)`, min 56dp, text 20sp, padding 4dp (measured 58.5pt on SE at largest text). The slot is never inserted/removed. New UI test `testSettingsKeepsCompact119AndFocusedFieldVisibleWhileTyping` checks 119 on screen, >= 44pt, the focused field hittable and above the 119 button for all three meal fields (field y 68-147, 119 at y 211, keyboard from y 451 on SE).
+- **Notification**: third action "기억이 안남" (ACTION_UNSURE -> UserResult.Unsure). Not testable in commonTest/iosX64Test (UNUserNotificationCenter bridge in iosMain, compiled by iosX64Test but not executed); the mapping is a one-line `when`. Real-device check of the three buttons: 현 확인 필요.
+- **Same result pressed again**: guard in `MedicationFlowViewModel.selectResult`: already-recorded same result -> no write, message "이미 '약 먹음'으로 기록했어요." (tag `already_recorded`); different result -> correction as before. commonTest `samePressedResultIsNotRecordedAgainButADifferentOneIsACorrection`. The notification path (CareEngine.onNotificationAction) is NOT guarded: pressing the same notification button twice still records again (narrowest layer = screen/VM; engine change would touch the shared contract). 현 확인 필요 if the notification path should also skip.
+- **Q&A notice** (`QaFeature.DISCLAIMER`) reworded; MVP-요구사항.md:106,164 updated. The harness/ and archive copies quoting the old sentence are history and left unchanged.
+
+### 현 대신 내린 결정 (parent's recommendations, authorized by 현)
+
+1. Pinned medication notice at the largest text = "위험 수치·응급을 감지 못 해요. 이상하면 119·병원에" (full text at the top of the scroll). Reason: the visible list got about 60pt taller; the notice still names what the app cannot do and 119/hospital.
+2. Settings 119 is always visible; compact 56dp above the keyboard instead of hiding. Reason: guideline 10 has no exception; the slot stays so the layout does not jump.
+3. iOS notification gets a third button "기억이 안남". Reason: same three answers as the screen; stored value `unsure` unchanged.
+4. Pressing the already-chosen result again does not record again (message only); a different result is a correction. Reason: avoids accidental duplicate history writes and tells the user it is already saved.
+5. Q&A notice: "AI는 진단하거나 처방을 바꾸지 않아요." / "'출처 없음' 표시가 있는 답은 AI가 일반 지식으로 만든 설명이라 틀릴 수 있어요. 약과 치료는 의료진과 상의하세요." Reason: 해요체 and matches the on-screen "출처 없음" label.
+
+현 확인 필요: (a) notification button on a real device (3 buttons, locked-phone behaviour), (b) whether the notification path should also ignore a repeated identical answer, (c) the harness/archive documents that still quote the old Q&A sentence.
+
+
 ## 최종 상태: 2026-12-07 03:10 KST
 
 - Final candidate: **e9d6722** on `senior-ui` (worktree `~/Desktop/harness/carefull-ui`). Not merged into voice-qa-m0; the main folder and the build settings are untouched.
