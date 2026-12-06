@@ -106,7 +106,12 @@ fun QaScreen(
         // Small phone, or the keyboard is up (the app pads for the IME): keep the answer area usable.
         // ...or the largest text sizes, where the same pieces take far more room.
         val compact = maxHeight < CompactHeight || LocalDensity.current.fontScale >= 1.35f
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
+        // Typing on a short screen: 119 and the notice stay pinned, so the gaps shrink to leave the answer its room.
+        val tight = compact && entering
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (tight) 4.dp else if (compact) 8.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (tight) 4.dp else if (compact) 8.dp else 12.dp),
+        ) {
             Text("건강 질문", fontSize = CarefullSizes.Title, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
             // The two sub-screens, same width side by side (지침 1). Folded away while typing on a short screen so the
             // answer keeps its room; they come back when the keyboard goes.
