@@ -51,18 +51,20 @@ object IosMedicationNotifier : MedicationNotifier {
     const val CATEGORY = "carefull.dose"
     const val ACTION_TAKEN = "carefull.dose.taken"
     const val ACTION_SKIPPED = "carefull.dose.skipped"
+    const val ACTION_UNSURE = "carefull.dose.unsure"
     const val USER_INFO_ALARM_KEY = "alarmKey"
 
     private val center get() = UNUserNotificationCenter.currentNotificationCenter()
 
     /**
-     * Registers the `약 먹음 / 약 안 먹음` category (words from [resultLabel], 현 2026-12-06). Actions require an unlocked device (authenticationRequired): the
+     * Registers the `약 먹음 / 약 안 먹음 / 기억이 안남` category (words from [resultLabel], 현 2026-12-06). Actions require an unlocked device (authenticationRequired): the
      * database key is a `WhenUnlockedThisDeviceOnly` Keychain item, so a locked phone could not record the answer.
      */
     fun registerCategories() {
         val taken = UNNotificationAction.actionWithIdentifier(ACTION_TAKEN, resultLabel(UserResult.Taken), UNNotificationActionOptionAuthenticationRequired)
         val skipped = UNNotificationAction.actionWithIdentifier(ACTION_SKIPPED, resultLabel(UserResult.Skipped), UNNotificationActionOptionAuthenticationRequired)
-        val category = UNNotificationCategory.categoryWithIdentifier(CATEGORY, listOf(taken, skipped), emptyList<Any>(), UNNotificationCategoryOptionNone)
+        val unsure = UNNotificationAction.actionWithIdentifier(ACTION_UNSURE, resultLabel(UserResult.Unsure), UNNotificationActionOptionAuthenticationRequired)
+        val category = UNNotificationCategory.categoryWithIdentifier(CATEGORY, listOf(taken, skipped, unsure), emptyList<Any>(), UNNotificationCategoryOptionNone)
         center.setNotificationCategories(setOf(category))
     }
 
@@ -140,7 +142,7 @@ object IosMedicationNotifier : MedicationNotifier {
 }
 
 /**
- * Called from the Swift app delegate (UNUserNotificationCenterDelegate). Records `약 먹음 / 약 안 먹음` through the same
+ * Called from the Swift app delegate (UNUserNotificationCenterDelegate). Records `약 먹음 / 약 안 먹음 / 기억이 안남` through the same
  * process-wide encrypted store the screens use, then calls [completion] on the main thread. A plain tap opens the
  * medication screen.
  */
@@ -164,6 +166,7 @@ object MedicationNotificationBridge {
         val result = when (actionIdentifier) {
             IosMedicationNotifier.ACTION_TAKEN -> UserResult.Taken
             IosMedicationNotifier.ACTION_SKIPPED -> UserResult.Skipped
+            IosMedicationNotifier.ACTION_UNSURE -> UserResult.Unsure
             else -> null
         }
         if (result == null) {

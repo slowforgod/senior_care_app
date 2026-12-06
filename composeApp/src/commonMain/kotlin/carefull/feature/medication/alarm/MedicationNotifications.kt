@@ -37,7 +37,7 @@ data class PlannedNotification(
     val trigger: NotificationTrigger,
     val title: String,
     val body: String,
-    /** Set for dose alarms: the notification offers `약 먹음 / 약 안 먹음` and the response is recorded on this alarm. */
+    /** Set for dose alarms: the notification offers `약 먹음 / 약 안 먹음 / 기억이 안남` and the response is recorded on this alarm. */
     val alarmKey: String?,
 )
 
