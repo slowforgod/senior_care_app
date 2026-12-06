@@ -2,6 +2,7 @@ package carefull.feature.medication
 
 import carefull.contract.AlarmType
 import carefull.contract.MealSlot
+import carefull.contract.SystemStatus
 import carefull.contract.UserResult
 import carefull.core.time.AppClock
 import carefull.data.CareRepository
