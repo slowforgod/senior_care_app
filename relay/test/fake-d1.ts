@@ -14,7 +14,7 @@ class FakeStatement {
     this.params = params;
   }
   bind(...params: unknown[]): FakeStatement {
-    return new FakeStatement(this.db, this.sql, params.map((p) => (p === undefined ? null : (p as SQLInputValue))));
+    return new FakeStatement(this.db, this.sql, params.map((p) => (p === undefined ? null : p instanceof ArrayBuffer ? new Uint8Array(p) : (p as SQLInputValue))));
   }
   async first<T>(): Promise<T | null> {
     const row = this.db.prepare(this.sql).get(...this.params);

@@ -2,8 +2,12 @@
 # Secrets (never in this file or git):
 #   wrangler secret put UPSTREAM_API_KEY    # OpenAI API key (현's carefull_OPEN_API)
 #   wrangler secret put APP_TOKEN_SHA256    # legacy shared install token(s), only read while ALLOW_INSTALL_TOKEN = "1"
+# Version of HEALTH_DATA_KEY, stored with every encrypted row (key_version). Change together with the secret.
+HEALTH_DATA_KEY_VERSION = "1"
 #   wrangler secret put KAKAO_ADMIN_KEY     # Kakao Admin key, only for unlink on withdrawal (DELETE /v1/me)
 #   wrangler secret put ELEVENLABS_API_KEY  # only when TTS_PROVIDER = "elevenlabs"
+#   wrangler secret put HEALTH_DATA_KEY     # cloud-history: base64 of 32 random bytes (AES-256-GCM, src/crypto.ts);
+#                                           # kept offline by 현. Missing: data routes 503, /v1/ask stores no turn.
 # Local dev reads the same names from relay/.dev.vars (git-ignored; see .dev.vars.example).
 name = "carefull-relay"
 main = "src/index.ts"
@@ -34,8 +38,11 @@ TTS_INSTRUCTIONS = "한국어 원어민처럼 자연스럽게 말하세요. 어�
 KAKAO_APP_ID = "1680531"
 # "1" keeps the shared install token (APP_TOKEN_SHA256) working until the app ships login; set "0" afterwards.
 ALLOW_INSTALL_TOKEN = "1"
+# Version of HEALTH_DATA_KEY, stored with every encrypted row (key_version). Change together with the secret.
+HEALTH_DATA_KEY_VERSION = "1"
 
-# Accounts, consents, sessions (migrations/0001_users.sql). Create once with `wrangler d1 create carefull`
+# Accounts, consents, sessions (migrations/0001_users.sql); cloud history (0002_cloud_history.sql, not yet applied
+# remotely: `wrangler d1 migrations apply carefull --remote` only on 현's go). Create once with `wrangler d1 create carefull`
 # and paste its id here, then `wrangler d1 migrations apply carefull --remote`.
 [[d1_databases]]
 binding = "DB"
@@ -66,6 +73,17 @@ simple = { limit = 60, period = 60 }
 name = "STT_RATE_LIMITER"
 namespace_id = "1003"
 simple = { limit = 10, period = 60 }
+
+# Health-data routes (/v1/conversations*, /v1/sync/*, /v1/me/conditions): per-user limit (key = sha256 of user id).
+[[ratelimits]]
+name = "DATA_RATE_LIMITER"
+namespace_id = "1005"
+simple = { limit = 60, period = 60 }
+
+# cloud-history: daily delete of conversation turns older than 7 days (src/index.ts scheduled, 18:00 UTC = 03:00 KST).
+# Proposal only: takes effect on the next deploy, which waits for 현's go (with the 0002 migration and the secret).
+[triggers]
+crons = ["0 18 * * *"]
 
 # Workers AI: bge-m3 embeddings for /v1/ask (server RAG and refusal classifier, 2026-12-04).
 [ai]

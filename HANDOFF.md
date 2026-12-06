@@ -1,3 +1,148 @@
+# HANDOFF — carefull-cloud-history-2026-12-06 (paused 2026-12-06 10:37Z on 현's "잠시 중단")
+
+Branch `cloud-history`, worktree `/Users/user/Desktop/harness/carefull-auth`. It is rebased onto
+kakao-auth-followup `ff18a77`. The docs commit is `5b2ac93` (scope.md, design.md). The commit that adds this section
+also holds the relay work.
+
+Nothing was pushed or deployed. No remote wrangler or D1 command was run; the only D1 command was
+`wrangler d1 migrations apply --local`.
+
+## Committed: relay
+
+Checks: `npm test` ran 139 tests (137 pass, 0 fail, 2 skipped, as before) and `tsc --noEmit` is clean.
+
+**`migrations/0002_cloud_history.sql`**
+- Six new tables: `conversation_turns`, `care_records`, `care_record_history`, `care_event_receipts`,
+  `care_tombstones`, `user_conditions`.
+- Applied to the local D1 only, where the paged purge SQL was also checked.
+
+**`src/crypto.ts`**
+- Encryption is AES-256-GCM with `HEALTH_DATA_KEY` (base64, 32 bytes) and `HEALTH_DATA_KEY_VERSION`.
+- Envelope: format byte | IV | ciphertext.
+- AAD is `carefull:v1:<purpose>:<user>:<row>`.
+- A missing or bad key gives `null` (fail closed).
+
+**`src/history.ts`**
+- Store a turn (the first write wins).
+- List turns, with a 7-day cutoff on read.
+- Delete one turn or all turns.
+- Paged purge, plus `runDailyPurge`.
+
+**`src/sync.ts` and `src/strict-json.ts`**
+- Validate sync-event v1.0. All 16 valid and all 50 invalid fixtures pass.
+- Compute the canonical fingerprint, matching `SyncEventCanonical`.
+- Apply events in the same order as `CareEngine.applyRemote`, with batches guarded against a concurrent writer.
+- Build the restore snapshot.
+
+**`src/data.ts`**
+- Routes:
+  - `GET` and `DELETE` on `/v1/conversations`
+  - `DELETE /v1/conversations/{id}`
+  - `POST /v1/sync/events`
+  - `GET /v1/sync/records`
+  - `GET` and `PUT` on `/v1/me/conditions`
+- Every route requires a session and is limited by `DATA_RATE_LIMITER`.
+- Without the key every route answers 503.
+- Body caps answer 413 or 400.
+- Log lines carry counts only.
+
+**`src/ask.ts`**
+- Accepts an optional `turn_id`.
+- Stores the turn, encrypted, before `done` is sent.
+- Stores nothing on an error, a cancel, a missing turn id or a missing key.
+- The log line gains `history_write`.
+
+**`src/auth.ts`**
+- `USER_DATA_TABLES` now lists the six new tables.
+- `GET /v1/me` now returns `account_ref`.
+
+**`src/index.ts`**
+- Exports `scheduled()` for the cron.
+
+**`wrangler.toml`**
+- Adds `DATA_RATE_LIMITER` (namespace `1005`).
+- Adds `[triggers] crons = ["0 18 * * *"]`.
+- Adds `HEALTH_DATA_KEY_VERSION = "1"`.
+- Adds the secret comment for `HEALTH_DATA_KEY`.
+- The deploy waits for 현.
+
+**Tests**
+- New file `test/cloud-history.test.ts` with 14 tests.
+- `ask.test.ts` gains two history tests.
+- `auth.test.ts` gains checks for `account_ref`.
+- The one-console-call check in `relay.test.ts` was updated.
+- `FakeD1` now binds an `ArrayBuffer`.
+
+## Uncommitted: app (not compiled, not tested, left as is)
+
+**turn_id plumbing**
+- `QaViewModel` makes one id per question and uses it for the request and for the saved turn.
+- The id is passed through:
+  - `QaPorts` (`QaAnswerEngine.ask(…, turnId)`)
+  - `QaAdapters`
+  - `QaPipeline` (`QuestionPipeline.ask(…, turnId = null)`)
+  - `RelayQaPipeline`
+  - `RelayClient`: `AskRequest.turnId` is added, and `askBody` writes `turn_id` only when the id is set.
+- Tests changed:
+  - `QaViewModelTest`: the fake now records turn ids, and the test checks that the saved id matches.
+  - `RelayQaPipelineTest`: a new test that `turn_id` is sent.
+
+**`CareEngine.kt`**
+- `acknowledge(state, eventIds)` is added.
+- `restoreSnapshot(state, records, fences)` is added. It rebuilds the logical keys and links an occurrence only on an
+  exact scheduled time.
+- Nothing calls either function yet.
+
+## Not done: app (design §4–§6)
+
+1. Add `acknowledge` and `restoreSnapshot` to `SyncEventStore`, in `SqlCareStore` and `InMemoryCareStore`.
+2. Schema v5:
+   - New table `cloud_state(kind, item, PK(kind, item))`. Kinds:
+     - `turn_delete`: a turn id, or `*` for all
+     - `conditions`: a change counter used as the dirty marker
+     - `owner`: the `account_ref`
+   - `migrateV4ToV5`; add `DROP TABLE cloud_state` to the tamper tests.
+   - Writes in the same transaction:
+     - `deleteTurn` and `deleteAllTurns` queue the server delete.
+     - `setConditions` bumps the marker.
+     - `delete_all` queues `*` and bumps the conditions marker.
+   - `forgetCloud()` for withdrawal: acknowledge the whole outbox and clear `cloud_state`.
+3. `CloudApi` inside `AuthApi.kt`, to keep within the network allow-list. It must accept an empty 204 body and allow a
+   bigger body for restore.
+4. `CloudSync`:
+   - Single-flight, with backoff of 1 s, 5 s, 30 s, 5 min, then a 30 min cap, with jitter.
+   - Skip while the withdrawal flag is set or there is no session. On 401, clear the session and publish it.
+   - Order: deletes, then conditions, then the outbox (oldest first, 50 events per batch).
+   - `applied` and `duplicate` are acknowledged; the other statuses are dropped and counted.
+   - Bind the store to its owner via `account_ref`; on a mismatch, send nothing.
+   - Restore only on an empty store: records, conditions and the last 7 days of conversations.
+5. Wiring:
+   - In `App.kt`, sync at start, on return to the foreground and when the snapshot changes. Wrap `QaHistoryStore` so
+     its changes trigger a sync.
+   - `MainViewController`: no cloud in a fake-session build.
+   - `DeviceDataEraser`: add a `forgetCloud` step.
+6. Tests for 1–5.
+7. Full checks:
+   - `./gradlew :composeApp:iosX64Test`
+   - the Android compile
+   - the network scripts
+   - a Debug build and the three UI tests
+   - a Release build and the string scan
+   - `git diff --check`
+8. Write `round1.md` and commit. Then an independent reviewer subagent does the review and QA.
+
+## Deviations so far (record them in round1.md)
+
+- The `/v1/ask` turn is written before `done`, not with `waitUntil`, so a cancelled stream stores nothing.
+- `turn_id` is optional, so older apps still work.
+- Without the key, `/v1/ask` still answers but stores nothing (`no_key`).
+- Condition codes are checked by shape, not against the topic list.
+- The AAD purpose `care_record` is shared by the current and history tables, so moving a row needs no re-encryption.
+- `account_ref` is a guard against a second Kakao account on the same phone receiving the first account's outbox.
+- The `sources` lines are stored with public metadata only (id, publisher, title, updated), for the label on restore.
+
+---
+
 # HANDOFF — M0 (원본 폴더, 브랜치 voice-qa-m0)
 
 ## 작업

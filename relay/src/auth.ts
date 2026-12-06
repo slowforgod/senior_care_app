@@ -30,12 +30,19 @@ export function acceptedConsentVersions(env: Env): string[] {
 }
 
 /**
- * Tables holding a user's rows, deleted on withdrawal in this order before the `users` row.
- * Later tables (conversations, medication records, ...) must be added here with their user column.
+ * Tables holding a user's rows, deleted on withdrawal in this order before the `users` row (one batch).
+ * Every new table with user data must be added here with its user column (test/auth.test.ts checks the schema).
  */
 export const USER_DATA_TABLES: ReadonlyArray<{ table: string; column: string }> = [
   { table: "sessions", column: "user_id" },
   { table: "consents", column: "user_id" },
+  // cloud-history (migrations/0002_cloud_history.sql)
+  { table: "conversation_turns", column: "user_id" },
+  { table: "care_records", column: "user_id" },
+  { table: "care_record_history", column: "user_id" },
+  { table: "care_event_receipts", column: "user_id" },
+  { table: "care_tombstones", column: "user_id" },
+  { table: "user_conditions", column: "user_id" },
 ];
 
 export type AuthErrorCode =
@@ -168,7 +175,7 @@ export async function handleAuthRoute(request: Request, env: Env, deps: Deps, pa
         .prepare("SELECT item, version, agreed_at FROM consents WHERE user_id = ? ORDER BY agreed_at, item")
         .bind(session.userId)
         .all<{ item: string; version: string; agreed_at: number }>();
-      return respond(200, "done", { nickname: user.nickname, consents: results });
+      return respond(200, "done", { nickname: user.nickname, consents: results, account_ref: await accountRef(session.userId) });
     }
 
     // DELETE /v1/me: withdrawal
@@ -182,6 +189,15 @@ export async function handleAuthRoute(request: Request, env: Env, deps: Deps, pa
     // so the app treats it as an outage and keeps the session.
     return fail(503, "upstream_error");
   }
+}
+
+/**
+ * An opaque, stable reference to the account for the app's device-store binding (cloud-history): the app syncs its
+ * local records only to the account the store was first bound to, so a second Kakao account on the same phone never
+ * receives the first one's records. A hash of our random user id: reveals nothing, not usable to authenticate.
+ */
+export function accountRef(userId: string): Promise<string> {
+  return sha256Hex(`carefull:account-ref:v1:${userId}`);
 }
 
 /** Deletes the user's rows from every table in USER_DATA_TABLES, then the users row, in one batch. */

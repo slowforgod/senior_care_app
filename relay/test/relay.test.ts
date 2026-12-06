@@ -334,7 +334,7 @@ test("source: the only console call is the structured LogEntry line in index.ts"
     const text = readFileSync(new URL(file, dir), "utf8");
     for (const line of text.split("\n")) if (/console\./.test(line)) hits.push(`${file}: ${line.trim()}`);
   }
-  assert.deepEqual(hits, ["index.ts: log: (entry: LogEntry) => console.log(JSON.stringify(entry)),"]);
+  assert.deepEqual(hits, ["index.ts: const log = (entry: LogEntry) => console.log(JSON.stringify(entry));"]);
 });
 
 test("config: no secret values in wrangler.toml", () => {

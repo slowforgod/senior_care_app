@@ -1,0 +1,103 @@
+// Application-level encryption of health content at rest (MVP §7.1; cloud-history design §3).
+//
+// AES-256-GCM (WebCrypto). Key: the Worker secret HEALTH_DATA_KEY (base64 of 32 bytes) with HEALTH_DATA_KEY_VERSION
+// (a positive integer stored next to each row as key_version). Without a valid key every caller fails closed: nothing
+// is written in plaintext and nothing is read.
+//
+// Envelope: format byte (1) | 12 random IV bytes | ciphertext + 16-byte tag. The AAD binds a blob to its purpose,
+// user and row ("carefull:v1:<purpose>:<user_id>:<row>"), so a blob copied to another user or row does not decrypt.
+// The key never appears in a log line, an error or a response.
+
+import type { Env } from "./worker.ts";
+
+const ENVELOPE_FORMAT = 1;
+const IV_BYTES = 12;
+
+export interface HealthKey {
+  version: number;
+  key: CryptoKey;
+}
+
+const cache = new Map<string, Promise<HealthKey | null>>();
+
+/** The configured key, or null when the secret is missing or malformed (callers then fail closed). */
+export function healthKey(env: Pick<Env, "HEALTH_DATA_KEY" | "HEALTH_DATA_KEY_VERSION">): Promise<HealthKey | null> {
+  const raw = env.HEALTH_DATA_KEY ?? "";
+  const versionText = (env.HEALTH_DATA_KEY_VERSION ?? "").trim();
+  const id = `${versionText}\u0000${raw}`;
+  let found = cache.get(id);
+  if (found === undefined) {
+    found = importKey(raw, versionText);
+    cache.set(id, found);
+  }
+  return found;
+}
+
+async function importKey(raw: string, versionText: string): Promise<HealthKey | null> {
+  if (!/^[1-9][0-9]{0,8}$/.test(versionText)) return null;
+  let bytes: Uint8Array;
+  try {
+    const bin = atob(raw.trim());
+    bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  } catch {
+    return null;
+  }
+  if (bytes.length !== 32) return null;
+  try {
+    const key = await crypto.subtle.importKey("raw", bytes, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+    return { version: Number(versionText), key };
+  } catch {
+    return null;
+  }
+}
+
+export function aad(purpose: string, userId: string, row: string): Uint8Array {
+  return new TextEncoder().encode(`carefull:v1:${purpose}:${userId}:${row}`);
+}
+
+export async function seal(key: HealthKey, additional: Uint8Array, plaintext: string): Promise<Uint8Array> {
+  const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
+  const sealed = new Uint8Array(
+    await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: additional }, key.key, new TextEncoder().encode(plaintext)),
+  );
+  const out = new Uint8Array(1 + IV_BYTES + sealed.length);
+  out[0] = ENVELOPE_FORMAT;
+  out.set(iv, 1);
+  out.set(sealed, 1 + IV_BYTES);
+  return out;
+}
+
+/** D1 binds a BLOB from an ArrayBuffer. */
+export function blobParam(bytes: Uint8Array): ArrayBuffer {
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+}
+
+/** D1 may return a BLOB column as an ArrayBuffer, a typed array or an array of byte numbers. */
+function blobBytes(blob: unknown): Uint8Array {
+  if (blob instanceof Uint8Array) return blob;
+  if (blob instanceof ArrayBuffer) return new Uint8Array(blob);
+  if (ArrayBuffer.isView(blob)) return new Uint8Array(blob.buffer, blob.byteOffset, blob.byteLength);
+  if (Array.isArray(blob) && blob.every((b) => Number.isInteger(b) && b >= 0 && b <= 255)) return Uint8Array.from(blob as number[]);
+  throw new Error("envelope_invalid");
+}
+
+/**
+ * Decrypts an envelope written under [keyVersion]. Throws when the version is not the configured one, the format is
+ * unknown, or the tag/AAD does not match (another user, row or table). The error carries no content.
+ */
+export async function open(key: HealthKey, keyVersion: number, additional: Uint8Array, blob: unknown): Promise<string> {
+  if (keyVersion !== key.version) throw new Error("key_version_unknown");
+  const bytes = blobBytes(blob);
+  if (bytes.length < 1 + IV_BYTES + 16 || bytes[0] !== ENVELOPE_FORMAT) throw new Error("envelope_invalid");
+  let plain: ArrayBuffer;
+  try {
+    plain = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: bytes.slice(1, 1 + IV_BYTES), additionalData: additional },
+      key.key,
+      bytes.slice(1 + IV_BYTES),
+    );
+  } catch {
+    throw new Error("decrypt_failed");
+  }
+  return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(plain);
+}

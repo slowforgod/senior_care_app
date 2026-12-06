@@ -13,6 +13,7 @@ import type { AiBinding } from "./rag/embed.ts";
 import type { RagBundle } from "./rag/bundle.ts";
 import { handleTranscribe } from "./transcribe.ts";
 import { findSession, handleAuthRoute } from "./auth.ts";
+import { dataRoute, handleDataRoute } from "./data.ts";
 
 export interface Env {
   UPSTREAM_API_KEY?: string;
@@ -53,6 +54,14 @@ export interface Env {
   STT_MODEL_ID?: string;
   /** Own per-caller limit for /v1/transcribe (one call per spoken question). */
   STT_RATE_LIMITER?: RateLimiter;
+  /**
+   * Health data at rest (cloud-history, src/crypto.ts): secret, base64 of 32 bytes, and its version (positive integer).
+   * Missing or malformed: the data routes answer 503 and /v1/ask stores no turn (fails closed, never plaintext).
+   */
+  HEALTH_DATA_KEY?: string;
+  HEALTH_DATA_KEY_VERSION?: string;
+  /** Per-user limit for /v1/conversations*, /v1/sync/*, /v1/me/conditions (src/data.ts). */
+  DATA_RATE_LIMITER?: RateLimiter;
 }
 
 export interface RateLimiter {
@@ -63,7 +72,15 @@ export interface RateLimiter {
 export interface LogEntry {
   status: number;
   latency_ms: number;
-  outcome: "done" | ErrorCode | "consent_required" | "consent_version_outdated" | "not_found" | "method_not_allowed" | "misconfigured";
+  outcome:
+    | "done"
+    | ErrorCode
+    | "consent_required"
+    | "consent_version_outdated"
+    | "not_found"
+    | "method_not_allowed"
+    | "misconfigured"
+    | "payload_too_large";
   credits: number | null;
   /** Upstream HTTP status, or null when no upstream call was made or it failed before a response. */
   upstream_status: number | null;
@@ -72,6 +89,12 @@ export interface LogEntry {
    * outcome such as "completed"). Never question or answer text (MVP §7.1: counts per refusal type are allowed).
    */
   qa?: string;
+  /** Data routes and the daily job (src/data.ts, src/index.ts): the route name, e.g. "sync_events" or "cron:purge". */
+  route?: string;
+  /** Data routes: counts only (events, applied, duplicate, invalid, turns, deleted, …). Never ids or content. */
+  counts?: Record<string, number>;
+  /** /v1/ask with a session: whether the answered turn was stored (cloud-history design §4). */
+  history_write?: "stored" | "duplicate" | "failed" | "no_key" | "skipped";
 }
 
 export interface Deps {
@@ -97,6 +120,8 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   if (url.pathname === "/v1/speech") return handleSpeech(request, env, deps);
   if (url.pathname === "/v1/ask") return handleAsk(request, env, deps);
   if (url.pathname === "/v1/transcribe") return handleTranscribe(request, env, deps);
+  const data = dataRoute(url.pathname);
+  if (data !== null) return handleDataRoute(request, env, deps, data);
   if (url.pathname === "/v1/auth/kakao" || url.pathname === "/v1/auth/logout" || url.pathname === "/v1/me") {
     return handleAuthRoute(request, env, deps, url.pathname);
   }

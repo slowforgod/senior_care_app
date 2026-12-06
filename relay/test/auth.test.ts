@@ -318,7 +318,12 @@ test("GET /v1/me returns nickname and consents; logout deletes only the current 
   assert.equal(body.nickname, NICK);
   assert.deepEqual(body.consents.map((c: any) => c.item).sort(), [...REQUIRED_CONSENTS].sort());
   assert.ok(body.consents.every((c: any) => c.version === "2026-12-04-draft" && typeof c.agreed_at === "number"));
-  assert.deepEqual(Object.keys(body).sort(), ["consents", "nickname"]);
+  assert.deepEqual(Object.keys(body).sort(), ["account_ref", "consents", "nickname"]);
+  const userId = String((h.db.raw.prepare("SELECT id FROM users").get() as { id: string }).id);
+  assert.match(body.account_ref, /^[0-9a-f]{64}$/);
+  assert.notEqual(body.account_ref, await sha256Hex(userId), "domain-separated: not the rate-limit key");
+  const again = (await (await handle(req("/v1/me", "GET", { token: b }), h.env, h.deps)).json()) as any;
+  assert.equal(again.account_ref, body.account_ref, "stable across sessions of the same account");
 
   const out = await handle(req("/v1/auth/logout", "POST", { token: a }), h.env, h.deps);
   assert.equal(out.status, 200);
