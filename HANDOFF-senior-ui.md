@@ -1,5 +1,24 @@
 # HANDOFF: senior UI rework (senior-ui branch), paused
 
+## 0. Latest stop: 2026-12-06 12:10Z (현: "현재 작업들을 일단 중지")
+
+- Resumed at 11:56Z on "다시 진행해" and paused again at 12:10Z. No test, simulator or subagent of this work is running. A gradle process for `carefull-auth` belongs to another task, so I left it running.
+- Commits: committed code candidate **b156f45**, HANDOFF 64d7faa. The latest commit, **8ca9048**, was made by another task: the storage cleanup removed 3 e5 Core ML iosTests. It is not part of this work.
+- **Uncommitted changes (kept in the working tree on purpose; not verified yet):**
+
+| File | Change | Status |
+|---|---|---|
+| `composeApp/src/commonMain/kotlin/carefull/qa/ui/QaScreen.kt` | While typing on a compact screen, padding and gaps shrink to 4dp, so the answer area gets room back with 119 and the notice still pinned. | **Verified:** `testQaConditionsAndSymptomFollowUp` passed on SE, answer area 58 → 114pt (`build/senior-ui-xcodebuild-SE3-check.log`). |
+| `composeApp/src/commonMain/kotlin/carefull/feature/medication/MedicationFlowScreen.kt` | Removed the BoxWithConstraints around the settings screen. Whether to hide 119 is now decided from the window height (`LocalWindowInfo.containerSize < 700dp`) or fontScale ≥ 1.35, together with the keyboard. | It compiles (`compileKotlinIosX64`), **but the focus bug is not fixed**: `testLargestTextNextFieldFocusesOnFirstTapAfterReturn` still fails with "Neither element nor any descendant has keyboard focus" on meal_breakfast. |
+
+- **Revised cause estimate for the focus bug:** BoxWithConstraints is now gone and the bug remains, so it is not the main cause. What is left of the b156f45 change on this screen is that on a short screen 119 disappears when the keyboard rises, which still re-lays the screen. On c20d185 it also disappeared whenever the keyboard was up and the test passed, so compare the full b156f45 diff for this screen (QaScreen and the test changes too). The test itself (`assertOnScreen`, `selectTab`) is unrelated to this input, but check it as well.
+- **Next first step:** `git diff c20d185 b156f45 -- composeApp/src/commonMain/kotlin/carefull/feature/medication/` and isolate the cause. The quickest check: restore the settings 119 rule to c20d185's (hide whenever the keyboard is up) and run just `testLargestTextNextFieldFocusesOnFirstTapAfterReturn` on SE.
+- Cleanup: I deleted the old result bundles and attachment exports this work created (about 0.8GB; logs kept). `build/` is now about 1.4GB, of which `dd-senior` (DerivedData) is 506MB. When the work is done, deleting `build/dd-senior` and `build/*.xcresult` is fine.
+
+---
+
+## Previous stop: 2026-12-06 10:37Z
+
 - Paused: 2026-12-06 10:37Z, at 현's "잠시 중단". I stopped every running test and simulator job; no xcodebuild or gradle process is left.
 - Worktree: `~/Desktop/harness/carefull-ui`, branch `senior-ui`, created from `voice-qa-m0`. Not merged into voice-qa-m0. The main folder was not touched.
 - Code candidate: **b156f45**. This HANDOFF commit sits on top of it and changes only documents.
