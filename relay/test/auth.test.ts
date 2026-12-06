@@ -60,7 +60,7 @@ function harness(opts: { appId?: number; tokenInfoStatus?: number; meId?: number
 }
 
 function loginBody(items: string[] = [...REQUIRED_CONSENTS], extra: Record<string, unknown> = {}): string {
-  return JSON.stringify({ kakao_access_token: KAKAO_TOKEN, consents: { version: "2026-12-04-draft", items }, ...extra });
+  return JSON.stringify({ kakao_access_token: KAKAO_TOKEN, consents: { version: "2026-12-06-draft", items }, ...extra });
 }
 
 function req(path: string, method: string, opts: { token?: string; body?: string } = {}): Request {
@@ -99,7 +99,7 @@ test("login: verifies the Kakao token on the server, stores only member number +
   assert.match(String(user.id), /^[0-9a-f-]{36}$/);
   assert.equal(user.kakao_id, String(KAKAO_ID));
   assert.equal(user.nickname, NICK);
-  assert.equal(user.consent_version, "2026-12-04-draft");
+  assert.equal(user.consent_version, "2026-12-06-draft");
   assert.equal(h.db.count("consents"), 3);
 
   const session = h.db.raw.prepare("SELECT * FROM sessions").get() as Record<string, unknown>;
@@ -122,6 +122,9 @@ test("login: wrong app_id, mismatched user, rejected Kakao token -> 401 and noth
     assert.equal(res.status, 401, JSON.stringify(opts));
     assert.deepEqual(json, { error: { code: "unauthorized" } });
     assert.equal(h.db.count("users"), 0);
+  // the 2026-12-04 text (without the 30-day backup sentence) is no longer accepted at login (cloud-history Q6)
+  const previous = JSON.stringify({ kakao_access_token: KAKAO_TOKEN, consents: { version: "2026-12-04-draft", items: [...REQUIRED_CONSENTS] } });
+  assert.equal((await login(harness(), previous)).res.status, 409);
     assert.equal(h.db.count("sessions"), 0);
   }
   const h = harness({ tokenInfoStatus: 500 });
@@ -317,7 +320,7 @@ test("GET /v1/me returns nickname and consents; logout deletes only the current 
   const body = (await me.json()) as any;
   assert.equal(body.nickname, NICK);
   assert.deepEqual(body.consents.map((c: any) => c.item).sort(), [...REQUIRED_CONSENTS].sort());
-  assert.ok(body.consents.every((c: any) => c.version === "2026-12-04-draft" && typeof c.agreed_at === "number"));
+  assert.ok(body.consents.every((c: any) => c.version === "2026-12-06-draft" && typeof c.agreed_at === "number"));
   assert.deepEqual(Object.keys(body).sort(), ["account_ref", "consents", "nickname"]);
   const userId = String((h.db.raw.prepare("SELECT id FROM users").get() as { id: string }).id);
   assert.match(body.account_ref, /^[0-9a-f]{64}$/);

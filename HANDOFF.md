@@ -1,3 +1,50 @@
+# HANDOFF — carefull-cloud-history-2026-12-06 (stopped 2026-12-06 12:10Z on 현's "현재 작업들을 일단 중지")
+
+Branch `cloud-history`, worktree `/Users/user/Desktop/harness/carefull-auth`, now rebased onto `voice-qa-m0` `43a1593`
+(kakao-auth-followup merged there). Commits: `129534a` docs, `30122f3` relay, then this commit (relay consent bump +
+condition-code regex + this file). Nothing pushed or deployed; no remote wrangler/D1.
+
+**현's decisions (card 2026-12-06 11:56Z, "Yes, all recommended"):** one key 현 keeps (HEALTH_DATA_KEY); the device
+shows history; one device per account; medication records kept until withdrawal; consent text gains
+"삭제한 기록은 백업에서 30일 안에 완전히 지워져요"; consent version bumped to `2026-12-06-draft` on both sides, old
+consenters are asked to re-consent (not locked out).
+
+## Committed in this commit (relay, tests pass: npm test 139 / 137 pass / 0 fail / 2 skipped)
+- `relay/src/auth.ts`: `ACCEPTED_CONSENT_VERSIONS = ["2026-12-06-draft"]`; test asserts the old `2026-12-04-draft` gets 409.
+- `relay/src/data.ts`: condition codes `^[a-z_]{1,40}$` (same as the app's SqlQaCodec).
+
+## NOT committed — app side (compiles: `./gradlew :composeApp:compileKotlinIosX64` clean; NO tests run yet)
+- turn_id plumbing: QaViewModel (`ids.newId()` → `finish(turnId…)`), QaPorts/QaAdapters/QaPipeline/RelayQaPipeline/
+  RelayClient (`turn_id` after `request_id` in the body). Tests edited: QaViewModelTest, RelayQaPipelineTest (not run).
+- `data/engine/CareEngine.kt`: `acknowledge(state, ids)`, `restoreSnapshot(state, records, fences)` (empty state only,
+  rebuilds logical keys/occ links, history, receipts, fences).
+- `data/CareRepository.kt` (SyncEventStore + acknowledge/restoreSnapshot), `InMemoryCareStore`.
+- `data/sql/SqlCloudCodec.kt` (new, table `cloud_state(kind,item)`), `SqlStateCodec` schema v5 + `migrateV4ToV5`,
+  `SqlStoreBootstrap`, `SqlCareStore` (implements CloudLocalState; delete queue, conditions marker, owner, forgetCloud;
+  delete_all queues `*`).
+- `sync/CloudLocalState.kt`, `sync/CloudSync.kt` (single-flight, backoff 1s/5s/30s/5m/30m+jitter, owner binding by
+  `account_ref`, restore on empty store, delete queue → conditions → outbox batches of 50), `sync/SyncingQaHistoryStore.kt`.
+- `auth/AuthApi.kt`: shared `relayJsonCall`, new `CloudApi : CloudBackend`, `AuthFailure.NOT_FOUND`.
+- `auth/AuthViewModel.kt`: re-consent on restore when consent version is old (`AuthMessage.ConsentUpdated`).
+- `auth/Consent.kt`: backup sentence + `CONSENT_VERSION = "2026-12-06-draft"`.
+- `app/App.kt` (`CloudWiring`, sync triggers), `app/DeviceDataEraser.kt` (cloud step), iosMain `MainViewController.kt`.
+
+## Next steps
+1. Tests: SqlQaHistorySuite tamper lists (+`DROP TABLE cloud_state`), v4→v5 migration test, SqlNativeSuite version;
+   new tests for CareEngine acknowledge/restore, CloudSync (ack/drop/retry/backoff/blocked/401/mismatch/restore/delete
+   queue/conditions), turnFromServer, SqlCareStore cloud_state, AuthViewModel re-consent, DeviceDataEraser cloud step,
+   Kotlin canonical vector vs TS fixture-13.
+2. Run `iosX64Test`, Android compile (`ANDROID_HOME=~/Library/Android/sdk`), network-capability scripts, auth UI tests
+   (consent text changed), release build + scan, `git diff --check`.
+3. Write `harness/03-implementation/carefull-cloud-history-2026-12-06/round1.md` (deviations: turn stored before done,
+   turn_id optional, conditions shape-checked, shared AAD purpose, account_ref, sources metadata, consent bump +
+   re-consent, no network-online trigger, restored turns as input TEXT), commit app work.
+4. Fresh reviewer agent: Code Review + Basic QA records.
+5. For integration: apply `relay/migrations/0002_cloud_history.sql`, `wrangler secret put HEALTH_DATA_KEY`, wrangler.toml
+   adds `HEALTH_DATA_KEY_VERSION`, `DATA_RATE_LIMITER` (1005, 60/60s), cron `0 18 * * *`.
+
+---
+
 # HANDOFF — carefull-cloud-history-2026-12-06 (paused 2026-12-06 10:37Z on 현's "잠시 중단")
 
 Branch `cloud-history`, worktree `/Users/user/Desktop/harness/carefull-auth`. It is rebased onto

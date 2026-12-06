@@ -23,7 +23,7 @@ export const CONDITIONS_PURPOSE = "user_conditions";
 export const CONDITION_LIMITS = { maxCodes: 10, maxBodyBytes: 1024 } as const;
 /** Condition codes are topic ids such as "hypertension"; the shape is checked, not a list (a bundle change must not
  *  make a stored set unreadable). */
-const CONDITION_CODE = /^[a-z][a-z0-9_]{0,39}$/;
+const CONDITION_CODE = /^[a-z_]{1,40}$/; // as the app's SqlQaCodec, so a restored set always loads
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 type DataErrorCode = "bad_request" | "unauthorized" | "rate_limited" | "upstream_error" | "not_found" | "payload_too_large";

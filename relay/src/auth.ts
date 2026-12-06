@@ -22,7 +22,7 @@ const MAX_LOGIN_BODY_BYTES = 4 * 1024;
  * asking the user to agree again), and an outdated app cannot record consent to an old text. Overridable with the
  * comma-separated var ACCEPTED_CONSENT_VERSIONS; add the approved version here (or there) when the wording ships.
  */
-export const ACCEPTED_CONSENT_VERSIONS: readonly string[] = ["2026-12-04-draft"];
+export const ACCEPTED_CONSENT_VERSIONS: readonly string[] = ["2026-12-06-draft"]; // 2026-12-06: + 30-day backup deletion
 
 export function acceptedConsentVersions(env: Env): string[] {
   const fromEnv = (env.ACCEPTED_CONSENT_VERSIONS ?? "").split(",").map((v) => v.trim()).filter((v) => v.length > 0);
