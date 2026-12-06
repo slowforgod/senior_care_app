@@ -305,6 +305,33 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertFalse(keyboardGone(app, timeout: 5), "first tap on meal_lunch after Return did not focus it")
     }
 
+    /// 지침 10: 119 stays on screen while the keyboard is up on settings (compact, above the keyboard), and the field
+    /// being typed in is not covered by the keyboard or the 119 button. Smallest phone, largest text.
+    func testSettingsKeepsCompact119AndFocusedFieldVisibleWhileTyping() throws {
+        let app = makeApp(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        app.launch()
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
+        openSettings(app, step: 2)
+        assertOnScreen(app, "settings_call_119", "119 not on screen before typing (settings)")
+        for id in ["meal_breakfast", "meal_lunch", "meal_dinner"] {
+            let field = element(app, id)
+            scrollTo(app, field)
+            waitForStableFrame(field, timeout: 6)
+            tapToFocus(app, field)
+            field.typeText("1")
+            XCTAssertFalse(keyboardGone(app, timeout: 2), "keyboard not shown (hardware keyboard connected?)")
+            sleep(1)
+            let call = element(app, "settings_call_119")
+            print("SETTINGS_119_TYPING \(id) call=\(call.frame) field=\(field.frame) keyboard=\(app.keyboards.element.frame)")
+            assertOnScreen(app, "settings_call_119", "119 not on screen while typing in \(id)")
+            XCTAssertGreaterThanOrEqual(call.frame.height, 44, "compact 119 too small")
+            XCTAssertTrue(field.isHittable, "focused field \(id) is covered while typing: \(field.frame)")
+            XCTAssertLessThanOrEqual(field.frame.maxY, call.frame.minY + 1, "focused field \(id) overlaps the 119 button")
+            field.typeText("\n")
+            _ = keyboardGone(app)
+        }
+    }
+
     /// Largest accessibility text size: records frames (whether Compose follows Dynamic Type is observed, not assumed),
     /// checks touch targets stay >= 56pt (지침 6) and that the offset label does not overlap its field or the mode rows.
     func testLargestAccessibilityTextSizeKeepsTargetsUsable() throws {
@@ -734,7 +761,10 @@ final class CarefullFlowUITests: XCTestCase {
         openSettings(app)
         save("02-settings-1-period")
         goToStep(app, 2)
-        typeAndCommit(app, "meal_breakfast", "08:00")
+        type(app, "meal_breakfast", "08:00")
+        save("03b-settings-meals-keyboard") // keyboard up: compact 119 above it
+        element(app, "meal_breakfast").typeText("\n")
+        _ = keyboardGone(app)
         typeAndCommit(app, "meal_lunch", "12:00")
         typeAndCommit(app, "meal_dinner", "18:00")
         save("03-settings-2-meals")
