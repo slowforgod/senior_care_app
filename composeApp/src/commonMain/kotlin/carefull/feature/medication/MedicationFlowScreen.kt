@@ -305,7 +305,8 @@ private fun AlarmSettingsScreen(viewModel: MedicationFlowViewModel, state: Medic
         MoreBelowHint(scroll)
         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val shown = (state.success?.takeIf { it == UiMessage.SaveSucceeded }) ?: state.error?.takeIf {
-                it != UiMessage.StorageUnavailable && it != UiMessage.DeleteFailed && it != UiMessage.ResultFailed
+                it != UiMessage.StorageUnavailable && it != UiMessage.DeleteFailed && it != UiMessage.ResultFailed &&
+                    it != UiMessage.AlreadyTaken && it != UiMessage.AlreadySkipped && it != UiMessage.AlreadyUnsure
             }
             shown?.let { m ->
                 val ok = m == UiMessage.SaveSucceeded
