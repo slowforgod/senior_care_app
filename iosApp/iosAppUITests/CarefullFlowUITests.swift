@@ -67,7 +67,7 @@ final class CarefullFlowUITests: XCTestCase {
     /// Swipes on the screen's own scrolling area (pinned buttons and the tab bar do not scroll), else on the app.
     private func scrollTo(_ app: XCUIApplication, _ e: XCUIElement) {
         var n = 0
-        while (!e.exists || !e.isHittable) && n < 10 {
+        while (!e.exists || !e.isHittable) && n < 40 { // at the largest text on a small phone the scroll area is only ~90pt tall
             let area = ["settings_scroll", "medication_scroll", "qa_answer_area"].map { element(app, $0) }.first { $0.exists && $0.isHittable }
             // An element above the visible area (negative y, e.g. the first dose card after a save) needs a swipe down.
             let above = e.exists && e.frame.maxY < (area?.frame.minY ?? 0)
@@ -77,19 +77,23 @@ final class CarefullFlowUITests: XCTestCase {
         }
     }
 
-    /// A button at the scroll area's bottom edge reports only its visible part; drag a little so all of it shows.
+    /// A button at the scroll area's edge reports only its visible part. Move the list in small, held drags (no fling) until
+    /// the whole button is inside the scroll area: at the largest text on SE the area is only ~130pt tall, and a swipe
+    /// overshoots a 71pt button every time.
     private func revealFully(_ app: XCUIApplication, _ e: XCUIElement) {
         guard let area = ["medication_scroll", "settings_scroll"].map({ element(app, $0) }).first(where: { $0.exists }) else { return }
         waitForStableFrame(e, timeout: 6)
-        if e.frame.maxY >= area.frame.maxY - 1 {
-            let from = area.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-            from.press(forDuration: 0.05, thenDragTo: area.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
-            waitForStableFrame(e, timeout: 6)
-        }
-        // Also a button that sits half past the area's top edge reports only its visible part: drag the other way.
-        if e.frame.minY <= area.frame.minY + 1 {
-            let from = area.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
-            from.press(forDuration: 0.05, thenDragTo: area.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)))
+        for _ in 0..<30 {
+            let f = e.frame, a = area.frame
+            let below = f.maxY > a.maxY - 1, above = f.minY < a.minY + 1
+            if !below && !above { break }
+            // Move by about the distance still needed, at most 60% of the area, at least 20pt.
+            let need = below ? f.maxY - a.maxY + 8 : a.minY - f.minY + 8
+            let step = max(20, min(need, a.height * 0.6)) / a.height
+            let (from, to): (CGFloat, CGFloat) = below ? (0.8, 0.8 - step) : (0.2, 0.2 + step)
+            area.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+                .press(forDuration: 0.05, thenDragTo: area.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)),
+                       withVelocity: .slow, thenHoldForDuration: 0.3)
             waitForStableFrame(e, timeout: 6)
         }
     }
@@ -198,7 +202,7 @@ final class CarefullFlowUITests: XCTestCase {
 
     private func scrollUpTo(_ app: XCUIApplication, _ e: XCUIElement) {
         var n = 0
-        while (!e.exists || !e.isHittable) && n < 10 {
+        while (!e.exists || !e.isHittable) && n < 40 { // at the largest text on a small phone the scroll area is only ~90pt tall
             let area = ["settings_scroll", "medication_scroll"].map { element(app, $0) }.first { $0.exists && $0.isHittable }
             if let area = area { area.swipeDown() } else { app.swipeDown() }
             n += 1
@@ -403,6 +407,9 @@ final class CarefullFlowUITests: XCTestCase {
         scrollTo(app, e)
         XCTAssertTrue(e.waitForExistence(timeout: 10), "\(e) missing")
         waitForStableFrame(e, timeout: 6)
+        // The list can still move while it settles (e.g. right after returning from settings): find it again and show all of it.
+        scrollTo(app, e)
+        revealFully(app, e)
         e.tap()
     }
 
