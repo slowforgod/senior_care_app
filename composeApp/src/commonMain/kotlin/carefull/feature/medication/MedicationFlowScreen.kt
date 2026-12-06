@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -268,10 +269,10 @@ private fun AlarmSettingsScreen(viewModel: MedicationFlowViewModel, state: Medic
     val scroll = rememberScrollState()
     LaunchedEffect(step) { scroll.scrollTo(0) }
     fun go(to: Int) { dismissKeyboard(focusManager, keyboard); step = to }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-    // The app pads for the keyboard, so maxHeight is the room left above it.
-    val shortWithKeyboard = WindowInsets.ime.getBottom(LocalDensity.current) > 0 &&
-        (maxHeight < 420.dp || LocalDensity.current.fontScale >= 1.35f)
+    // Decided from the whole window, which does not change with the keyboard, so nothing is re-measured as the keyboard rises.
+    val density = LocalDensity.current
+    val shortScreen = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } < 700.dp || density.fontScale >= 1.35f
+    val shortWithKeyboard = shortScreen && WindowInsets.ime.getBottom(density) > 0
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 12.dp)) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("settings_scroll"),
@@ -329,7 +330,6 @@ private fun AlarmSettingsScreen(viewModel: MedicationFlowViewModel, state: Medic
                 }
             }
         }
-    }
     }
 }
 
