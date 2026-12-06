@@ -1,5 +1,25 @@
 # HANDOFF: senior UI rework (senior-ui branch)
 
+## 라운드 5 (2026-12-07): 독립 리뷰 4 반영 — 코드 반영 끝, UI 스위트 16/16 재확인은 BLOCKED
+
+Review 4 verdict PASS with 5 findings, all applied:
+
+| # | Finding | Commit | Status |
+|---|---|---|---|
+| 1 | Already* messages showed red with tag `error` at the bottom of the settings screen | 5f45de2 | Fixed (excluded in `shown` like ResultFailed). No screenshot retake (error state only). |
+| 2 | Missing cases: failed first write then same result; Skipped/Unsure Already messages | 38ef94d | commonTest added, BUILD SUCCESSFUL (`build/senior-ui-iosX64Test-r5.log`) |
+| 3 | SHORT notice assertion too weak | 38ef94d | contains("감지 못") added, others kept |
+| 4 | MVP §6.7 had no line for the short form | a3a372b | Added, points to 지침 10 |
+| 5 | scrollTo read isHittable while the list moved (r4 "Activation point invalid") | 0d70654 | waitForStableFrame(e, 3s) after each swipe |
+
+### UI suite status: NOT 16/16 in one run yet
+- r5 (`build/senior-ui-xcodebuild-SE3-r5.log`, candidate 0d70654): 13 passed, 3 failed: testDeleteCancel... and testInjectedStorageFailure... ("settings did not open", CarefullFlowUITests.swift:180) and testLaunchRendersMedicationScreen (title y=16 h=15.5 vs 32/31 in r4, i.e. read while still laying out). FOCUS_RETAP 1, TAB_RETAP 0. The machine load was high; cause NOT established. The openSettings failures go through the new scrollTo wait, so a regression from 0d70654 is not ruled out.
+- Reruns did not finish: the xcodebuild Kotlin build script hung >1h once (killed), and the r5b full run (`build/senior-ui-xcodebuild-SE3-r5b.log`) was killed at 08:56 after the first test took 2532s (normally ~100s) with system load average 52–96 (mediaanalysisd, diagnosticd, mysqld and others busy; Mac up 4 days). r5b results before the kill: testAfterMealFlow... passed, testConsentThenNext... passed.
+- Next step: let the Mac settle (reboot or quit heavy processes), then run the full SE suite once; if openSettings fails again with normal load, check 0d70654 first (revert or shorten the wait).
+
+현 확인 필요 (unchanged): (a) real-device check of the 3 notification buttons and locked-phone behaviour, (b) whether the notification path should also ignore a repeated identical answer, (c) harness/archive documents still quoting the old Q&A sentence.
+
+
 ## 라운드 4 (2026-12-07): 짧은 고정 고지, 설정 119, 알림 세 번째 버튼, 같은 답 재입력, Q&A 고지 문구
 
 - Not merged; main folder and build settings untouched. Last test candidate = the HEAD commit before this HANDOFF commit.
