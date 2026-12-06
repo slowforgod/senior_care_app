@@ -60,8 +60,8 @@ data class AuthUiState(
  * A stored, unexpired session opens the main screens without network (restore does not wait for the relay); only the
  * first login needs network. [deviceData] is erased on withdrawal, after the server deleted the account.
  *
- * [pending] makes the withdrawal durable (review R5-3): set right before `DELETE /v1/me` and cleared once the device
- * is erased (or the server call failed / answered 401). Still set at [restore] → the withdrawal is finished first (see
+ * [pending] makes the withdrawal durable (reviews R5-3, R6-1): set right before `DELETE /v1/me`, marked server-confirmed
+ * when that call succeeds, and cleared once the device is erased (or the server call failed / answered 401). Still set at [restore] → the withdrawal is finished first (see
  * [resumeWithdrawal]). While it is set and no session is stored, [login] erases the device first, so a new session is
  * never stored next to the flag (the next start would otherwise delete the new account).
  */
@@ -123,24 +123,26 @@ class AuthViewModel(
     }
 
     /**
-     * [pending] was set at start. With a stored session the `DELETE /v1/me` may not have been sent or answered, so it is
-     * sent once more (a 401 means the account is already gone). Without one the server had confirmed the deletion (the
-     * session is cleared only after that) and only the device erase was left. Either way the device records are erased
-     * and the session cleared; the flag stays only when the erase failed, so the next start tries again. A network or
-     * server failure of the retry does not stop the erase: the user is told the server deletion is unconfirmed and can
-     * log in and withdraw again.
+     * [pending] was set at start. Only a successful `DELETE /v1/me` confirms the server deletion (review R6-1): either
+     * recorded before the app stopped ([PendingWithdrawal.isServerConfirmed]) or by the one retry made here when a
+     * session is still stored. No session, a 401 (it may only mean the session expired) or a failure leave it
+     * unconfirmed. Either way the device records are erased and the session cleared; the flag stays only when the
+     * erase failed, so the next start tries again, keeping what is known about the server. The notice never claims a
+     * server deletion that was not confirmed; when unconfirmed it tells the user to log in and withdraw again.
      */
     private suspend fun resumeWithdrawal() {
+        var serverConfirmed = pending.isServerConfirmed()
         val token = store.load()?.token
-        val serverConfirmed = token == null || try {
-            backend.withdraw(token)
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: AuthException) {
-            e.reason == AuthFailure.UNAUTHORIZED
-        } catch (_: Exception) {
-            false
+        if (!serverConfirmed && token != null) {
+            serverConfirmed = try {
+                backend.withdraw(token)
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            if (serverConfirmed) pending.markServerConfirmed()
         }
         val erased = eraseDevice()
         store.clear()
@@ -278,6 +280,7 @@ class AuthViewModel(
             pending.mark()
             try {
                 val unlinked = backend.withdraw(token)
+                pending.markServerConfirmed()
                 val erased = eraseDevice()
                 store.clear()
                 if (erased) pending.clear()

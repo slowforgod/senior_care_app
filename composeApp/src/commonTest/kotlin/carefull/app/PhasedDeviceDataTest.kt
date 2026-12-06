@@ -41,13 +41,14 @@ class PhasedDeviceDataTest {
         val data = PhasedDeviceData(
             CompletableDeferred(store),
             stopScreens = { events += "opening"; phaseScope },
+            forgetMemory = { events += "forget" },
             erase = { events += "erase"; it.records.clear() },
             rebuild = { events += "rebuild" },
         )
 
         data.eraseAll()
 
-        assertEquals(listOf("opening", "late write", "erase", "rebuild"), events)
+        assertEquals(listOf("opening", "late write", "forget", "erase", "rebuild"), events)
         assertTrue(store.records.isEmpty(), "nothing written by the old screens survives the erase")
         assertFalse(phaseScope.coroutineContext[Job]!!.isActive)
     }
@@ -56,7 +57,7 @@ class PhasedDeviceDataTest {
     fun waitsForTheStoreToOpenAndIsUnavailableUntilThen() = runTest {
         val opened = CompletableDeferred<Store?>()
         val events = mutableListOf<String>()
-        val data = PhasedDeviceData(opened, { events += "opening"; null }, { events += "erase" }, { events += "rebuild" })
+        val data = PhasedDeviceData(opened, { events += "opening"; null }, { events += "forget" }, { events += "erase" }, { events += "rebuild" })
         assertFalse(data.available())
 
         val job = launch { data.eraseAll() }
@@ -67,14 +68,14 @@ class PhasedDeviceDataTest {
         advanceUntilIdle()
         assertTrue(job.isCompleted)
         assertTrue(data.available())
-        assertEquals(listOf("opening", "erase", "rebuild"), events)
+        assertEquals(listOf("opening", "forget", "erase", "rebuild"), events)
     }
 
     @Test
     fun aStoreThatCouldNotOpenIsUnavailableAndEraseThrowsWithoutTouchingTheScreens() = runTest {
         val events = mutableListOf<String>()
         val couldNotOpen = CompletableDeferred<Store?>().apply { complete(null) }
-        val data = PhasedDeviceData(couldNotOpen, { events += "opening"; null }, { events += "erase" }, { events += "rebuild" })
+        val data = PhasedDeviceData(couldNotOpen, { events += "opening"; null }, { events += "forget" }, { events += "erase" }, { events += "rebuild" })
         assertFalse(data.available())
         assertFailsWith<IllegalStateException> { data.eraseAll() }
         assertTrue(events.isEmpty())
@@ -83,8 +84,8 @@ class PhasedDeviceDataTest {
     @Test
     fun aFailedEraseStillRebuildsThePhase() = runTest {
         val events = mutableListOf<String>()
-        val data = PhasedDeviceData(CompletableDeferred(Store()), { null }, { throw IllegalStateException("disk") }, { events += "rebuild" })
+        val data = PhasedDeviceData(CompletableDeferred(Store()), { null }, { events += "forget" }, { throw IllegalStateException("disk") }, { events += "rebuild" })
         assertFailsWith<IllegalStateException> { data.eraseAll() }
-        assertEquals(listOf("rebuild"), events)
+        assertEquals(listOf("forget", "rebuild"), events)
     }
 }

@@ -24,9 +24,22 @@ class UserDefaultsPendingWithdrawalTest {
         first.mark()
         assertTrue(UserDefaultsPendingWithdrawal(namespace).isPending(), "a later start (new instance) sees the flag")
         assertTrue(defaults.boolForKey("${UserDefaultsPendingWithdrawal.KEY}.$namespace"))
+        assertFalse(first.isServerConfirmed(), "started is not confirmed")
+        first.markServerConfirmed()
+        val later = UserDefaultsPendingWithdrawal(namespace)
+        assertTrue(later.isPending() && later.isServerConfirmed(), "a later start sees the confirmed server deletion")
         UserDefaultsPendingWithdrawal(namespace).clear()
         assertFalse(first.isPending())
+        assertFalse(first.isServerConfirmed())
         assertEquals(null, defaults.objectForKey(first.key))
+    }
+
+    @Test
+    fun aFlagWrittenAsABooleanByRound6ReadsAsStartedNotConfirmed() {
+        defaults.setBool(true, forKey = UserDefaultsPendingWithdrawal.keyFor(namespace))
+        val flag = UserDefaultsPendingWithdrawal(namespace)
+        assertTrue(flag.isPending())
+        assertFalse(flag.isServerConfirmed())
     }
 
     @Test

@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import platform.Foundation.NSDateComponents
+import carefull.auth.UserDefaultsPendingWithdrawal
 import platform.Foundation.NSLog
 import platform.Foundation.NSURL
 import platform.UIKit.UIApplication
@@ -181,6 +182,11 @@ object MedicationNotificationBridge {
             return
         }
         val key = alarmKey ?: NotificationPlanner.alarmKeyOf(requestIdentifier)
+        if (withdrawalBlocksActions(namespace)) {
+            NSLog("MED_ALARM action_ignored withdrawal_pending")
+            completion()
+            return
+        }
         scope.launch {
             try {
                 if (key != null) record(key, Instant.fromEpochMilliseconds((firedAtEpochSeconds * 1000).toLong()), result, namespace)
@@ -192,10 +198,23 @@ object MedicationNotificationBridge {
         }
     }
 
+    /**
+     * No 복용함/건너뜀 result is written once a withdrawal has started: the flag is set before `DELETE /v1/me` and
+     * cleared only after the device erase finished (review round 6 residual note). A write already past the second
+     * check when the erase starts is not blocked (window: one store write).
+     */
+    internal fun withdrawalBlocksActions(namespace: String?): Boolean = UserDefaultsPendingWithdrawal(namespace).isPending()
+
     private suspend fun record(alarmKey: String, firedAt: Instant, result: UserResult, namespace: String?) {
         val lease = IosStorage.lease(namespace, null)
         try {
-            when (val opened = withContext(Dispatchers.Default) { lease.get() }) {
+            val opened = withContext(Dispatchers.Default) { lease.get() }
+            // checked again after the (slow) open: a withdrawal may have started meanwhile
+            if (withdrawalBlocksActions(namespace)) {
+                NSLog("MED_ALARM action_ignored withdrawal_pending")
+                return
+            }
+            when (opened) {
                 is StorageOpenResult.Ready -> MedicationAlarmCoordinator(
                     opened.repository, opened.repository as? CareMaintenance, IosMedicationNotifier, SystemAppClock(), RandomIdGenerator,
                     log = { NSLog(it.replace("%", "%%")) },

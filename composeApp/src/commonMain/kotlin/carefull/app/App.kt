@@ -119,6 +119,8 @@ fun App(
                         phase = AppPhase.Opening
                         running?.scope
                     },
+                    // The Q&A platform is reused by the next phase: drop the previous user's in-memory state (R6-2).
+                    forgetMemory = { if (platformOnce.isInitialized()) platformOnce.value?.forgetUser() },
                     erase = { ready -> DeviceDataEraser(ready.repository, ready.qaHistory, notifier, clock, ids).erase() },
                     // Fresh view models over what is left, so no screen shows the previous user's records.
                     rebuild = { ready -> phase = running(ready) },

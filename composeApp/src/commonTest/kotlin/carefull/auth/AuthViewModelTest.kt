@@ -39,17 +39,19 @@ class AuthViewModelTest {
     }
 
     /** Records mark/clear into the same call list, so their place relative to the server call and the erase shows. */
-    private class RecordingPending(private val calls: MutableList<String>, var pending: Boolean = false) : PendingWithdrawal {
-        override fun isPending() = pending
-        override fun mark() { pending = true; calls += "mark" }
-        override fun clear() { if (pending) calls += "clear"; pending = false }
+    private class RecordingPending(private val calls: MutableList<String>, var state: Int = InMemoryPendingWithdrawal.NONE) : PendingWithdrawal {
+        override fun isPending() = state != InMemoryPendingWithdrawal.NONE
+        override fun isServerConfirmed() = state == InMemoryPendingWithdrawal.SERVER_CONFIRMED
+        override fun mark() { state = InMemoryPendingWithdrawal.PENDING; calls += "mark" }
+        override fun markServerConfirmed() { state = InMemoryPendingWithdrawal.SERVER_CONFIRMED; calls += "confirmed" }
+        override fun clear() { if (isPending()) calls += "clear"; state = InMemoryPendingWithdrawal.NONE }
     }
 
     private class Harness(
         scope: TestScope,
         stored: StoredSession? = null,
         kakaoResult: KakaoLoginResult = KakaoLoginResult.Success("kakao-tok"),
-        pendingAtStart: Boolean = false,
+        pendingAtStart: Int = InMemoryPendingWithdrawal.NONE,
     ) {
         val backend = FakeBackend()
         val store = InMemorySessionStore(stored)
@@ -208,7 +210,7 @@ class AuthViewModelTest {
         signUp(h)
         h.vm.askWithdraw()
         h.vm.confirmWithdraw(); advanceUntilIdle()
-        assertEquals(listOf("login:kakao-tok:$CONSENT_VERSION", "mark", "withdraw:sess-1", "erase", "clear"), h.backend.calls)
+        assertEquals(listOf("login:kakao-tok:$CONSENT_VERSION", "mark", "withdraw:sess-1", "confirmed", "erase", "clear"), h.backend.calls)
         assertFalse(h.pending.isPending())
         assertEquals(AuthPhase.NeedsConsent, h.state.phase)
         assertEquals(AuthMessage.Withdrawn, h.state.message)
@@ -314,6 +316,7 @@ class AuthViewModelTest {
         h.vm.askWithdraw()
         h.vm.confirmWithdraw(); advanceUntilIdle()
         assertTrue(h.pending.isPending(), "the erase is retried at the next start")
+        assertTrue(h.pending.isServerConfirmed(), "the server deletion was confirmed before the erase")
         assertNull(h.store.load())
     }
 
@@ -342,6 +345,7 @@ class AuthViewModelTest {
         h.backend.withdrawResult = { true }
         next.restore(); advanceUntilIdle()
         assertEquals(listOf("withdraw:sess-1", "erase"), h.backend.calls.drop(callsBefore), "DELETE retried once, then the device erased; no /v1/me")
+        assertFalse(pending.isServerConfirmed())
         assertEquals(AuthPhase.NeedsConsent, next.state.value.phase)
         assertEquals(AuthMessage.WithdrawalResumed, next.state.value.message)
         assertNull(h.store.load())
@@ -349,14 +353,14 @@ class AuthViewModelTest {
     }
 
     @Test
-    fun aResumedWithdrawalTreats401AsDeletedAndANetworkFailureAsUnconfirmed() = runTest {
+    fun onlyASuccessfulDeleteConfirmsTheServerDeletionOfAResumedWithdrawal() = runTest {
         val cases = listOf(
-            AuthFailure.UNAUTHORIZED to AuthMessage.WithdrawalResumed,
+            AuthFailure.UNAUTHORIZED to AuthMessage.WithdrawalResumedServerUnconfirmed, // 401 may only mean "session expired"
             AuthFailure.NETWORK to AuthMessage.WithdrawalResumedServerUnconfirmed,
             AuthFailure.SERVER to AuthMessage.WithdrawalResumedServerUnconfirmed,
         )
         for ((failure, expected) in cases) {
-            val h = Harness(this, StoredSession("sess-1", 10_000, "순자"), pendingAtStart = true)
+            val h = Harness(this, StoredSession("sess-1", 10_000, "순자"), pendingAtStart = InMemoryPendingWithdrawal.PENDING)
             h.backend.withdrawResult = { throw AuthException(failure) }
             h.vm.restore(); advanceUntilIdle()
             assertEquals(listOf("withdraw:sess-1", "erase", "clear"), h.backend.calls, failure.name)
@@ -365,20 +369,63 @@ class AuthViewModelTest {
             assertNull(h.store.load())
             assertFalse(h.pending.isPending())
         }
+        val h = Harness(this, StoredSession("sess-1", 10_000, "순자"), pendingAtStart = InMemoryPendingWithdrawal.PENDING)
+        h.vm.restore(); advanceUntilIdle()
+        assertEquals(listOf("withdraw:sess-1", "confirmed", "erase", "clear"), h.backend.calls)
+        assertEquals(AuthMessage.WithdrawalResumed, h.state.message)
+        assertFalse("확인하지 못했" in authMessageText(AuthMessage.WithdrawalResumed))
+        assertTrue("확인하지 못했" in authMessageText(AuthMessage.WithdrawalResumedServerUnconfirmed))
     }
 
     @Test
-    fun aFlagWithoutASessionOnlyErasesTheDevice() = runTest {
-        val h = Harness(this, stored = null, pendingAtStart = true)
+    fun aFlagWithoutASessionIsUnconfirmedUnlessTheDeleteHadSucceeded() = runTest {
+        var h = Harness(this, stored = null, pendingAtStart = InMemoryPendingWithdrawal.PENDING)
         h.vm.restore(); advanceUntilIdle()
-        assertEquals(listOf("erase", "clear"), h.backend.calls, "the server had confirmed the deletion before the session was cleared")
+        assertEquals(listOf("erase", "clear"), h.backend.calls, "nothing to retry with")
+        assertEquals(AuthMessage.WithdrawalResumedServerUnconfirmed, h.state.message)
+
+        h = Harness(this, stored = null, pendingAtStart = InMemoryPendingWithdrawal.SERVER_CONFIRMED)
+        h.vm.restore(); advanceUntilIdle()
+        assertEquals(listOf("erase", "clear"), h.backend.calls)
         assertEquals(AuthMessage.WithdrawalResumed, h.state.message)
-        assertTrue(authMessageText(AuthMessage.WithdrawalResumed).isNotBlank())
+    }
+
+    @Test
+    fun anAppStoppedAfterASuccessfulDeleteDoesNotRetryAndSaysTheServerIsDone() = runTest {
+        val h = Harness(this, StoredSession("sess-1", 10_000, "순자"), pendingAtStart = InMemoryPendingWithdrawal.SERVER_CONFIRMED)
+        h.backend.withdrawResult = { throw AuthException(AuthFailure.UNAUTHORIZED) }
+        h.vm.restore(); advanceUntilIdle()
+        assertEquals(listOf("erase", "clear"), h.backend.calls)
+        assertEquals(AuthMessage.WithdrawalResumed, h.state.message)
+        assertNull(h.store.load())
+    }
+
+    @Test
+    fun aFailedRetryAndAFailedEraseNeverTurnIntoAServerDeletionClaimAtTheStartAfter() = runTest {
+        // review R6-1 (a): start 1 — DELETE retry offline, erase fails; start 2 — no session left, erase works
+        val calls = mutableListOf<String>()
+        val pending = RecordingPending(calls, InMemoryPendingWithdrawal.PENDING)
+        val store = InMemorySessionStore(StoredSession("sess-1", 10_000, "순자"))
+        val backend = FakeBackend().apply { withdrawResult = { throw AuthException(AuthFailure.NETWORK) } }
+        val device = FakeDeviceData(backend.calls).apply { eraseResult = { throw IllegalStateException("disk") } }
+
+        val first = AuthViewModel(backend, store, { KakaoLoginResult.Failed }, { 1_000L }, this, device, pending)
+        first.restore(); advanceUntilIdle()
+        assertEquals(AuthMessage.WithdrawalResumeDeviceDataLeft, first.state.value.message)
+        assertTrue(pending.isPending() && !pending.isServerConfirmed())
+        assertNull(store.load())
+
+        device.eraseResult = {}
+        val second = AuthViewModel(backend, store, { KakaoLoginResult.Failed }, { 1_000L }, this, device, pending)
+        second.restore(); advanceUntilIdle()
+        assertEquals(AuthMessage.WithdrawalResumedServerUnconfirmed, second.state.value.message)
+        assertFalse(pending.isPending())
+        assertEquals(listOf("withdraw:sess-1", "erase", "erase"), backend.calls)
     }
 
     @Test
     fun aResumedEraseThatFailsKeepsTheFlagAndLoginErasesBeforeANewSessionIsStored() = runTest {
-        val h = Harness(this, StoredSession("sess-1", 10_000, "순자"), pendingAtStart = true)
+        val h = Harness(this, StoredSession("sess-1", 10_000, "순자"), pendingAtStart = InMemoryPendingWithdrawal.PENDING)
         h.device.eraseResult = { throw IllegalStateException("disk") }
         h.vm.restore(); advanceUntilIdle()
         assertEquals(AuthPhase.NeedsConsent, h.state.phase)

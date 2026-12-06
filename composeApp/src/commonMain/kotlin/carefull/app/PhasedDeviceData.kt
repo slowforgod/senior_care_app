@@ -13,12 +13,14 @@ import kotlinx.coroutines.cancelAndJoin
  * [eraseAll] (review R5-1): waits for the store to finish opening (a withdrawal resumed at start runs before the
  * screens exist), then [stopScreens] (shows the "opening" phase: the screens and the alarm upkeep leave the composition
  * and the running phase's scope is returned), cancels that scope and waits for its coroutines, so an answer or a
- * conditions save still in flight lands before the erase and not after it, then [erase], then [rebuild] a fresh
- * phase over what is left (also after a failed erase).
+ * conditions save still in flight lands before the erase and not after it, then [forgetMemory] (per-user state kept
+ * outside the phase, review R6-2), then [erase], then [rebuild] a fresh phase over what is left (also after a failed
+ * erase).
  */
 internal class PhasedDeviceData<S : Any>(
     private val opened: Deferred<S?>,
     private val stopScreens: () -> CoroutineScope?,
+    private val forgetMemory: () -> Unit,
     private val erase: suspend (S) -> Unit,
     private val rebuild: (S) -> Unit,
 ) : DeviceData {
@@ -29,6 +31,7 @@ internal class PhasedDeviceData<S : Any>(
         val store = opened.await() ?: throw IllegalStateException("store not open")
         stopScreens()?.coroutineContext?.get(Job)?.cancelAndJoin()
         try {
+            forgetMemory()
             erase(store)
         } finally {
             rebuild(store)
