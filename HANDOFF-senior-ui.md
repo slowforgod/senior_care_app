@@ -1,6 +1,45 @@
-# HANDOFF: senior UI rework (senior-ui branch), paused
+# HANDOFF: senior UI rework (senior-ui branch)
 
-## 0. Latest stop: 2026-12-06 12:10Z (현: "현재 작업들을 일단 중지")
+## 최종 상태: 2026-12-07 03:10 KST
+
+- Final candidate: **e9d6722** on `senior-ui` (worktree `~/Desktop/harness/carefull-ui`). Not merged into voice-qa-m0; the main folder and the build settings are untouched.
+- Commits after b156f45:
+  - 510d6a7: 건강 질문, tighter spacing while typing on a compact screen.
+  - 7a96182: settings 119, BoxWithConstraints removed. 119 is hidden only while the keyboard is up on a short window (<700dp) or at largest text (≥1.35).
+  - b4b0027: UI test, the preparation tap into a field waits for the keyboard and retaps once (logs FOCUS_RETAP). The tap under test stays a single tap.
+  - 7114216: UI test, buttons are brought fully inside the scroll area with small held drags before the size check or tap.
+  - e9d6722: UI test, wait for the scroll to stop before the breakfast preparation tap (review recommendation).
+- **Cause of the meal-time focus failure:** test side. The test tapped the field while the list was still decelerating after a swipe, and that tap only stopped the scroll. After e9d6722 the focus test passed 3/3 with no FOCUS_RETAP (`build/senior-ui-focus-x3.log`). The tap under test (the first tap on the next field after Return) always passed with a single tap. A product-side cause (the relayout when 119 hides as the keyboard rises) is not fully ruled out, but no evidence for it remains.
+
+### Tests
+
+| Test | Candidate | Result |
+|---|---|---|
+| commonTest `:composeApp:iosX64Test` | 7a96182 (later commits change UI tests only) | BUILD SUCCESSFUL, `build/senior-ui-iosX64Test-final.log` |
+| iOS UI, iPhone SE 3rd gen (iOS 26.5), all 15 | 7114216 | **15/15 passed**, `build/senior-ui-xcodebuild-SE3-final2.log`. One FOCUS_RETAP (fixed in e9d6722), no TAB_RETAP. |
+| Focus test ×3 | e9d6722 | 3/3 passed, no FOCUS_RETAP, `build/senior-ui-focus-x3.log` |
+
+### Screenshots: `build/senior-ui-shots/`, 40 files, all from 7114216 or its test-identical predecessor
+
+- SE3-default 01–10 and 17ProMax-default 01–10 (00:42–00:57, test code b4b0027; the app code is the same as 7114216).
+- SE3-largest 01–10 and 17ProMax-largest 01–10 (02:1x–02:2x, 7114216).
+
+### Independent review 3 (Sonnet 5.5, fresh context, b156f45..7114216): conditional PASS
+
+| Severity | Finding | Status |
+|---|---|---|
+| Recommended | The breakfast preparation tap happens before the scroll stops, which is the likely FOCUS_RETAP cause. | Fixed in e9d6722; 3/3 with no retap. |
+| Recommended | FOCUS_RETAP and TAB_RETAP only print. They don't fail the test. | Open: check the logs per run. |
+| Recommended | On SE or at largest text, settings 119 hides while the keyboard is up. This partly conflicts with guideline 10. | Open, for 현: document it ("comes back when the keyboard closes") or put a small 119 above the keyboard. |
+| Note (Medium usability) | At largest text on SE the 복약 scroll area is only about 130pt, because the pinned notice (3 lines), the hint, 119 and the tall tab bar take the rest. Getting to a result button needs several small drags. | Open, for 현: shorten the pinned notice to 1–2 lines at largest text, or make the tab bar lower. |
+
+### Decisions for 현
+
+All of §6 below, plus the last two review items above.
+
+---
+
+## (History) Stop at 2026-12-06 12:10Z
 
 - Resumed at 11:56Z on "다시 진행해" and paused again at 12:10Z. No test, simulator or subagent of this work is running. A gradle process for `carefull-auth` belongs to another task, so I left it running.
 - Commits: committed code candidate **b156f45**, HANDOFF 64d7faa. The latest commit, **8ca9048**, was made by another task: the storage cleanup removed 3 e5 Core ML iosTests. It is not part of this work.
