@@ -86,6 +86,12 @@ final class CarefullFlowUITests: XCTestCase {
             from.press(forDuration: 0.05, thenDragTo: area.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
             waitForStableFrame(e, timeout: 6)
         }
+        // Also a button that sits half past the area's top edge reports only its visible part: drag the other way.
+        if e.frame.minY <= area.frame.minY + 1 {
+            let from = area.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            from.press(forDuration: 0.05, thenDragTo: area.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)))
+            waitForStableFrame(e, timeout: 6)
+        }
     }
 
     /// Taps a bottom tab once its frame is still; retaps (logged as TAB_RETAP) if the screen did not change.
