@@ -1,0 +1,95 @@
+# HANDOFF: senior UI rework (senior-ui branch), paused
+
+- Paused: 2026-12-06 10:37Z, at 현's "잠시 중단". I stopped every running test and simulator job; no xcodebuild or gradle process is left.
+- Worktree: `~/Desktop/harness/carefull-ui`, branch `senior-ui`, created from `voice-qa-m0`. Not merged into voice-qa-m0. The main folder was not touched.
+- Code candidate: **b156f45**. This HANDOFF commit sits on top of it and changes only documents.
+- Standard: `docs/ux/시니어-UX-UI-지침.md`.
+- Build settings (gradle, build.gradle.kts, pbxproj): unchanged.
+
+## 1. Done (commits 2e3a134 … b156f45)
+
+| Area | Content |
+|---|---|
+| Theme and parts | `ui/CarefullTheme.kt`: high contrast (≥ 7:1), every style ≥ 18sp, body 22sp, titles 28sp.<br>`ui/Components.kt`: Primary 64dp, Secondary/Danger 56dp, ChoiceRow, ScreenHeader ("← 돌아가기" top left), MoreBelowHint, SafetyNotice, Call119Button, BottomTabBar. |
+| Navigation | Fixed bottom tabs 복약 / 건강 질문 / 내 정보. The tab bar is hidden while the keyboard is up. |
+| Medication | Home is "오늘 드실 약", with the result buttons on each card. Settings in 3 steps (기간 → 식사 시간 → 알람 방식), with ChoiceRow, "예시:" and "기본값" labels, and delete-all at the bottom of step 3. Messages in 해요체. The VM is unchanged. |
+| Wording | Screen and iOS notification buttons say "약 먹음 / 약 안 먹음 / 기억이 안남". The stored values taken/skipped/unsure are unchanged. |
+| Q&A | General-knowledge label "출처 없음 · AI가 만든 설명"; sources shown as "출처: …" at 18sp. "내 질환"/"지난 대화" at equal width. Recording shows ■, red and "듣고 있어요…". The voice preface is unchanged. |
+| Other screens | Consent, login and 내 정보: ScreenHeader, body 22sp, wording unchanged. Clearing the profile asks first. 119 on the 내 정보 screen. |
+| Documents | MVP §5, §6.2, §6.3, §6.9, §8, and voice-qa spec §7.1, §9, §11. |
+| Tests | commonTest `MedicationWordingTest` added. iOS UI tests updated to the new flow and wording, plus the screenshot test `testSeniorUiScreenshots`. No test was skipped or deleted. |
+
+## 2. Reviews
+
+- **Review 1 (independent subagent):** findings fixed in 26175fe: keyboard and tab bar, disabled contrast, 119 on settings and 내 정보, consent body size, login back while busy, confirmation before clearing the profile.
+- **Review 2 (independent subagent, scope 26175fe..c20d185 plus uncommitted changes): NEEDS_CHANGES.**
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| 1 | Must fix | On compact Q&A screens the notice scrolls off when an answer comes in. | Fixed in b156f45: the notice's first sentence is pinned word for word, and the full text sits at the top of the scroll (`qa_disclaimer_full`). |
+| 2 | Must fix | On compact Q&A screens, while typing or with the microphone denied, 119 goes into the scroll and disappears. | Fixed in b156f45: 119 is always pinned. |
+| 3 | Recommended | On compact medication screens the notice scrolls off. | Fixed in b156f45: the first sentence (`MEDICATION_SAFETY_NOTICE_FIRST`) is always pinned. |
+| 4 | Recommended | Settings 119 is hidden whenever the keyboard is up, on any screen. | Changed in b156f45 to hide only on short screens or largest text. **This causes the new failure (see §3).** |
+| 5 | Recommended | The tab retry (`selectTab`) can hide a real tap problem. | Each retry prints `TAB_RETAP`; check the logs. Not yet turned into a failure. |
+| 6 | Recommended | The `qa_send` retap can hide a real tap problem. | Existing retap, kept. |
+| 7 | Note | `typeAndCommit` means the flow "keyboard up, tap the next field" is no longer tested here. | `testLargestTextNextFieldFocusesOnFirstTapAfterReturn` still covers that flow. |
+
+- b156f45 has not been reviewed again yet; the next step is a delta review.
+
+## 3. Test results
+
+| Test | Candidate | Result |
+|---|---|---|
+| commonTest `./gradlew :composeApp:iosX64Test` | b156f45 | **BUILD SUCCESSFUL**, log `build/senior-ui-iosX64Test-final.log`. The run before had 424 tests, 0 failed, 0 skipped. |
+| iOS UI, iPhone SE 3rd gen (iOS 26.5) | c20d185 | **15/15 passed.** Run 3 had 13/15; the 2 failures were test-side scrolling and passed again after the fix (`build/senior-ui-xcodebuild-SE3-run4.log`, `-run5.log`). |
+| iOS UI, iPhone SE 3rd gen | **b156f45** | **6 passed, 9 failed.** Log `build/senior-ui-xcodebuild-SE3-final.log`. Details below. |
+
+Failures on b156f45:
+
+- **8 tests fail with the same error** at the first `meal_breakfast` input: "Neither element nor any descendant has keyboard focus".
+  - Tests: AfterMeal, DeleteCancel, InjectedStorageFailure, LargestTextNextField, LostKey, PostCommitSafety, RestartKeeps, SeniorUiScreenshots.
+  - Suspected cause: b156f45 wrapped `AlarmSettingsScreen` in `BoxWithConstraints` and decides whether to hide 119 from the keyboard height and maxHeight. When the keyboard comes up, maxHeight changes; the re-layout or 119 hiding then most likely takes focus off the field.
+  - On c20d185, without BoxWithConstraints, the same input passed.
+  - Fix options:
+    - (a) Remove the BoxWithConstraints and decide with `fontScale` only, or with the screen height measured once.
+    - (b) Keep the 119 slot's space while the keyboard is up (show it disabled, or reserve the space) so the layout does not jump.
+  - This is a **real product defect**: entering meal times on the settings screen is broken. It must be fixed before the next candidate.
+- **1 test fails the space check:** `testQaConditionsAndSymptomFollowUp` reports "answer area collapsed while typing", with the answer area at 58pt against a 60pt minimum.
+  - Cause: on SE with the keyboard up, the pinned 119 button (56dp) takes the space.
+  - Options:
+    - (a) While typing, put 119 on the same row as "묻기".
+    - (b) Lower the minimum for the answer area. This is a product decision for 현.
+- `iosAppTests.NetworkControlHostedTests` (the "AC05 control is run only…" message) fails for environment reasons and existed before this work. The UI runs use `-only-testing:iosAppUITests`.
+
+## 4. Screenshots: `build/senior-ui-shots/`
+
+| Set | Files | Status |
+|---|---|---|
+| SE3-default | `SE3-default-01 … 10` | 01 and 02 are from b156f45 (18:46). **03–10 are from the earlier candidate (04:19, before b156f45).** |
+| SE3-largest | `SE3-largest-01 … 08` | 01 and 02 are from b156f45. 03–08 are from the earlier candidate. **09-qa and 10-my-info are missing.** |
+| 17ProMax-default | `17ProMax-default-01, 02` | Stopped after 02. |
+| 17ProMax-largest | none | Not taken. |
+
+- File names: 01-medication-empty, 02-settings-1-period, 03-settings-2-meals, 04-settings-3-alarm, 05-settings-3-bottom, 06-settings-saved, 07-medication-today, 08-medication-recorded, 09-qa, 10-my-info.
+- After the fix, retake all 4 sets in one go with `build/run-all.sh`. It runs commonTest, then the SE UI suite, then the 4 sets of shots.
+- Simulators:
+  - "Carefull SE3 senior-ui": 44087A30-355C-406F-9C36-63479786C789
+  - "Carefull 17ProMax senior-ui": 76F1892F-377A-4C43-807F-C95DEC943845
+
+## 5. Next steps (in order)
+
+1. Fix the settings input focus loss from §3 (BoxWithConstraints / 119 hiding), and the Q&A answer-area space while typing on SE.
+2. Run `build/run-all.sh`: commonTest, SE UI 15 tests, and the 4 screenshot sets.
+3. Independent delta review of b156f45 and the fixes; fix anything it finds and retest.
+4. Update this file with the final results, commit, and report.
+
+## 6. Open items and decisions for 현
+
+- The iOS notification has only 2 action buttons (약 먹음 / 약 안 먹음); there is no "기억이 안남" button. Add a third one?
+- The Q&A notice sentence "출처 표시가 없는 내용은 …" may need rewording now that general answers carry the label "출처 없음 · AI가 만든 설명". The wording is unchanged for now.
+- On compact screens only the notice's first sentence is pinned, and the full text is at the top of the scroll. Does that meet guideline 10 ("항상 보여 준다")?
+- Pressing a result that is already chosen records it again.
+- The test tags `open_` and `result_` changed on purpose.
+- AccountScreen is now a tab, so it has no back button.
+- `product/고혈압-당뇨병-케어-흐름.md:83` still has the old wording. That file is deleted in the main working tree, so I left it.
+- Local copies, not committed (gitignored): `iosApp/iosApp/Secrets.xcconfig` and `build/app-assets/`, copied from the main folder.
