@@ -32,7 +32,19 @@ class QaPlatform(
     val tts: TextToSpeech,
     /** Read by the pipeline's retrieval; filled from the encrypted store by [QaFeature.conditions]. */
     val conditions: RegisteredConditions = RegisteredConditions(),
-)
+) {
+    /**
+     * Withdrawal (review R6-2): this platform outlives the erased phase, so drop what the previous user left in it —
+     * the registered condition codes sent with each question, a sentence still being read aloud, a recording in
+     * progress. The rebuilt phase loads conditions from the (now empty) store; if that load fails they stay empty.
+     * Call on the main thread (speech output is main-thread only).
+     */
+    fun forgetUser() {
+        conditions.codes = emptySet()
+        tts.stop()
+        capture.stop()
+    }
+}
 
 /** The Q&A screens' view models over the encrypted history store. Starts the 7-day retention loop. */
 class QaFeature(platform: QaPlatform, history: QaHistoryStore, clock: AppClock, ids: IdGenerator, scope: CoroutineScope) {

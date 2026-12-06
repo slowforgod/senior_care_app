@@ -21,10 +21,14 @@ import carefull.auth.liveToken
 import carefull.auth.AuthViewModel
 import carefull.auth.IosKakaoLoginProvider
 import carefull.auth.KeychainSessionStore
+import carefull.auth.InMemoryPendingWithdrawal
+import carefull.auth.PendingWithdrawal
+import carefull.auth.UserDefaultsPendingWithdrawal
 import carefull.auth.SessionRejections
 import carefull.qa.llm.relayHttpClient
 import platform.Foundation.NSDate
 import platform.Foundation.NSLog
+import platform.Foundation.NSUUID
 import platform.Foundation.timeIntervalSince1970
 
 /**
@@ -35,8 +39,11 @@ import platform.Foundation.timeIntervalSince1970
  * [namespace] also separates the login session's Keychain item, so a UI test never sees a real session left on the
  * Simulator. [fakeSession] (UI tests of the signed-in screens, `-CAREFULL_TEST_SESSION 1`): the login gate starts from
  * a seeded in-memory session and an auth relay that is never reached (as on an offline start); Q&A requests send the
- * build's install token instead of a session, so the relay is never shown the fake session.
+ * build's install token instead of a session, so the relay is never shown the fake session. It is honoured only in a
+ * debug Kotlin binary ([Platform.isDebugBinary]); the token is a random UUID made at run time and the backend an
+ * anonymous object, so the Release framework carries no fake-session literal or type name (review R5-4).
  */
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
 fun MainViewController(
     namespace: String?,
     faults: StorageFaultInjector?,
@@ -47,15 +54,19 @@ fun MainViewController(
     // Every controller (recreated view, second scene) claims the process-wide store instead of opening its own; the
     // claim ends when this controller's composition is disposed, and the store closes only after the last claim.
     val lease = remember { IosStorage.lease(namespace, faults) }
+    val fake = fakeSession && Platform.isDebugBinary
     val sessions: SessionStore = remember {
-        if (fakeSession) InMemorySessionStore(StoredSession(FAKE_SESSION_TOKEN, Long.MAX_VALUE, "테스트")) else KeychainSessionStore.forNamespace(namespace)
+        if (fake) InMemorySessionStore(StoredSession(NSUUID().UUIDString(), Long.MAX_VALUE, "테스트")) else KeychainSessionStore.forNamespace(namespace)
+    }
+    val pendingWithdrawal: PendingWithdrawal = remember {
+        if (fake) InMemoryPendingWithdrawal() else UserDefaultsPendingWithdrawal(namespace)
     }
     // One relay config for Q&A and login; without a relay there is nothing to log in to, so the app opens as before.
     val relay = remember {
         IosQaPlatform.relayConfig(
             relayUrl,
             relayToken,
-            sessionToken = { if (fakeSession) null else sessions.liveToken(nowMs()) },
+            sessionToken = { if (fake) null else sessions.liveToken(nowMs()) },
             onSessionRejected = { if (sessions.clearIfToken(it)) SessionRejections.shared.publish() },
         )
     }
@@ -68,12 +79,23 @@ fun MainViewController(
         authViewModel = relay?.let { config ->
             { scope, deviceData ->
                 AuthViewModel(
-                    backend = if (fakeSession) UnreachableAuthBackend else AuthApi(config, relayHttpClient()),
+                    // fake session only: every account call fails as if offline, so nothing reaches the relay
+                    backend = if (fake) {
+                        object : AuthBackend {
+                            override suspend fun login(kakaoAccessToken: String, consentVersion: String, items: Collection<ConsentItem>) = throw AuthException(AuthFailure.NETWORK)
+                            override suspend fun me(sessionToken: String): Me = throw AuthException(AuthFailure.NETWORK)
+                            override suspend fun logout(sessionToken: String) = throw AuthException(AuthFailure.NETWORK)
+                            override suspend fun withdraw(sessionToken: String): Boolean = throw AuthException(AuthFailure.NETWORK)
+                        }
+                    } else {
+                        AuthApi(config, relayHttpClient())
+                    },
                     store = sessions,
                     kakao = IosKakaoLoginProvider(),
                     nowMs = ::nowMs,
                     scope = scope,
                     deviceData = deviceData,
+                    pending = pendingWithdrawal,
                     rejections = SessionRejections.shared.events,
                 )
             }
@@ -82,14 +104,3 @@ fun MainViewController(
 }
 
 private fun nowMs(): Long = (NSDate().timeIntervalSince1970 * 1000).toLong()
-
-private const val FAKE_SESSION_TOKEN = "debug-ui-test-session"
-
-/** [MainViewController] `fakeSession` only: every account call fails as if offline, so nothing reaches the relay. */
-private object UnreachableAuthBackend : AuthBackend {
-    override suspend fun login(kakaoAccessToken: String, consentVersion: String, items: Collection<ConsentItem>) = unreachable()
-    override suspend fun me(sessionToken: String): Me = unreachable()
-    override suspend fun logout(sessionToken: String) = unreachable()
-    override suspend fun withdraw(sessionToken: String): Boolean = unreachable()
-    private fun unreachable(): Nothing = throw AuthException(AuthFailure.NETWORK)
-}

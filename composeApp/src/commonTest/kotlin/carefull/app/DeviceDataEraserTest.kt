@@ -40,6 +40,12 @@ class DeviceDataEraserTest {
 
     private class RecordingNotifier : MedicationNotifier {
         var replaced: List<List<PlannedNotification>> = emptyList()
+        var deliveredRemoved = 0
+        var failDelivered = false
+        override suspend fun removeDelivered() {
+            deliveredRemoved++
+            if (failDelivered) throw IllegalStateException("center")
+        }
         override suspend fun permission() = NotificationPermission.Granted
         override suspend fun requestPermission() = NotificationPermission.Granted
         override suspend fun replaceAll(plan: List<PlannedNotification>) { replaced = replaced + listOf(plan) }
@@ -76,6 +82,7 @@ class DeviceDataEraserTest {
         assertEquals(QaProfile.Empty, qa.profile())
         assertTrue(qa.conditions().isEmpty())
         assertEquals(listOf(emptyList()), notifier.replaced, "every pending dose notification removed")
+        assertEquals(1, notifier.deliveredRemoved, "delivered dose notifications removed from Notification Center")
     }
 
     @Test
@@ -93,5 +100,18 @@ class DeviceDataEraserTest {
         assertEquals(listOf(emptyList()), notifier.replaced)
         assertTrue(qa.conditions().isEmpty())
         assertEquals(QaProfile.Empty, qa.profile())
+    }
+
+    @Test
+    fun aFailedDeliveredNotificationRemovalIsReportedAndTheRestStillRuns() = runTest {
+        val (care, qa) = filled()
+        val notifier = RecordingNotifier().apply { failDelivered = true }
+
+        val e = assertFailsWith<DeviceEraseException> { DeviceDataEraser(care, qa, notifier, clock, ids).erase() }
+
+        assertEquals(listOf("delivered_notifications"), e.steps)
+        assertEquals(1, notifier.deliveredRemoved)
+        assertTrue(qa.turns(now).isEmpty() && qa.conditions().isEmpty())
+        assertTrue(care.observeSnapshot().first().alarms.isEmpty())
     }
 }

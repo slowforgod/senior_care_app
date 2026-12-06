@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.first
 
 /**
  * Erases what one user kept on this device (withdrawal, MVP §6.9.1/§7.1): medication schedules, doses and alarms
- * (the same delete-all as the medication screen), Q&A history and its profile, registered conditions, and every
- * pending Carefull dose notification. Every step runs even when an earlier one fails; [erase] throws at the end if any
+ * (the same delete-all as the medication screen), Q&A history and its profile, registered conditions, every pending
+ * Carefull dose notification and those already delivered (still in Notification Center). Every step runs even when an earlier one fails; [erase] throws at the end if any
  * failed, so the caller can tell the user that something is left.
  */
 class DeviceDataEraser(
@@ -37,6 +37,7 @@ class DeviceDataEraser(
         }
         step("medication") { deleteMedication() }
         step("notifications") { notifier.replaceAll(emptyList()) }
+        step("delivered_notifications") { notifier.removeDelivered() }
         step("qa_history") { qaHistory.deleteAllTurns() }
         step("qa_profile") { qaHistory.clearProfile() }
         step("conditions") { qaHistory.setConditions(emptySet(), clock.now()) }
