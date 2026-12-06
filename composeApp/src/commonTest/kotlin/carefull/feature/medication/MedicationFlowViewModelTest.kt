@@ -64,6 +64,33 @@ class MedicationFlowViewModelTest {
     }
 
     @Test
+    fun samePressedResultIsNotRecordedAgainButADifferentOneIsACorrection() = runTest {
+        val store = InMemoryCareStore()
+        val vm = vm(store)
+        vm.fillMeals()
+        vm.save()
+        advanceUntilIdle()
+        val id = vm.state.value.snapshot.occurrences.first().recordId
+        vm.openOccurrence(id)
+        vm.selectResult(UserResult.Taken)
+        advanceUntilIdle()
+        val afterFirst = store.pending(1000).size
+        vm.openOccurrence(id)
+        vm.selectResult(UserResult.Taken)
+        advanceUntilIdle()
+        assertEquals(afterFirst, store.pending(1000).size, "same result must not write again")
+        assertEquals(UiMessage.AlreadyTaken, vm.state.value.error)
+        assertEquals("이미 '약 먹음'으로 기록했어요.", messageText(UiMessage.AlreadyTaken))
+        assertEquals(UserResult.Taken, vm.state.value.snapshot.occurrences.first().userResult)
+        vm.openOccurrence(id)
+        vm.selectResult(UserResult.Skipped)
+        advanceUntilIdle()
+        assertTrue(store.pending(1000).size > afterFirst, "a different result is recorded as a correction")
+        assertEquals(UserResult.Skipped, vm.state.value.snapshot.occurrences.first().userResult)
+        assertEquals(UiMessage.ResultSucceeded, vm.state.value.success)
+    }
+
+    @Test
     fun openingAnOccurrenceChangesNothingInTheRepository() = runTest {
         val store = InMemoryCareStore()
         val vm = vm(store)

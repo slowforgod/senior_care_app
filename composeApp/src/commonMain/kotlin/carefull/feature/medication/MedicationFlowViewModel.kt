@@ -54,6 +54,9 @@ enum class UiMessage {
 
     /** The number of days is not 1..3650 (and "종료일 없음" is not chosen). */
     PeriodDaysInvalid,
+
+    /** The pressed result is already the recorded one: nothing is written again (the message names it). */
+    AlreadyTaken, AlreadySkipped, AlreadyUnsure,
 }
 
 /** Longest period that can be typed as a number of days (about ten years); longer ones use "종료일 없음". */
@@ -216,6 +219,18 @@ class MedicationFlowViewModel(
         val current = mutableState.value
         val target = current.selectedOccurrenceId ?: return
         if (current.isSaving || !current.isWritable()) return
+        // The same answer pressed again is not recorded again; a different one is a correction and is recorded.
+        val recorded = current.snapshot.occurrences.firstOrNull { it.recordId == target }
+        if (recorded != null && recorded.systemStatus == SystemStatus.Responded && recorded.userResult == result) {
+            val msg = when (result) {
+                UserResult.Taken -> UiMessage.AlreadyTaken
+                UserResult.Skipped -> UiMessage.AlreadySkipped
+                UserResult.Unsure -> UiMessage.AlreadyUnsure
+            }
+            pendingResult = null
+            mutableState.update { it.copy(success = null, error = msg) }
+            return
+        }
         val command = pendingResult?.takeIf { it.occurrenceRecordId == target && it.result == result && it.expectedGeneration == current.snapshot.generation }
             ?: RecordResultCommand(ids.newId(), current.snapshot.generation, clock.now(), target, result)
         pendingResult = command

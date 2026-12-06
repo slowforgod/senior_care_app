@@ -94,6 +94,9 @@ fun messageText(m: UiMessage): String = when (m) {
     UiMessage.Rejected -> "요청을 처리하지 못했어요."
     UiMessage.StorageUnavailable -> "이 기기에서 기록을 안전하게 저장할 수 없어 사용을 멈췄어요. 앱을 완전히 끄고 다시 열어 주세요."
     UiMessage.AlarmReviewNeeded -> "저장된 알람 설정을 확인하고 알람 방식을 직접 골라 주세요."
+    UiMessage.AlreadyTaken -> "이미 '${resultLabel(UserResult.Taken)}'으로 기록했어요."
+    UiMessage.AlreadySkipped -> "이미 '${resultLabel(UserResult.Skipped)}'으로 기록했어요."
+    UiMessage.AlreadyUnsure -> "이미 '${resultLabel(UserResult.Unsure)}'으로 기록했어요."
     UiMessage.PeriodDaysInvalid -> "며칠 동안 드시는지 1부터 $MAX_PERIOD_DAYS 사이 숫자로 적거나 '끝나는 날 없이 계속 먹어요'를 골라 주세요."
 }
 
@@ -195,7 +198,10 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
             todays.forEach { o ->
                 val feedback = if (lastTapped == o.recordId) {
                     state.success?.takeIf { it == UiMessage.ResultSucceeded }
-                        ?: state.error?.takeIf { it == UiMessage.ResultFailed || it == UiMessage.Stale || it == UiMessage.Rejected }
+                        ?: state.error?.takeIf {
+                            it == UiMessage.ResultFailed || it == UiMessage.Stale || it == UiMessage.Rejected ||
+                                it == UiMessage.AlreadyTaken || it == UiMessage.AlreadySkipped || it == UiMessage.AlreadyUnsure
+                        }
                 } else null
                 DoseCard(o, enabled = editable && !state.isSaving, feedback = feedback) { r ->
                     lastTapped = o.recordId
@@ -248,12 +254,13 @@ private fun DoseCard(o: OccurrenceEntry, enabled: Boolean, feedback: UiMessage?,
         }
         feedback?.let {
             val ok = it == UiMessage.ResultSucceeded
+            val already = it == UiMessage.AlreadyTaken || it == UiMessage.AlreadySkipped || it == UiMessage.AlreadyUnsure
             Text(
                 messageText(it),
-                color = if (ok) CarefullColors.Success else CarefullColors.Danger,
+                color = if (ok) CarefullColors.Success else if (already) CarefullColors.Ink else CarefullColors.Danger,
                 fontSize = CarefullSizes.Body,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.testTag(if (ok) "success" else "error"),
+                modifier = Modifier.testTag(if (ok) "success" else if (already) "already_recorded" else "error"),
             )
         }
     }
