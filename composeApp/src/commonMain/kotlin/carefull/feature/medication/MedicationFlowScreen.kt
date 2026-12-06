@@ -74,6 +74,8 @@ val MinTouchTarget = 56.dp
  */
 /** First sentence of [MEDICATION_SAFETY_NOTICE], pinned by itself when the screen has little room. */
 const val MEDICATION_SAFETY_NOTICE_FIRST = "이 앱은 위험한 수치나 응급 상황을 감지하지 않습니다."
+/** Pinned instead of the first sentence at the largest text sizes (fontScale >= 1.35), where even that is 3 lines. */
+const val MEDICATION_SAFETY_NOTICE_SHORT = "위험 수치·응급을 감지 못 해요. 이상하면 119·병원에"
 const val MEDICATION_SAFETY_NOTICE =
     "$MEDICATION_SAFETY_NOTICE_FIRST 몸이 이상하면 앱과 관계없이 의료기관 또는 119에 연락하세요."
 
@@ -163,7 +165,8 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
     // the notice then opens the scrolling content right under the title and only the 119 button stays pinned.
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxSize()) {
-    val roomy = maxHeight >= 520.dp && fontScale < 1.35f
+    val largest = fontScale >= 1.35f
+    val roomy = maxHeight >= 520.dp && !largest
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 12.dp)) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("medication_scroll"),
@@ -207,7 +210,10 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
         MoreBelowHint(scroll)
         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Always on screen (지침 10): the whole notice, or with little room its first sentence word for word.
-            SafetyNotice(listOf(if (roomy) MEDICATION_SAFETY_NOTICE else MEDICATION_SAFETY_NOTICE_FIRST), tag = "medication_disclaimer")
+            SafetyNotice(
+                listOf(if (roomy) MEDICATION_SAFETY_NOTICE else if (largest) MEDICATION_SAFETY_NOTICE_SHORT else MEDICATION_SAFETY_NOTICE_FIRST),
+                tag = "medication_disclaimer",
+            )
             Call119Button("medication_call_119")
         }
     }
@@ -313,9 +319,10 @@ private fun AlarmSettingsScreen(viewModel: MedicationFlowViewModel, state: Medic
                 }
                 if (ok) SecondaryButton("오늘 드실 약 보기", onClose, Modifier.fillMaxWidth().testTag("settings_done"))
             }
-            // 119 stays one press away on this sub-screen too (지침 10, MVP §6.7). Only on a short screen (or the
-            // largest text) with the keyboard up does it step aside, so the field being typed in stays visible.
-            if (!shortWithKeyboard) Call119Button("settings_call_119")
+            // 119 stays one press away on this sub-screen too (지침 10, MVP §6.7), always present. On a short screen (or the
+            // largest text) with the keyboard up it only gets smaller (56dp), so the slot is never inserted or removed
+            // as the keyboard rises and the field being typed in stays visible.
+            Call119Button("settings_call_119", compact = shortWithKeyboard)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
                 if (step > 1) SecondaryButton("이전 단계", { go(step - 1) }, Modifier.weight(1f).testTag("settings_prev"))
                 if (step < 3) {
