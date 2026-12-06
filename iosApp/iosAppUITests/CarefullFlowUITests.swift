@@ -73,6 +73,7 @@ final class CarefullFlowUITests: XCTestCase {
             let above = e.exists && e.frame.maxY < (area?.frame.minY ?? 0)
             let target = area ?? app
             if above { target.swipeDown() } else { target.swipeUp() }
+            if e.exists { waitForStableFrame(e, timeout: 3) } // isHittable while the list still moves gives "Activation point invalid"
             n += 1
         }
     }
