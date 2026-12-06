@@ -23,17 +23,26 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.io.readString
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
-/** [CONSENT_OUTDATED]: the relay no longer accepts this app's consent text version (409): the app must be updated. */
-enum class AuthFailure { UNAUTHORIZED, CONSENT_REQUIRED, CONSENT_OUTDATED, RATE_LIMITED, NETWORK, SERVER, PROTOCOL, NOT_FOUND }
+/**
+ * [CONSENT_OUTDATED]: the relay no longer accepts this app's consent text version (409): the app must be updated.
+ * [REJECTED]: the relay refused this request as it is (400 bad request, 413 too large); sending it again gives the same
+ * answer, so callers do not retry it.
+ */
+enum class AuthFailure { UNAUTHORIZED, CONSENT_REQUIRED, CONSENT_OUTDATED, RATE_LIMITED, NETWORK, SERVER, PROTOCOL, NOT_FOUND, REJECTED }
 
 class AuthException(val reason: AuthFailure, cause: Throwable? = null) : Exception(reason.name, cause)
 
-data class LoginResponse(val session: StoredSession)
+/** [accountRef]: the relay's opaque account reference (GET /v1/me `account_ref`), to check whose records the device holds. */
+data class LoginResponse(val session: StoredSession, val accountRef: String)
 
 data class ConsentRecord(val item: String, val version: String, val agreedAtMs: Long)
 
-data class Me(val nickname: String?, val consents: List<ConsentRecord>)
+data class Me(val nickname: String?, val consents: List<ConsentRecord>, val accountRef: String? = null)
+
+private val ACCOUNT_REF = Regex("^[0-9a-f]{64}$")
 
 /** The account routes the view model needs; [AuthApi] in production, a fake in tests. */
 interface AuthBackend {
@@ -73,8 +82,11 @@ class AuthApi(
         val token = (obj["session_token"] as? JsonValue.JString)?.value
         val expires = (obj["expires_at"] as? JsonValue.JNumber)?.lexeme?.toLongOrNull()
         val user = obj["user"] as? JsonValue.JObject
-        if (token.isNullOrBlank() || expires == null || user == null) throw AuthException(AuthFailure.PROTOCOL)
-        return LoginResponse(StoredSession(token, expires, (user.members["nickname"] as? JsonValue.JString)?.value))
+        val ref = (obj["account_ref"] as? JsonValue.JString)?.value
+        if (token.isNullOrBlank() || expires == null || user == null || ref == null || !ACCOUNT_REF.matches(ref)) {
+            throw AuthException(AuthFailure.PROTOCOL)
+        }
+        return LoginResponse(StoredSession(token, expires, (user.members["nickname"] as? JsonValue.JString)?.value), ref)
     }
 
     override suspend fun me(sessionToken: String): Me {
@@ -87,7 +99,8 @@ class AuthApi(
                 (m["agreed_at"] as? JsonValue.JNumber)?.lexeme?.toLongOrNull() ?: throw AuthException(AuthFailure.PROTOCOL),
             )
         } ?: throw AuthException(AuthFailure.PROTOCOL)
-        return Me((obj["nickname"] as? JsonValue.JString)?.value, consents)
+        val ref = (obj["account_ref"] as? JsonValue.JString)?.value?.takeIf { ACCOUNT_REF.matches(it) }
+        return Me((obj["nickname"] as? JsonValue.JString)?.value, consents, ref)
     }
 
     override suspend fun logout(sessionToken: String) {
@@ -153,6 +166,7 @@ private suspend fun relayJsonCall(
             code == "unauthorized" || status == 401 -> AuthFailure.UNAUTHORIZED
             code == "rate_limited" || status == 429 -> AuthFailure.RATE_LIMITED
             status == 404 -> AuthFailure.NOT_FOUND
+            status == 400 || status == 413 -> AuthFailure.REJECTED
             else -> AuthFailure.SERVER
         },
     )
@@ -162,6 +176,7 @@ private suspend fun relayJsonCall(
  * The relay's health-data routes (relay/src/data.ts, cloud-history) on the same approved client and host as
  * [AuthApi]. Kept in this file because it is the one account/data network file the network check allows.
  */
+@OptIn(ExperimentalTime::class)
 class CloudApi(
     config: RelayConfig,
     private val client: HttpClient,
@@ -174,7 +189,7 @@ class CloudApi(
 
     override suspend fun accountRef(token: String): String {
         val ref = (call(HttpMethod.Get, "/v1/me", token)?.get("account_ref") as? JsonValue.JString)?.value
-        if (ref == null || !Regex("^[0-9a-f]{64}$").matches(ref)) throw AuthException(AuthFailure.PROTOCOL)
+        if (ref == null || !ACCOUNT_REF.matches(ref)) throw AuthException(AuthFailure.PROTOCOL)
         return ref
     }
 
@@ -222,7 +237,8 @@ class CloudApi(
         }
     }
 
-    override suspend fun deleteAllConversations(token: String) {
-        call(HttpMethod.Delete, "/v1/conversations", token)
+    override suspend fun deleteAllConversations(token: String, before: Instant?, sentAt: Instant) {
+        val query = if (before == null) "" else "?before=${before.toEpochMilliseconds()}&sent_at=${sentAt.toEpochMilliseconds()}"
+        call(HttpMethod.Delete, "/v1/conversations$query", token)
     }
 }

@@ -5,9 +5,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { createHash, createHmac, hkdfSync } from "node:crypto";
 import { aad, healthKey, open, seal } from "../src/crypto.ts";
 import { purgeExpiredTurns, runDailyPurge, storeTurn, TURN_RETENTION_MS } from "../src/history.ts";
 import { canonicalBody, parseSyncBody, validateEvent } from "../src/sync.ts";
+import { deleteCutoff } from "../src/data.ts";
 import { parseStrict } from "../src/strict-json.ts";
 import { USER_DATA_TABLES, deleteUserData } from "../src/auth.ts";
 import { handle, sha256Hex, type Deps, type Env, type LogEntry } from "../src/worker.ts";
@@ -132,6 +134,28 @@ test("conversations: list is the caller's last 7 days newest first, decrypted; d
   assert.deepEqual(s.db.raw.prepare("SELECT user_id FROM conversation_turns").all().map((x) => (x as { user_id: string }).user_id), [OTHER_USER]);
   r = await s.call("GET", "/v1/conversations");
   assert.deepEqual(r.body.turns, []);
+});
+
+test("conversations: a queued delete-all removes only turns up to the device's delete time, clock offset corrected", async () => {
+  const s = await setup();
+  const k = await key();
+  // server times: one turn before the device's delete, one asked after it (online, before the queued delete was sent)
+  await storeTurn(s.db.asD1(), k, SESSION_USER_ID, TURN_A, NOW - 60_000, "answered", { question: "이전", lines: [] });
+  await storeTurn(s.db.asD1(), k, SESSION_USER_ID, TURN_B, NOW - 10_000, "answered", { question: "이후", lines: [] });
+  // the device clock is 5 minutes behind the server: it deleted at (server) NOW - 30 s and sends now
+  const skew = -5 * 60_000;
+  const before = NOW - 30_000 + skew;
+  const sentAt = NOW + skew;
+  let r = await s.call("DELETE", `/v1/conversations?before=${before}&sent_at=${sentAt}`);
+  assert.equal(r.status, 204);
+  assert.deepEqual((await s.call("GET", "/v1/conversations")).body.turns.map((t: { turn_id: string }) => t.turn_id), [TURN_B]);
+  assert.deepEqual(s.logs.at(-2)!.counts, { deleted: 1 });
+  for (const q of ["?before=1", "?before=x&sent_at=1", "?before=5&sent_at=4", "?before=1&sent_at=2&x=1", "?all=1", "?before=-1&sent_at=2"]) {
+    r = await s.call("DELETE", `/v1/conversations${q}`);
+    assert.equal(r.status, 400, q);
+  }
+  assert.equal(deleteCutoff(new URLSearchParams(""), NOW), undefined, "no query: every turn (older apps)");
+  assert.equal(deleteCutoff(new URLSearchParams(`before=100&sent_at=200`), 1_000), 900);
 });
 
 test("purge: the daily job deletes turns at or past 7 days in pages and logs only the count", async () => {
@@ -261,9 +285,80 @@ test("sync apply: content is encrypted per record revision; restore returns curr
   const other = await s.call("GET", "/v1/sync/records", undefined, OTHER_TOKEN);
   assert.deepEqual(other.body, { records: [], tombstones: [], conditions: [] });
 
-  // a row copied to another user does not decrypt (AAD binds the user)
+  // a row copied to another user does not decrypt (AAD binds the user): it is skipped and counted, not a 503
   s.db.raw.exec(`UPDATE care_records SET user_id = '${OTHER_USER}' WHERE record_id = '${REC(2)}'`);
-  assert.equal((await s.call("GET", "/v1/sync/records", undefined, OTHER_TOKEN)).status, 503);
+  const copied = await s.call("GET", "/v1/sync/records", undefined, OTHER_TOKEN);
+  assert.equal(copied.status, 200);
+  assert.deepEqual(copied.body.records, []);
+  assert.deepEqual(s.logs.at(-1)!.counts, { records: 0, tombstones: 0, unreadable: 1 });
+});
+
+test("sync apply: the receipt fingerprint is an HMAC under a key derived from the secret, per user (review F1)", async () => {
+  const s = await setup();
+  await s.call("POST", "/v1/sync/events", { events: [event(1, 1, 1, TAKEN)] });
+  await s.call("POST", "/v1/sync/events", { events: [event(1, 1, 1, TAKEN)] }, OTHER_TOKEN);
+  const rows = s.db.raw.prepare("SELECT user_id, fingerprint FROM care_event_receipts ORDER BY user_id").all() as { user_id: string; fingerprint: string }[];
+  assert.equal(rows.length, 2);
+  const body = canonicalBody(validateEvent(parseStrict(JSON.stringify(event(1, 1, 1, TAKEN))))!);
+  const sha = (t: string) => createHash("sha256").update(t).digest("hex");
+  const fpKey = Buffer.from(hkdfSync("sha256", Buffer.from(KEY_B64, "base64"), Buffer.alloc(0), "carefull:v1:fingerprint", 32));
+  for (const r of rows) {
+    assert.match(r.fingerprint, /^[0-9a-f]{64}$/);
+    assert.notEqual(r.fingerprint, sha(body), "not the plain hash a guess can be checked against");
+    assert.notEqual(r.fingerprint, sha(`${r.user_id}\n${body}`));
+    assert.equal(r.fingerprint, createHmac("sha256", fpKey).update(`${r.user_id}\n${body}`).digest("hex"), "HMAC(HKDF(secret), user ‖ body)");
+    assert.notEqual(r.fingerprint, createHmac("sha256", Buffer.from(KEY_B64, "base64")).update(`${r.user_id}\n${body}`).digest("hex"), "not the AES key itself");
+  }
+  assert.notEqual(rows[0].fingerprint, rows[1].fingerprint, "the same event of two users gives two values");
+  // another secret gives another value: a resend after a (forbidden) key change would read as a conflict
+  const other = await setup({ env: { HEALTH_DATA_KEY: Buffer.alloc(32, 9).toString("base64") } });
+  await other.call("POST", "/v1/sync/events", { events: [event(1, 1, 1, TAKEN)] });
+  const fpOther = (other.db.raw.prepare("SELECT fingerprint FROM care_event_receipts").get() as { fingerprint: string }).fingerprint;
+  assert.notEqual(fpOther, rows.find((r) => r.user_id === SESSION_USER_ID)!.fingerprint);
+});
+
+test("sync apply: no plaintext event time is stored; received_at is only the server day (review F7)", async () => {
+  const s = await setup();
+  s.setNow(NOW + 12_345_678);
+  await s.call("POST", "/v1/sync/events", { events: [event(1, 1, 1, TAKEN), event(2, 1, 2, SKIPPED)] });
+  for (const table of ["care_records", "care_record_history", "care_event_receipts", "care_tombstones"]) {
+    const cols = (s.db.raw.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+    assert.ok(!cols.includes("occurred_at"), table);
+    for (const row of s.db.raw.prepare(`SELECT * FROM ${table}`).all() as Record<string, unknown>[]) {
+      const text = JSON.stringify(row, (_k, v) => (v instanceof Uint8Array ? null : v));
+      for (const t of ["09:00", "08:30", "2026-12-06T"]) assert.ok(!text.includes(t), `${table} ${t}`);
+    }
+  }
+  const days = s.db.raw.prepare("SELECT received_at FROM care_records UNION ALL SELECT received_at FROM care_record_history").all() as { received_at: number }[];
+  assert.deepEqual(days.map((d) => d.received_at), [NOW - (NOW % DAY), NOW - (NOW % DAY)].map(() => Math.floor((NOW + 12_345_678) / DAY) * DAY));
+  // restore still returns the event's own time (from the encrypted body)
+  assert.equal((await s.call("GET", "/v1/sync/records")).body.records[0].occurred_at, "2026-12-06T09:00:00+09:00");
+});
+
+test("key version: rows under another version are skipped and counted; lists and restore still answer (review F4)", async () => {
+  const s = await setup();
+  const k = await key();
+  await storeTurn(s.db.asD1(), k, SESSION_USER_ID, TURN_A, NOW - DAY, "answered", { question: "q", lines: [] });
+  await s.call("POST", "/v1/sync/events", { events: [event(1, 1, 1, TAKEN), event(2, 2, 1, MEAL)] });
+  await s.call("PUT", "/v1/me/conditions", { codes: ["hypertension"] });
+  // one damaged turn next to a good one
+  await storeTurn(s.db.asD1(), k, SESSION_USER_ID, TURN_B, NOW, "answered", { question: "좋은 질문", lines: [] });
+  s.db.raw.exec(`UPDATE conversation_turns SET enc = x'01000000000000000000000000000000000000000000000000000000' WHERE turn_id = '${TURN_A}'`);
+  let r = await s.call("GET", "/v1/conversations");
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.turns.map((t: { turn_id: string }) => t.turn_id), [TURN_B]);
+  assert.deepEqual(s.logs.at(-1)!.counts, { turns: 1, unreadable: 1 });
+
+  // the version is bumped without a re-encryption: nothing decrypts, nothing fails
+  s.env.HEALTH_DATA_KEY_VERSION = "2";
+  r = await s.call("GET", "/v1/sync/records");
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, { records: [], tombstones: [], conditions: [] });
+  assert.deepEqual(s.logs.at(-1)!.counts, { records: 0, tombstones: 0, unreadable: 3 });
+  r = await s.call("GET", "/v1/me/conditions");
+  assert.deepEqual([r.status, r.body], [200, { codes: [] }]);
+  assert.deepEqual(s.logs.at(-1)!.counts, { unreadable: 1 });
+  assert.equal((await s.call("GET", "/v1/conversations")).body.turns.length, 0);
 });
 
 test("sync apply: a write that lost a race leaves nothing behind and the request is 503 (the app resends)", async () => {
@@ -285,6 +380,22 @@ test("sync apply: a write that lost a race leaves nothing behind and the request
   s.db.failBatchAfter = null;
   const resend = await s.call("POST", "/v1/sync/events", { events: [event(1, 1, 1, TAKEN), event(2, 1, 2, SKIPPED)] });
   assert.deepEqual(resend.body.results.map((x: { status: string }) => x.status), ["duplicate", "applied"]);
+});
+
+test("sync apply: a tombstone that lost a race against an upsert of the same record is refused whole (503)", async () => {
+  const s = await setup();
+  await s.call("POST", "/v1/sync/events", { events: [event(1, 1, 1, TAKEN)] });
+  const original = s.db.batch.bind(s.db);
+  s.db.batch = async (stmts) => {
+    s.db.raw.exec(`UPDATE care_records SET revision = 2 WHERE record_id = '${REC(1)}'`);
+    s.db.batch = original;
+    return original(stmts);
+  };
+  const r = await s.call("POST", "/v1/sync/events", { events: [event(2, 1, 2, null)] });
+  assert.equal(r.status, 503);
+  assert.equal(s.db.count("care_tombstones"), 0);
+  assert.equal(s.db.count("care_records"), 1, "the concurrent upsert stays");
+  assert.equal(s.db.count("care_event_receipts"), 1);
 });
 
 test("sync request: body shape, size and count limits; invalid events are answered per event", async () => {
@@ -327,6 +438,27 @@ test("sync request: body shape, size and count limits; invalid events are answer
     s.deps,
   );
   assert.equal(declared.status, 413, "declared length past the cap is refused before reading");
+
+  // no content-length (chunked): reading stops at the cap instead of taking the whole body
+  let pulled = 0;
+  const endless = new ReadableStream<Uint8Array>({
+    pull(c) {
+      pulled++;
+      c.enqueue(new Uint8Array(16 * 1024).fill(0x20));
+    },
+  });
+  const chunked = await handle(
+    new Request("https://relay.example/v1/sync/events", {
+      method: "POST",
+      headers: { authorization: `Bearer ${SESSION_TOKEN}`, "content-type": "application/json" },
+      body: endless,
+      duplex: "half",
+    } as RequestInit),
+    s.env,
+    s.deps,
+  );
+  assert.equal(chunked.status, 413);
+  assert.ok(pulled <= 8, `read ${pulled} chunks`);
 });
 
 // ---- conditions (AC-C01) -----------------------------------------------------------------------------------------
@@ -375,6 +507,7 @@ test("data routes: install token and no token are 401; no key, no limiter or no 
     const limited = await setup({ allow: false });
     const r = await limited.call(method, path, body);
     assert.equal(r.status, 429, `${method} ${path}`);
+    assert.equal(r.headers.get("retry-after"), "60", "AC-L01");
     assert.deepEqual(limited.limiterKeys, [await sha256Hex(SESSION_USER_ID)], "per-user key");
     const failing = await setup();
     failing.db.failing = true;
@@ -428,6 +561,12 @@ test("withdrawal: every table with a user column is in USER_DATA_TABLES and DELE
     assert.equal(n(SESSION_USER_ID), 0, `${table} emptied for the user`);
     assert.ok(n(OTHER_USER) >= 1, `${table} untouched for another user`);
   }
+  // a turn write that lands after the withdrawal (an /v1/ask still in flight) is refused by the foreign key, so no
+  // orphan row can outlive the account; FakeD1 runs with foreign keys on, as D1 does
+  assert.equal(Number((s.db.raw.prepare("PRAGMA foreign_keys").get() as { foreign_keys: number }).foreign_keys), 1);
+  await assert.rejects(storeTurn(s.db.asD1(), k, SESSION_USER_ID, TURN_B, NOW, "answered", { question: "늦은 질문", lines: [] }), /FOREIGN KEY/);
+  assert.equal((s.db.raw.prepare("SELECT COUNT(*) AS n FROM conversation_turns WHERE user_id = ?").get(SESSION_USER_ID) as { n: number }).n, 0);
+
   // one batch: a failure mid-way deletes nothing
   const db = await sessionDb();
   await storeTurn(db.asD1(), k, SESSION_USER_ID, TURN_A, NOW, "answered", { question: "q", lines: [] });

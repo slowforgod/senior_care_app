@@ -7,15 +7,25 @@
 // Envelope: format byte (1) | 12 random IV bytes | ciphertext + 16-byte tag. The AAD binds a blob to its purpose,
 // user and row ("carefull:v1:<purpose>:<user_id>:<row>"), so a blob copied to another user or row does not decrypt.
 // The key never appears in a log line, an error or a response.
+//
+// Receipt fingerprints (sync.ts) are a keyed MAC, never a plain hash of health content: HMAC-SHA-256 under a key derived
+// from the same secret with HKDF-SHA-256 and its own label (FINGERPRINT_INFO), so without the secret a stored
+// fingerprint cannot be checked against guessed contents (cloud-history review F1).
+//
+// Key rotation is not implemented: only the configured HEALTH_DATA_KEY_VERSION decrypts. A row under another version is
+// unreadable (callers skip and count it). Changing the key or the version needs a re-encryption migration first.
 
 import type { Env } from "./worker.ts";
 
 const ENVELOPE_FORMAT = 1;
 const IV_BYTES = 12;
+export const FINGERPRINT_INFO = "carefull:v1:fingerprint";
 
 export interface HealthKey {
   version: number;
   key: CryptoKey;
+  /** HMAC-SHA-256 key for receipt fingerprints, derived from the secret (HKDF, info FINGERPRINT_INFO). */
+  fingerprintKey: CryptoKey;
 }
 
 const cache = new Map<string, Promise<HealthKey | null>>();
@@ -45,7 +55,15 @@ async function importKey(raw: string, versionText: string): Promise<HealthKey | 
   if (bytes.length !== 32) return null;
   try {
     const key = await crypto.subtle.importKey("raw", bytes, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
-    return { version: Number(versionText), key };
+    const ikm = await crypto.subtle.importKey("raw", bytes, "HKDF", false, ["deriveKey"]);
+    const fingerprintKey = await crypto.subtle.deriveKey(
+      { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: new TextEncoder().encode(FINGERPRINT_INFO) },
+      ikm,
+      { name: "HMAC", hash: "SHA-256", length: 256 },
+      false,
+      ["sign"],
+    );
+    return { version: Number(versionText), key, fingerprintKey };
   } catch {
     return null;
   }
@@ -67,6 +85,12 @@ export async function seal(key: HealthKey, additional: Uint8Array, plaintext: st
   return out;
 }
 
+/** Lowercase hex HMAC-SHA-256 of [text] under the derived fingerprint key. */
+export async function mac(key: HealthKey, text: string): Promise<string> {
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key.fingerprintKey, new TextEncoder().encode(text)));
+  return Array.from(sig, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 /** D1 binds a BLOB from an ArrayBuffer. */
 export function blobParam(bytes: Uint8Array): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
@@ -82,8 +106,9 @@ function blobBytes(blob: unknown): Uint8Array {
 }
 
 /**
- * Decrypts an envelope written under [keyVersion]. Throws when the version is not the configured one, the format is
- * unknown, or the tag/AAD does not match (another user, row or table). The error carries no content.
+ * Decrypts an envelope written under [keyVersion]. Throws when the version is not the configured one (rotation is not
+ * implemented), the format is unknown, or the tag/AAD does not match (another user, row or table). The error carries
+ * no content.
  */
 export async function open(key: HealthKey, keyVersion: number, additional: Uint8Array, blob: unknown): Promise<string> {
   if (keyVersion !== key.version) throw new Error("key_version_unknown");

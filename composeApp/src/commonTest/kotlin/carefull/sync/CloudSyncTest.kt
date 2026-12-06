@@ -75,7 +75,11 @@ class CloudSyncTest {
         }
         override suspend fun conversations(token: String): List<JsonValue.JObject> = turns.also { call("conversations") }
         override suspend fun deleteConversation(token: String, turnId: String) = call("delete:$turnId")
-        override suspend fun deleteAllConversations(token: String) = call("delete:*")
+        val deleteAll = mutableListOf<Pair<Instant?, Instant>>()
+        override suspend fun deleteAllConversations(token: String, before: Instant?, sentAt: Instant) {
+            call("delete:*")
+            deleteAll += before to sentAt
+        }
     }
 
     /** Same rules as SqlCloudCodec, in memory. */
@@ -83,13 +87,19 @@ class CloudSyncTest {
         val deletes = mutableListOf<String>()
         var marker: String? = null
         var bound: String? = null
+        var restore = false
         var forgotten = 0
         override suspend fun pendingTurnDeletes(): List<String> = deletes.sorted()
         override suspend fun clearTurnDelete(item: String) { deletes.remove(item) }
         override suspend fun conditionsMarker(): String? = marker
         override suspend fun clearConditionsMarker(marker: String) { if (this.marker == marker) this.marker = null }
         override suspend fun owner(): String? = bound
-        override suspend fun bindOwner(ref: String) { bound = ref }
+        override suspend fun bindOwner(ref: String) {
+            bound = ref
+            restore = true
+        }
+        override suspend fun restorePending(): Boolean = restore
+        override suspend fun restoreDone() { restore = false }
         override suspend fun restoreConditions(codes: Set<String>, now: Instant) = history.setConditions(codes, now)
         override suspend fun forgetCloud() { forgotten++ }
     }
@@ -141,6 +151,7 @@ class CloudSyncTest {
             return before - events.size
         }
         override suspend fun restoreSnapshot(records: List<SyncEvent>, fences: Map<String, Long>): Int? = null
+        override suspend fun mergeSnapshot(records: List<SyncEvent>, fences: Map<String, Long>, now: Instant): Int = 0
     }
 
     // ---- outbox (AC-S01, AC-S03) ----------------------------------------------------------------------------
@@ -355,24 +366,131 @@ class CloudSyncTest {
         rig.backend.failOn = "conversations"
         assertEquals(CloudSync.Outcome.Retry, rig.sync.runOnce())
         assertTrue(rig.care.observeSnapshot().first().meals.isEmpty())
-        assertNull(rig.local.bound)
+        assertEquals(ref, rig.local.bound, "bound to the signed-in account")
+        assertTrue(rig.local.restore, "the restore stays pending")
         rig.backend.fail = null
         assertEquals(CloudSync.Outcome.Done, rig.sync.runOnce())
         assertEquals(3, rig.care.observeSnapshot().first().meals.size)
         assertEquals(1, rig.history.turns(now).size)
-        assertEquals(ref, rig.local.bound)
+        assertFalse(rig.local.restore)
+    }
+
+    /** Review F3: new phone, the first sync fails, the user sets up the schedule (onboarding) before it succeeds. */
+    @Test
+    fun aScheduleSetUpBeforeTheFirstSyncSucceedsIsMergedWithTheServerRecords() = runTest {
+        val rig = Rig(this)
+        val server = serverState()
+        rig.backend.server = server
+        rig.backend.turns = listOf(serverTurn(uuid(70), "answered", """[{"t":"general","text":"물을 자주 드세요."},{"t":"end"}]"""))
+        rig.backend.fail = AuthFailure.NETWORK
+        rig.backend.failOn = "records"
+        assertEquals(CloudSync.Outcome.Retry, rig.sync.runOnce())
+        assertTrue(rig.local.restore)
+
+        // the same schedule entered again on the new phone (other record ids), plus a question asked meanwhile
+        rig.care.seed(op = 2)
+        val localDose = rig.care.observeSnapshot().first().occurrences.single()
+        rig.history.saveTurn(QaTurn(uuid(80), now, "새 질문", QaInput.TEXT, listOf(StoredSegment.General("답")), "completed", "r", "b"), emptyList())
+        assertFalse("events" in rig.backend.calls, "nothing is sent while the restore is pending")
+
+        rig.backend.fail = null
+        assertEquals(CloudSync.Outcome.Done, rig.sync.runOnce())
+        val snap = rig.care.observeSnapshot().first()
+        assertEquals(3, snap.meals.size, "one schedule: the device's")
+        assertEquals(1, snap.alarms.size)
+        val dose = snap.occurrences.single()
+        assertEquals(UserResult.Taken, dose.userResult, "the old phone's answer is back")
+        assertTrue(dose.recordId in server.records.map { it.recordId })
+        assertTrue(dose.alarmRecordId != null, "linked to the device's alarm")
+        val sent = rig.backend.sent.flatten()
+        assertFalse(sent.any { it.recordId == localDose.recordId }, "the device's unanswered copy of that dose was never sent")
+        val serverSchedule = server.records.filter { it.payload !is SyncPayload.MedicationResult }
+        assertEquals(
+            serverSchedule.map { it.recordId to it.revision + 1 }.toSet(),
+            sent.filter { it.operation == Operation.DeleteTombstone }.map { it.recordId to it.revision }.toSet(),
+            "the old schedule is tombstoned on the server",
+        )
+        assertTrue(sent.none { it.recordId in server.records.map { r -> r.recordId } && it.operation == Operation.Upsert }, "server records are not sent back")
+        assertTrue(rig.care.pending(100).isEmpty())
+        assertEquals(setOf(uuid(70), uuid(80)), rig.history.turns(now).map { it.id }.toSet())
+        assertEquals(1, rig.restoredCalls)
+        assertFalse(rig.local.restore)
+        // a restore interrupted after the merge (crash before restoreDone) merges again without changing anything
+        rig.local.restore = true
+        val before = rig.care.observeSnapshot().first()
+        assertEquals(CloudSync.Outcome.Done, rig.sync.runOnce())
+        assertEquals(before, rig.care.observeSnapshot().first())
+        assertEquals(2, rig.history.turns(now).size)
     }
 
     @Test
-    fun aDeviceWithRecordsIsNotRestoredButBoundAndPushed() = runTest {
+    fun deletesQueuedBeforeTheRestoreAreSentFirstSoTheTurnIsNotBroughtBack() = runTest {
+        val rig = Rig(this)
+        rig.local.bindOwner(ref)
+        rig.local.deletes += uuid(70)
+        rig.backend.turns = emptyList() // the server already deleted it when the restore reads
+        assertEquals(CloudSync.Outcome.Done, rig.sync.runOnce())
+        assertEquals(listOf("me", "delete:${uuid(70)}", "records", "conversations"), rig.backend.calls)
+    }
+
+    // ---- refused requests (review F5, P3) ----------------------------------------------------------------------
+
+    @Test
+    fun aRefusedDeleteOrConditionsPushIsSetAsideAndDoseResultsStillGo() = runTest {
         val rig = Rig(this)
         rig.care.seed()
-        rig.backend.server = serverState()
+        rig.local.bound = ref
+        rig.local.deletes += uuid(5)
+        rig.local.marker = "1"
+        rig.backend.fail = AuthFailure.REJECTED
+        rig.backend.failOn = "delete:${uuid(5)}"
+        val refused = object : CloudBackend by rig.backend {
+            override suspend fun putConditions(token: String, codes: Set<String>) = throw AuthException(AuthFailure.REJECTED)
+        }
+        val sync = CloudSync(refused, { "t" }, { false }, {}, rig.care, rig.local, rig.history, { now }, this, log = { rig.logs += it })
+        assertEquals(CloudSync.Outcome.Done, sync.runOnce())
+        assertTrue(rig.local.deletes.isEmpty())
+        assertNull(rig.local.marker)
+        assertTrue(rig.care.pending(100).isEmpty(), "the outbox went out")
+        assertTrue("CLOUD_SYNC parked=2" in rig.logs)
+    }
+
+    @Test
+    fun aRefusedBatchIsRetriedOneByOneAndOnlyTheRefusedEventIsSetAside() = runTest {
+        val outbox = ListOutbox((1..4).map(::meal))
+        val rig = Rig(this, events = outbox)
+        rig.local.bound = ref
+        val backend = rig.backend
+        val refusing = object : CloudBackend by backend {
+            override suspend fun sendEvents(token: String, events: List<SyncEvent>): List<String> {
+                if (events.any { it.eventId == uuid(1003) }) throw AuthException(AuthFailure.REJECTED)
+                return backend.sendEvents(token, events)
+            }
+        }
+        val sync = CloudSync(refusing, { "t" }, { false }, {}, outbox, rig.local, rig.history, { now }, this, log = { rig.logs += it })
+        assertEquals(CloudSync.Outcome.Done, sync.runOnce())
+        assertTrue(outbox.events.isEmpty())
+        assertEquals(listOf(1, 1, 1), backend.sent.map { it.size })
+        assertEquals(listOf(uuid(1001), uuid(1002), uuid(1004)), backend.sent.flatten().map { it.eventId })
+        assertEquals(listOf("CLOUD_SYNC sent=3 dropped=0", "CLOUD_SYNC parked=1"), rig.logs)
+    }
+
+    // ---- delete-all up to its time (review F8) ---------------------------------------------------------------
+
+    @Test
+    fun aQueuedDeleteAllSendsItsDeviceTimeAndTheClockNow() = runTest {
+        val rig = Rig(this)
+        rig.local.bound = ref
+        val at = Instant.parse("2026-12-05T23:00:00Z")
+        rig.local.deletes += "*:${at.toEpochMilliseconds()}"
+        rig.local.deletes += "*:${now.toEpochMilliseconds() + 60_000}" // a device clock moved back since: clamped
+        rig.local.deletes += "*" // from an earlier build: every turn
         assertEquals(CloudSync.Outcome.Done, rig.sync.runOnce())
-        assertFalse("records" in rig.backend.calls)
-        assertEquals(ref, rig.local.bound)
-        assertTrue(rig.care.pending(100).isEmpty())
-        assertEquals(0, rig.restoredCalls)
+        assertEquals(setOf<Pair<Instant?, Instant>>(at to now, now to now, null to now), rig.backend.deleteAll.toSet())
+        assertTrue(rig.local.deletes.isEmpty())
+        assertEquals(Instant.DISTANT_FUTURE, CloudLocalState.deleteAllCutoff("*"))
+        assertEquals(at, CloudLocalState.deleteAllCutoff("*:${at.toEpochMilliseconds()}"))
+        assertNull(CloudLocalState.deleteAllCutoff(uuid(5)))
     }
 
     @Test

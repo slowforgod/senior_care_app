@@ -17,7 +17,7 @@ object UnavailableQaHistoryStore : QaHistoryStore {
     override suspend fun turns(now: Instant): List<QaTurn> = refuse()
     override suspend fun saveTurn(turn: QaTurn, retrievedTopics: List<String>) = refuse()
     override suspend fun deleteTurn(id: String) = refuse()
-    override suspend fun deleteAllTurns() = refuse()
+    override suspend fun deleteAllTurns(now: Instant) = refuse()
     override suspend fun purgeExpired(now: Instant): Int = refuse()
     override suspend fun profile(): QaProfile = refuse()
     override suspend fun deleteTopic(topic: String) = refuse()
@@ -63,7 +63,7 @@ class InMemoryQaHistoryStore : QaHistoryStore {
     }
 
     override suspend fun deleteTurn(id: String) = lock.withLock { turns.removeAll { it.id == id }; Unit }
-    override suspend fun deleteAllTurns() = lock.withLock { turns.clear() }
+    override suspend fun deleteAllTurns(now: Instant) = lock.withLock { turns.clear() }
     override suspend fun purgeExpired(now: Instant): Int = lock.withLock {
         val cutoff = QaRetention.cutoff(now)
         val before = turns.size

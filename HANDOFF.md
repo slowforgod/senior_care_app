@@ -1,3 +1,16 @@
+# HANDOFF — carefull-cloud-history-2026-12-06 (Implementation attempt 3 = fix round 2 done, 2026-12-07)
+
+Branch `cloud-history`, worktree `/Users/user/Desktop/harness/carefull-auth`. Round 2 fixes Code Review round 1
+(`176592f`, NEEDS_CHANGES): F1 HMAC fingerprint, F2 other-account screen, F3 restore merge, F4 key-version wording +
+skip unreadable rows, cheap P3s. Nothing pushed or deployed; no remote wrangler/D1; Secrets.xcconfig untouched.
+
+**Status: READY_FOR_REVIEW.** Record: `harness/03-implementation/carefull-cloud-history-2026-12-06/round2.md`.
+Review base `b7fb223`, round-2 delta `176592f..<branch tip>`. Next: a new Opus 5.5 session does Code Review.
+`0002_cloud_history.sql` changed in place (nothing deployed, no data migration); a local dev D1 that applied the old
+0002 must be recreated before QA. Integration steps below are unchanged.
+
+---
+
 # HANDOFF — carefull-cloud-history-2026-12-06 (Implementation attempt 2 done, 2026-12-07)
 
 Branch `cloud-history`, worktree `/Users/user/Desktop/harness/carefull-auth`, rebased onto `voice-qa-m0` `b7fb223`.

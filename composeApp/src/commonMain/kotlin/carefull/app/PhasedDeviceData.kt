@@ -1,5 +1,6 @@
 package carefull.app
 
+import carefull.auth.DeviceClaim
 import carefull.auth.DeviceData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -23,9 +24,16 @@ internal class PhasedDeviceData<S : Any>(
     private val forgetMemory: () -> Unit,
     private val erase: suspend (S) -> Unit,
     private val rebuild: (S) -> Unit,
+    /** Binds an unbound store to the account (true) or tells it belongs to another account (false). */
+    private val bind: suspend (S, String) -> Boolean = { _, _ -> true },
 ) : DeviceData {
     @Suppress("OPT_IN_USAGE")
     override fun available(): Boolean = opened.isCompleted && opened.getCompleted() != null
+
+    override suspend fun claim(accountRef: String): DeviceClaim {
+        val store = opened.await() ?: return DeviceClaim.Ours
+        return if (bind(store, accountRef)) DeviceClaim.Ours else DeviceClaim.OtherAccount
+    }
 
     override suspend fun eraseAll() {
         val store = opened.await() ?: throw IllegalStateException("store not open")

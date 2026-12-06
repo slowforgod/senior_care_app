@@ -47,13 +47,22 @@ export async function storeTurn(
   return (res.meta?.changes ?? 0) > 0;
 }
 
+export interface ListedTurn {
+  turn_id: string;
+  created_at: number;
+  outcome: string;
+  question: string;
+  lines: unknown[];
+}
+
+/** The caller's turns of the last 7 days, newest first. A row that does not decrypt is skipped and counted. */
 export async function listTurns(
   db: D1Database,
   key: HealthKey,
   userId: string,
   now: number,
   limit: number = LIST_LIMIT,
-): Promise<{ turn_id: string; created_at: number; outcome: string; question: string; lines: unknown[] }[]> {
+): Promise<{ turns: ListedTurn[]; unreadable: number }> {
   const { results } = await db
     .prepare(
       `SELECT turn_id, created_at, outcome, key_version, enc FROM conversation_turns
@@ -61,12 +70,19 @@ export async function listTurns(
     )
     .bind(userId, now - TURN_RETENTION_MS, Math.min(Math.max(limit, 1), LIST_LIMIT))
     .all<{ turn_id: string; created_at: number; outcome: string; key_version: number; enc: unknown }>();
-  const out = [];
+  const turns: ListedTurn[] = [];
+  let unreadable = 0;
   for (const r of results) {
-    const turn = JSON.parse(await open(key, r.key_version, aad(TURN_PURPOSE, userId, r.turn_id), r.enc)) as StoredTurn;
-    out.push({ turn_id: r.turn_id, created_at: r.created_at, outcome: r.outcome, question: turn.question, lines: turn.lines });
+    let turn: StoredTurn;
+    try {
+      turn = JSON.parse(await open(key, r.key_version, aad(TURN_PURPOSE, userId, r.turn_id), r.enc)) as StoredTurn;
+    } catch {
+      unreadable++;
+      continue;
+    }
+    turns.push({ turn_id: r.turn_id, created_at: r.created_at, outcome: r.outcome, question: turn.question, lines: turn.lines });
   }
-  return out;
+  return { turns, unreadable };
 }
 
 /** Deletes one of the caller's turns. False when the caller has no such turn (another user's id included). */
@@ -78,8 +94,15 @@ export async function deleteTurn(db: D1Database, userId: string, turnId: string)
   return (res.meta?.changes ?? 0) > 0;
 }
 
-export async function deleteAllTurns(db: D1Database, userId: string): Promise<number> {
-  const res = await db.prepare("DELETE FROM conversation_turns WHERE user_id = ?").bind(userId).run();
+/**
+ * Deletes the caller's turns; with [cutoff] (server time, epoch ms) only those created at or before it, so a delete-all
+ * the app queued offline does not take questions asked after it (review F8).
+ */
+export async function deleteAllTurns(db: D1Database, userId: string, cutoff?: number): Promise<number> {
+  const res =
+    cutoff === undefined
+      ? await db.prepare("DELETE FROM conversation_turns WHERE user_id = ?").bind(userId).run()
+      : await db.prepare("DELETE FROM conversation_turns WHERE user_id = ? AND created_at <= ?").bind(userId, cutoff).run();
   return res.meta?.changes ?? 0;
 }
 

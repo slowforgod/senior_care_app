@@ -1,6 +1,7 @@
 // Health-data routes of a signed-in user (cloud-history design §4-§8):
 //   GET    /v1/conversations            the caller's turns of the last 7 days, newest first (≤ 50)
-//   DELETE /v1/conversations            all of the caller's turns
+//   DELETE /v1/conversations            all of the caller's turns; with ?before=<ms>&sent_at=<ms> (device clock) only
+//                                       those up to the device's delete time, moved to server time by the clock offset
 //   DELETE /v1/conversations/{turn_id}  one of the caller's turns (404 when it is not theirs)
 //   POST   /v1/sync/events              a batch of sync-event v1.0 (≤ 50 events, ≤ 64 KiB) → per-event status
 //   GET    /v1/sync/records             current records, tombstone fences and conditions (restore after login)
@@ -25,6 +26,8 @@ export const CONDITION_LIMITS = { maxCodes: 10, maxBodyBytes: 1024 } as const;
  *  make a stored set unreadable). */
 const CONDITION_CODE = /^[a-z_]{1,40}$/; // as the app's SqlQaCodec, so a restored set always loads
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+const RETRY_AFTER_SECONDS = 60;
+const EPOCH_MS = /^(0|[1-9][0-9]{0,15})$/;
 
 type DataErrorCode = "bad_request" | "unauthorized" | "rate_limited" | "upstream_error" | "not_found" | "payload_too_large";
 
@@ -61,7 +64,10 @@ export async function handleDataRoute(request: Request, env: Env, deps: Deps, ta
     });
   const fail = (status: number, code: DataErrorCode | "misconfigured"): Response => {
     log(status, code === "misconfigured" ? "misconfigured" : code);
-    return json(status, { error: { code: code === "misconfigured" ? "upstream_error" : code } });
+    const res = json(status, { error: { code: code === "misconfigured" ? "upstream_error" : code } });
+    // AC-L01: a limited caller is told when to try again (the limiter window is 60 s).
+    if (status === 429) res.headers.set("retry-after", String(RETRY_AFTER_SECONDS));
+    return res;
   };
   const ok = (status: number, body: unknown): Response => {
     log(status, "done");
@@ -89,11 +95,14 @@ export async function handleDataRoute(request: Request, env: Env, deps: Deps, ta
     switch (target.route) {
       case "conversations": {
         if (request.method === "DELETE") {
-          counts.deleted = await deleteAllTurns(db, userId);
+          const cutoff = deleteCutoff(new URL(request.url).searchParams, deps.now());
+          if (cutoff === null) return fail(400, "bad_request");
+          counts.deleted = await deleteAllTurns(db, userId, cutoff);
           return ok(204, null);
         }
-        const turns = await listTurns(db, key, userId, deps.now());
+        const { turns, unreadable } = await listTurns(db, key, userId, deps.now());
         counts.turns = turns.length;
+        if (unreadable > 0) counts.unreadable = unreadable;
         return ok(200, { turns });
       }
       case "conversation": {
@@ -121,10 +130,16 @@ export async function handleDataRoute(request: Request, env: Env, deps: Deps, ta
         const conditions = await readConditions(db, key, userId);
         counts.records = snap.records.length;
         counts.tombstones = snap.tombstones.length;
-        return ok(200, { records: snap.records, tombstones: snap.tombstones, conditions });
+        const unreadable = snap.unreadable + (conditions === null ? 1 : 0);
+        if (unreadable > 0) counts.unreadable = unreadable;
+        return ok(200, { records: snap.records, tombstones: snap.tombstones, conditions: conditions ?? [] });
       }
       case "conditions": {
-        if (request.method === "GET") return ok(200, { codes: await readConditions(db, key, userId) });
+        if (request.method === "GET") {
+          const codes = await readConditions(db, key, userId);
+          if (codes === null) counts.unreadable = 1;
+          return ok(200, { codes: codes ?? [] });
+        }
         const body = await readJsonBody(request, CONDITION_LIMITS.maxBodyBytes);
         if (body === "too_large") return fail(413, "payload_too_large");
         const codes = body === null ? null : parseConditions(body);
@@ -149,14 +164,34 @@ export async function handleDataRoute(request: Request, env: Env, deps: Deps, ta
   }
 }
 
-async function readConditions(db: D1Database, key: HealthKey, userId: string): Promise<string[]> {
+/** The stored codes ([] when none), or null when the stored row does not decrypt (counted by the caller). */
+async function readConditions(db: D1Database, key: HealthKey, userId: string): Promise<string[] | null> {
   const row = await db
     .prepare("SELECT key_version, enc FROM user_conditions WHERE user_id = ?")
     .bind(userId)
     .first<{ key_version: number; enc: unknown }>();
   if (row === null) return [];
-  const parsed = JSON.parse(await open(key, row.key_version, aad(CONDITIONS_PURPOSE, userId, "codes"), row.enc)) as { codes: string[] };
-  return parsed.codes;
+  try {
+    const parsed = JSON.parse(await open(key, row.key_version, aad(CONDITIONS_PURPOSE, userId, "codes"), row.enc)) as { codes: string[] };
+    return parsed.codes;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * DELETE /v1/conversations: no query → every turn (undefined); `before` and `sent_at` (device epoch ms, both or none)
+ * → the server time of the device's delete: before + (server now − sent_at), so a device clock that is off does not
+ * move the cutoff. Null for any other query (400).
+ */
+export function deleteCutoff(params: URLSearchParams, serverNow: number): number | undefined | null {
+  const keys = [...params.keys()];
+  if (keys.length === 0) return undefined;
+  const before = params.get("before");
+  const sentAt = params.get("sent_at");
+  if (keys.length !== 2 || before === null || sentAt === null || !EPOCH_MS.test(before) || !EPOCH_MS.test(sentAt)) return null;
+  if (Number(before) > Number(sentAt)) return null;
+  return Number(before) + (serverNow - Number(sentAt));
 }
 
 /** `{"codes":[…]}`: ≤ 10 distinct codes of the topic-id shape, and nothing else. */
@@ -177,14 +212,40 @@ export function parseConditions(raw: string): string[] | null {
   return [...(codes as string[])].sort();
 }
 
-/** The JSON body text, "too_large" past [max] bytes (declared or actual), null for a missing/other content type. */
-async function readJsonBody(request: Request, max: number): Promise<string | null | "too_large"> {
+/**
+ * The JSON body text, "too_large" past [max] bytes (declared, or counted while reading: a body without a
+ * content-length is never read past the cap), null for a missing/other content type or a body that is not UTF-8.
+ */
+export async function readJsonBody(request: Request, max: number): Promise<string | null | "too_large"> {
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().startsWith("application/json")) return null;
   const declared = Number(request.headers.get("content-length") ?? "0");
   if (!Number.isFinite(declared) || declared > max) return "too_large";
-  const text = await request.text();
-  return new TextEncoder().encode(text).length > max ? "too_large" : text;
+  if (request.body === null) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel().catch(() => {});
+      return "too_large";
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    bytes.set(c, at);
+    at += c.byteLength;
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes);
+  } catch {
+    return null;
+  }
 }
 
 function json(status: number, body: unknown): Response {

@@ -1,10 +1,10 @@
 // Care record sync (cloud-history design §5): sync-event v1.0 validation (contracts/mvp-v1, same rules as the app's
-// SyncEventCodec), the canonical fingerprint (the app's SyncEventCanonical) and the apply rules in the same order as
-// the app's CareEngine.applyRemote. Event content is stored only encrypted (src/crypto.ts); ids, revisions, kind and
-// occurred_at stay in plaintext. Nothing here logs.
+// SyncEventCodec), the canonical body (the app's SyncEventCanonical) and the apply rules in the same order as the app's
+// CareEngine.applyRemote. Event content (occurred_at included) is stored only encrypted (src/crypto.ts); ids, revisions,
+// kind and the server day of receipt stay in plaintext. The receipt fingerprint is a keyed MAC (never a plain hash of
+// the content: review F1). Nothing here logs.
 
-import { aad, blobParam, open, seal, type HealthKey } from "./crypto.ts";
-import { sha256Hex } from "./worker.ts";
+import { aad, blobParam, mac, open, seal, type HealthKey } from "./crypto.ts";
 import { parseStrict, type JValue } from "./strict-json.ts";
 
 export const SYNC_LIMITS = { maxEvents: 50, maxBodyBytes: 64 * 1024 } as const;
@@ -271,8 +271,19 @@ export function canonicalBody(e: SyncEvent): string {
   );
 }
 
-export function fingerprint(e: SyncEvent): Promise<string> {
-  return sha256Hex(canonicalBody(e));
+/**
+ * The receipt fingerprint: HMAC-SHA-256 (key derived from HEALTH_DATA_KEY, crypto.ts) of the user id and the canonical
+ * body. Only compared for equality (same event id, same body → duplicate); without the secret it cannot be used to
+ * test guesses of a dose result or a schedule, and the same event of two users gives two different values.
+ */
+export function fingerprint(key: HealthKey, userId: string, e: SyncEvent): Promise<string> {
+  return mac(key, `${userId}\n${canonicalBody(e)}`);
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** received_at is kept to the server day (UTC midnight): it should not show when a dose was answered (review F7). */
+export function receivedDay(now: number): number {
+  return Math.floor(now / DAY_MS) * DAY_MS;
 }
 
 // ---- request body -----------------------------------------------------------------------------------------------
@@ -316,7 +327,7 @@ export async function applyEvent(db: D1Database, key: HealthKey, userId: string,
     .bind(userId, recordId)
     .first<{ last_revision: number }>();
   if (e.operation === "upsert" && fence !== null) return "rejected_tombstone";
-  const fp = await fingerprint(e);
+  const fp = await fingerprint(key, userId, e);
   const receipt = await db
     .prepare("SELECT fingerprint FROM care_event_receipts WHERE user_id = ? AND event_id = ?")
     .bind(userId, e.eventId)
@@ -338,31 +349,44 @@ export async function applyEvent(db: D1Database, key: HealthKey, userId: string,
   const receiptStmt = db
     .prepare("INSERT INTO care_event_receipts (user_id, event_id, fingerprint, record_id, revision) VALUES (?, ?, ?, ?, ?)")
     .bind(userId, e.eventId, fp, recordId, e.revision);
+  // Every statement of a batch on an existing record is guarded by "the record is still at revision n" (read before
+  // the batch); a concurrent writer that got there first leaves the guarded statements at zero changes and we throw.
+  const stillAtN = "EXISTS (SELECT 1 FROM care_records WHERE user_id = ? AND record_id = ? AND revision = ?)";
   if (e.operation === "delete_tombstone") {
-    await db.batch([
-      receiptStmt,
-      // A concurrent tombstone of the same record collides on the primary key.
-      db.prepare("INSERT INTO care_tombstones (user_id, record_id, last_revision) VALUES (?, ?, ?)").bind(userId, recordId, e.revision),
-      db.prepare("DELETE FROM care_records WHERE user_id = ? AND record_id = ?").bind(userId, recordId),
-      db.prepare("DELETE FROM care_record_history WHERE user_id = ? AND record_id = ?").bind(userId, recordId),
-    ]);
+    const batch =
+      current === null
+        ? [
+            receiptStmt,
+            // A concurrent tombstone of the same record collides on the primary key.
+            db.prepare("INSERT INTO care_tombstones (user_id, record_id, last_revision) VALUES (?, ?, ?)").bind(userId, recordId, e.revision),
+          ]
+        : [
+            db
+              .prepare(`INSERT INTO care_event_receipts (user_id, event_id, fingerprint, record_id, revision) SELECT ?, ?, ?, ?, ? WHERE ${stillAtN}`)
+              .bind(userId, e.eventId, fp, recordId, e.revision, userId, recordId, n),
+            db
+              .prepare(`INSERT INTO care_tombstones (user_id, record_id, last_revision) SELECT ?, ?, ? WHERE ${stillAtN}`)
+              .bind(userId, recordId, e.revision, userId, recordId, n),
+            db.prepare(`DELETE FROM care_record_history WHERE user_id = ? AND record_id = ? AND ${stillAtN}`).bind(userId, recordId, userId, recordId, n),
+            db.prepare("DELETE FROM care_records WHERE user_id = ? AND record_id = ? AND revision = ?").bind(userId, recordId, n),
+          ];
+    const out = (await db.batch(batch)) as { meta?: { changes?: number } }[];
+    if ((out[1]?.meta?.changes ?? 0) !== 1) throw new Error("record_changed_concurrently");
     return "applied";
   }
   const enc = blobParam(await seal(key, aad(RECORD_PURPOSE, userId, `${recordId}:${e.revision}`), encodeEvent(e)));
-  const values = [userId, recordId, e.revision, p!.type, e.occurredAt, now, key.version, enc];
+  const day = receivedDay(now);
+  const values = [userId, recordId, e.revision, p!.type, day, key.version, enc];
   if (current === null) {
     await db.batch([
       receiptStmt,
       db
         .prepare(
-          "INSERT INTO care_records (user_id, record_id, revision, kind, occurred_at, received_at, key_version, enc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO care_records (user_id, record_id, revision, kind, received_at, key_version, enc) VALUES (?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(...values),
     ]);
   } else {
-    // Every statement is guarded by "the record is still at revision n" (read before the batch); a concurrent writer
-    // that got there first leaves all three at zero changes, and the update's count tells us so.
-    const stillAtN = "EXISTS (SELECT 1 FROM care_records WHERE user_id = ? AND record_id = ? AND revision = ?)";
     const out = (await db.batch([
       db
         .prepare(
@@ -371,40 +395,48 @@ export async function applyEvent(db: D1Database, key: HealthKey, userId: string,
         .bind(userId, e.eventId, fp, recordId, e.revision, userId, recordId, n),
       db
         .prepare(
-          `INSERT INTO care_record_history (user_id, record_id, revision, kind, occurred_at, received_at, key_version, enc)
-           SELECT user_id, record_id, revision, kind, occurred_at, received_at, key_version, enc FROM care_records
+          `INSERT INTO care_record_history (user_id, record_id, revision, kind, received_at, key_version, enc)
+           SELECT user_id, record_id, revision, kind, received_at, key_version, enc FROM care_records
            WHERE user_id = ? AND record_id = ? AND revision = ?`,
         )
         .bind(userId, recordId, n),
       db
         .prepare(
-          `UPDATE care_records SET revision = ?, kind = ?, occurred_at = ?, received_at = ?, key_version = ?, enc = ?
+          `UPDATE care_records SET revision = ?, kind = ?, received_at = ?, key_version = ?, enc = ?
            WHERE user_id = ? AND record_id = ? AND revision = ?`,
         )
-        .bind(e.revision, p!.type, e.occurredAt, now, key.version, enc, userId, recordId, n),
+        .bind(e.revision, p!.type, day, key.version, enc, userId, recordId, n),
     ])) as { meta?: { changes?: number } }[];
     if ((out[2]?.meta?.changes ?? 0) !== 1) throw new Error("record_changed_concurrently");
   }
   return "applied";
 }
 
-/** The user's current records (decrypted events, oldest record first) and tombstone fences, for restore. */
+/**
+ * The user's current records (decrypted events, by record id) and tombstone fences, for restore. A row that does not
+ * decrypt (another key version, damage) is skipped and counted in `unreadable`, so one bad row never blocks a restore.
+ */
 export async function snapshot(
   db: D1Database,
   key: HealthKey,
   userId: string,
-): Promise<{ records: unknown[]; tombstones: { record_id: string; last_revision: number }[] }> {
+): Promise<{ records: unknown[]; tombstones: { record_id: string; last_revision: number }[]; unreadable: number }> {
   const { results } = await db
     .prepare("SELECT record_id, revision, key_version, enc FROM care_records WHERE user_id = ? ORDER BY record_id")
     .bind(userId)
     .all<{ record_id: string; revision: number; key_version: number; enc: unknown }>();
   const records: unknown[] = [];
+  let unreadable = 0;
   for (const r of results) {
-    records.push(JSON.parse(await open(key, r.key_version, aad(RECORD_PURPOSE, userId, `${r.record_id}:${r.revision}`), r.enc)));
+    try {
+      records.push(JSON.parse(await open(key, r.key_version, aad(RECORD_PURPOSE, userId, `${r.record_id}:${r.revision}`), r.enc)));
+    } catch {
+      unreadable++;
+    }
   }
   const fences = await db
     .prepare("SELECT record_id, last_revision FROM care_tombstones WHERE user_id = ? ORDER BY record_id")
     .bind(userId)
     .all<{ record_id: string; last_revision: number }>();
-  return { records, tombstones: fences.results };
+  return { records, tombstones: fences.results, unreadable };
 }

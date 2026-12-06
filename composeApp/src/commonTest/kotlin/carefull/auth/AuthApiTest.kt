@@ -28,6 +28,8 @@ import carefull.contract.SyncEvent
 import carefull.contract.SyncEventCodec
 import carefull.contract.SyncPayload
 import carefull.contract.WireTimestamp
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /** AuthApi against Ktor's MockEngine: request shapes match relay/src/auth.ts; errors map to AuthFailure. */
 class AuthApiTest {
@@ -52,9 +54,10 @@ class AuthApiTest {
     @Test
     fun loginSendsKakaoTokenAndAllConsentsWithoutBearer(): TestResult = realTime {
         val seen = mutableListOf<Seen>()
-        val r = api(HttpStatusCode.OK, """{"session_token":"s-tok","expires_at":1900000000000,"user":{"nickname":"순자"}}""", seen)
+        val r = api(HttpStatusCode.OK, """{"session_token":"s-tok","expires_at":1900000000000,"user":{"nickname":"순자"},"account_ref":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""", seen)
             .login("kakao-tok", CONSENT_VERSION, ConsentItem.entries)
         assertEquals(StoredSession("s-tok", 1_900_000_000_000, "순자"), r.session)
+        assertEquals("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", r.accountRef)
         val req = seen.single()
         assertEquals(HttpMethod.Post, req.method)
         assertEquals("https://relay.test/v1/auth/kakao", req.url)
@@ -79,6 +82,9 @@ class AuthApiTest {
             HttpStatusCode.TooManyRequests to """{"error":{"code":"rate_limited"}}""" to AuthFailure.RATE_LIMITED,
             HttpStatusCode.BadGateway to """{"error":{"code":"upstream_error"}}""" to AuthFailure.SERVER,
             HttpStatusCode.OK to """{"session_token":"x"}""" to AuthFailure.PROTOCOL,
+            HttpStatusCode.OK to """{"session_token":"s","expires_at":1,"user":{}}""" to AuthFailure.PROTOCOL,
+            HttpStatusCode.OK to """{"session_token":"s","expires_at":1,"user":{},"account_ref":"kakao-1"}""" to AuthFailure.PROTOCOL,
+            HttpStatusCode.BadRequest to """{"error":{"code":"bad_request"}}""" to AuthFailure.REJECTED,
             HttpStatusCode.OK to "not json" to AuthFailure.PROTOCOL,
         )
         for ((response, expected) in cases) {
@@ -100,6 +106,8 @@ class AuthApiTest {
             seen,
         ).me("sess")
         assertEquals(Me("순자", listOf(ConsentRecord("account", "v1", 5))), me)
+        val withRef = api(HttpStatusCode.OK, """{"nickname":null,"consents":[],"account_ref":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""", mutableListOf()).me("sess")
+        assertEquals("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", withRef.accountRef)
         api(HttpStatusCode.OK, """{"logged_out":true}""", seen).logout("sess")
         assertTrue(api(HttpStatusCode.OK, """{"deleted":true,"kakao_unlinked":true}""", seen).withdraw("sess"))
         assertFalse(api(HttpStatusCode.OK, """{"deleted":true,"kakao_unlinked":false}""", seen).withdraw("sess"))
@@ -112,6 +120,7 @@ class AuthApiTest {
 }
 
 /** CloudApi against Ktor's MockEngine: request shapes match relay/src/data.ts; 204/404 handling; errors map to AuthFailure. */
+@OptIn(ExperimentalTime::class)
 class CloudApiTest {
     private val config = RelayConfig("https://relay.test", "install-token-0123456789abcdef")
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
@@ -185,12 +194,14 @@ class CloudApiTest {
         assertEquals(1, turns.size)
         api(HttpStatusCode.NoContent, "", seen).deleteConversation("sess", "44444444-4444-4444-8444-444444444444")
         api(HttpStatusCode.NotFound, """{"error":{"code":"not_found"}}""", seen).deleteConversation("sess", "44444444-4444-4444-8444-444444444444")
-        api(HttpStatusCode.NoContent, "", seen).deleteAllConversations("sess")
+        api(HttpStatusCode.NoContent, "", seen).deleteAllConversations("sess", null, Instant.fromEpochMilliseconds(2_000))
+        api(HttpStatusCode.NoContent, "", seen).deleteAllConversations("sess", Instant.fromEpochMilliseconds(1_500), Instant.fromEpochMilliseconds(2_000))
         assertEquals(
             listOf(
                 HttpMethod.Put to "/v1/me/conditions", HttpMethod.Get to "/v1/conversations",
                 HttpMethod.Delete to "/v1/conversations/44444444-4444-4444-8444-444444444444",
                 HttpMethod.Delete to "/v1/conversations/44444444-4444-4444-8444-444444444444", HttpMethod.Delete to "/v1/conversations",
+                HttpMethod.Delete to "/v1/conversations?before=1500&sent_at=2000",
             ),
             seen.map { it.method to it.path },
         )
@@ -203,14 +214,15 @@ class CloudApiTest {
             HttpStatusCode.Unauthorized to AuthFailure.UNAUTHORIZED,
             HttpStatusCode.TooManyRequests to AuthFailure.RATE_LIMITED,
             HttpStatusCode.ServiceUnavailable to AuthFailure.SERVER,
-            HttpStatusCode.PayloadTooLarge to AuthFailure.SERVER,
+            HttpStatusCode.PayloadTooLarge to AuthFailure.REJECTED,
+            HttpStatusCode.BadRequest to AuthFailure.REJECTED,
         )
         for ((status, failure) in cases) {
             val e = assertFailsWith<AuthException> { api(status, """{"error":{"code":"x"}}""").sendEvents("sess", listOf(meal)) }
             assertEquals(failure, e.reason, status.toString())
         }
         // 404 is "already gone" only for a single conversation delete
-        val e = assertFailsWith<AuthException> { api(HttpStatusCode.NotFound, """{"error":{"code":"not_found"}}""").deleteAllConversations("sess") }
+        val e = assertFailsWith<AuthException> { api(HttpStatusCode.NotFound, """{"error":{"code":"not_found"}}""").deleteAllConversations("sess", null, Instant.fromEpochMilliseconds(0)) }
         assertEquals(AuthFailure.NOT_FOUND, e.reason)
         // an empty 2xx body is accepted only where the relay answers 204
         val p = assertFailsWith<AuthException> { api(HttpStatusCode.NoContent, "").conversations("sess") }

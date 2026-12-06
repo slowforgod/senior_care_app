@@ -10,7 +10,10 @@ import kotlin.time.Instant
  */
 @OptIn(ExperimentalTime::class)
 interface CloudLocalState {
-    /** Turn ids whose server copy must still be deleted; [ALL_TURNS] means every turn. */
+    /**
+     * Server deletes not confirmed yet: a turn id, or a delete-all item (see [deleteAllCutoff]). Pass the item back to
+     * [clearTurnDelete] as it was returned.
+     */
     suspend fun pendingTurnDeletes(): List<String>
     suspend fun clearTurnDelete(item: String)
 
@@ -21,15 +24,32 @@ interface CloudLocalState {
     suspend fun clearConditionsMarker(marker: String)
 
     suspend fun owner(): String?
+
+    /** Binds the store to the account [ref] and marks the restore of that account's server records as pending. */
     suspend fun bindOwner(ref: String)
+
+    /** True from [bindOwner] until [restoreDone]: the server's records are not merged in yet, so nothing is sent. */
+    suspend fun restorePending(): Boolean
+    suspend fun restoreDone()
 
     /** Restore: the server's set becomes the local one without marking it as changed. */
     suspend fun restoreConditions(codes: Set<String>, now: Instant)
 
-    /** Withdrawal: drop unsent events, the pending work and the account binding. */
+    /** Withdrawal or erase before another account: drop unsent events, the pending work and the account binding. */
     suspend fun forgetCloud()
 
     companion object {
         const val ALL_TURNS = "*"
+
+        /**
+         * For a delete-all item: null when [item] is a single turn id; otherwise the device time up to which every turn
+         * is deleted, or [Instant.DISTANT_FUTURE] for a bare `*` (every turn, from builds before round 2).
+         */
+        fun deleteAllCutoff(item: String): Instant? = when {
+            item == ALL_TURNS -> Instant.DISTANT_FUTURE
+            item.startsWith("$ALL_TURNS:") -> item.substringAfter(':').toLongOrNull()?.let(Instant::fromEpochMilliseconds)
+                ?: Instant.DISTANT_FUTURE
+            else -> null
+        }
     }
 }

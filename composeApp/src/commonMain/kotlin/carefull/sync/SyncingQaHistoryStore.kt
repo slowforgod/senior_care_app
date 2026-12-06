@@ -16,8 +16,8 @@ class SyncingQaHistoryStore(private val inner: QaHistoryStore, private val chang
         changed()
     }
 
-    override suspend fun deleteAllTurns() {
-        inner.deleteAllTurns()
+    override suspend fun deleteAllTurns(now: Instant) {
+        inner.deleteAllTurns(now)
         changed()
     }
 

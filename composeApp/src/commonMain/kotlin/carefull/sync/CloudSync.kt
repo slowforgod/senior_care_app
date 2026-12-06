@@ -30,6 +30,7 @@ data class CloudRecords(val records: List<SyncEvent>, val tombstones: Map<String
  * The relay's health-data routes (relay/src/data.ts). [carefull.auth.CloudApi] in production, fakes in tests.
  * Failures are [AuthException]; [deleteConversation] treats "not found" as done.
  */
+@OptIn(ExperimentalTime::class)
 interface CloudBackend {
     suspend fun accountRef(token: String): String
 
@@ -39,7 +40,9 @@ interface CloudBackend {
     suspend fun putConditions(token: String, codes: Set<String>)
     suspend fun conversations(token: String): List<JsonValue.JObject>
     suspend fun deleteConversation(token: String, turnId: String)
-    suspend fun deleteAllConversations(token: String)
+
+    /** Every turn; with [before] (device clock) only those up to it, [sentAt] being the device's clock now. */
+    suspend fun deleteAllConversations(token: String, before: Instant?, sentAt: Instant)
 }
 
 /**
@@ -53,9 +56,19 @@ interface CloudBackend {
  * to [onRejected] (clears the session) and stops.
  *
  * Account binding: the store syncs only with the account it is bound to ([CloudLocalState.owner], GET /v1/me
- * `account_ref`). An unbound store is bound to the first signed-in account; if the store is still empty the server's
- * records, conditions and last-7-days conversations are restored first. A store bound to another account (a second
- * Kakao account on the same phone) sends nothing.
+ * `account_ref`). Login binds it (AuthViewModel, through DeviceData.claim); a store still unbound here (a session
+ * restored from an older build) is bound to the signed-in account. A store bound to another account sends nothing
+ * (the login screen does not let a second account in without erasing the first one's records).
+ *
+ * Restore: binding marks the restore as pending. While it is, no care record or condition of this store is sent (the
+ * queued Q&A deletes are, first, so a deleted turn is not brought back): the server's records, conditions and
+ * last-7-days conversations are read and merged in first (an empty store takes them as they are; a
+ * store written before the first sync merges them, CareEngine.mergeSnapshot), and only then is the restore marked
+ * done. A failure or a crash part-way leaves it pending and the next run merges again (records it already has are
+ * kept, so a repeat changes nothing).
+ *
+ * A request the relay refuses as it is (400/413, [AuthFailure.REJECTED]) is not retried: that delete, the conditions
+ * push or the event is set aside and counted (`parked=`), and the rest goes on, so it never holds back dose results.
  *
  * [log] gets fixed codes and counts only, never ids or content.
  */
@@ -133,9 +146,15 @@ class CloudSync(
         val bearer = token() ?: return Outcome.Stop
         return try {
             if (!bound(bearer)) return Outcome.Stop
-            sendTurnDeletes(bearer)
-            sendConditions(bearer)
-            sendOutbox(bearer)
+            // Q&A deletes first, so a restore never brings back a turn the user deleted and the server still had.
+            var parked = sendTurnDeletes(bearer)
+            if (local.restorePending()) {
+                restore(bearer)
+                if (blocked()) return Outcome.Stop
+                local.restoreDone()
+            }
+            parked += sendConditions(bearer) + sendOutbox(bearer)
+            if (parked > 0) log("CLOUD_SYNC parked=$parked")
             Outcome.Done
         } catch (e: CancellationException) {
             throw e
@@ -158,69 +177,104 @@ class CloudSync(
         }
     }
 
-    /** True when this store syncs with the signed-in account; binds (and restores) an unbound store. */
+    /** True when this store syncs with the signed-in account; binds an unbound one (its restore is then pending). */
     private suspend fun bound(bearer: String): Boolean {
         val owner = local.owner()
         val ref = backend.accountRef(bearer)
-        if (owner != null) {
-            if (owner != ref) log("CLOUD_SYNC skip=account_mismatch")
-            return owner == ref
+        if (owner != null && owner != ref) {
+            log("CLOUD_SYNC skip=account_mismatch")
+            return false
         }
         if (blocked()) return false
-        restoreIfEmpty(bearer)
-        local.bindOwner(ref)
+        if (owner == null) local.bindOwner(ref)
         return true
     }
 
-    private suspend fun restoreIfEmpty(bearer: String) {
-        if (events.pending(1).isNotEmpty()) return
+    private suspend fun restore(bearer: String) {
         // Read everything first: a failed read leaves the device untouched and the next run starts the restore over.
         val server = backend.records(bearer)
-        val conversations = if (history.turns(now()).isEmpty()) backend.conversations(bearer) else emptyList()
+        val conversations = backend.conversations(bearer)
+        if (blocked()) return
         val restored = events.restoreSnapshot(server.records, server.tombstones)
-        if (restored == null) return // the store already had records: they are pushed instead
+            ?: events.mergeSnapshot(server.records, server.tombstones, now())
         if (local.conditionsMarker() == null && history.conditions().isEmpty() && server.conditions.isNotEmpty()) {
             local.restoreConditions(server.conditions, now())
         }
+        // Turns the device already has are not saved again (the deletes it queued were sent before this read).
+        val known = history.turns(now()).map { it.id.lowercase() }.toSet()
         var turns = 0
-        if (history.turns(now()).isEmpty()) {
-            for (obj in conversations) {
-                val turn = turnFromServer(obj) ?: continue
-                try {
-                    history.saveTurn(turn, emptyList())
-                    turns++
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // one unreadable turn does not stop the rest
-                }
+        for (obj in conversations) {
+            val turn = turnFromServer(obj) ?: continue
+            if (turn.id.lowercase() in known) continue
+            try {
+                history.saveTurn(turn, emptyList())
+                turns++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // one unreadable turn does not stop the rest
             }
         }
         log("CLOUD_SYNC restored records=$restored turns=$turns")
         onRestored()
     }
 
-    private suspend fun sendTurnDeletes(bearer: String) {
+    /** Runs one server request; a [AuthFailure.REJECTED] answer returns false (the caller sets the item aside). */
+    private suspend fun accepted(call: suspend () -> Unit): Boolean = try {
+        call()
+        true
+    } catch (e: AuthException) {
+        if (e.reason != AuthFailure.REJECTED) throw e
+        false
+    }
+
+    private suspend fun sendTurnDeletes(bearer: String): Int {
+        var parked = 0
         for (item in local.pendingTurnDeletes()) {
-            if (item == CloudLocalState.ALL_TURNS) backend.deleteAllConversations(bearer) else backend.deleteConversation(bearer, item)
+            val cutoff = CloudLocalState.deleteAllCutoff(item)
+            val sent = when {
+                cutoff == null -> accepted { backend.deleteConversation(bearer, item) }
+                cutoff == Instant.DISTANT_FUTURE -> accepted { backend.deleteAllConversations(bearer, null, now()) }
+                else -> {
+                    val sentAt = now()
+                    accepted { backend.deleteAllConversations(bearer, minOf(cutoff, sentAt), sentAt) }
+                }
+            }
+            if (!sent) parked++
             local.clearTurnDelete(item)
         }
+        return parked
     }
 
-    private suspend fun sendConditions(bearer: String) {
-        val marker = local.conditionsMarker() ?: return
-        backend.putConditions(bearer, history.conditions())
+    private suspend fun sendConditions(bearer: String): Int {
+        val marker = local.conditionsMarker() ?: return 0
+        val sent = accepted { backend.putConditions(bearer, history.conditions()) }
         local.clearConditionsMarker(marker)
+        return if (sent) 0 else 1
     }
 
-    private suspend fun sendOutbox(bearer: String) {
+    private suspend fun sendOutbox(bearer: String): Int {
         var applied = 0
         var dropped = 0
+        var parked = 0
+        // after a refused batch, events go one by one so only the event the relay refuses is set aside
+        var size = BATCH
         while (true) {
-            if (blocked()) return
-            val batch = events.pending(BATCH)
+            if (blocked()) break
+            val batch = events.pending(size)
             if (batch.isEmpty()) break
-            val statuses = backend.sendEvents(bearer, batch)
+            val statuses = try {
+                backend.sendEvents(bearer, batch)
+            } catch (e: AuthException) {
+                if (e.reason != AuthFailure.REJECTED) throw e
+                if (batch.size > 1) {
+                    size = 1
+                    continue
+                }
+                parked++
+                events.acknowledge(setOf(batch.single().eventId))
+                continue
+            }
             if (statuses.size != batch.size) throw AuthException(AuthFailure.PROTOCOL)
             // Every status is final for its event: applied/duplicate are on the server; the others will never be
             // accepted as they are (counted, content never logged).
@@ -228,6 +282,7 @@ class CloudSync(
             events.acknowledge(batch.map { it.eventId }.toSet())
         }
         if (applied + dropped > 0) log("CLOUD_SYNC sent=$applied dropped=$dropped")
+        return parked
     }
 
     companion object {

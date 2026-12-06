@@ -169,6 +169,17 @@ fun App(
                     },
                     // Fresh view models over what is left, so no screen shows the previous user's records.
                     rebuild = { ready -> phase = running(ready) },
+                    // Login: the store belongs to the first account that signs in; another account must erase it first.
+                    bind = { ready, ref ->
+                        val local = ready.repository as? CloudLocalState
+                        when (val owner = local?.owner()) {
+                            null -> {
+                                local?.bindOwner(ref)
+                                true
+                            }
+                            else -> owner == ref
+                        }
+                    },
                 ),
             )
         }

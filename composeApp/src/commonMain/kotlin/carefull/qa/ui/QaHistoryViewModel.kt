@@ -66,7 +66,7 @@ class QaHistoryViewModel(
     fun cancelDeleteAll() = mutable.update { it.copy(confirmingDeleteAll = false) }
     fun confirmDeleteAll() {
         mutable.update { it.copy(confirmingDeleteAll = false) }
-        mutate { history.deleteAllTurns() }
+        mutate { history.deleteAllTurns(clock.now()) }
     }
     fun deleteTopic(topic: String) = mutate { history.deleteTopic(topic) }
     fun deleteCitedChunk(chunkId: String) = mutate { history.deleteCitedChunk(chunkId) }

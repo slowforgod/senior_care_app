@@ -21,8 +21,7 @@ CREATE TABLE care_records (
   record_id   TEXT NOT NULL,              -- lowercase UUID
   revision    INTEGER NOT NULL,
   kind        TEXT NOT NULL,              -- meal_time | alarm_setting | medication_period | medication_result
-  occurred_at TEXT NOT NULL,              -- from the event (device clock, with offset)
-  received_at INTEGER NOT NULL,
+  received_at INTEGER NOT NULL,           -- server day of receipt (UTC midnight, epoch ms); the event's own time is in enc
   key_version INTEGER NOT NULL,
   enc         BLOB NOT NULL,              -- the whole event JSON (event_id, payload, …)
   PRIMARY KEY (user_id, record_id)
@@ -34,7 +33,6 @@ CREATE TABLE care_record_history (
   record_id   TEXT NOT NULL,
   revision    INTEGER NOT NULL,
   kind        TEXT NOT NULL,
-  occurred_at TEXT NOT NULL,
   received_at INTEGER NOT NULL,
   key_version INTEGER NOT NULL,
   enc         BLOB NOT NULL,
@@ -45,7 +43,7 @@ CREATE TABLE care_record_history (
 CREATE TABLE care_event_receipts (
   user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   event_id    TEXT NOT NULL,
-  fingerprint TEXT NOT NULL,              -- sha256 of the canonical body (as the app's SyncEventCanonical)
+  fingerprint TEXT NOT NULL,              -- HMAC-SHA-256 (key from HEALTH_DATA_KEY via HKDF) of user id + canonical body
   record_id   TEXT NOT NULL,
   revision    INTEGER NOT NULL,
   PRIMARY KEY (user_id, event_id)

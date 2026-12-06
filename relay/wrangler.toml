@@ -36,7 +36,9 @@ TTS_INSTRUCTIONS = "한국어 원어민처럼 자연스럽게 말하세요. 어�
 KAKAO_APP_ID = "1680531"
 # "1" keeps the shared install token (APP_TOKEN_SHA256) working until the app ships login; set "0" afterwards.
 ALLOW_INSTALL_TOKEN = "1"
-# Version of HEALTH_DATA_KEY, stored with every encrypted row (key_version). Change together with the secret.
+# Version of HEALTH_DATA_KEY, stored with every encrypted row (key_version). Do NOT change the secret or this version:
+# only the configured version decrypts (reading older versions is not implemented), so rows under the old key become
+# unreadable (skipped and counted) and receipt fingerprints stop matching. Rotation needs a re-encryption migration first.
 HEALTH_DATA_KEY_VERSION = "1"
 
 # Accounts, consents, sessions (migrations/0001_users.sql); cloud history (0002_cloud_history.sql, not yet applied

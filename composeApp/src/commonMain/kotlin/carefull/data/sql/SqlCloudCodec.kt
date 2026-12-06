@@ -3,16 +3,21 @@ package carefull.data.sql
 /**
  * Schema v5 (cloud-history, 2026-12-06): `cloud_state`, the device's pending cloud work and its account binding. Rows
  * hold no health content:
- * - `turn_delete` / <turn id> or `*`: a Q&A delete the server has not confirmed yet (written in the same transaction as
- *   the local delete)
+ * - `turn_delete` / <turn id>, or `*:<epoch ms>` for "every turn up to that device time" (`*` alone, from builds before
+ *   round 2: every turn): a Q&A delete the server has not confirmed yet (written in the same transaction as the local
+ *   delete)
  * - `conditions` / <change counter>: the registered conditions changed and are not on the server yet
- * - `owner` / <account ref>: the account (GET /v1/me `account_ref`) this store syncs with; set once, cleared only by
- *   withdrawal
+ * - `owner` / <account ref>: the account (GET /v1/me `account_ref`) this store syncs with; set at login or first sync,
+ *   cleared only by an erase (withdrawal, or erasing another account's records before a new login)
+ * - `restore` / `pending`: set with the owner; the server's records have not been merged in yet, so nothing of this
+ *   store may be sent until they are (CloudSync)
  */
 internal object SqlCloudCodec {
     const val TURN_DELETE = "turn_delete"
     const val CONDITIONS = "conditions"
     const val OWNER = "owner"
+    const val RESTORE = "restore"
+    const val PENDING = "pending"
     const val ALL_TURNS = "*"
 
     val EXPECTED_COLUMNS_V5: Map<String, List<String>> = mapOf("cloud_state" to listOf("kind", "item"))
@@ -21,14 +26,15 @@ internal object SqlCloudCodec {
     fun items(session: SqlSession, kind: String): List<String> =
         session.query("SELECT item FROM cloud_state WHERE kind = ? ORDER BY item", listOf(kind)) { c -> buildList { while (c.next()) add(c.text("item")) } }
 
+    /** A turn deleted after a pending delete-all was asked after its time, so the delete-all does not cover it. */
     fun queueTurnDelete(session: SqlSession, turnId: String) {
-        if (items(session, TURN_DELETE).contains(ALL_TURNS)) return // a pending delete-all covers it
         session.execute("INSERT OR IGNORE INTO cloud_state(kind, item) VALUES (?, ?)", listOf(TURN_DELETE, turnId))
     }
 
-    fun queueDeleteAllTurns(session: SqlSession) {
+    /** Every turn up to [atMs] (device clock): replaces the queued single deletes, which it covers. */
+    fun queueDeleteAllTurns(session: SqlSession, atMs: Long) {
         session.execute("DELETE FROM cloud_state WHERE kind = ?", listOf(TURN_DELETE))
-        session.execute("INSERT INTO cloud_state(kind, item) VALUES (?, ?)", listOf(TURN_DELETE, ALL_TURNS))
+        session.execute("INSERT INTO cloud_state(kind, item) VALUES (?, ?)", listOf(TURN_DELETE, "$ALL_TURNS:$atMs"))
     }
 
     /** Replaces the conditions marker with the next counter value (a push in flight clears only the value it read). */
@@ -42,9 +48,11 @@ internal object SqlCloudCodec {
         session.execute("DELETE FROM cloud_state WHERE kind = ? AND item = ?", listOf(kind, item))
     }
 
+    /** Binds the store to [ref] and marks the server restore as pending, in one transaction. */
     fun bindOwner(session: SqlSession, ref: String) {
-        session.execute("DELETE FROM cloud_state WHERE kind = ?", listOf(OWNER))
+        session.execute("DELETE FROM cloud_state WHERE kind IN (?, ?)", listOf(OWNER, RESTORE))
         session.execute("INSERT INTO cloud_state(kind, item) VALUES (?, ?)", listOf(OWNER, ref))
+        session.execute("INSERT INTO cloud_state(kind, item) VALUES (?, ?)", listOf(RESTORE, PENDING))
     }
 
     const val WIPE = "DELETE FROM cloud_state"

@@ -90,7 +90,7 @@ class DeviceDataEraserTest {
     fun aFailingStepStillRunsTheOthersAndReportsWhatIsLeft() = runTest {
         val (care, qa) = filled()
         val failingHistory = object : QaHistoryStore by qa {
-            override suspend fun deleteAllTurns() = throw IllegalStateException("disk")
+            override suspend fun deleteAllTurns(now: Instant) = throw IllegalStateException("disk")
         }
         val notifier = RecordingNotifier()
 
@@ -125,6 +125,8 @@ class DeviceDataEraserTest {
         override suspend fun clearConditionsMarker(marker: String) = Unit
         override suspend fun owner(): String? = null
         override suspend fun bindOwner(ref: String) = Unit
+        override suspend fun restorePending(): Boolean = false
+        override suspend fun restoreDone() = Unit
         override suspend fun restoreConditions(codes: Set<String>, now: Instant) = Unit
         override suspend fun forgetCloud() {
             forgotAfterHistoryEmpty = qa.turns(Instant.parse("2026-12-05T01:00:00Z")).isEmpty() && qa.conditions().isEmpty()

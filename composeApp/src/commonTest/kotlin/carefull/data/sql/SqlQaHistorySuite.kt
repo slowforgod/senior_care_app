@@ -105,7 +105,7 @@ abstract class SqlQaHistorySuite {
             s.saveTurn(turn(2, t0 + 1.minutes), listOf("운동"))
             s.deleteTurn(uuid(1))
             assertEquals(listOf(uuid(2)), s.turns(t0 + 1.hours).map { it.id })
-            s.deleteAllTurns()
+            s.deleteAllTurns(t0 + 1.hours)
             assertEquals(emptyList(), s.turns(t0 + 1.hours))
             val p = s.profile()
             assertEquals(setOf("식이", "운동"), p.topics.map { it.topic }.toSet())
@@ -281,11 +281,14 @@ abstract class SqlQaHistorySuite {
             s.saveTurn(turn(2, t0), emptyList())
             s.deleteTurn(uuid(1))
             assertEquals(listOf(uuid(1)), s.pendingTurnDeletes())
-            s.deleteAllTurns()
-            assertEquals(listOf("*"), s.pendingTurnDeletes(), "delete-all replaces the single deletes")
+            s.deleteAllTurns(t0)
+            val all = "*:${t0.toEpochMilliseconds()}"
+            assertEquals(listOf(all), s.pendingTurnDeletes(), "delete-all (with its time) replaces the single deletes")
             s.deleteTurn(uuid(3))
-            assertEquals(listOf("*"), s.pendingTurnDeletes(), "a pending delete-all covers later single deletes")
-            s.clearTurnDelete("*")
+            assertEquals(listOf(all, uuid(3)), s.pendingTurnDeletes(), "a later single delete is queued too: the delete-all stops at its time")
+            s.deleteAllTurns(t0 + 1.minutes)
+            assertEquals(listOf("*:${(t0 + 1.minutes).toEpochMilliseconds()}"), s.pendingTurnDeletes(), "the newer delete-all covers both")
+            s.clearTurnDelete(s.pendingTurnDeletes().single())
             assertEquals(emptyList(), s.pendingTurnDeletes())
 
             s.setConditions(setOf("hypertension"), t0)
@@ -302,15 +305,21 @@ abstract class SqlQaHistorySuite {
             assertEquals(setOf("diabetes"), s.conditions())
             assertEquals(null, s.conditionsMarker(), "a restored set is not pushed back")
 
+            assertEquals(false, s.restorePending())
             s.bindOwner("a".repeat(64))
+            assertEquals(true, s.restorePending(), "binding marks the restore as pending")
+            s.restoreDone()
+            assertEquals(false, s.restorePending())
             s.bindOwner("b".repeat(64))
             assertEquals("b".repeat(64), s.owner())
+            assertEquals(true, s.restorePending())
         }
         // all of it is durable
         withStore(e) { s ->
             assertEquals("b".repeat(64), s.owner())
+            assertEquals(true, s.restorePending(), "the pending restore survives a restart")
             s.saveSchedule(schedule(4, 0))
-            s.deleteAllTurns()
+            s.deleteAllTurns(t0)
             s.setConditions(setOf("hypertension"), t0)
             assertTrue(s.pending(100).isNotEmpty())
             s.forgetCloud()
@@ -318,6 +327,7 @@ abstract class SqlQaHistorySuite {
             assertEquals(emptyList(), s.pendingTurnDeletes())
             assertEquals(null, s.conditionsMarker())
             assertEquals(null, s.owner())
+            assertEquals(false, s.restorePending())
             assertEquals(3, s.observeSnapshot().first().meals.size, "forgetCloud touches no records (the eraser deletes them)")
         }
         withStore(e) { s ->
@@ -338,7 +348,7 @@ abstract class SqlQaHistorySuite {
             assertIs<MutationResult.Success>(s.deleteAll(DeleteAllCommand(uuid(9), gen, t0)))
         }
         withStore(e) { s ->
-            assertEquals(listOf("*"), s.pendingTurnDeletes())
+            assertEquals(listOf("*:${t0.toEpochMilliseconds()}"), s.pendingTurnDeletes(), "up to the delete-all command's time")
             assertTrue(s.conditionsMarker() != null)
             assertEquals(emptySet(), s.conditions())
         }

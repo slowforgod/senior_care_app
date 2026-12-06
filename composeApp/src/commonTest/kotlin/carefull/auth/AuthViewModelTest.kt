@@ -11,10 +11,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private const val REF_A = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+private const val REF_B = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
 class AuthViewModelTest {
     private class FakeBackend : AuthBackend {
         val calls = mutableListOf<String>()
-        var loginResult: () -> LoginResponse = { LoginResponse(StoredSession("sess-1", 10_000, "순자")) }
+        var loginResult: () -> LoginResponse = { LoginResponse(StoredSession("sess-1", 10_000, "순자"), REF_A) }
         var meResult: () -> Me = { Me("순자", ConsentItem.entries.map { ConsentRecord(it.wire, CONSENT_VERSION, 1) }) }
         var logoutResult: () -> Unit = {}
         var withdrawResult: () -> Boolean = { true }
@@ -34,8 +37,20 @@ class AuthViewModelTest {
     private class FakeDeviceData(private val calls: MutableList<String>) : DeviceData {
         var available = true
         var eraseResult: () -> Unit = {}
+        /** The account the store is bound to (DeviceData.claim binds an unbound one; an erase unbinds it). */
+        var owner: String? = null
+        var claimFails = false
         override fun available() = available
-        override suspend fun eraseAll() { calls += "erase"; eraseResult() }
+        override suspend fun eraseAll() {
+            calls += "erase"
+            eraseResult()
+            owner = null
+        }
+        override suspend fun claim(accountRef: String): DeviceClaim {
+            if (claimFails) throw IllegalStateException("disk")
+            val o = owner ?: accountRef.also { owner = it }
+            return if (o == accountRef) DeviceClaim.Ours else DeviceClaim.OtherAccount
+        }
     }
 
     /** Records mark/clear into the same call list, so their place relative to the server call and the erase shows. */
@@ -488,5 +503,78 @@ class AuthViewModelTest {
         assertEquals(AuthPhase.SignedIn, h.state.phase)
         assertFalse(h.pending.isPending())
         assertEquals(listOf("erase", "clear", "login:kakao-tok:$CONSENT_VERSION"), h.backend.calls.takeLast(3))
+    }
+
+    // ---- another account's records on the phone (cloud-history review F2) -------------------------------------
+
+    @Test
+    fun loginOnAnUnboundPhoneBindsItToTheAccount() = runTest {
+        val h = Harness(this)
+        signUp(h)
+        assertEquals(AuthPhase.SignedIn, h.state.phase)
+        assertEquals(REF_A, h.device.owner)
+    }
+
+    @Test
+    fun aSecondAccountMustEraseTheFirstOnesRecordsBeforeAnythingOpens() = runTest {
+        val h = Harness(this)
+        h.device.owner = REF_B
+        signUp(h)
+        assertEquals(AuthPhase.OtherAccountData, h.state.phase)
+        assertNull(h.store.load(), "no session is stored while the phone holds another account's records")
+        assertFalse("erase" in h.backend.calls, "nothing is erased without the user's confirmation")
+
+        // the erase fails: nothing signs in, the user can try again
+        h.device.eraseResult = { throw IllegalStateException("disk") }
+        h.vm.eraseOtherAccountData(); advanceUntilIdle()
+        assertEquals(AuthPhase.OtherAccountData, h.state.phase)
+        assertEquals(AuthMessage.OtherAccountEraseFailed, h.state.message)
+        assertNull(h.store.load())
+
+        h.device.eraseResult = {}
+        h.vm.eraseOtherAccountData(); advanceUntilIdle()
+        assertEquals(AuthPhase.SignedIn, h.state.phase)
+        assertEquals("sess-1", h.store.load()?.token)
+        assertEquals(REF_A, h.device.owner, "the empty store now belongs to this account")
+        assertEquals("순자", h.state.nickname)
+    }
+
+    @Test
+    fun logoutFromTheOtherAccountScreenKeepsThePhoneAsItIsAndEndsTheSession() = runTest {
+        val h = Harness(this)
+        h.device.owner = REF_B
+        signUp(h)
+        h.vm.leaveOtherAccountData(); advanceUntilIdle()
+        assertEquals(AuthPhase.NeedsConsent, h.state.phase)
+        assertEquals(AuthMessage.LoggedOut, h.state.message)
+        assertTrue("logout:sess-1" in h.backend.calls)
+        assertFalse("erase" in h.backend.calls)
+        assertEquals(REF_B, h.device.owner)
+        assertNull(h.store.load())
+        assertNull(h.vm.eraseOtherAccountData(), "the waiting session is gone")
+    }
+
+    @Test
+    fun aStoredSessionOfAnotherAccountIsTakenOffTheStoreWhenTheRelayAnswers() = runTest {
+        val h = Harness(this, StoredSession("sess-1", 10_000, "순자"))
+        h.device.owner = REF_B
+        h.backend.meResult = { Me("순자", ConsentItem.entries.map { ConsentRecord(it.wire, CONSENT_VERSION, 1) }, REF_A) }
+        h.vm.restore(); advanceUntilIdle()
+        assertEquals(AuthPhase.OtherAccountData, h.state.phase)
+        assertNull(h.store.load())
+        h.vm.eraseOtherAccountData(); advanceUntilIdle()
+        assertEquals(AuthPhase.SignedIn, h.state.phase)
+        assertEquals("sess-1", h.store.load()?.token)
+    }
+
+    @Test
+    fun aStoreThatCannotBeReadForTheCheckFailsTheLoginAndEndsTheSession() = runTest {
+        val h = Harness(this)
+        h.device.claimFails = true
+        signUp(h)
+        assertEquals(AuthPhase.NeedsLogin, h.state.phase)
+        assertEquals(AuthMessage.LoginFailed, h.state.message)
+        assertNull(h.store.load())
+        assertTrue("logout:sess-1" in h.backend.calls)
     }
 }

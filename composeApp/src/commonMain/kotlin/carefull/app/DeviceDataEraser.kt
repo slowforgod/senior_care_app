@@ -41,7 +41,7 @@ class DeviceDataEraser(
         step("medication") { deleteMedication() }
         step("notifications") { notifier.replaceAll(emptyList()) }
         step("delivered_notifications") { notifier.removeDelivered() }
-        step("qa_history") { qaHistory.deleteAllTurns() }
+        step("qa_history") { qaHistory.deleteAllTurns(clock.now()) }
         step("qa_profile") { qaHistory.clearProfile() }
         step("conditions") { qaHistory.setConditions(emptySet(), clock.now()) }
         // last: the steps above queued server work (deletes, conditions) and tombstones that must never reach the next

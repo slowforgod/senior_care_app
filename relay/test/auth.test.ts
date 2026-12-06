@@ -90,6 +90,7 @@ test("login: verifies the Kakao token on the server, stores only member number +
   assert.match(json.session_token, /^[A-Za-z0-9_-]{43}$/);
   assert.equal(json.expires_at, h.now() + SESSION_TTL_MS);
   assert.deepEqual(json.user, { nickname: NICK });
+  assert.deepEqual(Object.keys(json).sort(), ["account_ref", "expires_at", "session_token", "user"]);
 
   assert.deepEqual(h.calls.map((c) => c.url), ["https://kapi.kakao.com/v1/user/access_token_info", "https://kapi.kakao.com/v2/user/me"]);
   for (const c of h.calls) assert.equal((c.init.headers as Record<string, string>).authorization, `Bearer ${KAKAO_TOKEN}`);
@@ -327,6 +328,7 @@ test("GET /v1/me returns nickname and consents; logout deletes only the current 
   assert.notEqual(body.account_ref, await sha256Hex(userId), "domain-separated: not the rate-limit key");
   const again = (await (await handle(req("/v1/me", "GET", { token: b }), h.env, h.deps)).json()) as any;
   assert.equal(again.account_ref, body.account_ref, "stable across sessions of the same account");
+  assert.equal((await login(h)).json.account_ref, body.account_ref, "login returns the same reference as GET /v1/me");
 
   const out = await handle(req("/v1/auth/logout", "POST", { token: a }), h.env, h.deps);
   assert.equal(out.status, 200);

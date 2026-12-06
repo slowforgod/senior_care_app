@@ -157,7 +157,16 @@ export async function handleAuthRoute(request: Request, env: Env, deps: Deps, pa
           .prepare(`INSERT INTO sessions (token_sha256, user_id, created_at, expires_at) SELECT ?, id, ?, ? FROM users WHERE kakao_id = ?`)
           .bind(await sha256Hex(token), now, expiresAt, kakao.kakaoId),
       ]);
-      return respond(200, "done", { session_token: token, expires_at: expiresAt, user: { nickname: kakao.nickname } });
+      // account_ref lets the app check, before it stores the session, that the device's records belong to this account
+      // (cloud-history review F2).
+      const user = await db.prepare("SELECT id FROM users WHERE kakao_id = ?").bind(kakao.kakaoId).first<{ id: string }>();
+      if (user === null) return fail(503, "upstream_error");
+      return respond(200, "done", {
+        session_token: token,
+        expires_at: expiresAt,
+        user: { nickname: kakao.nickname },
+        account_ref: await accountRef(user.id),
+      });
     }
 
     const session = await findSession(request, env, deps.now());

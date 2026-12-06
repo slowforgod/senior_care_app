@@ -389,36 +389,10 @@ object CareEngine {
         val live = records.filter { it.operation == Operation.Upsert && it.payload != null && it.recordId !in fences }
             .associateBy { it.recordId }.values.sortedBy { it.recordId }
         if (live.isEmpty() && fences.isEmpty()) return Transition(state, 0)
-        val meals = live.mapNotNull { it.payload as? SyncPayload.MealTime }.associate { it.mealSlot to LocalTime.parse(it.localTime) }
-        val alarms = live.mapNotNull { e ->
-            val setting = alarmSettingOf(e.payload!!) ?: return@mapNotNull null
-            val zone = when (val p = e.payload) {
-                is SyncPayload.AlarmRelative -> p.timeZone
-                is SyncPayload.AlarmFixed -> p.timeZone
-                else -> return@mapNotNull null
-            }
-            Triple(alarmKey(setting), setting, TimeZone.of(zone))
-        }
-        fun link(p: SyncPayload.MedicationResult): Pair<String, OccurrenceMeta>? {
-            for ((key, setting, zone) in alarms) {
-                val day = p.scheduledAt.instant.toLocalDateTime(zone).date
-                val found = try {
-                    AlarmCalculator.occurrencesOn(setting, meals, day, zone).firstOrNull { it.second.scheduledAt == p.scheduledAt.instant }
-                } catch (e: DomainValidationException) {
-                    null
-                } ?: continue
-                return "occ:$key:${found.first}" to OccurrenceMeta(key, found.first, zone.id)
-            }
-            return null
-        }
+        val link = occurrenceLinker(live.map { it.payload!! })
         val current = live.associate { e ->
             val p = e.payload!!
-            val (key, meta) = when (p) {
-                is SyncPayload.MedicationPeriod -> PERIOD_KEY to null
-                is SyncPayload.MealTime -> "meal:${p.mealSlot.wire}" to null
-                is SyncPayload.AlarmRelative, is SyncPayload.AlarmFixed -> (alarmSettingOf(p)?.let(::alarmKey)) to null
-                is SyncPayload.MedicationResult -> link(p)?.let { it.first to it.second } ?: (null to null)
-            }
+            val (key, meta) = restoredKey(p, link)
             e.recordId to RecordCurrent(e.recordId, e.revision, p, key, meta, e.occurredAt.instant)
         }
         val next = CareState(
@@ -429,6 +403,118 @@ object CareEngine {
             fences = fences,
         )
         return Transition(next, live.size)
+    }
+
+    /**
+     * Restore into a store that already holds records written on this device before its first sync (review F3: a
+     * schedule set up on a new phone while the first sync was failing). Precondition (CloudSync): none of this
+     * store's events was ever sent; nothing is sent while its restore is pending.
+     *
+     * - A server record the device already has or has fenced (an earlier, interrupted restore) stays as on the device.
+     * - Schedule identity: one schedule per account. When the device has a schedule of its own (a period, meal time
+     *   or alarm it created), that is the user's latest intent: the server's other schedule records and its future
+     *   unanswered occurrences get tombstones in the outbox. Otherwise the server's schedule is restored.
+     * - The server's dose results (answered or past) are restored. One is linked to its alarm when a current alarm puts
+     *   an occurrence at exactly its time; a device occurrence for the same alarm and day that was not answered (and
+     *   never sent) gives way to it, an answered one keeps its place and the server's is kept unlinked.
+     * - Device events for records the server does not know and the device no longer has leave the outbox (nothing to
+     *   tell the server); the server's fences are added; receipts of restored events are kept (an echo is a duplicate).
+     *
+     * Returns the number of restored records; an unchanged state is returned as the same object.
+     */
+    fun mergeSnapshot(state: CareState, records: List<SyncEvent>, fences: Map<String, Long>, now: Instant): Transition<Int> {
+        val serverLive = records.filter { it.operation == Operation.Upsert && it.payload != null && it.recordId !in fences }
+            .associateBy { it.recordId }.values.sortedBy { it.recordId }
+        val serverIds = serverLive.map { it.recordId }.toSet() + fences.keys
+        val incoming = serverLive.filter { it.recordId !in state.records && it.recordId !in state.fences }
+        val ownSchedule = state.records.values.any { isSchedule(it.payload) && it.recordId !in serverIds }
+        val (replaced, restore) = if (ownSchedule) {
+            incoming.partition { e ->
+                val p = e.payload!!
+                isSchedule(p) || (p is SyncPayload.MedicationResult && isRecalculable(p, now))
+            }
+        } else {
+            emptyList<SyncEvent>() to incoming
+        }
+
+        var records2 = state.records
+        var history = state.history
+        var receipts = state.eventReceipts
+        var outbox = state.outbox
+        var fences2 = state.fences + fences.filterKeys { it !in state.fences }
+        val at = WireTimestamp.parse("occurred_at", now.toString())
+        for (e in replaced) {
+            if (e.revision >= MAX_REVISION) continue // cannot be tombstoned on the wire: the server copy stays
+            val tombstone = SyncEvent(
+                derivedUuid("merge:${e.recordId}", "tombstone:${e.revision + 1}"), e.recordId, e.revision + 1, Operation.DeleteTombstone, at, null,
+            )
+            receipts = receipts + (tombstone.eventId to receiptOf(tombstone))
+            outbox = outbox + tombstone
+            fences2 = fences2 + (e.recordId to tombstone.revision)
+        }
+        val link = occurrenceLinker(records2.values.map { it.payload } + restore.map { it.payload!! }.filter(::isSchedule))
+        for (e in restore) {
+            val p = e.payload!!
+            var (key, meta) = restoredKey(p, link)
+            if (p is SyncPayload.MedicationResult && key != null) {
+                val local = records2.values.firstOrNull { it.logicalKey == key }
+                if (local != null) {
+                    val lp = local.payload as? SyncPayload.MedicationResult
+                    if (lp != null && lp.systemStatus != SystemStatus.Responded && local.recordId !in serverIds) {
+                        records2 = records2 - local.recordId
+                        history = history.filter { it.recordId != local.recordId }
+                    } else {
+                        key = null
+                        meta = null
+                    }
+                }
+            }
+            records2 = records2 + (e.recordId to RecordCurrent(e.recordId, e.revision, p, key, meta, e.occurredAt.instant))
+            history = history + HistoryEntry(e.recordId, e.revision, p, DEVELOPER_FIXTURE_ACTOR, e.occurredAt.instant)
+            receipts = receipts + (e.eventId to receiptOf(e))
+        }
+        outbox = outbox.filter { it.recordId in records2 || it.recordId in serverIds }
+        val next = state.copy(records = records2, history = history, eventReceipts = receipts, outbox = outbox, fences = fences2)
+        if (next == state) return Transition(state, 0)
+        return Transition(next.copy(generation = state.generation + 1), restore.size)
+    }
+
+    private fun isSchedule(p: SyncPayload) =
+        p is SyncPayload.MedicationPeriod || p is SyncPayload.MealTime || p is SyncPayload.AlarmRelative || p is SyncPayload.AlarmFixed
+
+    /** The logical key (and occurrence link) of a restored record, as [saveSchedule] and [refreshOccurrences] make them. */
+    private fun restoredKey(p: SyncPayload, link: (SyncPayload.MedicationResult) -> Pair<String, OccurrenceMeta>?): Pair<String?, OccurrenceMeta?> =
+        when (p) {
+            is SyncPayload.MedicationPeriod -> PERIOD_KEY to null
+            is SyncPayload.MealTime -> "meal:${p.mealSlot.wire}" to null
+            is SyncPayload.AlarmRelative, is SyncPayload.AlarmFixed -> (alarmSettingOf(p)?.let(::alarmKey)) to null
+            is SyncPayload.MedicationResult -> link(p)?.let { it.first to it.second } ?: (null to null)
+        }
+
+    /** Links a dose result to the alarm (among [schedule]'s) that puts an occurrence at exactly its scheduled time. */
+    private fun occurrenceLinker(schedule: Collection<SyncPayload>): (SyncPayload.MedicationResult) -> Pair<String, OccurrenceMeta>? {
+        val meals = schedule.mapNotNull { it as? SyncPayload.MealTime }.associate { it.mealSlot to LocalTime.parse(it.localTime) }
+        val alarms = schedule.mapNotNull { p ->
+            val setting = alarmSettingOf(p) ?: return@mapNotNull null
+            val zone = when (p) {
+                is SyncPayload.AlarmRelative -> p.timeZone
+                is SyncPayload.AlarmFixed -> p.timeZone
+                else -> return@mapNotNull null
+            }
+            Triple(alarmKey(setting), setting, TimeZone.of(zone))
+        }
+        return link@{ p ->
+            for ((key, setting, zone) in alarms) {
+                val day = p.scheduledAt.instant.toLocalDateTime(zone).date
+                val found = try {
+                    AlarmCalculator.occurrencesOn(setting, meals, day, zone).firstOrNull { it.second.scheduledAt == p.scheduledAt.instant }
+                } catch (e: DomainValidationException) {
+                    null
+                } ?: continue
+                return@link "occ:$key:${found.first}" to OccurrenceMeta(key, found.first, zone.id)
+            }
+            null
+        }
     }
 
     // ---- projection -----------------------------------------------------------------------------------------
