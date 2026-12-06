@@ -287,6 +287,7 @@ final class CarefullFlowUITests: XCTestCase {
         openSettings(app, step: 2)
         let breakfast = element(app, "meal_breakfast")
         scrollTo(app, breakfast)
+        waitForStableFrame(breakfast, timeout: 6) // a tap on a decelerating list only stops the scroll
         tapToFocus(app, breakfast)
         breakfast.typeText("21:00")
         XCTAssertFalse(keyboardGone(app, timeout: 2), "keyboard not shown (hardware keyboard connected?)")
