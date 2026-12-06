@@ -11,6 +11,7 @@ compatibility_date = "2026-11-01"
 workers_dev = true
 
 [vars]
+RETRIEVAL_MODE = "dense"
 # OpenAI Chat Completions (spec §7.5).
 UPSTREAM_BASE_URL = "https://api.openai.com"
 MODEL_ID = "gpt-6-luna"
