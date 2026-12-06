@@ -504,3 +504,67 @@ the withdrawal flow is used by participants because it is user-facing text about
 open. Limitation: reviewer and implementer are the same provider/model family (Claude), so this is not a
 cross-model independent review; it was done in a fresh context by an agent that did not write the code. No review
 result is deployment or participant-release approval.
+
+## Delta review — attempt 7 (Implementation round 7, candidate b349ec3 on kakao-auth-followup)
+
+```text
+Task / Stage / Attempt: carefull-kakao-auth-2026-12-04 / Code Review / 7 (delta: fixes for R6-1, R6-2, residual note)
+Role: independent reviewer (Claude subagent started by the coordinator session_01WYcL1HNyu8Xty2RA9GLzhf; did not write
+  b349ec3). Same provider/model family as the implementer — limitation recorded below.
+  AGENTS.md gpt-6.1-terra/high not used (현 2026-12-04 06:59: Claude implements, an agent that did not write it reviews).
+Base / Candidate: c7b4251 .. b349ec3 (code + round7.md in one commit), worktree /Users/user/Desktop/harness/carefull-auth,
+  branch kakao-auth-followup. git status clean before; no source/test/config changed by the reviewer, nothing pushed
+  or deployed, no remote wrangler/D1 command, Secrets.xcconfig not read.
+Read: full diff (13 files), round7.md (notes only, not evidence), review attempt 6; AuthViewModel (restore, resume,
+  login, confirmWithdraw, texts), AuthApi.call/withdraw, App.kt (platformOnce, authScope, PhasedDeviceData wiring),
+  QaFeature/QaPlatform, RegisteredConditions, CloudTextToSpeech.stop, IosAudioCapture.stop, RelayConfig,
+  MedicationSignals, QaViewModel state, MainViewController (flag namespace), iOSApp.swift/ContentView.swift
+  (DebugLaunch.namespace), MedicationNotificationBridge.
+```
+
+### Prior findings
+
+| Finding | Result | Evidence |
+|---|---|---|
+| R6-1 (P3) resumed withdrawal over-claims the server deletion | FIXED | Three states (`PendingWithdrawal.kt:11-39`; iOS integer: absent/0 = none, 1 = started, 2 = confirmed, `UserDefaultsPendingWithdrawal.kt:19-34`, `setInteger` + `synchronize()` on every write, `removeObjectForKey` + `synchronize()` on clear). The only writer of `markServerConfirmed` is a returned (2xx, `deleted:true`) `backend.withdraw`: `confirmWithdraw` `AuthViewModel.kt:283` and the resume retry `:145`. Transitions checked: confirmWithdraw success → started → confirmed → erase → clear (erase failure keeps confirmed, session cleared → next start: confirmed, no retry, `WithdrawalResumed` — true, DELETE did succeed); NETWORK/SERVER/PROTOCOL/401 → `clear()` (nothing erased, unchanged); cancelled during DELETE → started + session kept → next start retries; cancelled after `:283` (during erase) → confirmed + session kept → next start skips the retry, erases, `WithdrawalResumed`. `resumeWithdrawal` (`:133-158`): stored confirmed → no retry; started + session → one retry, success → confirmed persisted before the erase, 401/NETWORK/SERVER → unconfirmed (all `Exception`, `AuthApi.call` wraps every non-cancellation failure); started + no session → unconfirmed; erase failure → flag kept with its state, `WithdrawalResumeDeviceDataLeft` (no server claim). The round-6 case (a) — failed retry + failed erase, then a start without a session — now ends in `WithdrawalResumedServerUnconfirmed` (test `aFailedRetryAndAFailedEraseNeverTurnIntoAServerDeletionClaimAtTheStartAfter`). `login()` with the flag set (`:196-204`) erases first and clears; it is reachable only from NeedsLogin, after the resume notice was shown. No path shows `WithdrawalResumed`/`Withdrawn*` without a successful DELETE in this or an earlier run. Round-6 boolean `true` → `integerForKey` 1 → started/unconfirmed (iOS test). Texts (`:340-344`): Resumed = server+device deleted (only when confirmed); ServerUnconfirmed = device deleted, server not confirmed, log in and withdraw again; DeviceDataLeft = no server claim. Simulator probe confirms states 1, 2 and a round-6 boolean (qa.md attempt 7). |
+| R6-2 (P3) in-memory conditions survive the erase | FIXED | `QaPlatform.forgetUser()` (`QaFeature.kt:42-46`): `conditions.codes = emptySet()`, `tts.stop()`, `capture.stop()`. `PhasedDeviceData.eraseAll` (`PhasedDeviceData.kt:30-40`): `opened.await` → stopScreens → `cancelAndJoin` → `forgetMemory()` (inside `try`) → erase → `rebuild` in `finally`; so it runs after the join, before the erase, and also when the erase then fails (test order `opening, late write, forget, erase, rebuild`; failed erase `forget, rebuild`). An Unavailable store throws before any step. `App.kt:123` touches the platform only if `platformOnce.isInitialized()`; `lazy(NONE)` and all callers on Main. Thread: `eraseAll` runs on `authScope` (`Dispatchers.Main`, `App.kt:108`) and resumes on Main after `await`/`join`, so `CloudTextToSpeech.stop()` (main-only) is called on Main. A failed reload after the rebuild leaves codes empty; a failed erase rebuilds with the old store, but the user is then at NeedsConsent with the flag set and `login()` erases (forget again) before any new session. Other per-user state checked: `QaViewModel` turns/readout/pending audio, `ConditionsViewModel`, `QaHistoryViewModel` live in the phase (rebuilt); `RelayConfig.sessionWasRejected` is an auth flag, not user data; `MedicationSignals` holds only Unit signals; `IosQaPlatform.bundleSha`, rules, network monitor are not per-user; `CloudTextToSpeech` prefetches are cancelled by `stop()`. Nothing else of the previous user found in memory after the erase. |
+| Residual (round 6): 복용함/건너뜀 action during the erase | ADDRESSED (documented window) | `MedicationNotificationBridge.handleResponse` checks `withdrawalBlocksActions(namespace)` before the launch (`IosMedicationNotifier.kt:185-189`, `completion()` then return) and `record` checks again after the store opened (`:211-216`, lease released in `finally`). Namespace: Swift passes `DebugLaunch.namespace` to `handleResponse` (`iOSApp.swift:38`) and to `MainViewController` (`ContentView.swift:7`), which builds `UserDefaultsPendingWithdrawal(namespace)` (`MainViewController.kt:62`); Release → nil → production key on both sides. Completion: every return path calls it (non-dose branch, blocked branch, launched branch in `finally`). The flag is set before DELETE and cleared only after the erase or on a server failure (nothing erased), so the remaining window is an action whose second check ran before `mark()` and whose write is still running when the erase starts (after the DELETE round-trip) — the KDoc's "one store write" is honest. Fake-session builds use the in-memory flag, so the bridge never sees a fake withdrawal (documented). While a failed erase keeps the flag, dose actions are ignored; the user is signed out then and `login()` erases first, so this is the intended behaviour. |
+
+### Findings
+
+No P0/P1/P2.
+
+```text
+P3 R7-1 composeApp/src/iosTest/kotlin/carefull/platform/MedicationNotificationBridgeWithdrawalTest.kt:19-36 — test gap,
+  not a defect: only the pre-launch check (IosMedicationNotifier.kt:185) is exercised; the second check after the store
+  opened (IosMedicationNotifier.kt:213, a withdrawal started while the store was opening) has no test, and the App.kt
+  wiring of forgetMemory (App.kt:123) is only covered indirectly. Optional: a seam to start the flag between
+  lease.get() and the check, or a hosted test.
+```
+
+Test quality: the new/changed tests fail on round-6 behaviour, not only on compilation — round 6 showed `WithdrawalResumed`
+for 401 and for "flag without session" (both now asserted as `WithdrawalResumedServerUnconfirmed`), never recorded
+`confirmed` (asserted in the success order and after an erase failure), always retried when a session was stored
+(`anAppStoppedAfterASuccessfulDeleteDoesNotRetry…` asserts no `withdraw:` call), and its PhasedDeviceData had no
+`forget` step; on round-6 code the bridge would launch a write and not complete synchronously. The two-start R6-1 (a)
+test asked for in attempt 6 exists. Weak spot: `assertFalse(pending.isServerConfirmed())` after a completed resume
+(`AuthViewModelTest.kt:348, the success case of the resume test`) is true for any cleared flag. Gaps (not defects): R7-1; no real app kill on the Simulator
+between DELETE and erase (state 2 covered by the manual probe with a pre-written value).
+
+### Acceptance (delta)
+
+| AC | Status | Evidence |
+|---|---|---|
+| AC-A06 withdrawal (amended) | DONE (unit, Simulator failure path) / success path UNVERIFIED on screen | AuthViewModelTest 19; UI test `testWithdrawConfirmation…OfflineDeletesNothing` |
+| AC-A08 device erase on withdrawal | DONE (unit + code + manual probe); R6-1, R6-2 fixed; P3 R7-1 test gap | AuthViewModelTest, PhasedDeviceDataTest 4, QaPlatformForgetUserTest 1, UserDefaultsPendingWithdrawalTest 3, MedicationNotificationBridgeWithdrawalTest 1; probes in qa.md attempt 7 |
+| AC-A09 gate, offline start, later 401 | DONE (unit, Simulator consent→login) | unchanged tests pass; `testConsentThenNextShowsKakaoLoginScreen` |
+| AC-A01…A05, A07 | unchanged, tests still pass | qa.md attempt 7 |
+| AC-R01…R08 | unchanged (no relay diff), tests pass | relay npm test |
+
+### Verdict
+
+Status: PASS — R6-1 and R6-2 are fixed and the round-6 residual note is addressed with an honestly documented
+window; no P0–P3 defect; one P3 test-gap note (R7-1) that does not block. W-4 (`ios-symbols`) stays open.
+Limitation: reviewer and implementer are the same provider/model family (Claude), so this is not a cross-model
+independent review; it was done in a fresh context by an agent that did not write the code. No review result is
+deployment or participant-release approval.
