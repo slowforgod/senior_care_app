@@ -8,6 +8,7 @@ import carefull.domain.care.MutationResult
 import carefull.domain.care.RecordAlarmResultCommand
 import carefull.domain.care.RefreshOccurrencesCommand
 import carefull.feature.medication.IdGenerator
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,6 +30,8 @@ class MedicationAlarmCoordinator(
     private val ids: IdGenerator,
     private val zone: TimeZone = TimeZone.of("Asia/Seoul"),
     private val log: (String) -> Unit = {},
+    /** The check-in settings in use (plan §1); null: no check-in notifications. Merged into the one plan below. */
+    private val checkin: (suspend () -> carefull.checkin.CheckinSettings)? = null,
 ) {
     private val mutex = Mutex()
 
@@ -36,6 +39,9 @@ class MedicationAlarmCoordinator(
 
     /** After the user saved alarms: the right moment to ask for notification permission (MVP §6.2). */
     suspend fun afterSave(): NotificationPermission = run(ask = true)
+
+    /** The user switched a check-in on: asks for notification permission the first time, then rebuilds the requests. */
+    suspend fun afterCheckinChange(): NotificationPermission = run(ask = false, askForCheckin = true)
 
     fun openSettings() = notifier.openSettings()
 
@@ -46,15 +52,23 @@ class MedicationAlarmCoordinator(
         return r
     }
 
-    private suspend fun run(ask: Boolean): NotificationPermission = mutex.withLock {
-        val permission = if (ask && repository.observeSnapshot().first().alarms.isNotEmpty()) notifier.requestPermission() else notifier.permission()
+    private suspend fun run(ask: Boolean, askForCheckin: Boolean = false): NotificationPermission = mutex.withLock {
+        val permission = if (askForCheckin || (ask && repository.observeSnapshot().first().alarms.isNotEmpty())) notifier.requestPermission() else notifier.permission()
         val allowed = when (permission) {
             NotificationPermission.Granted -> true
             NotificationPermission.Denied -> false
             NotificationPermission.NotDetermined -> null
         }
         maintenance?.refreshOccurrences(RefreshOccurrencesCommand(ids.newId(), clock.now(), zone, allowed))
-        val plan = NotificationPlanner.plan(repository.observeSnapshot().first(), clock.now(), zone)
+        // One list for replaceAll (it removes every `carefull.` request): doses and check-ins must not erase each other.
+        val checkinPlan = try {
+            checkin?.let { carefull.checkin.CheckinPlanner.plan(it()) }.orEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+        val plan = NotificationPlanner.plan(repository.observeSnapshot().first(), clock.now(), zone) + checkinPlan
         notifier.replaceAll(plan)
         log("MED_ALARM sync permission=$permission requests=${plan.size}")
         permission

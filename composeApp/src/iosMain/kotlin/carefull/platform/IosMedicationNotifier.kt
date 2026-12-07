@@ -1,5 +1,10 @@
 package carefull.platform
 
+import carefull.checkin.CheckinPlanner
+import carefull.checkin.CheckinSignals
+import carefull.checkin.CheckinSlot
+import carefull.checkin.CheckinStore
+import carefull.checkin.planSource
 import carefull.contract.UserResult
 import carefull.core.time.SystemAppClock
 import carefull.app.RandomIdGenerator
@@ -67,7 +72,9 @@ object IosMedicationNotifier : MedicationNotifier {
         val skipped = UNNotificationAction.actionWithIdentifier(ACTION_SKIPPED, resultLabel(UserResult.Skipped), UNNotificationActionOptionAuthenticationRequired)
         val unsure = UNNotificationAction.actionWithIdentifier(ACTION_UNSURE, resultLabel(UserResult.Unsure), UNNotificationActionOptionAuthenticationRequired)
         val category = UNNotificationCategory.categoryWithIdentifier(CATEGORY, listOf(taken, skipped, unsure), emptyList<Any>(), UNNotificationCategoryOptionNone)
-        center.setNotificationCategories(setOf(category))
+        // The check-in notification has no action buttons: a tap opens its question (CheckinSignals).
+        val checkin = UNNotificationCategory.categoryWithIdentifier(CheckinPlanner.CATEGORY, emptyList<Any>(), emptyList<Any>(), UNNotificationCategoryOptionNone)
+        center.setNotificationCategories(setOf(category, checkin))
     }
 
     override suspend fun permission(): NotificationPermission = suspendCancellableCoroutine { cont ->
@@ -123,10 +130,9 @@ object IosMedicationNotifier : MedicationNotifier {
             setTitle(p.title)
             setBody(p.body)
             setSound(UNNotificationSound.defaultSound())
-            if (p.alarmKey != null) {
-                setCategoryIdentifier(CATEGORY)
-                setUserInfo(mapOf<Any?, Any?>(USER_INFO_ALARM_KEY to p.alarmKey))
-            }
+            // dose alarms keep the dose category; any other request names its own (check-in)
+            (p.category ?: if (p.alarmKey != null) CATEGORY else null)?.let { setCategoryIdentifier(it) }
+            if (p.alarmKey != null) setUserInfo(mapOf<Any?, Any?>(USER_INFO_ALARM_KEY to p.alarmKey))
         }
         val components = NSDateComponents()
         when (val t = p.trigger) {
@@ -181,7 +187,10 @@ object MedicationNotificationBridge {
             else -> null
         }
         if (result == null) {
-            if (requestIdentifier.startsWith(NotificationPlanner.PREFIX)) MedicationSignals.requestOpenMedication()
+            // A check-in request id (`carefull.checkin.<slot>`) opens that question; every other Carefull request the doses.
+            val checkinSlot = CheckinSlot.fromNotificationId(requestIdentifier)
+            if (checkinSlot != null) CheckinSignals.requestOpenCheckin(checkinSlot)
+            else if (requestIdentifier.startsWith(NotificationPlanner.PREFIX)) MedicationSignals.requestOpenMedication()
             completion()
             return
         }
@@ -222,6 +231,8 @@ object MedicationNotificationBridge {
                 is StorageOpenResult.Ready -> MedicationAlarmCoordinator(
                     opened.repository, opened.repository as? CareMaintenance, IosMedicationNotifier, SystemAppClock(), RandomIdGenerator,
                     log = { NSLog(it.replace("%", "%%")) },
+                    // the saved check-in settings: rebuilding the requests after a dose answer must not drop them
+                    checkin = (opened.repository as? CheckinStore)?.planSource(),
                 ).onNotificationAction(alarmKey, firedAt, result)
                 is StorageOpenResult.Unavailable -> NSLog("MED_ALARM action_store_unavailable")
             }

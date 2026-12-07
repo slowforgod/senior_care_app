@@ -39,6 +39,8 @@ data class PlannedNotification(
     val body: String,
     /** Set for dose alarms: the notification offers `약 먹음 / 약 안 먹음 / 기억이 안남` and the response is recorded on this alarm. */
     val alarmKey: String?,
+    /** Notification category (iOS `categoryIdentifier`); null: dose alarms use the dose category, everything else none. */
+    val category: String? = null,
 )
 
 /** Platform local notifications. iOS: UNUserNotificationCenter; Android: not wired yet ([NoopMedicationNotifier]). */
