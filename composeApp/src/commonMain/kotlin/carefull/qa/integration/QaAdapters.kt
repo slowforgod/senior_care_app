@@ -181,6 +181,7 @@ class AnswerReadoutFactory(private val tts: TextToSpeech) : QaReadoutFactory {
         return object : QaReadout {
             override val readsAutomatically get() = readout.readsAutomatically
             override val canRead get() = readout.canRead
+            override val isSpeaking get() = readout.isSpeaking
             override fun accept(line: AnswerLine): String = when (line) {
                 is AnswerLine.Sourced -> readout.accept(SentenceSource.SOURCED, line.text)
                 is AnswerLine.General -> readout.accept(SentenceSource.GENERAL, line.text, line.preface)

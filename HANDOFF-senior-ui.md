@@ -1,5 +1,11 @@
 # HANDOFF: senior UI rework (senior-ui branch)
 
+## 읽는 동안 취소 유지 (2026-12-07, senior-ui-stop-read)
+
+현 2026-12-07 결정: 답 글자가 다 나온 뒤(Done 등)에도 읽는 중이면 취소 버튼(`qa_cancel`)을 계속 보인다. 누르면 읽기만 멈추고 답·줄·라벨·저장 기록은 그대로다. 읽기가 끝나거나 멈추면 취소가 사라지고 마이크/글자 입력이 나온다. "그만 읽기"는 되살리지 않았다. 이전 리뷰 N2의 해결.
+- 흐름: `TextToSpeech.isSpeaking` → `AnswerReadout.isSpeaking` → `QaReadout.isSpeaking` → `QaViewModel.finish()`가 `QaUiState.speaking`을 켜고 250ms 간격으로 확인해 끝나면 끈다. 화면은 `speaking`이면 `onStopReading`을 부르는 취소를 보인다. 새 질문·onCancel은 확인 작업을 취소한다.
+- 테스트: QaViewModelTest 3건 추가, AnswerReadoutTest 1건 추가. 병합은 하지 않음.
+
 ## 119 버튼 제거 (2026-12-07, senior-ui-119)
 
 ### 독립 리뷰 (Opus, 읽기 전용): PASS

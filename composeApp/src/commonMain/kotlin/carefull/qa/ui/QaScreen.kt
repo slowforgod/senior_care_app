@@ -130,7 +130,9 @@ fun QaScreen(
                 QaPhase.Recording -> MicButton("말하기 끝", recording = true, compact = compact, onClick = vm::onMicTapped)
                 QaPhase.Transcribing, QaPhase.Checking, QaPhase.Retrieving, QaPhase.Waiting -> CancelButton(vm)
                 QaPhase.Answering -> CancelButton(vm)
-                else -> IdleControls(s, vm, typing, compact) { typing = it }
+                // Finished but still reading aloud: 취소 stops only the reading (현 2026-12-07).
+                else -> if (s.speaking) BigOutlined("취소", Modifier.fillMaxWidth().testTag("qa_cancel"), vm::onStopReading)
+                else IdleControls(s, vm, typing, compact) { typing = it }
             }
         }
     }

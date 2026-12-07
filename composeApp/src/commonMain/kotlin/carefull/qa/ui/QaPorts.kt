@@ -101,6 +101,9 @@ interface QaReadout {
     val readsAutomatically: Boolean
     val canRead: Boolean
 
+    /** True while speech is still being read or queued. */
+    val isSpeaking: Boolean
+
     /** Returns the text to show (with the source mention added when the model left it out). */
     fun accept(line: AnswerLine): String
 

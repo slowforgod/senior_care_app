@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -81,6 +83,9 @@ class QaViewModelTest {
         var stops = 0
         var generalSeen = false
         override val canRead = true
+        /** What the speaker still has queued; [stop] empties it. */
+        var speaking = false
+        override val isSpeaking get() = speaking
         override fun accept(line: AnswerLine): String {
             val t = when (line) {
                 is AnswerLine.General -> if (!generalSeen && !line.text.contains("AI")) "이건 AI의 일반적인 설명인데요, ${line.text}" else line.text
@@ -93,13 +98,15 @@ class QaViewModelTest {
         }
         override fun acceptFixed(text: String, replaceAll: Boolean): String { if (replaceAll) stops++; if (readsAutomatically) spoken += text; return text }
         override fun readAll() = true
-        override fun stop() { stops++ }
+        override fun stop() { stops++; speaking = false }
     }
 
     private class Readouts : QaReadoutFactory {
         val made = mutableListOf<Pair<QaInput, FakeReadout>>()
+        /** New readouts start with speech still queued (the speaker is behind the text). */
+        var speakingAtCreate = false
         override fun create(input: QaInput, readingEnabled: Boolean): QaReadout =
-            FakeReadout(input == QaInput.VOICE && readingEnabled).also { made += input to it }
+            FakeReadout(input == QaInput.VOICE && readingEnabled).also { it.speaking = speakingAtCreate; made += input to it }
     }
 
     private class Fixture(val vm: QaViewModel, val voice: FakeVoice, val engine: FakeEngine, val readouts: Readouts, val history: QaHistoryStore)
@@ -114,6 +121,59 @@ class QaViewModelTest {
 
     private val sourced = AnswerLine.Sourced("질병관리청 자료를 보면, 정해진 시간에 드세요.", listOf("kdca:6765#4"), "질병관리청 · 고혈압 · 2024-01-01")
     private val general = AnswerLine.General("꾸준히 드시는 게 중요해요.")
+
+    @Test
+    fun cancelOfferedWhileFinishedAnswerIsStillReadAndStopsOnlyTheReading() = runTest {
+        val f = fixture()
+        f.engine.events = { flowOf(QaEvent.Append(sourced), QaEvent.Append(general), QaEvent.Finished("completed")) }
+        f.vm.onDraftChanged("혈압약은 언제 먹어요?")
+        // a voice question reads automatically; the fake speaker keeps the queue going after Done
+        f.readouts.speakingAtCreate = true
+        f.vm.onSubmit()
+        runCurrent()
+        val before = f.vm.state.value
+        assertEquals(QaPhase.Done, before.phase)
+        assertTrue(before.speaking, "(a) Done while the speaker is still speaking: 취소 is available")
+        val savedBefore = f.history.turns(now)
+
+        f.vm.onStopReading()
+
+        val after = f.vm.state.value
+        assertEquals(1, f.readouts.made.single().second.stops, "(b) the speaker was stopped")
+        assertFalse(after.speaking)
+        assertEquals(QaPhase.Done, after.phase)
+        assertEquals(before.lines, after.lines, "the answer text, labels and lines stay")
+        assertEquals(before.question, after.question)
+        assertEquals(savedBefore, f.history.turns(now), "the saved history is untouched")
+    }
+
+    @Test
+    fun cancelIsNoLongerOfferedWhenReadingEndsByItself() = runTest {
+        val f = fixture()
+        f.engine.events = { flowOf(QaEvent.Append(sourced), QaEvent.Finished("completed")) }
+        f.readouts.speakingAtCreate = true
+        f.vm.onDraftChanged("혈압약은 언제 먹어요?")
+        f.vm.onSubmit()
+        runCurrent()
+        assertTrue(f.vm.state.value.speaking)
+
+        f.readouts.made.single().second.speaking = false // the last sentence ended
+        advanceTimeBy(1_000)
+        runCurrent()
+
+        assertFalse(f.vm.state.value.speaking, "(c) reading ended by itself: 취소 is gone")
+        assertEquals(QaPhase.Done, f.vm.state.value.phase)
+    }
+
+    @Test
+    fun cancelIsNotOfferedAfterDoneWhenNothingIsBeingRead() = runTest {
+        val f = fixture()
+        f.engine.events = { flowOf(QaEvent.Append(sourced), QaEvent.Finished("completed")) }
+        f.vm.onDraftChanged("혈압약은 언제 먹어요?")
+        f.vm.onSubmit()
+        runCurrent()
+        assertFalse(f.vm.state.value.speaking)
+    }
 
     @Test
     fun voiceQuestionGoesThroughEveryStateAndIsSavedOnce() = runTest {

@@ -63,6 +63,9 @@ class AnswerReadout(
         return true
     }
 
+    /** True while a sentence is being read or waits in the queue (the screen keeps 취소 visible then). */
+    val isSpeaking: Boolean get() = tts.isSpeaking
+
     /** "그만" / cancel. */
     fun stop() = tts.stop()
 

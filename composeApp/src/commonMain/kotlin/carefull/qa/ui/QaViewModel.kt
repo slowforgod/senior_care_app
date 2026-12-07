@@ -9,6 +9,7 @@ import carefull.qa.history.StoredSegment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +44,8 @@ data class QaUiState(
     /** Microphone denied: only text input is offered. */
     val textOnly: Boolean = false,
     val message: QaMessage? = null,
+    /** The finished answer is still being read aloud: the screen keeps 취소 visible (현 2026-12-07). */
+    val speaking: Boolean = false,
 ) {
     val busy: Boolean get() = phase in BUSY
     val finished: Boolean get() = phase in FINISHED
@@ -76,6 +79,7 @@ class QaViewModel(
 
     private var job: Job? = null
     private var readout: QaReadout? = null
+    private var speakingWatch: Job? = null
     private var pendingAudio: RecordedAudio? = null
     private val sessionTurns = mutableListOf<QaTurn>()
 
@@ -228,6 +232,7 @@ class QaViewModel(
         message: QaMessage? = null,
     ) {
         mutable.update { it.copy(phase = phase, lines = lines.map(::toShown), message = message) }
+        watchSpeaking()
         val turn = QaTurn(
             id = turnId, createdAt = clock.now(), question = question, input = input, segments = lines.map(::toStored),
             outcome = outcome, rulesVersion = engine.rulesVersion, bundleSha256 = engine.bundleSha256,
@@ -258,6 +263,30 @@ class QaViewModel(
         mutable.update { QaUiState(readingEnabled = it.readingEnabled, textOnly = it.textOnly) }
     }
 
+    /**
+     * 취소 while a finished answer is still being read: stops only the reading. The answer, its lines and the saved
+     * history stay as they are (현 2026-12-07).
+     */
+    fun onStopReading() {
+        speakingWatch?.cancel()
+        speakingWatch = null
+        readout?.stop()
+        mutable.update { it.copy(speaking = false) }
+    }
+
+    /** After the answer is finished: `speaking` stays true until the queued speech ends by itself or is stopped. */
+    private fun watchSpeaking() {
+        speakingWatch?.cancel()
+        speakingWatch = null
+        val r = readout ?: return
+        if (!r.isSpeaking) return
+        mutable.update { it.copy(speaking = true) }
+        speakingWatch = scope.launch {
+            while (r.isSpeaking) delay(SPEAKING_POLL_MS)
+            mutable.update { it.copy(speaking = false) }
+        }
+    }
+
     fun onMessageShown() {
         mutable.update { it.copy(message = null) }
     }
@@ -265,6 +294,8 @@ class QaViewModel(
     private fun stopActive() {
         job?.cancel()
         job = null
+        speakingWatch?.cancel()
+        speakingWatch = null
         voice.stopRecording()
         pendingAudio?.wipe()
         pendingAudio = null
@@ -274,6 +305,7 @@ class QaViewModel(
     private fun phase(p: QaPhase) = mutable.update { it.copy(phase = p) }
 
     private companion object {
+        const val SPEAKING_POLL_MS = 250L
         val FINISHED_PHASES = setOf(QaPhase.Refused, QaPhase.Emergency, QaPhase.OutOfScope, QaPhase.Done, QaPhase.Blocked, QaPhase.Error)
 
         fun toShown(l: AnswerLine) = when (l) {
