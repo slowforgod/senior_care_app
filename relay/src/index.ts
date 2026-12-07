@@ -34,7 +34,8 @@ export default {
     });
   },
 
-  /** Daily Cron Trigger (wrangler.toml [triggers], 03:00 KST): deletes conversation turns older than 7 days. */
+  /** Daily Cron Trigger (wrangler.toml [triggers], 03:00 KST): deletes conversation turns older than 7 days
+   *  and check-in summaries older than 90 days. */
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(runDailyPurge(env, Date.now, log));
   },

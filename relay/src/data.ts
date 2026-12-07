@@ -1,7 +1,8 @@
 // Health-data routes of a signed-in user (cloud-history design §4-§8):
 //   GET    /v1/conversations            the caller's turns of the last 7 days, newest first (≤ 50)
-//   DELETE /v1/conversations            all of the caller's turns; with ?before=<ms>&sent_at=<ms> (device clock) only
-//                                       those up to the device's delete time, moved to server time by the clock offset
+//   DELETE /v1/conversations            all of the caller's turns and check-in summaries; with ?before=<ms>&sent_at=<ms>
+//                                       (device clock) only those up to the device's delete time, moved to server time
+//                                       by the clock offset
 //   DELETE /v1/conversations/{turn_id}  one of the caller's turns (404 when it is not theirs)
 //   POST   /v1/sync/events              a batch of sync-event v1.0 (≤ 50 events, ≤ 64 KiB) → per-event status
 //   GET    /v1/sync/records             current records, tombstone fences and conditions (restore after login)
@@ -18,7 +19,7 @@
 //  - the log line is LogEntry with the route, status, latency and counts only: no bodies, user/turn/record/event ids
 
 import { healthKey, aad, blobParam, open, seal, type HealthKey } from "./crypto.ts";
-import { deleteAllTurns, deleteTurn, listTurns } from "./history.ts";
+import { deleteAllCheckinSummaries, deleteAllTurns, deleteTurn, listTurns } from "./history.ts";
 import { applyEvent, parseSyncBody, snapshot, SYNC_LIMITS, type SyncStatus } from "./sync.ts";
 import { consentAccepted, findSession } from "./auth.ts";
 import { sha256Hex, type Deps, type Env, type LogEntry } from "./worker.ts";
@@ -109,6 +110,8 @@ export async function handleDataRoute(request: Request, env: Env, deps: Deps, ta
           const cutoff = deleteCutoff(new URL(request.url).searchParams, deps.now());
           if (cutoff === null) return fail(400, "bad_request");
           counts.deleted = await deleteAllTurns(db, userId, cutoff);
+          // docs/checkin-plan.md Q4: "delete all" also takes the check-in summaries, up to the same cutoff
+          counts.checkin_deleted = await deleteAllCheckinSummaries(db, userId, cutoff);
           return ok(204, null);
         }
         const { turns, unreadable } = await listTurns(db, key, userId, deps.now());
