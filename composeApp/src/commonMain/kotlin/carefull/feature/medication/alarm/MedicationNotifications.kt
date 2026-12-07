@@ -20,6 +20,7 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
+import kotlin.time.Duration.Companion.minutes
 
 enum class NotificationPermission { Granted, Denied, NotDetermined }
 
@@ -57,9 +58,18 @@ interface MedicationNotifier {
      */
     suspend fun removeDelivered() {}
 
+    /**
+     * Removes already delivered dose notifications of [answered] doses, so an answered dose leaves the lock screen
+     * (현 2026-12-07: the reminder stays until the dose is marked). Default: nothing to remove.
+     */
+    suspend fun removeDeliveredFor(answered: List<AnsweredDose>) {}
+
     /** Opens the app's notification settings so the user can turn notifications on. */
     fun openSettings()
 }
+
+/** A dose (alarm [alarmKey] scheduled at [scheduledAt]) that already has a recorded answer. */
+data class AnsweredDose(val alarmKey: String, val scheduledAt: Instant)
 
 /** Android (and tests): alarms are stored and shown in the app, but no system notification is scheduled yet. */
 object NoopMedicationNotifier : MedicationNotifier {
@@ -105,6 +115,17 @@ object NotificationPlanner {
     const val TITLE = "복약 알림"
     const val BODY = "약 드실 시간이에요"
     const val ENDING_BODY = "복약 기간이 내일 끝나요"
+    const val FOLLOW_UP_BODY = "아직 약 먹음을 누르지 않으셨어요"
+
+    /**
+     * Until a dose is marked it is reminded again: [FOLLOW_UP_COUNT] more notifications, [FOLLOW_UP_MINUTES] apart (현
+     * 2026-12-07: every 10 minutes). They are dated one-shots laid out for the next days only; iOS keeps 64 pending
+     * requests, so the total stays under [PENDING_BUDGET]. Marking the dose (in the app or on a notification button)
+     * rebuilds the plan without them and removes the delivered ones.
+     */
+    const val FOLLOW_UP_COUNT = 5
+    const val FOLLOW_UP_MINUTES = 10
+    const val PENDING_BUDGET = 60
 
     /** Pending one-shot requests allowed for doses (iOS limit 64, the rest is headroom for other notifications). */
     const val ONCE_BUDGET = 48
@@ -132,6 +153,7 @@ object NotificationPlanner {
                 out += once(alarms, meals, first, last, now, zone)
             }
         }
+        out += followUps(snapshot, alarms, meals, period, now, zone, budget = PENDING_BUDGET - out.size - (if (end != null) 1 else 0))
         if (end != null) {
             val eve = end.plus(-1, DateTimeUnit.DAY)
             val at = LocalDateTime(eve, ENDING_REMINDER_TIME)
@@ -140,6 +162,60 @@ object NotificationPlanner {
             }
         }
         return out
+    }
+
+    private fun occurrenceOrNull(a: AlarmSetting, meals: Map<MealSlot, LocalTime>, day: LocalDate, zone: TimeZone) =
+        try { AlarmCalculator.calculate(a, meals, day, zone) } catch (e: DomainValidationException) { null }
+
+    /** Doses of the saved schedule that have a recorded answer (any of 약 먹음 / 약 안 먹음 / 기억이 안남). */
+    fun answeredDoses(snapshot: CareSnapshot, now: Instant, zone: TimeZone): List<AnsweredDose> {
+        val period = snapshot.period ?: return emptyList()
+        val meals = snapshot.meals.associate { it.slot to it.localTime }
+        val answered = snapshot.occurrences.filter { it.systemStatus == carefull.contract.SystemStatus.Responded }.map { it.scheduledAt }.toSet()
+        if (answered.isEmpty()) return emptyList()
+        val today = now.toLocalDateTime(zone).date
+        return snapshot.alarms.map { it.setting }.flatMap { a ->
+            (-1..FOLLOW_UP_DAYS).mapNotNull { d ->
+                val day = today.plus(d, DateTimeUnit.DAY)
+                if (day !in period) return@mapNotNull null
+                occurrenceOrNull(a, meals, day, zone)?.scheduledAt?.takeIf { it in answered }?.let { AnsweredDose(CareEngine.alarmKey(a), it) }
+            }
+        }
+    }
+
+    private const val FOLLOW_UP_DAYS = 3
+
+    /** Follow-up one-shots of doses not yet answered, earliest first, at most [budget]. */
+    private fun followUps(
+        snapshot: CareSnapshot,
+        alarms: List<AlarmSetting>,
+        meals: Map<MealSlot, LocalTime>,
+        period: carefull.domain.care.MedicationPeriod,
+        now: Instant,
+        zone: TimeZone,
+        budget: Int,
+    ): List<PlannedNotification> {
+        if (budget <= 0) return emptyList()
+        val answered = snapshot.occurrences.filter { it.systemStatus == carefull.contract.SystemStatus.Responded }.map { it.scheduledAt }.toSet()
+        val today = now.toLocalDateTime(zone).date
+        val all = mutableListOf<Pair<Instant, PlannedNotification>>()
+        for (d in 0..FOLLOW_UP_DAYS) {
+            val day = today.plus(d, DateTimeUnit.DAY)
+            if (day !in period) continue
+            for (a in alarms) {
+                val base = occurrenceOrNull(a, meals, day, zone) ?: continue
+                if (base.scheduledAt in answered) continue
+                val key = CareEngine.alarmKey(a)
+                for (k in 1..FOLLOW_UP_COUNT) {
+                    val at = base.scheduledAt + (k * FOLLOW_UP_MINUTES).minutes
+                    if (at <= now) continue
+                    all += at to PlannedNotification(
+                        "$ALARM_PREFIX$key.$day.f$k", NotificationTrigger.Once(at.toLocalDateTime(zone)), TITLE, FOLLOW_UP_BODY, key,
+                    )
+                }
+            }
+        }
+        return all.sortedBy { it.first }.take(budget).map { it.second }
     }
 
     private fun once(
@@ -177,10 +253,10 @@ object NotificationPlanner {
         }
     }
 
-    /** Alarm key carried by a dose request id ("carefull.alarm.<key>" or "carefull.alarm.<key>.<date>"). */
+    /** Alarm key carried by a dose request id ("carefull.alarm.<key>", "….<key>.<date>" or "….<key>.<date>.f<k>"). */
     fun alarmKeyOf(requestId: String): String? {
         if (!requestId.startsWith(ALARM_PREFIX)) return null
         val rest = requestId.removePrefix(ALARM_PREFIX)
-        return Regex("^(.*)\\.[0-9]{4}-[0-9]{2}-[0-9]{2}$").matchEntire(rest)?.groupValues?.get(1) ?: rest
+        return Regex("^(.*)\\.[0-9]{4}-[0-9]{2}-[0-9]{2}(\\.f[0-9]+)?$").matchEntire(rest)?.groupValues?.get(1) ?: rest
     }
 }

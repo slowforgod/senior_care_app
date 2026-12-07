@@ -96,6 +96,8 @@ fun messageText(m: UiMessage): String = when (m) {
     UiMessage.AlreadyTaken -> "이미 '${resultLabel(UserResult.Taken)}'으로 기록했어요."
     UiMessage.AlreadySkipped -> "이미 '${resultLabel(UserResult.Skipped)}'으로 기록했어요."
     UiMessage.AlreadyUnsure -> "이미 '${resultLabel(UserResult.Unsure)}'으로 기록했어요."
+    UiMessage.TimesIncomplete -> "먹는 횟수만큼 알림받을 시간을 모두 적어 주세요. '시간 추가'를 누르면 칸이 늘어요."
+    UiMessage.TimesDuplicate -> "같은 시간이 두 번 들어 있어요. 시간을 서로 다르게 적어 주세요."
     UiMessage.PeriodDaysInvalid -> "며칠 동안 드시는지 1부터 $MAX_PERIOD_DAYS 사이 숫자로 적거나 '끝나는 날 없이 계속 먹어요'를 골라 주세요."
 }
 
@@ -289,8 +291,8 @@ private fun DoseCard(o: OccurrenceEntry, expanded: Boolean, enabled: Boolean, fe
 
 private fun stepTitle(step: Int) = when (step) {
     1 -> "약 먹는 기간"
-    2 -> "식사 시간"
-    else -> "알람 방식"
+    2 -> "하루에 몇 번"
+    else -> "알림받을 시간"
 }
 
 /** Alarm settings in three steps (지침 5), one task per screen; saving on the last step, erasing at its bottom. */
@@ -316,8 +318,8 @@ private fun AlarmSettingsScreen(viewModel: MedicationFlowViewModel, state: Medic
             }
             when (step) {
                 1 -> PeriodStep(viewModel, state, editable, focusManager, keyboard)
-                2 -> MealStep(viewModel, state, editable, focusManager, keyboard)
-                else -> AlarmModeStep(viewModel, state, editable, focusManager, keyboard)
+                2 -> DoseCountStep(viewModel, state, editable)
+                else -> TimesStep(viewModel, state, editable, focusManager, keyboard)
             }
         }
         MoreBelowHint(scroll)
@@ -338,7 +340,8 @@ private fun AlarmSettingsScreen(viewModel: MedicationFlowViewModel, state: Medic
                 // Point to the step that holds the field to fix.
                 val fixStep = when (m) {
                     UiMessage.PeriodDaysInvalid -> 1
-                    UiMessage.MealTimeInvalid, UiMessage.MealTimeMissing -> 2
+                    UiMessage.TimesIncomplete -> 3
+                    UiMessage.FixedTimeInvalid, UiMessage.TimesDuplicate -> 3
                     else -> null
                 }
                 if (fixStep != null && fixStep != step) {
@@ -410,58 +413,38 @@ private fun PeriodStep(viewModel: MedicationFlowViewModel, state: MedicationUiSt
 }
 
 @Composable
-private fun MealStep(viewModel: MedicationFlowViewModel, state: MedicationUiState, editable: Boolean, focusManager: FocusManager, keyboard: SoftwareKeyboardController?) {
-    Text("한 번만 적으면 매일 같은 시간으로 알람을 맞춰요.", fontSize = CarefullSizes.Body)
-    Example("예시: 아침 8시는 08:00, 저녁 6시 반은 18:30", "meal_example")
-    MealSlot.entries.forEach { slot ->
-        LabeledField(
-            label = "${mealLabel(slot)} 식사 시간",
-            tag = "meal_${slot.wire}",
-            value = state.mealInputs[slot] ?: "",
-            onValueChange = { viewModel.onMealChanged(slot, it) },
-            focusManager = focusManager,
-            keyboard = keyboard,
-            enabled = editable,
-        )
+private fun DoseCountStep(viewModel: MedicationFlowViewModel, state: MedicationUiState, editable: Boolean) {
+    val count = viewModel.doseCountOf(state)
+    StepHeading("하루에 약을 몇 번 드세요")
+    Text("$count 번", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = CarefullColors.Primary, modifier = Modifier.testTag("dose_count_value").semantics { contentDescription = "하루 ${count}번" })
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
+        SecondaryButton("한 번 줄이기", { viewModel.onDoseCountChanged(count - 1) }, Modifier.weight(1f).testTag("dose_count_minus"), enabled = editable && count > 1)
+        SecondaryButton("한 번 늘리기", { viewModel.onDoseCountChanged(count + 1) }, Modifier.weight(1f).testTag("dose_count_plus"), enabled = editable && count < MAX_DOSES_PER_DAY)
     }
+    Example("하루 최대 ${MAX_DOSES_PER_DAY}번까지 고를 수 있어요. 다음 단계에서 알림받을 시간을 정해요.", "dose_count_example")
 }
 
 @Composable
-private fun AlarmModeStep(viewModel: MedicationFlowViewModel, state: MedicationUiState, editable: Boolean, focusManager: FocusManager, keyboard: SoftwareKeyboardController?) {
-    StepHeading("알람을 울리는 때")
-    AlarmMode.entries.forEach { mode ->
-        ChoiceRow(
-            modeLabel(mode) + if (mode == AlarmMode.After) " (기본값)" else "",
-            state.alarmMode == mode,
-            { viewModel.onAlarmModeChanged(mode) },
-            Modifier.testTag("mode_${mode.name}"),
-            enabled = editable,
-        )
-    }
-    if (state.alarmMode == AlarmMode.Fixed) {
+private fun TimesStep(viewModel: MedicationFlowViewModel, state: MedicationUiState, editable: Boolean, focusManager: FocusManager, keyboard: SoftwareKeyboardController?) {
+    val count = viewModel.doseCountOf(state)
+    val times = viewModel.timesOf(state)
+    Text("하루 ${count}번 드시니 알림받을 시간을 ${count}개 정해 주세요.", fontSize = CarefullSizes.Body, modifier = Modifier.testTag("times_summary"))
+    Example("예시: 아침 8시는 08:00, 밤 9시는 21:00", "times_example")
+    times.forEachIndexed { i, value ->
         LabeledField(
-            label = "알람 시각",
-            tag = "fixed_time",
-            value = state.fixedTimeText,
-            onValueChange = viewModel::onFixedTimeChanged,
+            label = "알림받을 시간 ${i + 1}",
+            tag = "time_$i",
+            value = value,
+            onValueChange = { viewModel.onTimeChanged(i, it) },
             focusManager = focusManager,
             keyboard = keyboard,
             enabled = editable,
         )
-        Example("예시: 밤 9시는 21:00", "fixed_time_example")
-    } else {
-        LabeledField(
-            label = "식사 몇 분 ${if (state.alarmMode == AlarmMode.Before) "전" else "후"}에 울릴지 (분)",
-            tag = "offset",
-            value = state.offsetText,
-            onValueChange = viewModel::onOffsetChanged,
-            focusManager = focusManager,
-            keyboard = keyboard,
-            keyboardType = KeyboardType.Number,
-            enabled = editable,
-        )
-        Example("기본값: ${DEFAULT_ALARM_OFFSET_MINUTES}분", "offset_default")
     }
+    if (times.size < count) {
+        SecondaryButton("＋ 시간 추가", { viewModel.onAddTime() }, Modifier.fillMaxWidth().testTag("add_time"), enabled = editable)
+    }
+    Text("약 먹음을 누르기 전까지 10분마다 다시 알려 드려요.", fontSize = CarefullSizes.Small, color = CarefullColors.Ink2, modifier = Modifier.testTag("repeat_note"))
 
     // Erasing is rare, so it sits at the very bottom of the settings (지침 5); it asks once more (지침 9).
     Spacer(Modifier.height(24.dp))
@@ -531,12 +514,6 @@ private fun LabeledField(
             field(Modifier.fillMaxWidth())
         }
     }
-}
-
-private fun modeLabel(m: AlarmMode) = when (m) {
-    AlarmMode.Before -> "식전"
-    AlarmMode.After -> "식후"
-    AlarmMode.Fixed -> "정한 시간에"
 }
 
 @OptIn(ExperimentalTime::class)

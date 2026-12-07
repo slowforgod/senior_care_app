@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import carefull.domain.care.MedicationPeriod
 import carefull.feature.medication.alarm.MedicationAlarmCoordinator
 import carefull.feature.medication.alarm.NotificationPermission
+import carefull.feature.medication.alarm.NotificationPlanner
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -56,9 +57,18 @@ enum class UiMessage {
     /** The number of days is not 1..3650 (and "종료일 없음" is not chosen). */
     PeriodDaysInvalid,
 
+    /** Fewer (or blank) "알림받을 시간" than the chosen number of doses a day. */
+    TimesIncomplete,
+
+    /** The same "알림받을 시간" twice. */
+    TimesDuplicate,
+
     /** The pressed result is already the recorded one: nothing is written again (the message names it). */
     AlreadyTaken, AlreadySkipped, AlreadyUnsure,
 }
+
+/** Most doses a day the editor offers (현 2026-12-07: 먼저 하루 복용 횟수를 고른다). */
+const val MAX_DOSES_PER_DAY = 6
 
 /** Longest period that can be typed as a number of days (about ten years); longer ones use "종료일 없음". */
 const val MAX_PERIOD_DAYS = 3650
@@ -78,6 +88,13 @@ data class MedicationUiState(
     val alarmMode: AlarmMode = AlarmMode.After,
     val offsetText: String = DEFAULT_ALARM_OFFSET_MINUTES.toString(),
     val fixedTimeText: String = "",
+    /**
+     * Doses a day, chosen first. Null until the user touches it: then the count of the saved alarm times (or 1) applies,
+     * and a save without any change here keeps the older meal-based way of describing alarms.
+     */
+    val doseCount: Int? = null,
+    /** "알림받을 시간" as typed, one entry per dose; null until touched (see [doseCount]). */
+    val timeInputs: List<String>? = null,
     val snapshot: CareSnapshot = CareSnapshot.Empty,
     val selectedOccurrenceId: String? = null,
     val isSaving: Boolean = false,
@@ -154,6 +171,40 @@ class MedicationFlowViewModel(
         return (s.periodStart ?: return null).plus(days - 1, DateTimeUnit.DAY)
     }
 
+    /** Doses a day as the screen shows it: the user's choice, else the saved alarm times, else 1. */
+    fun doseCountOf(s: MedicationUiState = mutableState.value): Int =
+        (s.doseCount ?: savedTimes(s.snapshot).size).coerceIn(1, MAX_DOSES_PER_DAY)
+
+    /** "알림받을 시간" as the screen shows them: typed ones, else the saved alarm times, else one empty entry. */
+    fun timesOf(s: MedicationUiState = mutableState.value): List<String> =
+        s.timeInputs ?: savedTimes(s.snapshot).ifEmpty { listOf("") }
+
+    /** Choosing the number of doses first; times beyond it are dropped. */
+    fun onDoseCountChanged(count: Int) = editDraft { s ->
+        val n = count.coerceIn(1, MAX_DOSES_PER_DAY)
+        s.copy(doseCount = n, timeInputs = timesOf(s).take(n))
+    }
+
+    fun onTimeChanged(index: Int, text: String) = editDraft { s ->
+        val times = timesOf(s)
+        if (index !in times.indices) s else s.copy(doseCount = doseCountOf(s), timeInputs = times.toMutableList().also { it[index] = text })
+    }
+
+    /** "시간 추가": one more empty time, never more than the chosen number of doses. */
+    fun onAddTime() = editDraft { s ->
+        val times = timesOf(s)
+        val count = doseCountOf(s)
+        if (times.size >= count) s else s.copy(doseCount = count, timeInputs = times + "")
+    }
+
+    /** The saved alarms as sorted distinct `HH:mm` times (a meal-relative alarm is shown by the time it rings). */
+    private fun savedTimes(snap: CareSnapshot): List<String> {
+        val meals = snap.meals.associate { it.slot to it.localTime }
+        return snap.alarms.mapNotNull { a ->
+            try { NotificationPlanner.timeOfDay(a.setting, meals) } catch (e: DomainValidationException) { null }
+        }.map(::formatTime).distinct().sorted()
+    }
+
     fun onMealChanged(slot: MealSlot, text: String) = editDraft { it.copy(mealInputs = it.mealInputs + (slot to text)) }
     fun onAlarmModeChanged(mode: AlarmMode) = editDraft { it.copy(alarmMode = mode, alarmReviewNeeded = false) }
     fun onOffsetChanged(text: String) = editDraft { it.copy(offsetText = text, alarmReviewNeeded = false) }
@@ -189,6 +240,8 @@ class MedicationFlowViewModel(
         }
     }
 
+    private fun usesTimes(s: MedicationUiState) = s.doseCount != null || s.timeInputs != null
+
     private fun MedicationUiState.isWritable() = hydrated && !storageUnavailable
 
     private fun formatTime(t: LocalTime) = t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0')
@@ -204,7 +257,7 @@ class MedicationFlowViewModel(
     fun save() {
         val current = mutableState.value
         if (current.isSaving || !current.isWritable()) return
-        if (current.alarmReviewNeeded) return mutableState.update { it.copy(error = UiMessage.AlarmReviewNeeded, success = null) }
+        if (current.alarmReviewNeeded && !usesTimes(current)) return mutableState.update { it.copy(error = UiMessage.AlarmReviewNeeded, success = null) }
         val command = pendingSave ?: when (val built = buildSaveCommand(current)) {
             is Built.Invalid -> return mutableState.update { it.copy(error = built.message, success = null) }
             is Built.Ok -> built.command
@@ -236,7 +289,7 @@ class MedicationFlowViewModel(
             ?: RecordResultCommand(ids.newId(), current.snapshot.generation, clock.now(), target, result)
         pendingResult = command
         run(
-            onResult = { r -> handle(r, UiMessage.ResultSucceeded, UiMessage.ResultFailed) { pendingResult = null; closeOccurrence() } },
+            onResult = { r -> handle(r, UiMessage.ResultSucceeded, UiMessage.ResultFailed) { pendingResult = null; closeOccurrence(); syncAlarmsAfterSave() /* an answered dose stops its follow-up reminders */ } },
             onFailure = UiMessage.ResultFailed,
         ) { repository.recordResult(command) }
     }
@@ -262,7 +315,7 @@ class MedicationFlowViewModel(
                     mutableState.update {
                         it.copy(
                             mealInputs = emptyMap(), alarmMode = AlarmMode.After, offsetText = DEFAULT_ALARM_OFFSET_MINUTES.toString(),
-                            fixedTimeText = "", alarmReviewNeeded = false, selectedOccurrenceId = null, confirmingDelete = false,
+                            fixedTimeText = "", doseCount = null, timeInputs = null, alarmReviewNeeded = false, selectedOccurrenceId = null, confirmingDelete = false,
                             periodStart = clock.now().toLocalDateTime(zone).date, periodDaysText = "", noEndDate = true,
                         )
                     }
@@ -338,18 +391,29 @@ class MedicationFlowViewModel(
 
     private fun buildSaveCommand(s: MedicationUiState): Built {
         val meals = mutableMapOf<MealSlot, LocalTime>()
-        for ((slot, text) in s.mealInputs) {
+        val byTimes = usesTimes(s)
+        if (!byTimes) for ((slot, text) in s.mealInputs) {
             if (text.isBlank()) continue
             meals[slot] = parseTime(text) ?: return Built.Invalid(UiMessage.MealTimeInvalid)
         }
         val alarms = try {
-            when (s.alarmMode) {
+            when {
+                byTimes -> {
+                    // 하루 복용 횟수만큼 "알림받을 시간"이 모두 있어야 한다. Meal times are not part of this schedule.
+                    val typed = timesOf(s)
+                    if (typed.size != doseCountOf(s) || typed.any { it.isBlank() }) return Built.Invalid(UiMessage.TimesIncomplete)
+                    val parsed = typed.map { parseTime(it) ?: return Built.Invalid(UiMessage.FixedTimeInvalid) }
+                    if (parsed.distinct().size != parsed.size) return Built.Invalid(UiMessage.TimesDuplicate)
+                    parsed.sortedBy { it.toSecondOfDay() }.map { AlarmSetting.Fixed(it) }
+                }
+                else -> when (s.alarmMode) {
                 AlarmMode.Fixed -> listOf(AlarmSetting.Fixed(parseTime(s.fixedTimeText) ?: return Built.Invalid(UiMessage.FixedTimeInvalid)))
                 AlarmMode.Before, AlarmMode.After -> {
                     if (meals.isEmpty()) return Built.Invalid(UiMessage.MealTimeMissing)
                     val offset = s.offsetText.trim().toIntOrNull() ?: return Built.Invalid(UiMessage.OffsetInvalid)
                     val type = if (s.alarmMode == AlarmMode.Before) AlarmType.BeforeMeal else AlarmType.AfterMeal
                     meals.keys.sortedBy { it.ordinal }.map { AlarmSetting.Relative(type, it, offset) }
+                }
                 }
             }
         } catch (e: DomainValidationException) {

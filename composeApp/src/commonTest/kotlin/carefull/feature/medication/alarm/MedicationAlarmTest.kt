@@ -29,6 +29,8 @@ class MedicationAlarmTest {
     private val today = LocalDate(2026, 12, 2)
     private val meals = mapOf(MealSlot.Breakfast to LocalTime(8, 0), MealSlot.Lunch to LocalTime(12, 30), MealSlot.Dinner to LocalTime(18, 30))
     private val after30 = MealSlot.entries.map { AlarmSetting.Relative(AlarmType.AfterMeal, it, 30) }
+    private fun isFollowUp(p: PlannedNotification) = Regex("\\.f[0-9]+$").containsMatchIn(p.id)
+    private fun base(plan: List<PlannedNotification>) = plan.filterNot(::isFollowUp)
     private var op = 0
     private fun id() = "00000000-0000-4000-8000-" + (++op).toString().padStart(12, '0')
     private fun at(date: LocalDate, h: Int, m: Int = 0): Instant = LocalDateTime(date.year, date.month, date.day, h, m).toInstant(zone)
@@ -41,7 +43,7 @@ class MedicationAlarmTest {
 
     @Test
     fun openEndedPeriodGetsOneDailyRequestPerAlarmWithGenericText() = runTest {
-        val plan = NotificationPlanner.plan(stored(MedicationPeriod(today, null)).observeSnapshot().first(), at(today, 10), zone)
+        val plan = base(NotificationPlanner.plan(stored(MedicationPeriod(today, null)).observeSnapshot().first(), at(today, 10), zone))
         assertEquals(
             listOf(LocalTime(8, 30), LocalTime(13, 0), LocalTime(19, 0)),
             plan.map { (it.trigger as NotificationTrigger.Daily).time }.sorted(),
@@ -54,7 +56,7 @@ class MedicationAlarmTest {
     fun shortPeriodUsesOneRequestPerDayAndNothingAfterTheEnd() = runTest {
         val end = LocalDate(2026, 12, 4)
         val plan = NotificationPlanner.plan(stored(MedicationPeriod(today, end)).observeSnapshot().first(), at(today, 10), zone)
-        val doses = plan.filter { it.alarmKey != null }
+        val doses = base(plan).filter { it.alarmKey != null }
         // today 13:00, 19:00 + 3 on the 3rd + 3 on the 4th; 08:30 today already passed
         assertEquals(8, doses.size)
         assertTrue(doses.all { (it.trigger as NotificationTrigger.Once).at.date <= end })
@@ -99,7 +101,9 @@ class MedicationAlarmTest {
             if (permission == NotificationPermission.NotDetermined) permission = NotificationPermission.Denied
             return permission
         }
+        var removed: List<AnsweredDose> = emptyList()
         override suspend fun replaceAll(plan: List<PlannedNotification>) { this.plan = plan }
+        override suspend fun removeDeliveredFor(answered: List<AnsweredDose>) { removed = answered }
         override fun openSettings() = Unit
     }
 
@@ -113,7 +117,7 @@ class MedicationAlarmTest {
         assertEquals(1, notifier.asked)
         val s = store.observeSnapshot().first()
         assertEquals(listOf(SystemStatus.NotificationFailed, SystemStatus.NotificationFailed), s.occurrences.take(2).map { it.systemStatus })
-        assertEquals(3, notifier.plan.size)
+        assertEquals(3, base(notifier.plan).size)
         coordinator.sync()
         assertEquals(1, notifier.asked, "app start never shows the system prompt")
     }
@@ -127,6 +131,38 @@ class MedicationAlarmTest {
         val lunch = store.observeSnapshot().first().occurrences.first()
         assertEquals(SystemStatus.Responded, lunch.systemStatus)
         assertEquals(UserResult.Taken, lunch.userResult)
-        assertEquals(3, notifier.plan.size)
+        assertEquals(3, base(notifier.plan).size)
+        // the answered lunch dose has no follow-ups left; the evening dose keeps its own
+        assertTrue(notifier.plan.none { isFollowUp(it) && it.alarmKey == "alarm:after_meal:lunch" && (it.trigger as NotificationTrigger.Once).at.date == today })
+        assertTrue(notifier.plan.any { isFollowUp(it) && it.alarmKey == "alarm:after_meal:dinner" })
+        assertEquals(listOf(AnsweredDose("alarm:after_meal:lunch", at(today, 13, 0))), notifier.removed)
+    }
+
+    @Test
+    fun anUnansweredDoseIsRemindedEveryTenMinutesFiveTimes() = runTest {
+        val snap = stored(MedicationPeriod(today, null)).observeSnapshot().first()
+        val plan = NotificationPlanner.plan(snap, at(today, 10), zone)
+        val lunch = plan.filter { isFollowUp(it) && it.alarmKey == "alarm:after_meal:lunch" && (it.trigger as NotificationTrigger.Once).at.date == today }
+            .map { (it.trigger as NotificationTrigger.Once).at }.sorted()
+        assertEquals(5, lunch.size)
+        assertEquals(listOf(10, 20, 30, 40, 50), lunch.map { it.minute })
+        assertTrue(plan.size <= NotificationPlanner.PENDING_BUDGET + 1, "iOS keeps 64 pending requests, plan has ${plan.size}")
+        assertTrue(plan.all { it.alarmKey == null || it.body == "약 드실 시간이에요" || it.body == NotificationPlanner.FOLLOW_UP_BODY })
+    }
+
+    @Test
+    fun followUpsNeverOutliveTheEndOfThePeriodOrPassedTimes() = runTest {
+        val end = today
+        val snap = stored(MedicationPeriod(today, end)).observeSnapshot().first()
+        val plan = NotificationPlanner.plan(snap, at(today, 13, 5), zone)
+        assertTrue(plan.filter(::isFollowUp).all { (it.trigger as NotificationTrigger.Once).at.date <= end })
+        assertTrue(plan.filter(::isFollowUp).all { (it.trigger as NotificationTrigger.Once).at.toInstant(zone) > at(today, 13, 5) })
+    }
+
+    @Test
+    fun followUpRequestIdsMapBackToTheirAlarm() {
+        assertEquals("alarm:fixed_time:21:00", NotificationPlanner.alarmKeyOf("carefull.alarm.alarm:fixed_time:21:00.2026-12-02.f3"))
+        assertEquals("alarm:fixed_time:21:00", NotificationPlanner.alarmKeyOf("carefull.alarm.alarm:fixed_time:21:00.2026-12-02"))
+        assertEquals("alarm:fixed_time:21:00", NotificationPlanner.alarmKeyOf("carefull.alarm.alarm:fixed_time:21:00"))
     }
 }
