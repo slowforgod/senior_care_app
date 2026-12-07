@@ -6,7 +6,10 @@ import type { RefusalType } from "../qa/types.ts";
 import type { EmbeddedExemplar } from "../qa/refusal.ts";
 
 export const RAG_DATA_FORMAT = "carefull-relay-rag/1";
-/** v1 app filter (Kotlin Retriever.V1_ENABLED_TOPICS). */
+/**
+ * The on-device app's v1 filter (Kotlin Retriever.V1_ENABLED_TOPICS). The server does not use it any more: every topic in
+ * the bundle is searchable (2026-12-07, 현: health questions are allowed for conditions the user did not pick).
+ */
 export const V1_ENABLED_TOPICS: ReadonlySet<string> = new Set(["hypertension"]);
 
 export interface ChunkSource {
@@ -85,7 +88,7 @@ export class RagBundle {
   private readonly byId: ReadonlyMap<string, RagChunk>;
   private readonly enabledTopics: ReadonlySet<string> | null;
 
-  constructor(data: RagData, vectors: ArrayBuffer, enabledTopics: ReadonlySet<string> | null = V1_ENABLED_TOPICS) {
+  constructor(data: RagData, vectors: ArrayBuffer, enabledTopics: ReadonlySet<string> | null = null) {
     if (data.format !== RAG_DATA_FORMAT) throw new Error("rag data format");
     const rows = data.chunks.length + data.exemplars.length;
     if (vectors.byteLength !== rows * data.dim * 4) throw new Error("rag vectors do not match chunks and exemplars");

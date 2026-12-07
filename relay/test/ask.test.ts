@@ -184,7 +184,7 @@ test("ask: an allowed question is answered with checked lines, sources first", a
   assert.equal(r.lines[0].t, "sources");
   const ids = (r.lines[0].chunks as { id: string }[]).map((c) => c.id);
   assert.equal(ids.length, 3);
-  assert.ok(ids.includes("kdca:5303#2") && !ids.includes("kdca:5305#1"), "diabetes chunk filtered by the v1 topic filter");
+  assert.ok(ids.includes("kdca:5303#2") && !ids.includes("kdca:5305#1"), "a question naming only 혈압 searches only the hypertension documents");
   assert.deepEqual((r.lines[0].chunks as Record<string, unknown>[])[0], {
     id: ids[0], publisher: "질병관리청", title: CHUNKS.find((c) => c.chunk_id === ids[0])!.source.title,
     section: CHUNKS.find((c) => c.chunk_id === ids[0])!.field, updated: "2024-03-01", url: "https://health.kdca.go.kr/x", license: "KOGL-4",
@@ -244,9 +244,24 @@ test("ask: gate stops never call Workers AI or the upstream", async () => {
 test("ask: empty and out-of-scope questions stop", async () => {
   const empty = await run({ question: "시청해 주셔서 감사합니다" });
   assert.deepEqual(empty.lines, [{ t: "stop", reason: "empty", notice: null }]);
-  const other = await run({ question: "당뇨는 어떤 증상이 있어?" });
-  assert.equal((other.lines[0] as { reason: string }).reason, "out_of_scope");
-  assert.equal(other.calls.length, 0);
+});
+
+test("ask: a user with only hypertension can ask about a condition they did not pick", async () => {
+  const diabetesChunks = (r: { lines: Record<string, unknown>[] }) => (r.lines[0].chunks as { id: string }[]).map((c) => c.id);
+  const r = await run({ question: "당뇨는 어떤 증상이 있어?", conditions: ["hypertension"] });
+  assert.equal(r.response.status, 200);
+  assert.equal(r.lines[0].t, "sources", "answered, not stopped as out_of_scope");
+  assert.equal(r.calls.length, 1);
+  const ids = diabetesChunks(r);
+  assert.ok(ids.length > 0 && ids.every((id) => CHUNKS.find((c) => c.chunk_id === id)!.doc_id !== "kdca:6765"), "diabetes documents, not hypertension ones");
+  assert.equal(r.logs[0].qa, "completed");
+  // no condition named and none registered: every document is searchable
+  const none = await run({ question: "발이 자주 저려요. 어떻게 관리해요?", conditions: [] });
+  assert.equal(none.lines[0].t, "sources");
+  // the safety rules still apply to other conditions
+  const dose = await run({ question: "당뇨약을 반으로 줄여도 돼요?", conditions: ["hypertension"] });
+  assert.equal((dose.lines[0] as { notice: { code: string } }).notice.code, "dose_change");
+  assert.equal(dose.calls.length, 0);
 });
 
 test("ask: the bge-m3 classifier is the second refusal line", async () => {

@@ -9,7 +9,7 @@
 //    text or raw model output) is stored only encrypted in conversation_turns for 7 days (src/history.ts), and only
 //    when the answer stream ended normally; without HEALTH_DATA_KEY nothing is stored
 //  - the upstream LLM receives only the PromptBuilder messages: de-identified question/history and public chunks;
-//    `conditions` narrows retrieval only and is never put into the prompt; no request_id, token or user id leaves
+//    `conditions` is accepted but no longer narrows retrieval, and is never put into the prompt; no request_id, token or user id leaves
 //  - Workers AI (Cloudflare, the same provider as this Worker) receives the S4 question text for its embedding, and
 //    only after the emergency check has passed
 //
@@ -146,7 +146,7 @@ function compiled(rules: QaRules, rag: RagBundle): Compiled {
       deidentifier: new Deidentifier(rules.deidentify),
       normalizer: new Normalizer(rules.normalize),
       emergency: new EmergencyDetector(rules.emergency),
-      scope: new ScopeChecker(rag.topicKeywords, new Set(["hypertension"])),
+      scope: new ScopeChecker(rag.topicKeywords, new Set(rag.topicKeywords.keys())),
     };
     byRag.set(rag, c);
   }
@@ -222,8 +222,9 @@ export async function* answer(
 
   let chunks: Retrieved[];
   try {
-    const known = ask.conditions.filter((c) => topics.has(c));
-    chunks = rag.search(gated.question.text, known, await queryVector(gated.question.text), mode);
+    // The user's own conditions no longer narrow retrieval: a question naming a condition searches that condition's
+    // documents (the user's or not), and a question naming none searches every document in the bundle.
+    chunks = rag.search(gated.question.text, [], await queryVector(gated.question.text), mode);
   } catch {
     report("retrieval_failed");
     yield { error: "upstream_error" };
