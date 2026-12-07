@@ -5,6 +5,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -158,16 +159,24 @@ fun ScreenHeader(
     }
 }
 
-/** "아래에 더 있어요" under a scrolling area while there is more below it (지침 5). */
+/**
+ * "아래에 더 있어요" at the bottom edge of a scrolling area while there is more below it (지침 5).
+ *
+ * It floats over the scroll area ([BoxScope]) and never takes room from it. A hint placed beside the scroll area changed
+ * the viewport height each time it appeared or vanished; where the content was only a little taller than the viewport,
+ * scrolling to the end hid the hint, the viewport grew, the content fit again and snapped back to the top, so a first
+ * scroll looked frozen (현 2026-12-07).
+ */
 @Composable
-fun MoreBelowHint(scroll: ScrollState, modifier: Modifier = Modifier) {
+fun BoxScope.MoreBelowHint(scroll: ScrollState, modifier: Modifier = Modifier) {
     if (!scroll.canScrollForward) return
     Text(
         "▼ 아래에 더 있어요",
         fontSize = CarefullSizes.Small,
         fontWeight = FontWeight.Bold,
         color = CarefullColors.Primary,
-        modifier = modifier.fillMaxWidth().testTag("more_below").semantics { contentDescription = "아래에 더 있어요" },
+        modifier = modifier.align(Alignment.BottomCenter).fillMaxWidth().background(CarefullColors.Paper).testTag("more_below")
+            .semantics { contentDescription = "아래에 더 있어요" },
     )
 }
 

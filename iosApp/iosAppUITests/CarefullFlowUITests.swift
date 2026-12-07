@@ -317,6 +317,54 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertFalse(keyboardGone(app, timeout: 5), "first tap on meal_lunch after Return did not focus it")
     }
 
+    /// 현 2026-12-07: opening the alarm settings and scrolling before touching anything froze the screen. The first swipe
+    /// must move (or leave a screen that already fits alone), the swipe back must return to the same place, and the
+    /// buttons must still answer afterwards. Cause: the "아래에 더 있어요" hint used to resize the scroll area (reproduced at text size XXXL).
+    private func assertFirstScrollInSettingsDoesNotFreeze(_ extra: [String]) {
+        let app = makeApp(extra)
+        app.launch()
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
+        openSettings(app)
+        let area = element(app, "settings_scroll")
+        let step = element(app, "settings_step")
+        XCTAssertTrue(area.waitForExistence(timeout: 10) && step.waitForExistence(timeout: 10))
+        waitForStableFrame(step, timeout: 6)
+        let top = step.frame.minY
+        let hintBefore = element(app, "more_below").exists
+        area.swipeUp()
+        waitForStableFrame(step, timeout: 6)
+        let afterUp = step.frame.minY
+        print("SETTINGS_FIRST_SCROLL \(extra.last ?? "default") top=\(top) afterSwipeUp=\(afterUp) hintBefore=\(hintBefore) hintAfter=\(element(app, "more_below").exists)")
+        // The hint says there is more below: the first swipe must then really move the content (not snap back to the top).
+        if hintBefore { XCTAssertNotEqual(afterUp, top, "hint promised more below but the first swipe did not move the screen") }
+        area.swipeDown()
+        waitForStableFrame(step, timeout: 6)
+        XCTAssertEqual(step.frame.minY, top, accuracy: 1, "swipe back did not return to the top")
+        // The screen still answers: the next step opens with one tap.
+        let next = element(app, "settings_next")
+        XCTAssertTrue(next.isHittable, "next button not reachable after scrolling")
+        next.tap()
+        XCTAssertTrue(text(app, containing: "2/3").waitForExistence(timeout: 10), "screen frozen: next step did not open")
+        app.terminate()
+    }
+
+    func testFirstScrollInSettingsDoesNotFreeze() throws {
+        assertFirstScrollInSettingsDoesNotFreeze([])
+    }
+
+    func testFirstScrollInSettingsDoesNotFreezeAtLargeText() throws {
+        assertFirstScrollInSettingsDoesNotFreeze(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+    }
+
+    /// Step 1 is only a little taller than the screen at some text sizes: try each, the hint must never promise a scroll
+    /// the screen then refuses.
+    func testFirstScrollInSettingsAtEveryTextSize() throws {
+        for size in ["XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityXL"] {
+            namespace = "ui-" + UUID().uuidString.prefix(12).lowercased()
+            assertFirstScrollInSettingsDoesNotFreeze(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory" + size])
+        }
+    }
+
     /// No 119 button on settings (현 2026-12-07), and the field being typed in is not covered by the keyboard.
     /// Smallest phone, largest text.
     func testSettingsHasNo119ButtonAndFocusedFieldVisibleWhileTyping() throws {

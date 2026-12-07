@@ -339,3 +339,68 @@ Checks: `npm test` ran 139 tests (137 pass, 0 fail, 2 skipped, as before) and `t
 - 검증: iosX64Test 354/354, Android 컴파일 통과, 계약 픽스처 valid 16/invalid 50(scripts/verify-contracts.py, jsonschema venv 필요). check-network-capability.sh sources는 기존 IosNetworkMonitor.kt 주석 때문에 FAIL(이번 변경 전 5770b8a에서도 같은 결과).
 - 키체인: DB 키가 WhenUnlockedThisDeviceOnly라 알림 버튼은 `authenticationRequired`(잠금 해제 후 기록). 키 속성 이전은 하지 않음.
 - 남은 것: 시뮬레이터 확인, iPhone 설치(Debug, DEVELOPMENT_TEAM 77672DP83A 명령줄 지정), voice-qa-m0 병합(메인 폴더 다른 세션 확인 후).
+
+## 2026-12-07 복약 알림 개편, 1단계 조사 (worktree ../carefull-medalarm, 브랜치 med-alarm-rework, voice-qa-m0 c57a848에서 분기)
+요청(현): (3) 복약 탭에서 오늘 시간 전부 한눈에, (4) 알림 설정에서 아무것도 안 건드리고 스크롤하면 멈추는 버그, (5) 알림 설정 개편(복용 횟수 먼저, "알림받을 시간" 칸, 기본 1개 + 시간 추가, 약 먹음 표시 전까지 잠금화면 유지). 이번에는 조사와 (3)·(4) 수정까지. 새 앱 확장(extension)은 만들지 않았다. push 안 함.
+
+### (a) 현재 코드 구조
+| 영역 | 파일 | 역할 |
+|---|---|---|
+| 화면 | `composeApp/src/commonMain/kotlin/carefull/feature/medication/MedicationFlowScreen.kt` | `TodayScreen`(오늘 드실 약, 회차마다 카드 + 결과 버튼 3개), `AlarmSettingsScreen`(3단계: 1 기간, 2 식사 시간, 3 알람 방식 + 맨 아래 기록 지우기). testTag 다수(`settings_scroll`, `medication_scroll`, `period_*`, `meal_*`, `mode_*`, `offset`, `fixed_time`, `save`). |
+| 상태 | `…/medication/MedicationFlowViewModel.kt` | 초안(기간 시작·일수·종료일 없음, 식사 시간 3칸, 알람 방식 Before/After/Fixed + 분 또는 고정 시각 1개). 저장 = `SaveScheduleCommand`. |
+| 알림 계획 | `…/medication/alarm/MedicationNotifications.kt` | `NotificationPlanner`: 알람마다 매일 반복 1건(기간이 짧으면 날짜별 1회성 최대 48건). 알림 ID `carefull.alarm.<key>`, 문구는 일반 문구("복약 알림 / 약 드실 시간이에요"). |
+| 조정 | `…/medication/alarm/MedicationAlarmCoordinator.kt` | 앱 시작·포그라운드·저장 후·알림 버튼 후에 회차 갱신 + `notifier.replaceAll(plan)`. |
+| iOS | `composeApp/src/iosMain/kotlin/carefull/platform/IosMedicationNotifier.kt`, `iosApp/iosApp/iOSApp.swift` | UNUserNotificationCenter. 카테고리 `carefull.dose` 버튼 3개(약 먹음/약 안 먹음/기억이 안남), `authenticationRequired`(DB 키가 WhenUnlockedThisDeviceOnly). Android는 `NoopMedicationNotifier`(알림 없음). |
+| 도메인·엔진 | `domain/alarm/AlarmCalculator.kt`, `data/engine/CareEngine.kt` | `AlarmSetting.Relative(mealSlot, 전/후, 분)` / `Fixed(시각)`. 회차는 "오늘과 내일, 이미 지난 시각은 만들지 않음", 3시간 지나면 미응답. 스키마·계약 `medication_period`는 식사 시간 3칸 + 알람 설정을 저장. |
+
+개편(5)에서 도메인 영향: 지금 모델은 "식사 시간 3칸 + 알람 1개(식전/후 분 또는 고정 1개)"다. "복용 횟수 N + 알림받을 시간 N개"는 `AlarmSetting.Fixed`를 N개 저장하면 담을 수 있어 계약 스키마(`sync-event`)를 바꾸지 않고 갈 가능성이 높다(알람 N건 = 이미 `alarms` 목록). 식사 시간 3칸은 새 화면에서 안 쓰게 되므로 저장 시 비우거나 유지할지 2단계에서 결정이 필요하다. 이 부분은 데이터 계약이라 Opus 급 설계 + 계약·개인정보 감사자 검토 대상.
+
+### (b) 스크롤 멈춤 원인 (4번)
+- 재현 경로: 설정 화면 1/3(기본값: 종료일 없음)은 내용이 짧아서 휴대폰 높이에 따라 "내용이 화면보다 아주 조금만 긴" 구간에 걸린다. 처음에는 아무것도 안 건드려서 이 상태 그대로다. 필드를 하나 건드리면(예: "정한 날 수만큼" → 칸 추가) 내용이 길어져 구간을 벗어난다. 사용자 설명("아무것도 안 건드리고 스크롤먼저")과 맞는다.
+- 원인(코드 근거): `MoreBelowHint(scroll)`가 스크롤 영역 **옆(아래)에 놓인 일반 Column 자식**이었다. 끝까지 스크롤하면 `canScrollForward=false`가 되어 힌트가 사라지고, 그만큼 스크롤 영역(viewport)이 커지고, 내용이 전부 들어맞게 되어 위치가 0으로 되돌려진다(처음 스크롤이 "먹통"처럼 보임). 같은 구조가 `TodayScreen`과 동의 화면(`AuthScreens.kt`)에도 있었다.
+- 수정: `MoreBelowHint`를 `BoxScope` 확장으로 바꿔 스크롤 영역 **위에 겹쳐** 그린다. viewport 크기가 힌트 때문에 바뀌지 않는다. 호출부 3곳(설정, 오늘, 동의)을 `Box { Column(scroll); MoreBelowHint }` 구조로 바꿨다. testTag(`settings_scroll` 등)는 그대로.
+- **재현 확인(iPhone 17 시뮬레이터, iOS 26.5):** 수정 전 코드로 `testFirstScrollInSettingsAtEveryTextSize`를 돌리니 글자 XXXL에서 실패했다. 힌트가 떠 있어서(`hintBefore=true`) 첫 스크롤이 6.7pt만 움직이고 힌트가 사라진 뒤, 위로 되돌려도 처음 위치로 돌아오지 못했다(191.3 → 184.7에서 멈춤). 기본 글자와 AccessibilityL에서는 수정 전에도 통과했다(내용이 화면에 들어가거나 충분히 길어서). 즉 특정 글자 크기·기기 높이의 좁은 구간에서만 생긴다. 현 폰의 모델과 글자 크기는 모른다.
+- **수정 후:** 같은 테스트가 XL·XXL·XXXL(힌트 없이 한 화면에 들어감), AccessibilityM·XL(스크롤됨)에서 모두 통과, 기본 글자에서도 통과.
+
+### (3) 오늘 복약 한눈에
+- `TodayScreen` 맨 위(날짜 아래)에 "오늘 약 드실 시간 N번" 블록을 추가: 시간순으로 `08:30 · 예정` 한 줄씩, 먹은 것은 `✓` + 초록. 아래 카드(결과 버튼)는 그대로 둔다. 해석: "하나씩 보여주지 말고"를 "카드가 길어서 스크롤해야 다음 시간이 보임"으로 읽었다. 카드 자체를 한 줄로 압축하는 안(버튼 3개를 가로로)은 큰 글자에서 56dp 목표와 충돌해 택하지 않았다. 현이 원한 것이 다르면 알려 달라.
+- 순수 함수 `todaysOccurrences`, `overviewLine`을 분리해 `commonTest/.../TodayOverviewTest.kt`로 시험.
+
+### (c) iOS 잠금화면 유지 방안 조사 (5번, 구현 안 함)
+확인한 사실(저장소·이 Mac에서 직접 확인)
+- iosApp 배포 대상 iOS **16.0**(`scripts/gen-ios-project.rb`, pbxproj `IPHONEOS_DEPLOYMENT_TARGET`). Live Activity(ActivityKit)는 **16.1+**, 버튼이 눌리는 Live Activity(App Intent)는 **17+**.
+- Xcode 프로젝트는 `scripts/gen-ios-project.rb`(xcodeproj gem)가 생성하고 손 편집과 이중 관리한다(HANDOFF 12/02: "pbxproj ID 바뀜"). 위젯 확장 target(`com.apple.product-type.app-extension`, 앱에 Embed)은 이 스크립트에 추가하면 되고 KMP 쪽 변경은 필요 없다(Compose 프레임워크는 정적 링크, 확장은 Swift만으로 충분). 단 ActivityKit은 Swift 전용 API라 Kotlin에서 직접 못 부르고, Swift 매니저 + 얇은 Kotlin 콜백 인터페이스(지금 `MedicationNotificationBridge` 방식)가 필요하다.
+- 서명: 이 Mac의 프로비저닝 프로파일은 `iOS Team Provisioning Profile: carefull.foundation.dev`, 팀 "Hyeon Cho"(77672DP83A), 생성 12/02 → 만료 12/09, 즉 **7일 수명 = 무료 Personal Team**이다. MVP 문서(§11)도 연구 배포에는 유료 계정이 필요하다고 적었다.
+- 무료 계정에서의 확장: App ID가 하나 더 필요(주당 신규 App ID 수 제한 있음)하고, 확장도 7일마다 같이 만료된다. **확장 + `NSSupportsLiveActivities`(앱 Info.plist 키, 별도 capability 없음)는 무료 서명으로 가능할 가능성이 높지만, 이 Mac에서 직접 빌드·설치해 보지 않았다**(기기 연결 필요) → 2단계 첫 작업으로 probe 필요. 앱과 확장 사이 데이터 공유용 App Group, Time Sensitive 알림 entitlement(`com.apple.developer.usernotifications.time-sensitive`)가 무료 팀에서 허용되는지는 **미확인**(문서 기억만 있고 검증 못 함).
+
+핵심 제약(공식 동작 지식, 이 환경에서 실험으로 확인하지 못함)
+1. **Live Activity는 앱이 포그라운드일 때만 `Activity.request`로 시작**할 수 있다. 로컬 알림이 울리는 시각에는 앱 코드가 실행되지 않으므로 "알람 시각에 맞춰 잠금화면에 위젯을 띄우기"는 로컬만으로 못 한다. 알람 시각에 자동으로 띄우려면 APNs push-to-start(iOS 17.2+)가 필요하고, 이는 유료 계정의 Push capability + 서버 발송이 있어야 한다(무료 팀 불가). iOS 26에 예약 시작 API가 있다는 이야기가 있으나 검증하지 못했고 iOS 26 전용이라 보류.
+2. Live Activity 수명: 활성 최대 8시간, 끝난 뒤 잠금화면에 최대 4시간. 하루 종일 "약 먹음 전까지 유지"는 보장 못 한다. 앱을 열 때마다 다시 시작하는 방식.
+3. 잠금 상태에서 버튼으로 기록하는 문제는 알림 버튼과 같다: DB 키가 `WhenUnlockedThisDeviceOnly`라 잠금 해제 후에만 기록된다(현재 알림 버튼도 `authenticationRequired`).
+
+방안 비교
+| | A. 알림 연속 재알림(앱 확장 없음) | B. Live Activity "오늘 복약"(확장 필요) | C. A + B |
+|---|---|---|---|
+| 방식 | 각 회차마다 첫 알림 + N분 간격 후속 알림을 날짜 지정 1회성으로 미리 예약(예: 5분마다 6번). "약 먹음"이 기록되면(앱 안, 알림 버튼, 앱 시작 때 동기화) 같은 회차의 남은 후속 알림을 취소하고 이미 배달된 알림도 지운다. 이미 울린 알림은 사용자가 지우기 전까지 잠금화면 알림 목록에 남는다. | 앱이 열려 있을 때 "오늘 남은 약 N개, 다음 14:00"을 잠금화면 위젯으로 올리고, 다 먹으면 종료. iOS 17+면 위젯에서 "약 먹음" 버튼. | 알림이 시각에 울리고, 위젯이 상태를 계속 보여줌. |
+| 장점 | 확장·ActivityKit 불필요, iOS 16, 앱이 꺼져 있어도 동작, 무료 서명 문제 없음, 기존 `NotificationPlanner`/`replaceAll` 구조 위에 얹힘, Android에도 같은 계획 재사용 가능 | 잠금화면에 진짜 "위젯"이 계속 보임 | 가장 근접 |
+| 단점 | 사용자가 밀어서 지우면 끝, "위젯"은 아님. 미리 예약해야 해서 iOS 대기 알림 64건 한도에 걸림: 하루 3회 × (1+후속 5) = 18건/일 → 약 3일치. 매일 반복 알림(현재 방식)을 쓸 수 없어 앱을 열 때마다 앞으로 2~3일치를 다시 깔아야 한다(앱을 며칠 안 열면 그 뒤 알림이 끊김). | **알람 시각에 자동으로 뜨지 못함(제약 1)**, 8시간 수명, 확장 target·7일 서명·App ID 추가, 프로젝트 생성기 수정, 잠금 해제 후에만 기록 | 둘의 비용 합 |
+| 무료 서명 | 가능 | 가능성 높음, 미확인 | 가능성 높음, 미확인 |
+| 규모 | 소(코드 약 1~2일) | 중~대(확장 + 브리지 + 테스트 + 기기 검증) | 대 |
+
+추천: **1순위 A**(후속 재알림 + 먹음 기록 시 취소·배달분 삭제). 이유: 현실적으로 "약 먹음으로 표시되기 전까지 잠금화면에 남아 있는" 요구에 가장 근접하면서 무료 서명·iOS 16·확장 없음의 제약을 모두 통과한다. Time Sensitive 레벨(방해금지 모드를 뚫음)은 entitlement가 무료 팀에서 되는지 기기에서 빌드해 보고 되면 켠다. 한도 때문에 후속 알림 수와 미리 깔아 두는 날 수를 상한으로 고정하고(예: 총 60건 이하), 상한에 닿으면 화면에 "앱을 열어 주세요" 안내가 필요하다. **2순위 B는 보조**: "오늘 남은 약" 요약 위젯으로 따로 붙이되, 알람 시각에 뜨는 것이 아님을 현이 알고 결정해야 한다. 알람 시각에 자동으로 뜨는 위젯은 유료 Apple Developer 계정 + APNs 서버가 있어야 가능하다(연구 배포 단계에서 어차피 유료 계정 필요).
+
+현이 정할 것: (1) A로 시작해도 되는지, 후속 알림 간격·횟수(예: 5분 × 6회) (2) B를 같이 갈지(확장 target 추가, 무료 서명 probe 포함) (3) 식사 시간 3칸을 새 설정에서 완전히 없앨지(저장 모델 영향).
+
+### 검증 (후보: 이 브랜치의 커밋, 기기 iPhone 17 시뮬레이터 iOS 26.5 x86_64)
+| 항목 | 결과 |
+|---|---|
+| `./gradlew :composeApp:iosX64Test --tests "carefull.feature.medication.*"` | BUILD SUCCESSFUL. `TodayOverviewTest` 3/3 (새), 기존 `MedicationWordingTest` 포함 통과. 전체 iosX64Test는 돌리지 않았다. |
+| XCUITest `testFirstScrollInSettingsAtEveryTextSize` (5개 글자 크기) + `testFirstScrollInSettingsDoesNotFreeze` | 수정 전 코드: XXXL에서 **FAIL**(재현). 수정 후: **PASS**. (`/tmp/medalarm-ui0b.log`, `/tmp/medalarm-ui2.log`) |
+| `testFirstScrollInSettingsDoesNotFreezeAtLargeText` (AccessibilityL) | 수정 전·후 PASS |
+| Android 컴파일, 나머지 UI 테스트 전체, 복약 탭 새 개요 블록의 화면 확인(스크린샷) | **NOT_RUN**. 개요 블록은 단위 테스트만 있고 화면에서 보지 못했다. |
+| 코드 리뷰·QA | 하지 않았다(구현자 Self-Check만). 다음 단계에서 별도 Reviewer가 필요. |
+
+### 다음 단계(2단계) 제안
+1. 현 결정: 위 "현이 정할 것" 3가지.
+2. 설정 화면 개편(복용 횟수 → 알림받을 시간 N개 + 시간 추가, 기간 유지)은 도메인 저장 모델과 `NotificationPlanner`를 건드린다. 계약·개인정보 감사자 검토 후 Sonnet 5.5 구현이 가능하나 동기화 계약이 걸리면 Opus 5.5.
+3. 잠금화면 유지는 A안부터. 무료 서명 probe(확장·Time Sensitive)는 기기에서 해야 해서 현이 폰을 연결해야 한다.

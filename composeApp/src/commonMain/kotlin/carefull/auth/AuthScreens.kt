@@ -2,6 +2,7 @@ package carefull.auth
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -100,8 +101,9 @@ fun ConsentScreen(vm: AuthViewModel, modifier: Modifier = Modifier) {
     val s by vm.state.collectAsState()
     val scroll = rememberScrollState()
     Column(modifier.fillMaxSize().padding(16.dp)) {
+    Box(Modifier.weight(1f).fillMaxWidth()) {
     Column(
-        Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
+        Modifier.fillMaxSize().verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ScreenHeader("시작하기 전에 동의가 필요해요")
@@ -130,6 +132,7 @@ fun ConsentScreen(vm: AuthViewModel, modifier: Modifier = Modifier) {
         PrimaryButton("다음", { vm.continueToLogin() }, Modifier.fillMaxWidth().testTag("consent_continue"), enabled = s.allAgreed)
     }
     MoreBelowHint(scroll)
+    }
     }
 }
 

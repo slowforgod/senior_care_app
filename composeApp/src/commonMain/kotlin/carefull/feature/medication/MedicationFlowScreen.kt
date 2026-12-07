@@ -159,8 +159,9 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
     val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 12.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("medication_scroll"),
+            Modifier.fillMaxSize().verticalScroll(scroll).testTag("medication_scroll"),
             verticalArrangement = Arrangement.spacedBy(CarefullSizes.Gap),
         ) {
             ScreenHeader("복약", titleTag = "medication_title")
@@ -178,10 +179,12 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
                 PrimaryButton("설정 열기", viewModel::openNotificationSettings, Modifier.fillMaxWidth().testTag("open_settings"))
             }
 
-            val todays = state.snapshot.occurrences.filter { it.scheduledAt.toLocalDateTime(it.zone).date == state.today }
+            val todays = todaysOccurrences(state.snapshot.occurrences, state.today)
             if (todays.isEmpty() && editable) {
                 Text("오늘 예정된 알람이 없어요.", fontSize = CarefullSizes.Body, modifier = Modifier.testTag("empty_today"))
             }
+            // Every time of today in one block, before the cards (현 2026-12-07: not one at a time).
+            if (todays.isNotEmpty()) TodayOverview(todays)
             todays.forEach { o ->
                 val feedback = if (lastTapped == o.recordId) {
                     state.success?.takeIf { it == UiMessage.ResultSucceeded }
@@ -201,7 +204,40 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
             else SecondaryButton("알람 설정 바꾸기", openSettings, Modifier.fillMaxWidth().testTag("open_alarm_settings"), enabled = state.hydrated)
         }
         MoreBelowHint(scroll)
+        }
     }
+    }
+}
+
+/** Today's occurrences in time order: the day is the one in the occurrence's own zone. */
+@OptIn(ExperimentalTime::class)
+internal fun todaysOccurrences(all: List<OccurrenceEntry>, today: LocalDate?): List<OccurrenceEntry> =
+    all.filter { it.scheduledAt.toLocalDateTime(it.zone).date == today }.sortedBy { it.scheduledAt }
+
+/** "08:30 · 약 먹음": the line of one dose in the overview (the same words as the card and the notification buttons). */
+@OptIn(ExperimentalTime::class)
+internal fun overviewLine(o: OccurrenceEntry): String = "${formatLocalTime(o)} · ${statusLabel(o)}"
+
+/** All of today's times at a glance: one row per dose, status in words (a ✓ only adds to the word, 지침 1). */
+@OptIn(ExperimentalTime::class)
+@Composable
+private fun TodayOverview(todays: List<OccurrenceEntry>) {
+    Column(
+        Modifier.fillMaxWidth().border(2.dp, CarefullColors.Primary, RoundedCornerShape(12.dp)).padding(16.dp).testTag("today_overview"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("오늘 약 드실 시간 ${todays.size}번", fontSize = CarefullSizes.Body, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("overview_heading"))
+        todays.forEach { o ->
+            val done = o.systemStatus == SystemStatus.Responded && o.userResult == UserResult.Taken
+            val line = overviewLine(o)
+            Text(
+                (if (done) "✓ " else "") + line,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (done) CarefullColors.Success else CarefullColors.Ink,
+                modifier = Modifier.testTag("overview_${o.recordId}").semantics { contentDescription = line },
+            )
+        }
     }
 }
 
@@ -262,8 +298,9 @@ private fun AlarmSettingsScreen(viewModel: MedicationFlowViewModel, state: Medic
     LaunchedEffect(step) { scroll.scrollTo(0) }
     fun go(to: Int) { dismissKeyboard(focusManager, keyboard); step = to }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 12.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("settings_scroll"),
+            Modifier.fillMaxSize().verticalScroll(scroll).testTag("settings_scroll"),
             verticalArrangement = Arrangement.spacedBy(CarefullSizes.Gap),
         ) {
             ScreenHeader("알람 설정", onBack = { dismissKeyboard(focusManager, keyboard); onClose() }, backTag = "settings_back")
@@ -278,6 +315,7 @@ private fun AlarmSettingsScreen(viewModel: MedicationFlowViewModel, state: Medic
             }
         }
         MoreBelowHint(scroll)
+        }
         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val shown = (state.success?.takeIf { it == UiMessage.SaveSucceeded }) ?: state.error?.takeIf {
                 it != UiMessage.StorageUnavailable && it != UiMessage.DeleteFailed && it != UiMessage.ResultFailed &&
