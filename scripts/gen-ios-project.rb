@@ -129,6 +129,7 @@ end
 ui = proj.new_target(:ui_test_bundle, 'iosAppUITests', :ios, '16.0')
 ugrp = proj.main_group.new_group('iosAppUITests', 'iosAppUITests')
 ui.source_build_phase.add_file_reference(ugrp.new_file('CarefullFlowUITests.swift'))
+ui.source_build_phase.add_file_reference(ugrp.new_file('CheckinFlowUITests.swift'))
 ui.add_dependency(app)
 ui.build_configurations.each do |c|
   s = c.build_settings
