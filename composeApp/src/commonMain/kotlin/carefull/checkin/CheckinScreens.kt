@@ -1,12 +1,13 @@
 package carefull.checkin
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -18,15 +19,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -46,6 +55,7 @@ fun checkinMessageText(m: CheckinMessage): String = when (m) {
     CheckinMessage.TimeOrder -> "아침 시각은 저녁 시각보다 빨라야 해요. 아침은 오전 4시 이후로 정해 주세요."
     CheckinMessage.SaveFailed -> "저장하지 못했어요. 다시 해 주세요."
     CheckinMessage.Busy -> "지금은 보낼 수 없어요. 잠시 뒤에 다시 눌러 주세요."
+    CheckinMessage.TooLong -> "1000자까지 쓸 수 있어요. 조금 줄여 주세요."
 }
 
 private fun twoDigits(n: Int) = n.toString().padStart(2, '0')
@@ -138,41 +148,55 @@ private fun Stepper(unit: String, modifier: Modifier, less: () -> Unit, more: ()
 /**
  * The in-app question (docs/checkin-plan.md §2): the prompt, a text field and three buttons: 보내기 (the one main
  * action), 나중에 (asks again at the next foreground inside the window) and 오늘은 건너뛰기 (this slot is done today).
- * Drawn over the screens, so a tap outside does nothing; the field scrolls above the keyboard.
+ * A modal [Dialog] (its own window layer: screen readers cannot reach the screens behind it), with the prompt as the
+ * pane title and the first thing a screen reader lands on. Back and a tap outside do nothing; the field scrolls above
+ * the keyboard.
  */
 @Composable
 fun CheckinPopup(vm: CheckinController, modifier: Modifier = Modifier) {
     val s by vm.state.collectAsState()
     val due = s.popup ?: return
-    Box(
-        modifier.fillMaxSize().background(Color(0xCC000000)).pointerInput(Unit) { detectTapGestures { } }.testTag("checkin_popup"),
-        contentAlignment = Alignment.Center,
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false),
     ) {
-        Column(
-            Modifier.padding(16.dp).widthIn(max = 560.dp).fillMaxWidth()
-                .background(CarefullColors.Paper, RoundedCornerShape(16.dp)).padding(16.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        val promptFocus = remember { FocusRequester() }
+        LaunchedEffect(due) { runCatching { promptFocus.requestFocus() } }
+        Box(
+            modifier.fillMaxSize().imePadding().padding(16.dp)
+                .semantics { paneTitle = due.slot.prompt; isTraversalGroup = true }
+                .testTag("checkin_popup"),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                due.slot.prompt, fontSize = CarefullSizes.Title, fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { heading() }.testTag("checkin_prompt"),
-            )
-            OutlinedTextField(
-                value = s.draft,
-                onValueChange = vm::onDraftChanged,
-                placeholder = { Text("몸 상태를 적어 주세요", fontSize = CarefullSizes.Body) },
-                textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = CarefullSizes.Body),
-                maxLines = 4,
-                modifier = Modifier.fillMaxWidth().testTag("checkin_input"),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
-            )
-            s.message?.let {
-                Text(checkinMessageText(it), fontSize = CarefullSizes.Body, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("checkin_popup_message"))
-            }
-            PrimaryButton("보내기", vm::send, Modifier.fillMaxWidth().testTag("checkin_send"), enabled = s.draft.isNotBlank())
-            Row(horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
-                SecondaryButton("나중에", vm::later, Modifier.weight(1f).testTag("checkin_later"))
-                SecondaryButton("오늘은 건너뛰기", vm::skip, Modifier.weight(1f).testTag("checkin_skip"))
+            Column(
+                Modifier.widthIn(max = 560.dp).fillMaxWidth()
+                    .background(CarefullColors.Paper, RoundedCornerShape(16.dp)).padding(16.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    due.slot.prompt, fontSize = CarefullSizes.Title, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.focusRequester(promptFocus).focusable().semantics { heading() }.testTag("checkin_prompt"),
+                )
+                OutlinedTextField(
+                    value = s.draft,
+                    onValueChange = vm::onDraftChanged,
+                    placeholder = { Text("몸 상태를 적어 주세요", fontSize = CarefullSizes.Body) },
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = CarefullSizes.Body),
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth().testTag("checkin_input"),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+                )
+                s.message?.let {
+                    Text(
+                        checkinMessageText(it), fontSize = CarefullSizes.Body, color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("checkin_popup_message"),
+                    )
+                }
+                PrimaryButton("보내기", vm::send, Modifier.fillMaxWidth().testTag("checkin_send"), enabled = s.draft.isNotBlank())
+                Row(horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
+                    SecondaryButton("나중에", vm::later, Modifier.weight(1f).testTag("checkin_later"))
+                    SecondaryButton("오늘은 건너뛰기", vm::skip, Modifier.weight(1f).testTag("checkin_skip"))
+                }
             }
         }
     }

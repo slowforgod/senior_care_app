@@ -43,8 +43,8 @@ class InMemoryCheckinStore : CheckinStore {
         if ((date to slot) in days) false else { days[date to slot] = state; true }
     }
 
-    /** What "delete all data" does. */
-    suspend fun wipeAll() = lock.withLock { saved = null; days.clear() }
+    /** What "delete all data" does: the days go, the settings become the defaults with both slots off (never silently on again). */
+    suspend fun wipeAll() = lock.withLock { saved = CheckinSettings.defaults(false); days.clear() }
 }
 
 /** Behind a failed store open: nothing is kept, every call refuses. */

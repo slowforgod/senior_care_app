@@ -59,6 +59,9 @@ interface MedicationNotifier {
      */
     suspend fun removeDelivered() {}
 
+    /** Removes the delivered notifications whose request id starts with [prefix] (e.g. the check-ins on logout). Default: nothing. */
+    suspend fun removeDeliveredWithPrefix(prefix: String) {}
+
     /** Opens the app's notification settings so the user can turn notifications on. */
     fun openSettings()
 }

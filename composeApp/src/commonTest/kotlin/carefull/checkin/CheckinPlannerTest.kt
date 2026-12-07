@@ -95,6 +95,8 @@ class CheckinPlannerTest {
     private class FakeNotifier : MedicationNotifier {
         var plan: List<PlannedNotification> = emptyList()
         var replaced = 0
+        val removedDelivered = mutableListOf<String>()
+        override suspend fun removeDeliveredWithPrefix(prefix: String) { removedDelivered += prefix }
         override suspend fun permission() = NotificationPermission.Granted
         override suspend fun requestPermission() = NotificationPermission.Granted
         override suspend fun replaceAll(plan: List<PlannedNotification>) { this.plan = plan; replaced++ }
@@ -125,6 +127,19 @@ class CheckinPlannerTest {
         c.onNotificationAction("alarm:after_meal:lunch", at(13, 0), UserResult.Taken)
         assertEquals(5, notifier.plan.size)
         assertEquals(notifier.plan.map { it.id }.toSet().size, notifier.plan.size, "ids are unique")
+    }
+
+    @Test
+    fun removeCheckinsKeepsTheDoseRequestsAndClearsDeliveredCheckins() = runTest {
+        val store = storeWithDoses()
+        val notifier = FakeNotifier()
+        val c = MedicationAlarmCoordinator(store, store, notifier, FixedAppClock(at(10, 1)), { id() }, zone, checkin = { CheckinSettings.defaults(true) })
+        c.sync()
+        assertEquals(5, notifier.plan.size)
+        c.removeCheckins()
+        assertEquals(3, notifier.plan.size)
+        assertTrue(notifier.plan.all { it.alarmKey != null })
+        assertEquals(listOf(CheckinPlanner.ID_PREFIX), notifier.removedDelivered)
     }
 
     @Test

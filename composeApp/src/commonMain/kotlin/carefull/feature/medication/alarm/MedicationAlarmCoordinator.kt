@@ -43,6 +43,15 @@ class MedicationAlarmCoordinator(
     /** The user switched a check-in on: asks for notification permission the first time, then rebuilds the requests. */
     suspend fun afterCheckinChange(): NotificationPermission = run(ask = false, askForCheckin = true)
 
+    /**
+     * Logout: no check-in request stays pending or delivered (the dose requests are rebuilt as they were). Check-ins are
+     * planned again at the next signed-in [sync].
+     */
+    suspend fun removeCheckins() = mutex.withLock {
+        notifier.replaceAll(NotificationPlanner.plan(repository.observeSnapshot().first(), clock.now(), zone))
+        notifier.removeDeliveredWithPrefix(carefull.checkin.CheckinPlanner.ID_PREFIX)
+    }
+
     fun openSettings() = notifier.openSettings()
 
     suspend fun onNotificationAction(alarmKey: String, firedAt: Instant, result: UserResult): MutationResult? {

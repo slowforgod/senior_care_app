@@ -40,8 +40,18 @@ internal object SqlCheckinCodec {
         "CREATE TABLE checkin_day(local_date TEXT NOT NULL, slot TEXT NOT NULL, state TEXT NOT NULL, PRIMARY KEY(local_date, slot))",
     )
 
-    /** Part of "delete all data" (and so of withdrawal). */
-    val WIPE = listOf("DELETE FROM checkin_setting", "DELETE FROM checkin_day")
+    /**
+     * Part of "delete all data" (and so of withdrawal): the answered/skipped days go, and the settings are replaced by
+     * the default times with both slots OFF. Deleting the rows would make the next start look like a first consented
+     * start and write the defaults ON again (docs/checkin-plan.md §11); a user who turned the check-in off, or who wiped
+     * everything, must turn it on again by choice.
+     */
+    val WIPE = listOf(
+        "DELETE FROM checkin_setting",
+        "DELETE FROM checkin_day",
+        "INSERT INTO checkin_setting(slot, enabled, minute_of_day) VALUES ('morning', 0, 480)",
+        "INSERT INTO checkin_setting(slot, enabled, minute_of_day) VALUES ('night', 0, 1260)",
+    )
 
     /** Null when nothing was saved, or when the rows are not a complete, valid pair (the defaults apply then). */
     fun settings(session: SqlSession): CheckinSettings? {

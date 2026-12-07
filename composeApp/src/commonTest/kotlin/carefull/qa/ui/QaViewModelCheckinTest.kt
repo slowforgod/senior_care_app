@@ -272,7 +272,7 @@ class QaViewModelCheckinTest {
     }
 
     @Test
-    fun cancelWhileSendingPutsTheTextBackInTheField() = runTest {
+    fun cancelWhileSendingHandsTheTextBackToTheCheckinNotTheQuestionField() = runTest {
         val f = fixture()
         f.port.result = CheckinReplyResult.Failed(LlmFailureReason.NETWORK)
         val hang = object : QaCheckinPort by f.port {
@@ -280,11 +280,15 @@ class QaViewModelCheckinTest {
         }
         val vm = QaViewModel(NoVoice(), f.engine, QaReadoutFactory { _, _ -> FakeReadout() }, f.history, clock, Ids(),
             CoroutineScope(UnconfinedTestDispatcher(testScheduler) + SupervisorJob()), checkin = hang)
+        val handedBack = mutableListOf<Triple<CheckinSlot, LocalDate, String>>()
+        vm.onCheckinCancelled = { s, d, t -> handedBack += Triple(s, d, t) }
         assertTrue(vm.submitCheckinReply(slot, day, prompt, "조금 피곤해요"))
         assertEquals(QaPhase.Checking, vm.state.value.phase)
         vm.onCancel()
-        assertEquals("조금 피곤해요", vm.state.value.draft, "never lose the typed text")
+        assertEquals("", vm.state.value.draft, "a check-in answer never becomes an ordinary /v1/ask question")
+        assertEquals(listOf(Triple(slot, day, "조금 피곤해요")), handedBack, "the check-in keeps the text as its draft")
         assertNull(vm.state.value.prompt)
+        assertTrue(f.engine.asked.isEmpty())
     }
 
     // ---- deleted conversations and failed saves ----------------------------------------------------------------

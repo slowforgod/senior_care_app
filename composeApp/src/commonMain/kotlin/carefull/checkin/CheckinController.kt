@@ -13,11 +13,12 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlin.time.ExperimentalTime
 
-enum class CheckinMessage { TimeOrder, SaveFailed, Busy }
+enum class CheckinMessage { TimeOrder, SaveFailed, Busy, TooLong }
 
 data class CheckinUiState(
     val settings: CheckinSettings = CheckinSettings.defaults(false),
@@ -46,6 +47,12 @@ class CheckinController(
 ) {
     private val mutable = MutableStateFlow(CheckinUiState())
     val state: StateFlow<CheckinUiState> = mutable.asStateFlow()
+
+    /** Slots whose reply was handed over and is not finished: a return to the foreground must not ask again meanwhile. */
+    private val inFlight = mutableSetOf<Pair<LocalDate, CheckinSlot>>()
+
+    /** The text of a reply that was cancelled while sending: it is offered again when that slot's question opens next. */
+    private var retained: Triple<LocalDate, CheckinSlot, String>? = null
 
     private val sentFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -78,7 +85,7 @@ class CheckinController(
         scope.launch {
             loadNow()
             val due = dueNow() ?: return@launch
-            mutable.update { if (it.popup == null) it.copy(popup = due, draft = "", message = null) else it }
+            mutable.update { if (it.popup == null) it.copy(popup = due, draft = retainedFor(due), message = null) else it }
         }
     }
 
@@ -89,7 +96,7 @@ class CheckinController(
     suspend fun openSlot(slot: CheckinSlot): Boolean {
         loadNow()
         val due = CheckinWindow.openFor(slot, clock.now(), mutable.value.settings, zone)?.takeIf { isOpen(it) } ?: return false
-        mutable.update { it.copy(popup = due, draft = "", message = null) }
+        mutable.update { it.copy(popup = due, draft = retainedFor(due), message = null) }
         return true
     }
 
@@ -102,10 +109,43 @@ class CheckinController(
             null
         }
 
-    private suspend fun isOpen(due: DueCheckin) = store.dayState(due.localDate, due.slot) == CheckinDayState.None
+    private fun retainedFor(due: DueCheckin): String {
+        val r = retained ?: return ""
+        return if (r.first == due.localDate && r.second == due.slot) r.third else ""
+    }
 
+    private suspend fun isOpen(due: DueCheckin) =
+        (due.localDate to due.slot) !in inFlight && store.dayState(due.localDate, due.slot) == CheckinDayState.None
+
+    /** Longer than the relay accepts: the text stays as it was and the user is told (nothing is dropped silently). */
     fun onDraftChanged(text: String) {
         if (text.length <= MAX_REPLY_CHARS) mutable.update { it.copy(draft = text, message = null) }
+        else mutable.update { it.copy(message = CheckinMessage.TooLong) }
+    }
+
+    /**
+     * The reply that was being sent was cancelled before it finished: it is not an ordinary question and is not lost
+     * silently either; it comes back as the draft of that slot's question, which may open again at the next foreground.
+     */
+    fun onReplyCancelled(slot: CheckinSlot, localDate: LocalDate, text: String) {
+        inFlight.remove(localDate to slot)
+        retained = Triple(localDate, slot, text)
+    }
+
+    /**
+     * Logout: the question closes, the replayed notification tap is forgotten (so it does not open a question after the
+     * next login) and the check-in notifications are removed.
+     */
+    suspend fun onSignedOut() {
+        mutable.update { it.copy(popup = null, draft = "", message = null) }
+        retained = null
+        CheckinSignals.consumeOpenCheckin()
+        try {
+            alarms?.removeCheckins()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
     }
 
     /** 나중에: closed for now; the next foreground inside the window asks again. */
@@ -134,10 +174,14 @@ class CheckinController(
         val due = s.popup ?: return
         val text = s.draft.trim()
         if (text.isEmpty()) return
+        val key = due.localDate to due.slot
+        inFlight += key
         if (answer(due, due.slot.prompt, text)) {
+            retained = null
             mutable.update { it.copy(popup = null, draft = "", message = null) }
             sentFlow.tryEmit(Unit)
         } else {
+            inFlight -= key
             mutable.update { it.copy(message = CheckinMessage.Busy) }
         }
     }

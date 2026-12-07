@@ -158,8 +158,9 @@ class CheckinControllerTest {
         assertEquals(CheckinDayState.Skipped, store.dayState(day8, CheckinSlot.MORNING))
         assertTrue(store.markDay(day8, CheckinSlot.NIGHT, CheckinDayState.Answered))
         assertTrue(store.markDay(LocalDate(2026, 12, 9), CheckinSlot.MORNING, CheckinDayState.Answered))
+        store.saveSettings(CheckinSettings.defaults(true))
         store.wipeAll()
-        assertNull(store.settings())
+        assertEquals(CheckinSettings.defaults(false), store.settings(), "delete all data leaves the check-ins off, not unset")
         assertEquals(CheckinDayState.None, store.dayState(day8, CheckinSlot.NIGHT))
     }
 
@@ -199,8 +200,69 @@ class CheckinControllerTest {
         val f = fixture(at(8, 9))
         f.controller.onForeground()
         f.controller.onDraftChanged("가".repeat(1_000))
+        assertNull(f.controller.state.value.message)
         f.controller.onDraftChanged("가".repeat(1_001))
         assertEquals(1_000, f.controller.state.value.draft.length)
+        assertEquals(CheckinMessage.TooLong, f.controller.state.value.message, "the user is told, not silently cut off")
+        f.controller.onDraftChanged("가".repeat(999))
+        assertNull(f.controller.state.value.message)
+    }
+
+    @Test
+    fun deleteAllDataDoesNotSwitchTheCheckinsBackOn() = runTest {
+        val f = fixture(at(8, 6))
+        f.controller.loadNow()
+        assertEquals(CheckinSettings.defaults(true), f.store.settings())
+        f.store.wipeAll()
+        val again = fixture(at(8, 9), store = f.store)
+        again.controller.loadNow()
+        assertEquals(CheckinSettings.defaults(false), again.store.settings())
+        again.controller.onForeground()
+        assertNull(again.controller.state.value.popup, "off stays off after the wipe")
+    }
+
+    @Test
+    fun aReplyBeingSentIsNotAskedAgainAtTheNextForegroundUntilItIsCancelled() = runTest {
+        val f = fixture(at(8, 9))
+        f.controller.onForeground()
+        f.controller.onDraftChanged("조금 피곤해요")
+        f.controller.send()
+        assertNull(f.controller.state.value.popup)
+        f.controller.onForeground()
+        assertNull(f.controller.state.value.popup, "backgrounding while it sends must not reopen the question")
+        assertFalse(f.controller.openSlot(CheckinSlot.MORNING))
+
+        // cancelled before it finished: the question can come again and brings the text back
+        f.controller.onReplyCancelled(CheckinSlot.MORNING, day8, "조금 피곤해요")
+        f.controller.onForeground()
+        assertEquals(CheckinSlot.MORNING, f.controller.state.value.popup?.slot)
+        assertEquals("조금 피곤해요", f.controller.state.value.draft)
+    }
+
+    @Test
+    fun aRefusedSendDoesNotMarkTheSlotInFlight() = runTest {
+        val f = fixture(at(8, 9))
+        f.accept = false
+        f.controller.onForeground()
+        f.controller.onDraftChanged("괜찮아요")
+        f.controller.send()
+        f.controller.later()
+        f.controller.onForeground()
+        assertEquals(CheckinSlot.MORNING, f.controller.state.value.popup?.slot)
+    }
+
+    @Test
+    fun logoutClosesTheQuestionAndForgetsAReplayedTap() = runTest {
+        val f = fixture(at(8, 9))
+        CheckinSignals.requestOpenCheckin(CheckinSlot.MORNING)
+        assertEquals(listOf(CheckinSlot.MORNING), CheckinSignals.openCheckin.replayCache)
+        f.controller.onForeground()
+        f.controller.onDraftChanged("조금")
+        assertEquals(CheckinSlot.MORNING, f.controller.state.value.popup?.slot)
+        f.controller.onSignedOut()
+        assertNull(f.controller.state.value.popup)
+        assertEquals("", f.controller.state.value.draft)
+        assertEquals(emptyList(), CheckinSignals.openCheckin.replayCache, "a stale tap must not open the question after the next login")
     }
 
     @Test

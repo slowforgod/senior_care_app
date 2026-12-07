@@ -101,6 +101,12 @@ class QaViewModel(
     private var currentTurnId: String? = null
     /** Set while a check-in answer is on screen or being sent; the turn is saved with its origin and prompt. */
     private var currentCheckin: CheckinContext? = null
+
+    /**
+     * Told when a check-in reply that was still being sent is cancelled (slot, day, text): the text is neither put into
+     * the ordinary question field (it would become a `/v1/ask` question) nor lost; the check-in keeps it as its draft.
+     */
+    var onCheckinCancelled: ((CheckinSlot, LocalDate, String) -> Unit)? = null
     /** Turns whose save to the history store has finished. */
     private val savedTurnIds = mutableSetOf<String>()
 
@@ -399,6 +405,7 @@ class QaViewModel(
                     }
                     CheckinReplyResult.Empty -> {
                         currentCheckin = null
+                        onCheckinCancelled?.invoke(slot, localDate, text)
                         mutable.update { it.copy(phase = QaPhase.Idle, question = null, prompt = null) }
                     }
                     CheckinReplyResult.RouteToAsk -> {
@@ -438,9 +445,11 @@ class QaViewModel(
     /** Cancel from any state: stop recording and wipe audio, cancel the request, stop reading, back to Idle. */
     fun onCancel() {
         stopActive()
-        // A check-in reply that was still being sent is not lost: its text goes back into the field.
-        val unsent = if (currentCheckin != null && !mutable.value.finished) mutable.value.question else null
-        mutable.update { fresh(it, QaPhase.Idle).let { n -> if (unsent != null) n.copy(draft = unsent) else n } }
+        // A check-in reply that was still being sent is handed back to the check-in (never the ordinary question field).
+        val ctx = currentCheckin
+        val unsent = if (ctx != null && !mutable.value.finished) mutable.value.question else null
+        mutable.update { fresh(it, QaPhase.Idle) }
+        if (ctx != null && unsent != null) onCheckinCancelled?.invoke(ctx.slot, ctx.localDate, unsent)
     }
 
     /**

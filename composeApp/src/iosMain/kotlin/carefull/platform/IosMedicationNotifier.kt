@@ -4,6 +4,7 @@ import carefull.checkin.CheckinPlanner
 import carefull.checkin.CheckinSignals
 import carefull.checkin.CheckinSlot
 import carefull.checkin.CheckinStore
+import carefull.checkin.CheckinWindow
 import carefull.checkin.planSource
 import carefull.contract.UserResult
 import carefull.core.time.SystemAppClock
@@ -25,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import platform.Foundation.NSDateComponents
+import platform.Foundation.NSTimeZone
 import carefull.auth.UserDefaultsPendingWithdrawal
 import platform.Foundation.NSLog
 import platform.Foundation.NSURL
@@ -100,10 +102,12 @@ object IosMedicationNotifier : MedicationNotifier {
         return permission()
     }
 
-    override suspend fun removeDelivered() {
+    override suspend fun removeDelivered() = removeDeliveredWithPrefix(NotificationPlanner.PREFIX)
+
+    override suspend fun removeDeliveredWithPrefix(prefix: String) {
         val delivered: List<String> = suspendCancellableCoroutine { cont ->
             center.getDeliveredNotificationsWithCompletionHandler { list ->
-                cont.resume(list.orEmpty().mapNotNull { (it as? UNNotification)?.request?.identifier }.filter { it.startsWith(NotificationPlanner.PREFIX) })
+                cont.resume(list.orEmpty().mapNotNull { (it as? UNNotification)?.request?.identifier }.filter { it.startsWith(prefix) })
             }
         }
         if (delivered.isNotEmpty()) center.removeDeliveredNotificationsWithIdentifiers(delivered)
@@ -135,6 +139,9 @@ object IosMedicationNotifier : MedicationNotifier {
             if (p.alarmKey != null) setUserInfo(mapOf<Any?, Any?>(USER_INFO_ALARM_KEY to p.alarmKey))
         }
         val components = NSDateComponents()
+        // A check-in is asked in the Asia/Seoul day (its window and day records are), so its time is read in that zone
+        // whatever the device zone is. Dose alarms keep the device's local time as before.
+        if (p.category == CheckinPlanner.CATEGORY) components.timeZone = NSTimeZone.timeZoneWithName(CheckinWindow.SEOUL.id)
         when (val t = p.trigger) {
             is NotificationTrigger.Daily -> {
                 components.hour = t.time.hour.toLong()

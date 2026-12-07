@@ -357,7 +357,7 @@ abstract class SqlQaHistorySuite {
             assertEquals(CheckinDayState.None, s.dayState(d, CheckinSlot.MORNING))
             val current = s.observeSnapshot().first()
             assertIs<MutationResult.Success>(s.deleteAll(DeleteAllCommand(uuid(30), current.generation, t0)))
-            assertNull(s.settings(), "delete all data wipes the check-in settings")
+            assertEquals(CheckinSettings.defaults(false), s.settings(), "delete all data wipes the settings to the defaults with both slots off (never back on by itself)")
             assertEquals(CheckinDayState.None, s.dayState(d.plus(40, DateTimeUnit.DAY), CheckinSlot.MORNING))
         }
     }

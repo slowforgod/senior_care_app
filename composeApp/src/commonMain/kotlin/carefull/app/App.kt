@@ -31,6 +31,7 @@ import kotlinx.coroutines.CancellationException
 import carefull.checkin.CheckinController
 import carefull.checkin.CheckinPopup
 import carefull.checkin.CheckinSettingsScreen
+import carefull.checkin.CheckinSettings
 import carefull.checkin.CheckinSignals
 import carefull.checkin.CheckinStore
 import carefull.checkin.planSource
@@ -59,6 +60,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import carefull.data.SyncEventStore
 import carefull.sync.CloudBackend
 import carefull.sync.CloudLocalState
@@ -164,9 +167,12 @@ fun App(
             s.launch { MedicationSignals.foreground.collect { sync.request() } }
             sync.request()
         }
+        val plan = checkinStore?.planSource()
+        val gatedPlan: (suspend () -> CheckinSettings)? = plan?.let { src -> suspend { if (signedIn()) src() else CheckinSettings.defaults(false) } }
         val container = AppContainer(
             GraphMode.EncryptedDevice, result.repository, clock, ids, s, notifier = notifier, log = log,
-            checkinSettings = checkinStore?.planSource(),
+            // while nobody is signed in no check-in request is planned (a logout removed them; a dose answer must not bring them back)
+            checkinSettings = gatedPlan,
         )
         val checkin = checkinStore?.let { store ->
             CheckinController(
@@ -175,6 +181,8 @@ fun App(
                 answer = { due, prompt, reply -> qa?.qa?.submitCheckinReply(due.slot, due.localDate, prompt, reply) ?: false },
             )
         }
+        // A check-in reply cancelled while it was sent goes back to the check-in as its draft, never into the question field.
+        if (checkin != null) qa?.qa?.onCheckinCancelled = checkin::onReplyCancelled
         return AppPhase.Running(container, qa, result, s, sync, checkin)
     }
     // Kakao login must start on the main thread (IosKakaoLoginProvider), so the view model runs on Dispatchers.Main.
@@ -219,6 +227,17 @@ fun App(
         }
     }
     signedInProvider = { auth?.state?.value?.phase == carefull.auth.AuthPhase.SignedIn }
+    // Logout (signed in -> not): the check-in question closes, a replayed notification tap is forgotten and its requests go.
+    if (auth != null) {
+        LaunchedEffect(auth) {
+            var was = false
+            auth.state.collect {
+                val now = it.phase == carefull.auth.AuthPhase.SignedIn
+                if (was && !now) (phase as? AppPhase.Running)?.checkin?.onSignedOut()
+                was = now
+            }
+        }
+    }
     DisposableEffect(Unit) { onDispose(releaseStorage) }
     LaunchedEffect(Unit) {
         val result = openStorage()
@@ -297,11 +316,23 @@ private fun RunningScreen(p: AppPhase.Running, auth: AuthViewModel?) {
     }
     var tab by remember { mutableStateOf(Tab.Medication) }
     var medicationSettings by remember { mutableStateOf(false) }
+    // Arrived from a dose notification: the check-in question waits (it must not cover the doses) until the user leaves
+    // the medication screen or answers a dose.
+    var holdForDose by remember { mutableStateOf(false) }
+    LaunchedEffect(tab, medicationSettings) { if (tab != Tab.Medication || medicationSettings) holdForDose = false }
+    LaunchedEffect(holdForDose) {
+        if (!holdForDose) return@LaunchedEffect
+        val answered = p.container.medicationFlow.state.map { s -> s.snapshot.occurrences.count { o -> o.userResult != null } }
+        val base = answered.first()
+        answered.first { it != base }
+        holdForDose = false
+    }
     // A tapped dose notification always lands on today's doses.
     LaunchedEffect(Unit) {
         MedicationSignals.openMedication.collect {
             tab = Tab.Medication
             medicationSettings = false
+            holdForDose = true
             MedicationSignals.consumeOpenMedication()
         }
     }
@@ -361,6 +392,6 @@ private fun RunningScreen(p: AppPhase.Running, auth: AuthViewModel?) {
             )
         }
     }
-    if (checkin != null && qa != null) CheckinPopup(checkin)
+    if (checkin != null && qa != null && !(holdForDose && tab == Tab.Medication)) CheckinPopup(checkin)
     }
 }
