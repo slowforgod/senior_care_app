@@ -47,7 +47,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import carefull.feature.medication.MinTouchTarget
-import carefull.ui.Call119Button
 import carefull.ui.CarefullColors
 import carefull.ui.CarefullSizes
 import carefull.ui.PrimaryButton
@@ -106,7 +105,7 @@ fun QaScreen(
         // Small phone, or the keyboard is up (the app pads for the IME): keep the answer area usable.
         // ...or the largest text sizes, where the same pieces take far more room.
         val compact = maxHeight < CompactHeight || LocalDensity.current.fontScale >= 1.35f
-        // Typing on a short screen: 119 and the notice stay pinned, so the gaps shrink to leave the answer its room.
+        // Typing on a short screen: the notice stays pinned, so the gaps shrink to leave the answer its room.
         val tight = compact && entering
         Column(
             Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (tight) 4.dp else if (compact) 8.dp else 16.dp),
@@ -138,9 +137,6 @@ fun QaScreen(
                 s.message?.let { Text(qaMessageText(it), fontSize = BodySize, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("qa_message")) }
                 if (!entering) ReadingToggle(s.readingEnabled, vm::onReadingEnabledChanged)
             }
-
-            // Always pinned, one press away in every state (지침 10); larger when an emergency expression was detected.
-            Call119Button("qa_call_119", emphasized = s.showEmergencyCall)
 
             when (s.phase) {
                 QaPhase.Recording -> MicButton("말하기 끝", recording = true, compact = compact, onClick = vm::onMicTapped)

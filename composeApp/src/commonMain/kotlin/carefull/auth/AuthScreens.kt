@@ -30,7 +30,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import carefull.feature.medication.MinTouchTarget
-import carefull.ui.Call119Button
 import carefull.ui.CarefullColors
 import carefull.ui.MoreBelowHint
 import carefull.ui.DangerButton
@@ -187,8 +186,6 @@ fun AccountScreen(vm: AuthViewModel, onBack: (() -> Unit)?, modifier: Modifier =
             }
         }
         s.message?.let { Text(authMessageText(it), fontSize = 20.sp, modifier = Modifier.testTag("auth_message")) }
-        // 119 is one press away on every main screen (지침 10).
-        Call119Button("account_call_119")
     }
 }
 

@@ -25,7 +25,6 @@ import carefull.ui.MoreBelowHint
 import carefull.ui.PrimaryButton
 import carefull.ui.ScreenHeader
 import carefull.ui.SecondaryButton
-import carefull.ui.Call119Button
 import carefull.ui.SafetyNotice
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -145,7 +144,7 @@ fun MedicationFlowScreen(viewModel: MedicationFlowViewModel) {
 /**
  * First screen "오늘 드실 약": each dose is a card with its result buttons (지침 5: the daily task on top). Alarm settings
  * are a sub-screen in three steps (1/3 기간, 2/3 식사 시간, 3/3 알람 방식) with saving on the last step and erasing at
- * its bottom. The safety notice and the 119 button stay visible below (지침 10). View-model behaviour is unchanged: a
+ * its bottom. The safety notice stays visible below (지침 10). View-model behaviour is unchanged: a
  * card button calls [MedicationFlowViewModel.openOccurrence] then [MedicationFlowViewModel.selectResult].
  */
 @OptIn(ExperimentalTime::class)
@@ -165,7 +164,7 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
     var lastTapped by remember { mutableStateOf<String?>(null) }
     val scroll = rememberScrollState()
     // With little room (small phone, or the largest text sizes) a pinned notice would leave no space for the doses:
-    // the notice then opens the scrolling content right under the title and only the 119 button stays pinned.
+    // the notice then opens the scrolling content right under the title and only the notice stays pinned.
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val largest = fontScale >= 1.35f
@@ -220,7 +219,6 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
                 listOf(if (roomy) MEDICATION_SAFETY_NOTICE else if (largest) MEDICATION_SAFETY_NOTICE_SHORT else MEDICATION_SAFETY_NOTICE_FIRST),
                 tag = "medication_disclaimer",
             )
-            Call119Button("medication_call_119")
         }
     }
     }
@@ -285,7 +283,6 @@ private fun AlarmSettingsScreen(viewModel: MedicationFlowViewModel, state: Medic
     // Decided from the whole window, which does not change with the keyboard, so nothing is re-measured as the keyboard rises.
     val density = LocalDensity.current
     val shortScreen = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } < 700.dp || density.fontScale >= 1.35f
-    val shortWithKeyboard = shortScreen && WindowInsets.ime.getBottom(density) > 0
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 12.dp)) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("settings_scroll"),
@@ -327,10 +324,6 @@ private fun AlarmSettingsScreen(viewModel: MedicationFlowViewModel, state: Medic
                 }
                 if (ok) SecondaryButton("오늘 드실 약 보기", onClose, Modifier.fillMaxWidth().testTag("settings_done"))
             }
-            // 119 stays one press away on this sub-screen too (지침 10, MVP §6.7), always present. On a short screen (or the
-            // largest text) with the keyboard up it only gets smaller (56dp), so the slot is never inserted or removed
-            // as the keyboard rises and the field being typed in stays visible.
-            Call119Button("settings_call_119", compact = shortWithKeyboard)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
                 if (step > 1) SecondaryButton("이전 단계", { go(step - 1) }, Modifier.weight(1f).testTag("settings_prev"))
                 if (step < 3) {

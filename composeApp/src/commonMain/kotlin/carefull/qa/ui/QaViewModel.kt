@@ -45,7 +45,6 @@ data class QaUiState(
     val message: QaMessage? = null,
 ) {
     val busy: Boolean get() = phase in BUSY
-    val showEmergencyCall: Boolean get() = phase == QaPhase.Emergency
     val finished: Boolean get() = phase in FINISHED
 
     companion object {

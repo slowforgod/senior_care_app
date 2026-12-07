@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.transformWhile
 /**
  * The default Q&A path since 2026-12-04: the relay's POST /v1/ask runs the refusal, scope and de-identification rules,
  * retrieval (bge-m3) and the S12 output checks, and sends only checked lines. The device keeps S4–S5: an empty
- * question and an emergency question end here without any network call, so the emergency notice and the 119 button
+ * question and an emergency question end here without any network call, so the fixed emergency notice
  * work offline. [QaPipeline] (on-device RAG and checks) stays in the code but is not wired by default.
  *
  * [userConditions] are sent only for retrieval scope (the relay never forwards them upstream). Fail-closed as

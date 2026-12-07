@@ -123,7 +123,7 @@ final class CarefullFlowUITests: XCTestCase {
         return false
     }
 
-    /// On screen, not merely in the tree: the safety notice and 119 must be visible without scrolling (지침 10).
+    /// On screen, not merely in the tree: the safety notice must be visible without scrolling (지침 10).
     private func assertOnScreen(_ app: XCUIApplication, _ id: String, _ message: String) {
         let e = element(app, id)
         XCTAssertTrue(e.waitForExistence(timeout: 10) && e.isHittable, "\(message)\n\(e.exists ? "\(e.frame)" : "missing")")
@@ -258,7 +258,7 @@ final class CarefullFlowUITests: XCTestCase {
                 return false
             }
         }
-        try audit() // home: dose cards, 119, tabs
+        try audit() // home: dose cards, tabs
         openSettings(app, step: 2)
         for (id, name) in [("meal_breakfast", "아침 식사 시간"), ("meal_lunch", "점심 식사 시간"), ("meal_dinner", "저녁 식사 시간")] {
             let field = element(app, id)
@@ -317,14 +317,14 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertFalse(keyboardGone(app, timeout: 5), "first tap on meal_lunch after Return did not focus it")
     }
 
-    /// 지침 10: 119 stays on screen while the keyboard is up on settings (compact, above the keyboard), and the field
-    /// being typed in is not covered by the keyboard or the 119 button. Smallest phone, largest text.
-    func testSettingsKeepsCompact119AndFocusedFieldVisibleWhileTyping() throws {
+    /// No 119 button on settings (현 2026-12-07), and the field being typed in is not covered by the keyboard.
+    /// Smallest phone, largest text.
+    func testSettingsHasNo119ButtonAndFocusedFieldVisibleWhileTyping() throws {
         let app = makeApp(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         app.launch()
         XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
         openSettings(app, step: 2)
-        assertOnScreen(app, "settings_call_119", "119 not on screen before typing (settings)")
+        XCTAssertFalse(element(app, "settings_call_119").exists, "119 button must not exist (settings)")
         for id in ["meal_breakfast", "meal_lunch", "meal_dinner"] {
             let field = element(app, id)
             scrollTo(app, field)
@@ -333,12 +333,9 @@ final class CarefullFlowUITests: XCTestCase {
             field.typeText("1")
             XCTAssertFalse(keyboardGone(app, timeout: 2), "keyboard not shown (hardware keyboard connected?)")
             sleep(1)
-            let call = element(app, "settings_call_119")
-            print("SETTINGS_119_TYPING \(id) call=\(call.frame) field=\(field.frame) keyboard=\(app.keyboards.element.frame)")
-            assertOnScreen(app, "settings_call_119", "119 not on screen while typing in \(id)")
-            XCTAssertGreaterThanOrEqual(call.frame.height, 44, "compact 119 too small")
+            print("SETTINGS_TYPING \(id) field=\(field.frame) keyboard=\(app.keyboards.element.frame)")
+            XCTAssertFalse(element(app, "settings_call_119").exists, "119 button must not exist while typing in \(id)")
             XCTAssertTrue(field.isHittable, "focused field \(id) is covered while typing: \(field.frame)")
-            XCTAssertLessThanOrEqual(field.frame.maxY, call.frame.minY + 1, "focused field \(id) overlaps the 119 button")
             field.typeText("\n")
             _ = keyboardGone(app)
         }
@@ -352,7 +349,8 @@ final class CarefullFlowUITests: XCTestCase {
         let title = homeTitle(app)
         XCTAssertTrue(title.waitForExistence(timeout: launchTimeout), "title not rendered at largest text size")
         print("LARGE_TEXT title h=\(title.frame.size.height) w=\(title.frame.size.width) pt")
-        XCTAssertTrue(element(app, "medication_call_119").isHittable, "119 not visible at largest text size")
+        XCTAssertFalse(element(app, "medication_call_119").exists, "119 button must not exist at largest text size")
+        assertOnScreen(app, "medication_disclaimer", "safety notice not visible at largest text size")
         screenshot(app, "06-large-text-top")
         openSettings(app, step: 3)
         let save = element(app, "save")
@@ -379,7 +377,7 @@ final class CarefullFlowUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
         assertOnScreen(app, "medication_disclaimer", "safety notice not on screen (medication)")
-        assertOnScreen(app, "medication_call_119", "119 not on screen (medication)")
+        XCTAssertFalse(element(app, "medication_call_119").exists, "119 button must not exist (medication)")
 
         openSettings(app)
         XCTAssertTrue(element(app, "period_no_end").exists, "period step missing")
@@ -643,15 +641,15 @@ final class CarefullFlowUITests: XCTestCase {
         print("ANSWER_AREA_TYPING h=\(area.frame.size.height)")
         XCTAssertGreaterThanOrEqual(area.frame.size.height, 60, "answer area collapsed while typing")
         assertOnScreen(app, "qa_disclaimer", "safety notice not on screen while typing (Q&A)")
-        assertOnScreen(app, "qa_call_119", "119 not on screen while typing (Q&A)")
+        XCTAssertFalse(element(app, "qa_call_119").exists, "119 button must not exist (Q&A)")
         element(app, "qa_send").tap()
         // The Korean IME can swallow the first tap while it commits the last syllable: tap again if nothing started.
         if !element(app, "qa_question").waitForExistence(timeout: 5) { element(app, "qa_send").tap() }
         XCTAssertTrue(text(app, containing: "언제부터").waitForExistence(timeout: 90), "no follow-up questions\n\(app.debugDescription)")
         screenshot(app, "qa-03-follow-up")
-        // The answer scrolls to its newest line; the notice and 119 must stay on screen (지침 10).
+        // The answer scrolls to its newest line; the notice must stay on screen (지침 10).
         assertOnScreen(app, "qa_disclaimer", "safety notice scrolled away under the answer (Q&A)")
-        assertOnScreen(app, "qa_call_119", "119 scrolled away under the answer (Q&A)")
+        XCTAssertFalse(element(app, "qa_call_119").exists, "119 button must not exist under the answer (Q&A)")
 
         element(app, "qa_type").tap()
         type(app, "qa_text_input", "사흘 전부터 아침에 일어날 때 핑 돌아. 혈압약 먹고 있어.")
@@ -775,7 +773,7 @@ final class CarefullFlowUITests: XCTestCase {
         save("02-settings-1-period")
         goToStep(app, 2)
         type(app, "meal_breakfast", "08:00")
-        save("03b-settings-meals-keyboard") // keyboard up: compact 119 above it
+        save("03b-settings-meals-keyboard") // keyboard up
         element(app, "meal_breakfast").typeText("\n")
         _ = keyboardGone(app)
         typeAndCommit(app, "meal_lunch", "12:00")

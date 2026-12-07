@@ -180,25 +180,6 @@ fun SafetyNotice(lines: List<String>, modifier: Modifier = Modifier, tag: String
     }
 }
 
-/**
- * "119에 전화하기" (지침 10, MVP §6.7): opens the phone app's dial screen only; the user places the call.
- * [emphasized] is the large form shown when an emergency expression was detected; [compact] (56dp, 지침 6 minimum)
- * is used above the keyboard.
- */
-@Composable
-fun Call119Button(tag: String, modifier: Modifier = Modifier, emphasized: Boolean = false, compact: Boolean = false) {
-    val uri = LocalUriHandler.current
-    Button(
-        onClick = { runCatching { uri.openUri("tel:119") } },
-        shape = ButtonShape,
-        contentPadding = if (compact) PaddingValues(horizontal = 16.dp, vertical = 4.dp) else ButtonPadding,
-        colors = ButtonDefaults.buttonColors(containerColor = CarefullColors.Danger, contentColor = CarefullColors.Paper),
-        modifier = modifier.fillMaxWidth().heightIn(min = if (emphasized) 72.dp else if (compact) 56.dp else CarefullSizes.ButtonHeight).testTag(tag),
-    ) {
-        Text("119에 전화하기", fontSize = if (emphasized) 26.sp else if (compact) 20.sp else 22.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
 /** Bottom tab bar (지침 8): icon and word together, the current tab filled. */
 data class BottomTab(val label: String, val icon: String, val tag: String, val selected: Boolean, val onClick: () -> Unit)
 
