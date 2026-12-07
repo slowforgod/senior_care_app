@@ -7,6 +7,17 @@ import kotlin.test.assertTrue
 
 class AnswerReadoutTest {
     @Test
+    fun isSpeakingFollowsTheSpeakerAndStopEndsIt() {
+        val tts = FakeTextToSpeech()
+        val readout = AnswerReadout(tts, QuestionInput.VOICE, readingEnabled = true)
+        assertFalse(readout.isSpeaking)
+        readout.accept(SentenceSource.SOURCED, "목표는 140/90 아래예요.")
+        assertTrue(readout.isSpeaking)
+        readout.stop()
+        assertFalse(readout.isSpeaking)
+    }
+
+    @Test
     fun voiceQuestionReadsEachSentenceAsItArrives() {
         val tts = FakeTextToSpeech()
         val readout = AnswerReadout(tts, QuestionInput.VOICE, readingEnabled = true)
