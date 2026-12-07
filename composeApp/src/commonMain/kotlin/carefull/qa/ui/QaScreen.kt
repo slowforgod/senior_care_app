@@ -170,7 +170,7 @@ private fun ChatList(s: QaUiState, modifier: Modifier, listState: LazyListState)
         }
         if (s.lines.isNotEmpty()) item(key = "current-answer") {
             AssistantBubble(null) {
-                s.lines.forEachIndexed { i, line -> AnswerLineView(line, Modifier.testTag("qa_line_$i")) }
+                s.lines.forEachIndexed { i, line -> AnswerLineView(line, Modifier.testTag("qa_line_$i"), BubbleText, BubbleLabel) }
             }
         }
         qaPhaseText(s.phase)?.let { item(key = "current-phase") { Text(it, fontSize = BodySize, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("qa_phase")) } }
@@ -185,13 +185,15 @@ private fun clock(m: ChatMessage, zone: TimeZone): String? = m.at?.toLocalDateTi
 @Composable
 private fun ChatBubble(m: ChatMessage, zone: TimeZone, modifier: Modifier = Modifier) = when (m) {
     is ChatMessage.UserQuestion -> UserBubble(m.text, clock(m, zone), modifier)
-    is ChatMessage.AssistantAnswer -> AssistantBubble(clock(m, zone), modifier) { m.lines.forEach { AnswerLineView(it) } }
-    is ChatMessage.SystemPrompt -> AssistantBubble(clock(m, zone), modifier) { Text(m.text, fontSize = BodySize, fontWeight = FontWeight.SemiBold) }
+    is ChatMessage.AssistantAnswer -> AssistantBubble(clock(m, zone), modifier) { m.lines.forEach { AnswerLineView(it, textColor = BubbleText, labelColor = BubbleLabel) } }
+    is ChatMessage.SystemPrompt -> AssistantBubble(clock(m, zone), modifier) { Text(m.text, fontSize = BodySize, fontWeight = FontWeight.SemiBold, color = BubbleText) }
 }
 
-/** KakaoTalk-style bubbles (현 2026-12-07): the user's are yellow and on the right, the app's gray and on the left. */
-private val UserBubbleColor = Color(0xFFFEE500)
-private val AssistantBubbleColor = Color(0xFFE8E8EC)
+/** Chat bubbles (현 2026-12-07): the user's are purple and on the right, the app's dark gray and on the left. */
+private val UserBubbleColor = Color(0xFF5B2A9E) // white on it: 9.5:1
+private val AssistantBubbleColor = Color(0xFF3A3A40) // white on it: 11:1
+private val BubbleText = Color(0xFFFFFFFF)
+private val BubbleLabel = Color(0xFFE9E9EE)
 private val UserShape = RoundedCornerShape(20.dp, 4.dp, 20.dp, 20.dp)
 private val AssistantShape = RoundedCornerShape(4.dp, 20.dp, 20.dp, 20.dp)
 
@@ -206,7 +208,7 @@ private fun UserBubble(text: String, time: String?, modifier: Modifier = Modifie
         TimeLabel(time)
         Spacer(Modifier.size(6.dp))
         Text(
-            text, fontSize = BodySize, color = CarefullColors.Ink,
+            text, fontSize = BodySize, color = BubbleText,
             modifier = Modifier.weight(1f, fill = false).background(UserBubbleColor, UserShape).padding(horizontal = 16.dp, vertical = 12.dp),
         )
     }
@@ -232,17 +234,18 @@ private fun HeaderButton(label: String, tag: String, modifier: Modifier, onClick
     SecondaryButton(label, onClick, modifier.testTag(tag))
 
 @Composable
-fun AnswerLineView(line: ShownLine, modifier: Modifier = Modifier) {
+fun AnswerLineView(line: ShownLine, modifier: Modifier = Modifier, textColor: Color = Color.Unspecified, labelColor: Color = CarefullColors.Ink2) {
     Column(modifier.fillMaxWidth()) {
         Text(
             line.text,
             fontSize = BodySize,
+            color = textColor,
             fontWeight = if (line.kind == ShownLine.Kind.Notice) FontWeight.SemiBold else FontWeight.Normal,
         )
         // Plain text, 18sp (지침 1, 6): "출처: 질병관리청 · 고혈압", or the no-source label for general knowledge.
         line.label?.let {
             val shown = if (line.kind == ShownLine.Kind.Sourced) "출처: $it" else it
-            Text(shown, fontSize = CarefullSizes.Small, color = CarefullColors.Ink2, modifier = Modifier.testTag("answer_label"))
+            Text(shown, fontSize = CarefullSizes.Small, color = labelColor, modifier = Modifier.testTag("answer_label"))
         }
     }
 }
