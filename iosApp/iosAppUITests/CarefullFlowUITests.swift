@@ -645,7 +645,9 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertFalse(element(app, "qa_call_119").exists, "119 button must not exist (Q&A)")
         element(app, "qa_send").tap()
         // The Korean IME can swallow the first tap while it commits the last syllable: tap again if nothing started.
-        if !element(app, "qa_question").waitForExistence(timeout: 5) { element(app, "qa_send").tap() }
+        // The chat list scrolls to the newest line, so a long answer can push the question out of the composed items:
+        // the sent signal is the send button folding away, not qa_question.
+        if !element(app, "qa_send").waitForNonExistence(timeout: 5) { element(app, "qa_send").tap() }
         XCTAssertTrue(text(app, containing: "언제부터").waitForExistence(timeout: 90), "no follow-up questions\n\(app.debugDescription)")
         screenshot(app, "qa-03-follow-up")
         // The answer scrolls to its newest line; the notice must stay on screen (지침 10).
