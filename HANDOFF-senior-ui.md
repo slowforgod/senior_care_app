@@ -1,5 +1,24 @@
 # HANDOFF: senior UI rework (senior-ui branch)
 
+## 119 버튼 제거 (2026-12-07, senior-ui-119)
+
+현 2026-12-07 결정: 119 전화 버튼 제거, 실기기에서 배너가 너무 큼 (처음 요청은 축소였으나 제거로 바뀜). 병합은 하지 않음, 코디네이터가 한다.
+
+- **제거한 것**: `Call119Button`과 `tel:119` 열기, 태그 `qa_call_119`·`medication_call_119`·`settings_call_119`·`account_call_119`, `QaUiState.showEmergencyCall`, 설정 화면의 키보드용 119 소형 분기. 안전 고지 문구와 응급 표현 감지 시 Q&A에 나오는 고정 안내 문장은 그대로.
+- **안전 고지·AI 고지 이동**: 복약 화면의 고정 고지(`medication_disclaimer*`)와 건강 질문의 고지(`qa_disclaimer*`)를 없애고, 내 정보(AccountScreen)에 "앱 사용시 유의사항" 칸(제목 + 본문 카드, 항상 펼침, 20sp)을 만들어 `MEDICATION_SAFETY_NOTICE` 전문 다음에 `QaFeature.DISCLAIMER` 두 문장을 그대로 보여 줌. 태그 `app_usage_notice`, `app_usage_notice_title`, `app_usage_notice_medication`, `app_usage_notice_qa_0/1`. `MEDICATION_SAFETY_NOTICE_SHORT`는 안 쓰여서 삭제(FIRST는 전문의 일부라 유지). 답마다 붙는 출처/출처 없음 라벨은 그대로.
+- **읽어 주기 제거**: 건강 질문의 "읽어 주기"(`qa_read`), "그만 읽기"(`qa_stop_reading`, 답하는 중 줄과 답 뒤 줄), "답을 소리로 읽어 주기" 스위치(`qa_reading_toggle`) 삭제. `현 2026-12-07: 자동 읽기는 유지` (음성 질문 뒤 자동 읽기와 취소 버튼은 그대로, 결정됨). `QaViewModel.onReadingEnabledChanged`는 기존 테스트가 쓰므로 남김(화면에서는 안 씀). 저장된 값·TTS/중계 코드 변경 없음.
+- **문서**: MVP §6.7·§8·§9, `docs/voice-qa-pipeline-spec.md` §9·§11, 지침 10에 이유 줄과 함께 반영. 동의·윤리 문서는 수정하지 않음.
+- **테스트**: commonTest `./gradlew :composeApp:iosX64Test` BUILD SUCCESSFUL, 512 tests, 0 failed, 0 skipped (`build/senior-ui-119-iosX64Test.log`). SE UI 8건 모두 통과 (`build/senior-ui-119-SE3.log`): testLaunchRendersMedicationScreen, testAfterMealFlowSavesScheduleAndRecordsResult, testSettingsHasNo119ButtonAndFocusedFieldVisibleWhileTyping(이름 변경), testLargestAccessibilityTextSizeKeepsTargetsUsable, testQaConditionsAndSymptomFollowUp, testQaAnswerHasNoReadAloudControls(testQaAnswerIsReadAloudByCloudVoice에서 이름 변경, 세 컨트롤 없음과 답 표시 확인), testAccountShowsAppUsageNoticeAtLargestText(신규), testWithdrawConfirmationListsWhatIsDeletedAndOfflineDeletesNothing. 119만 제거한 중간 후보의 SE 6건도 통과(`build/senior-ui-119-SE3-removal.log`). 자동 읽기(음성 질문)는 시뮬레이터에서 음성 입력을 못 해 UI 테스트로는 확인하지 못했고 AnswerReadoutTest 등 단위 테스트가 지킨다.
+- **스크린샷**(SE 3세대, 가장 큰 글자): `build/senior-ui-shots/SE3-largest-v2-*.png` (01 복약, 03b 설정 키보드, 09 건강 질문, 10·11 내 정보와 앱 사용시 유의사항). 복약·건강 질문에 119와 고지가 없고 하단 탭 위까지 목록이 쓰임을 확인.
+- **동의·윤리 문서 중 119 또는 고지 위치를 전제하는 문장(수정 안 함)**:
+  - `research/연구윤리-및-동의-절차.md:41` "응급 미감지 고지와 규칙 비의존 의료기관·119 연락 동작이 기록 화면과 정보 화면 모두에 표시되는지 확인한다."
+  - `research/연구윤리-및-동의-절차.md:108` "구현 계획의 최종 수용 테스트에서 응급 미감지 고지와 규칙 비의존 연락 동작이 기록 화면과 정보 화면 모두에 표시된다는 증거를 남긴다."
+  - `research/연구윤리-및-동의-절차.md:85` 동의 내용에 "몸이 이상하면 앱과 관계없이 의료기관 또는 119에 연락해야 한다"는 고지(문구는 그대로 유효, 버튼 전제는 아님).
+  - `research/연구윤리-및-동의-절차.md:57, 71` 소리로 읽어 줄 답변 문장의 클라우드 음성 합성 전송(자동 읽기 유지로 계속 유효).
+  - `docs/archive/고혈압-당뇨병-케어-흐름.md:54, 148` 옛 문서, 고지가 기록 화면에 있다는 전제.
+- **현 확인 필요**: 실기기에서 복약·건강 질문 화면에 고지가 없고 내 정보에만 있다는 점, 응급 표현 감지 때 119 버튼 없이 안내 문장만 나오는 점 확인. 위 연구윤리 문서의 41·108행을 새 위치(내 정보 > 앱 사용시 유의사항, 119 버튼 없음)에 맞게 고칠지 결정.
+- 병합은 현 답 이후.
+
 ## 라운드 7 (2026-12-07 11:30 KST): 알림 같은 답 처리 확인, 병합 준비됨 (병합 안 함)
 
 - **알림에서 같은 답을 다시 누름**: 고칠 필요가 없었다. `CareEngine.recordAlarmResult`(9ee1c68부터)가 이미 같은 결과면 아무것도 쓰지 않고 Success(변경 0건)를 돌려주고, 다른 결과면 같은 회차를 정정한다. 라운드 4의 "알림 경로는 막혀 있지 않다"는 기록은 틀렸다. 이를 고정하는 commonTest `notificationActionWithTheSameAnswerAgainIsNotRecordedButADifferentOneIsACorrection` 추가(848e665). 저장 값·알림 문구는 그대로.
