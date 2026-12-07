@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
@@ -244,9 +245,11 @@ private fun DoseCard(o: OccurrenceEntry, expanded: Boolean, enabled: Boolean, fe
         else -> CarefullColors.Primary
     }
     Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min).border(2.dp, CarefullColors.Border, RoundedCornerShape(12.dp)).testTag("occurrence_${o.recordId}"),
+        // Border first, then clip inside it: the coloured edge follows the rounded corners instead of poking out of them.
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).border(2.dp, CarefullColors.Border, RoundedCornerShape(12.dp))
+            .padding(2.dp).clip(RoundedCornerShape(10.dp)).testTag("occurrence_${o.recordId}"),
     ) {
-        Box(Modifier.width(8.dp).fillMaxHeight().background(edge, RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp)))
+        Box(Modifier.width(8.dp).fillMaxHeight().background(edge))
         Column(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = MinTouchTarget)
@@ -444,7 +447,7 @@ private fun TimesStep(viewModel: MedicationFlowViewModel, state: MedicationUiSta
     if (times.size < count) {
         SecondaryButton("＋ 시간 추가", { viewModel.onAddTime() }, Modifier.fillMaxWidth().testTag("add_time"), enabled = editable)
     }
-    Text("약 먹음을 누르기 전까지 10분마다 다시 알려 드려요.", fontSize = CarefullSizes.Small, color = CarefullColors.Ink2, modifier = Modifier.testTag("repeat_note"))
+    Text("약 먹음·약 안 먹음·기억이 안남 중 하나를 누르기 전까지 10분마다 다시 알려 드려요.", fontSize = CarefullSizes.Small, color = CarefullColors.Ink2, modifier = Modifier.testTag("repeat_note"))
 
     // Erasing is rare, so it sits at the very bottom of the settings (지침 5); it asks once more (지침 9).
     Spacer(Modifier.height(24.dp))

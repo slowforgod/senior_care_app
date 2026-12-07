@@ -235,12 +235,15 @@ class MedicationFlowViewModel(
                 offsetText = relative.first().offsetMinutes.toString(),
             )
             relative.isEmpty() && fixed.size == 1 -> withMeals.copy(alarmMode = AlarmMode.Fixed, fixedTimeText = formatTime(fixed.single().localTime))
+            // Several saved fixed times are what the "알림받을 시간" editor writes: no review step, saving rebuilds them from [timesOf].
+            relative.isEmpty() -> withMeals
             // Independent saved alarms do not fit one draft: keep the projection visible and require an explicit choice.
             else -> withMeals.copy(alarmReviewNeeded = true)
         }
     }
 
-    private fun usesTimes(s: MedicationUiState) = s.doseCount != null || s.timeInputs != null
+    private fun usesTimes(s: MedicationUiState) = s.doseCount != null || s.timeInputs != null ||
+        (s.snapshot.alarms.size > 1 && s.snapshot.alarms.all { it.setting is AlarmSetting.Fixed })
 
     private fun MedicationUiState.isWritable() = hydrated && !storageUnavailable
 
@@ -289,7 +292,7 @@ class MedicationFlowViewModel(
             ?: RecordResultCommand(ids.newId(), current.snapshot.generation, clock.now(), target, result)
         pendingResult = command
         run(
-            onResult = { r -> handle(r, UiMessage.ResultSucceeded, UiMessage.ResultFailed) { pendingResult = null; closeOccurrence(); syncAlarmsAfterSave() /* an answered dose stops its follow-up reminders */ } },
+            onResult = { r -> handle(r, UiMessage.ResultSucceeded, UiMessage.ResultFailed) { pendingResult = null; closeOccurrence(); syncAlarmsAfterResult() /* an answered dose stops its follow-up reminders */ } },
             onFailure = UiMessage.ResultFailed,
         ) { repository.recordResult(command) }
     }
@@ -338,6 +341,14 @@ class MedicationFlowViewModel(
                 return@launch // storage problems surface on the next write; requests are rebuilt at the next start
             }
             mutableState.update { it.copy(notificationsDenied = permission == NotificationPermission.Denied) }
+        }
+    }
+
+    /** After a recorded result: rebuild the requests (follow-ups of the answered dose go) without ever asking for permission. */
+    private fun syncAlarmsAfterResult() {
+        val coordinator = alarms ?: return
+        scope.launch {
+            try { coordinator.sync() } catch (e: CancellationException) { throw e } catch (e: Exception) { /* rebuilt at the next start */ }
         }
     }
 

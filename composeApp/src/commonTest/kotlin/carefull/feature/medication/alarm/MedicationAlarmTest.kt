@@ -160,6 +160,17 @@ class MedicationAlarmTest {
     }
 
     @Test
+    fun noFollowUpsForAPastDoseThatHasNoCardToAnswer() = runTest {
+        // saved at 10:00: the 08:30 dose of today was never created (already past), so it cannot be answered in the app
+        val snap = stored(MedicationPeriod(today, null)).observeSnapshot().first()
+        val plan = NotificationPlanner.plan(snap, at(today, 8, 40), zone)
+        assertTrue(
+            plan.none { isFollowUp(it) && it.alarmKey == "alarm:after_meal:breakfast" && (it.trigger as NotificationTrigger.Once).at.date == today },
+            "no reminder may ring for a dose the screen cannot show",
+        )
+    }
+
+    @Test
     fun followUpRequestIdsMapBackToTheirAlarm() {
         assertEquals("alarm:fixed_time:21:00", NotificationPlanner.alarmKeyOf("carefull.alarm.alarm:fixed_time:21:00.2026-12-02.f3"))
         assertEquals("alarm:fixed_time:21:00", NotificationPlanner.alarmKeyOf("carefull.alarm.alarm:fixed_time:21:00.2026-12-02"))

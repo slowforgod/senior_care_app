@@ -198,13 +198,18 @@ object NotificationPlanner {
         if (budget <= 0) return emptyList()
         val answered = snapshot.occurrences.filter { it.systemStatus == carefull.contract.SystemStatus.Responded }.map { it.scheduledAt }.toSet()
         val today = now.toLocalDateTime(zone).date
+        // A dose already past has a card (and so can be answered in the app) only if its occurrence was stored; the app
+        // never creates past occurrences when an alarm is first set, and a reminder that cannot be switched off from
+        // the screen must not ring (review 2026-12-08, F1).
+        val known = snapshot.occurrences.map { it.scheduledAt }.toSet()
         val all = mutableListOf<Pair<Instant, PlannedNotification>>()
-        for (d in 0..FOLLOW_UP_DAYS) {
+        for (d in -1..FOLLOW_UP_DAYS) {
             val day = today.plus(d, DateTimeUnit.DAY)
             if (day !in period) continue
             for (a in alarms) {
                 val base = occurrenceOrNull(a, meals, day, zone) ?: continue
                 if (base.scheduledAt in answered) continue
+                if (base.scheduledAt <= now && base.scheduledAt !in known) continue
                 val key = CareEngine.alarmKey(a)
                 for (k in 1..FOLLOW_UP_COUNT) {
                     val at = base.scheduledAt + (k * FOLLOW_UP_MINUTES).minutes

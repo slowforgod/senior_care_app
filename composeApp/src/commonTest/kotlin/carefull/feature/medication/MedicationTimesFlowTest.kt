@@ -24,8 +24,11 @@ class MedicationTimesFlowTest {
 
     private val clock = FixedAppClock(Instant.parse("2026-10-06T20:00:00Z")) // 05:00 KST
 
+    // One id sequence for the whole test: a relaunched app never reuses an operation id.
+    private val ids = Sequence()
+
     private fun TestScope.vm(store: InMemoryCareStore) =
-        MedicationFlowViewModel(store, clock, Sequence(), CoroutineScope(UnconfinedTestDispatcher(testScheduler) + SupervisorJob()))
+        MedicationFlowViewModel(store, clock, ids, CoroutineScope(UnconfinedTestDispatcher(testScheduler) + SupervisorJob()))
 
     @Test
     fun startsWithOneDoseAndOneEmptyTime() = runTest {
@@ -92,5 +95,28 @@ class MedicationTimesFlowTest {
         advanceUntilIdle()
         assertEquals(2, relaunched.doseCountOf())
         assertEquals(listOf("08:00", "21:00"), relaunched.timesOf())
+    }
+
+    @Test
+    fun savingAgainWithoutTouchingTheTimesKeepsThemAndNeedsNoReview() = runTest {
+        val store = InMemoryCareStore()
+        val first = vm(store)
+        advanceUntilIdle()
+        first.onDoseCountChanged(2)
+        first.onTimeChanged(0, "08:00")
+        first.onAddTime()
+        first.onTimeChanged(1, "21:00")
+        first.save()
+        advanceUntilIdle()
+
+        val again = vm(store)
+        advanceUntilIdle()
+        assertTrue(!again.state.value.alarmReviewNeeded)
+        again.onPeriodDaysChanged("7") // only the period changes
+        again.save()
+        advanceUntilIdle()
+        assertEquals(UiMessage.SaveSucceeded, again.state.value.success, "error=${again.state.value.error}")
+        assertEquals(listOf("08:00", "21:00"), again.timesOf())
+        assertEquals(2, again.state.value.snapshot.alarms.size)
     }
 }
