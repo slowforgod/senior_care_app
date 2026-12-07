@@ -7,6 +7,7 @@ import carefull.app.StorageOpenResult
 import carefull.data.CareMaintenance
 import carefull.feature.medication.alarm.MedicationAlarmCoordinator
 import carefull.feature.medication.resultLabel
+import carefull.feature.medication.alarm.AnsweredDose
 import carefull.feature.medication.alarm.MedicationNotifier
 import carefull.feature.medication.alarm.MedicationSignals
 import carefull.feature.medication.alarm.NotificationPermission
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import platform.Foundation.NSDateComponents
+import platform.Foundation.timeIntervalSince1970
 import carefull.auth.UserDefaultsPendingWithdrawal
 import platform.Foundation.NSLog
 import platform.Foundation.NSURL
@@ -101,6 +103,28 @@ object IosMedicationNotifier : MedicationNotifier {
         }
         if (delivered.isNotEmpty()) center.removeDeliveredNotificationsWithIdentifiers(delivered)
     }
+
+    override suspend fun removeDeliveredFor(answered: List<AnsweredDose>) {
+        if (answered.isEmpty()) return
+        val toRemove: List<String> = suspendCancellableCoroutine { cont ->
+            center.getDeliveredNotificationsWithCompletionHandler { list ->
+                cont.resume(
+                    list.orEmpty().mapNotNull { it as? UNNotification }.filter { n ->
+                        val request = n.request
+                        val key = (request.content.userInfo[USER_INFO_ALARM_KEY] as? String) ?: NotificationPlanner.alarmKeyOf(request.identifier)
+                        val firedAtMs = (n.date.timeIntervalSince1970 * 1000).toLong()
+                        request.identifier.startsWith(NotificationPlanner.ALARM_PREFIX) && answered.any {
+                            it.alarmKey == key && kotlin.math.abs(it.scheduledAt.toEpochMilliseconds() - firedAtMs) <= ANSWERED_MATCH_MS
+                        }
+                    }.map { it.request.identifier },
+                )
+            }
+        }
+        if (toRemove.isNotEmpty()) center.removeDeliveredNotificationsWithIdentifiers(toRemove)
+    }
+
+    /** A delivered notification belongs to a dose when it fired within this of the dose's time (3 hours, like no-response). */
+    private const val ANSWERED_MATCH_MS = 3 * 60 * 60 * 1000L
 
     override suspend fun replaceAll(plan: List<PlannedNotification>) {
         val pending: List<String> = suspendCancellableCoroutine { cont ->

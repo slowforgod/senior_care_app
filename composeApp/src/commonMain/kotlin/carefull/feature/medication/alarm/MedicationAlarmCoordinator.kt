@@ -56,6 +56,8 @@ class MedicationAlarmCoordinator(
         maintenance?.refreshOccurrences(RefreshOccurrencesCommand(ids.newId(), clock.now(), zone, allowed))
         val plan = NotificationPlanner.plan(repository.observeSnapshot().first(), clock.now(), zone)
         notifier.replaceAll(plan)
+        // A dose that has an answer leaves the lock screen too (its follow-ups are already gone from the plan).
+        notifier.removeDeliveredFor(NotificationPlanner.answeredDoses(repository.observeSnapshot().first(), clock.now(), zone))
         log("MED_ALARM sync permission=$permission requests=${plan.size}")
         permission
     }
