@@ -8,7 +8,8 @@ struct ComposeView: UIViewControllerRepresentable {
             faults: DebugLaunch.faults,
             relayUrl: DebugLaunch.relayUrl,
             relayToken: DebugLaunch.relayToken,
-            fakeSession: DebugLaunch.fakeSession
+            fakeSession: DebugLaunch.fakeSession,
+            checkinInFakeSession: DebugLaunch.checkinInTestSession
         )
     }
 

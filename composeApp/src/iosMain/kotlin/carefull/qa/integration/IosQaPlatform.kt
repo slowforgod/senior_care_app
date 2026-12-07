@@ -5,6 +5,7 @@ import carefull.qa.llm.KtorRelayTransport
 import carefull.qa.llm.KtorRelayUploadTransport
 import carefull.qa.llm.RelaySpeechToText
 import carefull.qa.llm.UnconfiguredSpeechToText
+import carefull.qa.llm.CheckinReplyClient
 import carefull.qa.llm.RelayClient
 import carefull.qa.llm.RelayConfig
 import carefull.qa.llm.RelaySpeechClient
@@ -98,6 +99,7 @@ object IosQaPlatform {
             stt = { stt },
             tts = answerVoice(relay),
             conditions = conditions,
+            checkinReply = client?.let(::CheckinReplyClient),
         )
     }
 

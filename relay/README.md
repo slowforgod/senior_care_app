@@ -50,6 +50,16 @@ Only the Kakao member number and nickname are stored. All app routes authenticat
   `wrangler.toml` (no `DB` binding, no `ALLOW_INSTALL_TOKEN`) no way to authenticate is configured, so every `/v1/chat`
   and `/v1/speech` answers 503 for the shipped app. Order: create D1 and apply the migration, put the secret, apply
   `PROPOSED-wrangler.diff` (with the real database id and `ALLOW_INSTALL_TOKEN = "1"`), then one `npx wrangler deploy`.
+- **Deploy risk, crisis notices (2026-12-08, 현 to choose before deploying the checkin branch).** `/v1/ask` now stops
+  self-harm words with `notice.code` `emergency_self_harm` (109) and vomiting blood / overdose with
+  `emergency_blood_overdose` (119). An installed app built before this change does not know these codes and shows
+  `check_failed` ("잠시 뒤에 다시 말씀해 주세요") instead, and its own device detector does not know the new words. Pick one:
+  (1) ship the app first and deploy the relay only once participants run it; or (2) until then, have `/v1/ask` send
+  `code:"emergency"` with the new 109/119 `text` (old apps show the relay's text for `emergency`). `/v1/checkin/reply`
+  is not affected (old apps show the relay's text). Details: docs/checkin-plan.md §11.
+- After any qa-rules change, `src/rag/data/rag-data.json` `rules_version` must equal the bundled rules version
+  (test `server bundle: exemplar vectors belong to the current qa-rules`, never skipped); otherwise the refusal
+  classifier fails closed and every unpatterned question answers `check_failed`.
 
 ## Speech (answer read-aloud, 2026-12-03)
 `POST /v1/speech`, same bearer token (session token), JSON `{"text": "<one answer sentence, 1-600 chars>"}` and no other key → `200 audio/mpeg`
@@ -165,3 +175,49 @@ Workers AI embeddings vary slightly between calls (min cosine 0.99997 across run
 three embeddings. CPU (Node on this Mac): warm request ≈ 2-3 ms, the first request in an isolate ≈ 30 ms (rule
 compilation, JIT); the free plan's 10 ms CPU limit should be checked after a deploy.
 `wrangler dev --local` has no AI binding (every allowed question fails closed); plain `wrangler dev` proxies AI.
+
+## Check-in reply `POST /v1/checkin/reply` (branch checkin, 2026-12-07, not deployed)
+The answer to the morning/evening "몸은 어떠세요?" check-in (docs/checkin-plan.md §3-§6; src/checkin.ts). Needs a Kakao
+session (the legacy install token is 401) whose account agreed to a consent version in `CHECKIN_CONSENT_VERSIONS`
+(`2026-12-08-draft`); any older version is 409 `consent_version_outdated` (it still works for the other routes).
+Shares `RATE_LIMITER` (at most one upstream call). Other errors as `/v1/ask`: 400 `bad_request`, 405, 429, 503.
+
+Request (JSON, every key required, no other key): `{"request_id": uuid, "turn_id": uuid, "slot": "morning"|"night",
+"local_date": "YYYY-MM-DD" (Asia/Seoul day the app counts the slot for), "prompt": "<the check-in question shown, 1-200>",
+"reply": "<the user's answer, 1-1000>"}`. `prompt` must be exactly one of the app's two check-in questions
+(`좋은 아침이에요. 오늘 몸은 어떠세요?`, `오늘 하루 몸은 어떠셨어요?`; `CHECKIN_PROMPTS`, composeApp `CheckinSlot.prompt`), else 400.
+
+Response: the `/v1/ask` SSE framing (one NDJSON line per `delta`, then `{"done":true,"usage":{"credits":null}}`; no
+`error` event, a model failure gives the fixed sentence). Lines:
+
+| lines | when |
+|---|---|
+| `{"t":"stop","reason":"emergency","notice":{"code","text","ids"}}` | S5 emergency words, checked first (same line as `/v1/ask`); `code` is the matched entry's notice: `emergency`, `emergency_self_harm` (109) or `emergency_blood_overdose` (119) |
+| `{"t":"stop","reason":"empty","notice":null}` | nothing left after S4 |
+| `{"t":"route","to":"ask"}`, `{"t":"end"}` | the reply has a question (rules, or the model says so): the app sends the same text to `/v1/ask` |
+| `{"t":"general","text"}`, [`{"t":"general","text":"궁금한 점은 건강 질문에서 물어보세요."}`], `{"t":"end"}` | everyday reply; the second line when the reply could not be classified, the model failed, or the user's reply mentions a symptom, disease or medicine word |
+
+Pipeline: S4 → S5 → question rules (`QUESTION_RULES`: only unambiguous forms, a `?` or a sentence-final question
+ending such as ~까요/~나요/~ㄴ가요/~어도 돼요; "몸살인가 봐요", "넘어질까 봐", "가야 하나 싶어요" stay statements) → one
+JSON-object Chat Completions call (`response_format: json_object`, no `temperature`: some GPT models reject it; system
+prompt `src/qa/checkin-reply.ko.txt`, bundled by `scripts/gen-qa-rules.ts`; only the slot word and the S9 de-identified
+reply are sent) → the reply must pass `checkEverydayReply` (≤2 sentences, ≤120 chars, no question, no disease, cause,
+medicine, treatment, hospital, advice such as 쉬세요/주무세요/~하세요/~시면 좋겠어요, prognosis such as 나으실/내리길, or
+digits) or `말씀해 주셔서 고마워요. 기록해 둘게요.` is shown. When the rules and the model cannot tell (ambiguous, or the
+model failed), the reply is treated as NOT a question: no medical answer, plus the pointer line.
+
+Storage (only with `HEALTH_DATA_KEY`): the exchange is a conversation turn (`outcome` `checkin`, or `emergency`;
+`GET /v1/conversations` returns it with `"checkin":{"slot","prompt"}`), 7 days. A non-question also stores one
+encrypted summary in `checkin_summaries` (**migration `migrations/0003_checkin_summaries.sql`, apply only on 현's go**),
+first write per (user, local_date, slot) wins, 90 days (same daily cron), deleted by withdrawal and by
+`DELETE /v1/conversations` (same cutoff). A question is stored by `/v1/ask`; no summary. No read API yet.
+
+### Check-in deploy order (do these in this order; nothing here is done by the branch)
+Once this Worker is deployed, withdrawal, `DELETE /v1/conversations` and the daily cron all touch `checkin_summaries`;
+without the table they fail (withdrawal and delete-all return errors, the cron purge fails). So:
+1. On 현's go, apply the migration to the remote D1 first:
+   `npx wrangler d1 migrations apply carefull --remote` (adds `migrations/0003_checkin_summaries.sql`).
+2. Check the table exists (`npx wrangler d1 execute carefull --remote --command "SELECT count(*) FROM checkin_summaries"`).
+3. Only then `npx wrangler deploy` this Worker.
+4. Then ship the app build that sends `/v1/checkin/reply` and the consent version `2026-12-08-draft`.
+Rollback: redeploy the previous Worker; the extra table is harmless to it.

@@ -1,0 +1,485 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project iosApp/iosApp.xcodeproj -scheme iosApp -destination "platform=iOS Simulator,id=CEB78CCC-1804-44BB-83EB-3436F44A5E8A" -derivedDataPath /Users/user/Desktop/harness/carefull-checkin/build/xcode-dd "-only-testing:iosAppUITests/CheckinFlowUITests/testSettingsScreen" "-only-testing:iosAppUITests/CheckinFlowUITests/testQuestionReplyRoutesToAsk" "-only-testing:iosAppUITests/CheckinFlowUITests/testOver1000CharsKeepsTextAndShowsMessage" -resultBundlePath build/xcresult-checkin4
+
+2026-12-08 03:09:18.961 xcodebuild[41388:2210205]  DVTProvisioningProfileManager: Failed to load profile "/Users/user/Library/Developer/Xcode/UserData/Provisioning Profiles/-" (Error Domain=DVTProvisioningProfileSourceErrorDomain Code=0 "No provisioning profile provider found for profile "/Users/user/Library/Developer/Xcode/UserData/Provisioning Profiles/-"." UserInfo={NSLocalizedDescription=No provisioning profile provider found for profile "/Users/user/Library/Developer/Xcode/UserData/Provisioning Profiles/-".})
+Resolve Package Graph
+
+
+Resolved source packages:
+  KakaoOpenSDK: https://github.com/kakao/kakao-ios-sdk @ 2.30.0
+  Alamofire: https://github.com/Alamofire/Alamofire.git @ 5.12.2
+
+Writing result bundle at path:
+	/Users/user/Desktop/harness/carefull-checkin/build/xcresult-checkin4
+
+2026-12-08 03:09:24.449209+0900 iosAppUITests-Runner[41495:2210821] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-08 03:09:26.845.
+Test Suite 'iosAppUITests.xctest' started at 2026-12-08 03:09:26.846.
+Test Suite 'CheckinFlowUITests' started at 2026-12-08 03:09:26.846.
+Test Case '-[iosAppUITests.CheckinFlowUITests testOver1000CharsKeepsTextAndShowsMessage]' started.
+    t =     0.00s Start Test at 2026-12-08 03:09:26.849
+    t =     0.22s Set Up
+    t =     0.23s Open carefull.foundation.dev
+    t =     0.24s     Launch carefull.foundation.dev
+2026-12-08 03:09:27.582 xcodebuild[41388:2210145] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-08 03:09:27.582 xcodebuild[41388:2210145] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     3.00s         Setting up automation session
+    t =     5.59s         Wait for carefull.foundation.dev to idle
+    t =     7.36s Waiting 120.0s for "checkin_popup" Any to exist
+    t =     8.41s     Checking `Expect predicate `existsNoRetry == 1` for object "checkin_popup" Any`
+    t =     8.41s         Checking existence of `"checkin_popup" Any`
+    t =     8.54s Tap "checkin_input" Any
+    t =     8.54s     Wait for carefull.foundation.dev to idle
+    t =     8.55s     Find the "checkin_input" Any
+    t =     8.64s     Check for interrupting elements affecting "checkin_input" TextView
+    t =     8.72s     Synthesize event
+    t =     9.04s     Wait for carefull.foundation.dev to idle
+    t =     9.57s Waiting 8.0s for Keyboard (Descendants matching type Keyboard) to exist
+    t =    10.64s     Checking `Expect predicate `existsNoRetry == 1` for object Keyboard (Descendants matching type Keyboard)`
+    t =    10.64s         Checking existence of `Keyboard (Descendants matching type Keyboard)`
+    t =    10.72s Type '가가가가가가가가가가가가가가가가가가...' into "checkin_input" TextView
+    t =    10.72s     Wait for carefull.foundation.dev to idle
+    t =    10.73s     Find the "checkin_input" TextView
+    t =    11.18s     Check for interrupting elements affecting "checkin_input" TextView
+    t =    11.29s     Synthesize event
+    t =    28.19s     Wait for carefull.foundation.dev to idle
+    t =    30.20s Waiting 10.0s for "checkin_popup_message" Any to exist
+    t =    31.22s     Checking `Expect predicate `existsNoRetry == 1` for object "checkin_popup_message" Any`
+    t =    31.22s         Checking existence of `"checkin_popup_message" Any`
+    t =    31.57s Find the Target Application 'carefull.foundation.dev'
+    t =    31.89s Added attachment named 'ci-over1000-result'
+    t =    31.89s Find the "checkin_input" TextView
+OVER_FIELD_VALUE_LEN 1010
+    t =    32.30s Find the "checkin_popup_message" Any
+OVER_LIMIT_MESSAGE 1000자까지 쓸 수 있어요. 조금 줄여 주세요.
+    t =    32.68s Find the "checkin_popup_message" Other
+    t =    33.07s Find the Target Application 'carefull.foundation.dev'
+    t =    33.50s Added attachment named 'ci-over1000'
+    t =    33.50s Tear Down
+Test Case '-[iosAppUITests.CheckinFlowUITests testOver1000CharsKeepsTextAndShowsMessage]' passed (33.801 seconds).
+Test Case '-[iosAppUITests.CheckinFlowUITests testQuestionReplyRoutesToAsk]' started.
+    t =     0.00s Start Test at 2026-12-08 03:10:00.652
+    t =     0.13s Set Up
+    t =     0.14s Open carefull.foundation.dev
+    t =     0.14s     Launch carefull.foundation.dev
+    t =     0.14s         Terminate carefull.foundation.dev:41517
+2026-12-08 03:10:01.865 xcodebuild[41388:2210145] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-08 03:10:01.865 xcodebuild[41388:2210145] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.83s         Setting up automation session
+    t =     4.22s         Wait for carefull.foundation.dev to idle
+    t =     5.79s Waiting 120.0s for "checkin_popup" Any to exist
+    t =     6.81s     Checking `Expect predicate `existsNoRetry == 1` for object "checkin_popup" Any`
+    t =     6.81s         Checking existence of `"checkin_popup" Any`
+    t =     6.92s Waiting 20.0s for "checkin_input" Any to exist
+    t =     7.94s     Checking `Expect predicate `existsNoRetry == 1` for object "checkin_input" Any`
+    t =     7.94s         Checking existence of `"checkin_input" Any`
+    t =     8.03s Tap "checkin_input" Any
+    t =     8.03s     Wait for carefull.foundation.dev to idle
+    t =     8.04s     Find the "checkin_input" Any
+    t =     8.13s     Check for interrupting elements affecting "checkin_input" TextView
+    t =     8.22s     Synthesize event
+    t =     8.54s     Wait for carefull.foundation.dev to idle
+    t =     8.97s Waiting 8.0s for Keyboard (Descendants matching type Keyboard) to exist
+    t =     9.99s     Checking `Expect predicate `existsNoRetry == 1` for object Keyboard (Descendants matching type Keyboard)`
+    t =     9.99s         Checking existence of `Keyboard (Descendants matching type Keyboard)`
+    t =    10.06s Type '혈압약은 언제 먹나요?' into "checkin_input" TextView
+    t =    10.06s     Wait for carefull.foundation.dev to idle
+    t =    10.07s     Find the "checkin_input" TextView
+    t =    10.46s     Check for interrupting elements affecting "checkin_input" TextView
+    t =    10.66s     Synthesize event
+    t =    11.09s     Wait for carefull.foundation.dev to idle
+    t =    11.34s Tap "checkin_send" Any
+    t =    11.34s     Wait for carefull.foundation.dev to idle
+    t =    11.37s     Find the "checkin_send" Any
+    t =    11.73s     Check for interrupting elements affecting "checkin_send" Button
+    t =    11.85s     Synthesize event
+    t =    12.16s     Wait for carefull.foundation.dev to idle
+    t =    12.55s Waiting 30.0s for Any (First Match) to exist
+    t =    13.58s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    13.58s         Checking existence of `Any (First Match)`
+    t =    13.69s         Capturing element debug description
+    t =    14.61s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    14.61s         Checking existence of `Any (First Match)`
+    t =    14.71s         Capturing element debug description
+    t =    15.64s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    15.64s         Checking existence of `Any (First Match)`
+    t =    15.74s         Capturing element debug description
+    t =    16.55s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    16.55s         Checking existence of `Any (First Match)`
+    t =    16.65s         Capturing element debug description
+    t =    17.57s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    17.57s         Checking existence of `Any (First Match)`
+    t =    17.67s         Capturing element debug description
+    t =    18.59s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    18.59s         Checking existence of `Any (First Match)`
+    t =    18.70s         Capturing element debug description
+    t =    19.62s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    19.62s         Checking existence of `Any (First Match)`
+    t =    19.76s         Capturing element debug description
+    t =    20.55s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    20.56s         Checking existence of `Any (First Match)`
+    t =    20.69s         Capturing element debug description
+    t =    21.62s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    21.62s         Checking existence of `Any (First Match)`
+    t =    21.74s         Capturing element debug description
+    t =    22.56s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    22.56s         Checking existence of `Any (First Match)`
+    t =    22.66s         Capturing element debug description
+    t =    23.57s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    23.57s         Checking existence of `Any (First Match)`
+    t =    23.67s         Capturing element debug description
+    t =    24.57s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    24.57s         Checking existence of `Any (First Match)`
+    t =    24.67s         Capturing element debug description
+    t =    25.59s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    25.59s         Checking existence of `Any (First Match)`
+    t =    25.72s         Capturing element debug description
+    t =    26.64s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    26.64s         Checking existence of `Any (First Match)`
+    t =    26.77s         Capturing element debug description
+    t =    27.59s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    27.59s         Checking existence of `Any (First Match)`
+    t =    27.71s         Capturing element debug description
+    t =    28.60s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    28.60s         Checking existence of `Any (First Match)`
+    t =    28.72s         Capturing element debug description
+    t =    29.63s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    29.63s         Checking existence of `Any (First Match)`
+    t =    29.76s         Capturing element debug description
+    t =    30.57s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    30.57s         Checking existence of `Any (First Match)`
+    t =    30.67s         Capturing element debug description
+    t =    31.59s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    31.59s         Checking existence of `Any (First Match)`
+    t =    31.72s         Capturing element debug description
+    t =    32.64s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    32.64s         Checking existence of `Any (First Match)`
+    t =    32.75s         Capturing element debug description
+    t =    33.57s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    33.57s         Checking existence of `Any (First Match)`
+    t =    33.70s         Capturing element debug description
+    t =    34.61s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    34.61s         Checking existence of `Any (First Match)`
+    t =    34.75s         Capturing element debug description
+    t =    35.57s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    35.57s         Checking existence of `Any (First Match)`
+    t =    35.68s         Capturing element debug description
+    t =    36.61s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    36.61s         Checking existence of `Any (First Match)`
+    t =    36.73s         Capturing element debug description
+    t =    37.56s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    37.56s         Checking existence of `Any (First Match)`
+    t =    37.66s         Capturing element debug description
+    t =    38.58s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    38.58s         Checking existence of `Any (First Match)`
+    t =    38.71s         Capturing element debug description
+    t =    39.64s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    39.64s         Checking existence of `Any (First Match)`
+    t =    39.76s         Capturing element debug description
+    t =    40.58s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    40.58s         Checking existence of `Any (First Match)`
+    t =    40.69s         Capturing element debug description
+    t =    41.60s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    41.60s         Checking existence of `Any (First Match)`
+    t =    41.71s         Capturing element debug description
+    t =    42.56s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    42.56s         Checking existence of `Any (First Match)`
+    t =    42.70s         Capturing element debug description
+    t =    42.71s     Checking existence of `Any (First Match)`
+    t =    42.85s Collecting debug information to assist test failure triage
+    t =    42.85s     Requesting snapshot of accessibility hierarchy for app with pid 41867
+    t =    42.95s Find the Target Application 'carefull.foundation.dev'
+    t =    44.21s Added attachment named 'ci-route-ask-result'
+    t =    44.22s Requesting snapshot of accessibility hierarchy for app with pid 41867
+    t =    44.46s Requesting snapshot of accessibility hierarchy for app with pid 41867
+/Users/user/Desktop/harness/carefull-checkin/iosApp/iosAppUITests/CheckinFlowUITests.swift:217: error: -[iosAppUITests.CheckinFlowUITests testQuestionReplyRoutesToAsk] : XCTAssertTrue failed - route:ask answer missing
+Attributes: Application, 0x108e27070, pid: 41867, label: 'Carefull'
+Element subtree:
+ →Application, 0x108e27070, pid: 41867, label: 'Carefull'
+    Window (Main), 0x108e26650, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x108e28570, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x108e28690, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x108e25aa0, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x108e26230, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x108e287b0, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x108e288d0, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x108e289f0, {{0.0, 0.0}, {402.0, 874.0}}
+                ScrollView, 0x108e28b10, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x108e28d20, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x108e28e40, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x108e28f60, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x108e29080, {{16.0, 78.0}, {104.3, 31.3}}, label: '건강 질문'
+                      Button, 0x108e291a0, {{16.0, 121.3}, {179.0, 56.0}}, identifier: 'qa_conditions', label: '내 질환'
+                        StaticText, 0x108e292c0, {{77.0, 135.3}, {57.3, 28.0}}, label: '내 질환'
+                      Button, 0x108e293e0, {{207.0, 121.3}, {179.0, 56.0}}, identifier: 'qa_history', label: '지난 대화'
+                        StaticText, 0x108e29500, {{259.3, 135.3}, {74.7, 28.0}}, label: '지난 대화'
+                      Other, 0x108e29620, {{16.0, 189.3}, {370.0, 323.0}}
+                        Other, 0x108e29740, {{16.0, 189.3}, {370.0, 323.0}}, identifier: 'qa_answer_area'
+                        Other, 0x108e29860, {{16.0, 189.3}, {370.0, 55.0}}, identifier: 'qa_checkin_prompt'
+                        Other, 0x108e29980, {{32.0, 193.0}, {328.3, 48.0}}
+                        StaticText, 0x108e29aa0, {{32.0, 201.3}, {328.3, 31.0}}, label: '좋은 아침이에요. 오늘 몸은 어떠세요?'
+                        Other, 0x108e29bc0, {{16.0, 256.3}, {370.0, 55.0}}, identifier: 'qa_question'
+                        StaticText, 0x108e29ce0, {{175.0, 268.3}, {195.0, 31.0}}, label: '혈압약은 언제 먹나요?'
+                        Other, 0x108e29e00, {{32.0, 335.3}, {332.0, 62.0}}
+                        Other, 0x108e29f20, {{32.0, 335.3}, {332.0, 62.0}}, identifier: 'qa_line_0'
+                        StaticText, 0x108e2a040, {{32.0, 335.3}, {332.0, 62.0}}, label: '이 답은 안전 기준을 통과하지 못해 보여드리지 않아요.'
+                      Button, 0x108e2a160, {{145.0, 524.3}, {112.0, 112.0}}, identifier: 'qa_mic', label: '다음 질문 말하기, 🎤'
+                        StaticText, 0x108e2a280, {{181.0, 554.0}, {40.0, 52.7}}, label: '🎤'
+                      StaticText, 0x108e2a3a0, {{128.7, 642.3}, {144.7, 31.0}}, label: '다음 질문 말하기'
+                      Button, 0x108e2a4c0, {{16.0, 685.3}, {370.0, 56.0}}, identifier: 'qa_type', label: '글자로 묻기'
+                        StaticText, 0x108e2a5e0, {{155.0, 699.3}, {92.0, 28.0}}, label: '글자로 묻기'
+                      Other, 0x108e2a700, {{0.0, 759.3}, {402.0, 80.7}}
+                      Button, 0x108e2a820, {{4.0, 763.3}, {126.0, 72.7}}, identifier: 'tab_medication', label: '복약, 복약'
+                        Other, 0x108e2a940, {{55.0, 769.3}, {24.0, 30.0}}
+                        StaticText, 0x108e2aa60, {{51.3, 799.3}, {31.3, 30.7}}, label: '복약'
+                      Button, 0x108e2ab80, {{138.0, 763.3}, {126.0, 72.7}}, identifier: 'tab_qa', label: '건강 질문, 건강 질문', value: 지금 화면, Selected
+                        Other, 0x108e2aca0, {{189.0, 769.3}, {24.0, 30.0}}
+                        StaticText, 0x108e2adc0, {{167.7, 799.3}, {67.0, 30.7}}, label: '건강 질문'
+                      Button, 0x108e2aee0, {{272.0, 763.3}, {126.0, 72.7}}, identifier: 'tab_account', label: '내 정보, 내 정보'
+                        Other, 0x108e2b000, {{323.0, 769.3}, {24.0, 30.0}}
+                        StaticText, 0x108e2b120, {{309.3, 799.3}, {51.7, 30.7}}, label: '내 정보'
+    Window, 0x108e2b240, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x108e2b360, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x108e2b480, {{0.0, 0.0}, {402.0, 874.0}}
+Path to element:
+ →Application, 0x108e27070, pid: 41867, label: 'Carefull'
+Query chain:
+ →Find: Target Application 'carefull.foundation.dev'
+  Output: {
+    Application, 0x10c316b20, pid: 41867, label: 'Carefull'
+  }
+
+    t =    44.71s Tear Down
+Test Case '-[iosAppUITests.CheckinFlowUITests testQuestionReplyRoutesToAsk]' failed (45.043 seconds).
+Test Case '-[iosAppUITests.CheckinFlowUITests testSettingsScreen]' started.
+    t =     0.00s Start Test at 2026-12-08 03:10:45.696
+    t =     0.20s Set Up
+    t =     0.20s Open carefull.foundation.dev
+    t =     0.20s     Launch carefull.foundation.dev
+    t =     0.21s         Terminate carefull.foundation.dev:41867
+2026-12-08 03:10:46.925 xcodebuild[41388:2210145] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-08 03:10:46.926 xcodebuild[41388:2210145] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.66s         Setting up automation session
+    t =     3.93s         Wait for carefull.foundation.dev to idle
+    t =     5.54s Waiting 120.0s for "tab_account" Any to exist
+    t =     6.56s     Checking `Expect predicate `existsNoRetry == 1` for object "tab_account" Any`
+    t =     6.56s         Checking existence of `"tab_account" Any`
+    t =     6.67s Tap "tab_account" Any
+    t =     6.67s     Wait for carefull.foundation.dev to idle
+    t =     6.68s     Find the "tab_account" Any
+    t =     6.75s     Check for interrupting elements affecting "tab_account" Button
+    t =     6.83s     Synthesize event
+    t =     7.15s     Wait for carefull.foundation.dev to idle
+    t =     7.16s Waiting 20.0s for "account_checkin" Any to exist
+    t =     8.18s     Checking `Expect predicate `existsNoRetry == 1` for object "account_checkin" Any`
+    t =     8.18s         Checking existence of `"account_checkin" Any`
+    t =     8.35s Find the "account_checkin" Any
+    t =     8.49s Find the "account_checkin" Button
+    t =     8.62s Find the "account_checkin" Button
+    t =     8.74s Find the "account_checkin" Button
+    t =     8.87s Find the "account_checkin" Button
+    t =     8.99s Find the "account_checkin" Button
+    t =     9.15s Find the "account_checkin" Button
+    t =     9.26s Find the "account_checkin" Button
+    t =     9.36s Tap "account_checkin" Button
+    t =     9.36s     Wait for carefull.foundation.dev to idle
+    t =     9.37s     Find the "account_checkin" Button
+    t =     9.44s     Check for interrupting elements affecting "account_checkin" Button
+    t =     9.54s     Synthesize event
+    t =     9.87s     Wait for carefull.foundation.dev to idle
+    t =     9.88s Waiting 10.0s for "checkin_morning_time" Any to exist
+    t =    10.90s     Checking `Expect predicate `existsNoRetry == 1` for object "checkin_morning_time" Any`
+    t =    10.90s         Checking existence of `"checkin_morning_time" Any`
+    t =    10.99s Find the Target Application 'carefull.foundation.dev'
+    t =    11.27s Added attachment named 'ci-settings-01-default'
+    t =    11.28s Checking existence of `Any (First Match)`
+    t =    11.42s Find the "checkin_morning_time" Any
+    t =    11.52s Find the "checkin_night_time" Any
+    t =    11.68s Checking existence of `"checkin_morning_on" Any`
+    t =    11.76s Find the "checkin_morning_on" Any
+TOUCH_TARGET checkin_morning_on x=32.0 y=326.3333435058594 w=163.0 h=78.0 pt
+    t =    11.84s Checking existence of `"checkin_morning_off" Any`
+    t =    11.92s Find the "checkin_morning_off" Any
+TOUCH_TARGET checkin_morning_off x=207.0 y=326.3333435058594 w=163.0 h=56.0 pt
+    t =    12.01s Checking existence of `"checkin_night_on" Any`
+    t =    12.12s Find the "checkin_night_on" Any
+TOUCH_TARGET checkin_night_on x=32.0 y=734.0 w=163.0 h=78.0 pt
+    t =    12.23s Checking existence of `"checkin_night_off" Any`
+    t =    12.35s Find the "checkin_night_off" Any
+TOUCH_TARGET checkin_night_off x=207.0 y=734.0 w=163.0 h=56.0 pt
+    t =    12.47s Checking existence of `"checkin_morning_hour_less" Any`
+    t =    12.55s Find the "checkin_morning_hour_less" Any
+TOUCH_TARGET checkin_morning_hour_less x=32.0 y=519.0 w=163.0 h=56.0 pt
+    t =    12.65s Checking existence of `"checkin_morning_hour_more" Any`
+    t =    12.74s Find the "checkin_morning_hour_more" Any
+TOUCH_TARGET checkin_morning_hour_more x=207.0 y=519.0 w=163.0 h=56.0 pt
+    t =    12.84s Checking existence of `"checkin_morning_minute_less" Any`
+    t =    12.94s Find the "checkin_morning_minute_less" Any
+TOUCH_TARGET checkin_morning_minute_less x=32.0 y=587.0 w=163.0 h=56.0 pt
+    t =    13.05s Checking existence of `"checkin_morning_minute_more" Any`
+    t =    13.15s Find the "checkin_morning_minute_more" Any
+TOUCH_TARGET checkin_morning_minute_more x=207.0 y=587.0 w=163.0 h=56.0 pt
+    t =    13.27s Tap "checkin_morning_hour_more" Any
+    t =    13.27s     Wait for carefull.foundation.dev to idle
+    t =    13.28s     Find the "checkin_morning_hour_more" Any
+    t =    13.37s     Check for interrupting elements affecting "checkin_morning_hour_more" Button
+    t =    13.45s     Synthesize event
+    t =    13.77s     Wait for carefull.foundation.dev to idle
+    t =    13.78s Tap "checkin_morning_minute_more" Any
+    t =    13.78s     Wait for carefull.foundation.dev to idle
+    t =    13.79s     Find the "checkin_morning_minute_more" Any
+    t =    13.89s     Check for interrupting elements affecting "checkin_morning_minute_more" Button
+    t =    13.97s     Synthesize event
+    t =    14.29s     Wait for carefull.foundation.dev to idle
+    t =    14.30s Find the "checkin_morning_time" Any
+    t =    15.40s Find the "checkin_morning_time" Any
+MORNING_AFTER_STEPS 아침 9시 5분
+    t =    15.50s Find the "checkin_morning_time" Any
+    t =    15.59s Find the Target Application 'carefull.foundation.dev'
+    t =    15.88s Added attachment named 'ci-settings-02-after-steps'
+    t =    15.88s Find the "checkin_night_hour_less" Any
+    t =    16.05s Swipe up Target Application 'carefull.foundation.dev'
+    t =    16.05s     Wait for carefull.foundation.dev to idle
+    t =    16.06s     Find the Target Application 'carefull.foundation.dev'
+    t =    16.10s     Check for interrupting elements affecting "Carefull" Application
+    t =    16.15s     Synthesize event
+    t =    16.65s     Wait for carefull.foundation.dev to idle
+    t =    16.66s Find the "checkin_night_hour_less" Button
+    t =    16.89s Find the "checkin_night_hour_less" Button
+    t =    17.06s Find the "checkin_night_hour_less" Button
+    t =    17.24s Find the "checkin_night_hour_less" Button
+    t =    17.41s Find the "checkin_night_hour_less" Button
+    t =    17.61s Tap "checkin_night_hour_less" Button
+    t =    17.61s     Wait for carefull.foundation.dev to idle
+    t =    17.62s     Find the "checkin_night_hour_less" Button
+    t =    17.75s     Check for interrupting elements affecting "checkin_night_hour_less" Button
+    t =    17.85s     Synthesize event
+    t =    18.16s     Wait for carefull.foundation.dev to idle
+    t =    18.17s Tap "checkin_night_hour_less" Button
+    t =    18.17s     Wait for carefull.foundation.dev to idle
+    t =    18.18s     Find the "checkin_night_hour_less" Button
+    t =    18.30s     Check for interrupting elements affecting "checkin_night_hour_less" Button
+    t =    18.39s     Synthesize event
+    t =    18.72s     Wait for carefull.foundation.dev to idle
+    t =    18.73s Tap "checkin_night_hour_less" Button
+    t =    18.73s     Wait for carefull.foundation.dev to idle
+    t =    18.74s     Find the "checkin_night_hour_less" Button
+    t =    18.91s     Check for interrupting elements affecting "checkin_night_hour_less" Button
+    t =    19.03s     Synthesize event
+    t =    19.35s     Wait for carefull.foundation.dev to idle
+    t =    19.36s Tap "checkin_night_hour_less" Button
+    t =    19.36s     Wait for carefull.foundation.dev to idle
+    t =    19.37s     Find the "checkin_night_hour_less" Button
+    t =    19.50s     Check for interrupting elements affecting "checkin_night_hour_less" Button
+    t =    19.62s     Synthesize event
+    t =    19.97s     Wait for carefull.foundation.dev to idle
+    t =    19.99s Tap "checkin_night_hour_less" Button
+    t =    19.99s     Wait for carefull.foundation.dev to idle
+    t =    20.00s     Find the "checkin_night_hour_less" Button
+    t =    20.15s     Check for interrupting elements affecting "checkin_night_hour_less" Button
+    t =    20.26s     Synthesize event
+    t =    20.59s     Wait for carefull.foundation.dev to idle
+    t =    20.60s Tap "checkin_night_hour_less" Button
+    t =    20.60s     Wait for carefull.foundation.dev to idle
+    t =    20.61s     Find the "checkin_night_hour_less" Button
+    t =    20.74s     Check for interrupting elements affecting "checkin_night_hour_less" Button
+    t =    20.87s     Synthesize event
+    t =    21.20s     Wait for carefull.foundation.dev to idle
+    t =    21.21s Tap "checkin_night_hour_less" Button
+    t =    21.21s     Wait for carefull.foundation.dev to idle
+    t =    21.22s     Find the "checkin_night_hour_less" Button
+    t =    21.37s     Check for interrupting elements affecting "checkin_night_hour_less" Button
+    t =    21.49s     Synthesize event
+    t =    21.81s     Wait for carefull.foundation.dev to idle
+    t =    21.82s Tap "checkin_night_hour_less" Button
+    t =    21.82s     Wait for carefull.foundation.dev to idle
+    t =    21.83s     Find the "checkin_night_hour_less" Button
+    t =    21.96s     Check for interrupting elements affecting "checkin_night_hour_less" Button
+    t =    22.06s     Synthesize event
+    t =    22.39s     Wait for carefull.foundation.dev to idle
+    t =    22.39s Tap "checkin_night_hour_less" Button
+    t =    22.39s     Wait for carefull.foundation.dev to idle
+    t =    22.40s     Find the "checkin_night_hour_less" Button
+    t =    22.52s     Check for interrupting elements affecting "checkin_night_hour_less" Button
+    t =    22.61s     Synthesize event
+    t =    22.93s     Wait for carefull.foundation.dev to idle
+    t =    22.94s Tap "checkin_night_hour_less" Button
+    t =    22.94s     Wait for carefull.foundation.dev to idle
+    t =    22.95s     Find the "checkin_night_hour_less" Button
+    t =    23.07s     Check for interrupting elements affecting "checkin_night_hour_less" Button
+    t =    23.20s     Synthesize event
+    t =    23.52s     Wait for carefull.foundation.dev to idle
+    t =    23.53s Tap "checkin_night_hour_less" Button
+    t =    23.53s     Wait for carefull.foundation.dev to idle
+    t =    23.53s     Find the "checkin_night_hour_less" Button
+    t =    23.66s     Check for interrupting elements affecting "checkin_night_hour_less" Button
+    t =    23.76s     Synthesize event
+    t =    24.08s     Wait for carefull.foundation.dev to idle
+    t =    24.09s Tap "checkin_night_hour_less" Button
+    t =    24.09s     Wait for carefull.foundation.dev to idle
+    t =    24.09s     Find the "checkin_night_hour_less" Button
+    t =    24.22s     Check for interrupting elements affecting "checkin_night_hour_less" Button
+    t =    24.31s     Synthesize event
+    t =    24.64s     Wait for carefull.foundation.dev to idle
+    t =    24.65s Tap "checkin_night_hour_less" Button
+    t =    24.65s     Wait for carefull.foundation.dev to idle
+    t =    24.67s     Find the "checkin_night_hour_less" Button
+    t =    24.82s     Check for interrupting elements affecting "checkin_night_hour_less" Button
+    t =    24.91s     Synthesize event
+    t =    25.23s     Wait for carefull.foundation.dev to idle
+    t =    25.24s Tap "checkin_night_hour_less" Button
+    t =    25.24s     Wait for carefull.foundation.dev to idle
+    t =    25.25s     Find the "checkin_night_hour_less" Button
+    t =    25.38s     Check for interrupting elements affecting "checkin_night_hour_less" Button
+    t =    25.47s     Synthesize event
+    t =    25.79s     Wait for carefull.foundation.dev to idle
+    t =    26.80s Waiting 5.0s for "checkin_message" Any to exist
+    t =    27.81s     Checking `Expect predicate `existsNoRetry == 1` for object "checkin_message" Any`
+    t =    27.81s         Checking existence of `"checkin_message" Any`
+    t =    27.97s Find the "checkin_message" Any
+VALIDATION_MESSAGE 아침 시각은 저녁 시각보다 빨라야 해요. 아침은 오전 4시 이후로 정해 주세요.
+    t =    28.12s Find the Target Application 'carefull.foundation.dev'
+    t =    28.39s Added attachment named 'ci-settings-03-validation'
+    t =    28.39s Find the "checkin_morning_off" Any
+    t =    28.47s Swipe down Target Application 'carefull.foundation.dev'
+    t =    28.47s     Wait for carefull.foundation.dev to idle
+    t =    28.48s     Find the Target Application 'carefull.foundation.dev'
+    t =    28.52s     Check for interrupting elements affecting "Carefull" Application
+    t =    28.56s     Synthesize event
+    t =    29.00s     Wait for carefull.foundation.dev to idle
+    t =    29.01s Find the "checkin_morning_off" Any
+    t =    29.12s Find the "checkin_morning_off" Any
+    t =    29.45s Find the "checkin_morning_off" Any
+    t =    29.58s Find the "checkin_morning_off" Any
+    t =    29.71s Find the "checkin_morning_off" Any
+    t =    29.83s Tap "checkin_morning_off" Any
+    t =    29.83s     Wait for carefull.foundation.dev to idle
+    t =    29.84s     Find the "checkin_morning_off" Any
+    t =    29.92s     Check for interrupting elements affecting "checkin_morning_off" Button
+    t =    30.02s     Synthesize event
+    t =    30.35s     Wait for carefull.foundation.dev to idle
+    t =    31.36s Find the Target Application 'carefull.foundation.dev'
+    t =    31.63s Added attachment named 'ci-settings-04-morning-off'
+    t =    31.64s Tear Down
+Test Case '-[iosAppUITests.CheckinFlowUITests testSettingsScreen]' passed (31.902 seconds).
+Test Suite 'CheckinFlowUITests' failed at 2026-12-08 03:11:17.598.
+	 Executed 3 tests, with 1 failure (0 unexpected) in 110.746 (110.752) seconds
+Test Suite 'iosAppUITests.xctest' failed at 2026-12-08 03:11:17.600.
+	 Executed 3 tests, with 1 failure (0 unexpected) in 110.746 (110.754) seconds
+Test Suite 'Selected tests' failed at 2026-12-08 03:11:17.601.
+	 Executed 3 tests, with 1 failure (0 unexpected) in 110.746 (110.756) seconds
+2026-12-08 03:11:58.684 xcodebuild[41388:2210145] [MT] IDETestOperationsObserverDebug: 158.301 elapsed -- Testing started completed.
+2026-12-08 03:11:58.685 xcodebuild[41388:2210145] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-08 03:11:58.685 xcodebuild[41388:2210145] [MT] IDETestOperationsObserverDebug: 158.302 sec, +158.302 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/user/Desktop/harness/carefull-checkin/build/xcresult-checkin4
+
+Failing tests:
+	CheckinFlowUITests.testQuestionReplyRoutesToAsk()
+
+** TEST EXECUTE FAILED **
+
+Testing started
+exit=65

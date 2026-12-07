@@ -5,7 +5,7 @@
 //  - BM25, scope and the Worker's filter path reproduce the Python golden for all 138 questions (topic filter off)
 //  - with bge-m3 query vectors (eval/bge-m3/out cache from run.ts) the Worker search keeps the step-2 gate: top-3
 //    hits ≥ 93/107 (2026-12-04: 96)
-//  - exemplar vectors belong to the current qa-rules and the bundle's chunks match build/app-assets
+//  - the bundle's chunks match build/app-assets; exemplar vectors belong to the current qa-rules (never skipped)
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -53,8 +53,14 @@ test("server bundle: provenance and exemplars", { skip: missing }, async () => {
   assert.equal(createHash("sha256").update(bin).digest("hex"), data.vectors_sha256);
   const manifest = JSON.parse(readFileSync(repo + "build/app-assets/rag/manifest.json", "utf8"));
   for (const key of ["chunks", "bm25", "topics"]) assert.equal(data.source_sha256[key], manifest.sha256[key], key);
+});
+
+// Never skipped: a qa-rules change moves rules.version, and a stale bundle makes the relay's refusal classifier fail
+// closed (every question the patterns let through becomes check_failed). Needs only src/rag/data and the bundled rules.
+test("server bundle: exemplar vectors belong to the current qa-rules (rules_version)", async () => {
+  const { data } = load(null);
   const rules = await bundledQaRules();
-  assert.equal(data.rules_version, rules.version, "rebuild with scripts/build-rag-data.ts after a qa-rules change");
+  assert.equal(data.rules_version, rules.version, "rebuild with scripts/build-rag-data.ts after a qa-rules change (or, when refusal-exemplars.json is unchanged, update rules_version and SHA256SUMS)");
   assert.deepEqual(data.exemplars.map((e) => e.type), rules.exemplars.map((e) => e.type));
 });
 

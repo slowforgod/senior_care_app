@@ -40,6 +40,8 @@ data class PlannedNotification(
     val body: String,
     /** Set for dose alarms: the notification offers `약 먹음 / 약 안 먹음 / 기억이 안남` and the response is recorded on this alarm. */
     val alarmKey: String?,
+    /** Notification category (iOS `categoryIdentifier`); null: dose alarms use the dose category, everything else none. */
+    val category: String? = null,
 )
 
 /** Platform local notifications. iOS: UNUserNotificationCenter; Android: not wired yet ([NoopMedicationNotifier]). */
@@ -63,6 +65,9 @@ interface MedicationNotifier {
      * (현 2026-12-07: the reminder stays until the dose is marked). Default: nothing to remove.
      */
     suspend fun removeDeliveredFor(answered: List<AnsweredDose>) {}
+
+    /** Removes the delivered notifications whose request id starts with [prefix] (e.g. the check-ins on logout). Default: nothing. */
+    suspend fun removeDeliveredWithPrefix(prefix: String) {}
 
     /** Opens the app's notification settings so the user can turn notifications on. */
     fun openSettings()

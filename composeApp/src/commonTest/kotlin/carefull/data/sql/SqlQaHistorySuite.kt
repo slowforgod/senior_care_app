@@ -1,6 +1,14 @@
 package carefull.data.sql
 
 import carefull.app.DeviceDataEraser
+import carefull.checkin.CheckinDayState
+import carefull.checkin.CheckinSettings
+import carefull.checkin.CheckinSlot
+import carefull.checkin.CheckinSlotSetting
+import carefull.domain.care.PersistenceException
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.plus
+import kotlin.test.assertNull
 import carefull.app.PhasedDeviceData
 import carefull.auth.DeviceClaim
 import carefull.contract.AlarmType
@@ -199,6 +207,7 @@ abstract class SqlQaHistorySuite {
         withStore(e) { it.saveSchedule(schedule(1, 0)) }
         // Turn the fresh v2 store back into an exact v1 store.
         e.tamper(
+            *V6_DROP,
             "ALTER TABLE record_current DROP COLUMN start_date", "ALTER TABLE record_current DROP COLUMN end_date",
             "ALTER TABLE record_history DROP COLUMN start_date", "ALTER TABLE record_history DROP COLUMN end_date",
             "ALTER TABLE outbox DROP COLUMN start_date", "ALTER TABLE outbox DROP COLUMN end_date",
@@ -217,6 +226,7 @@ abstract class SqlQaHistorySuite {
         val e = env()
         withStore(e) { it.saveTurn(turn(1, t0), emptyList()) }
         e.tamper(
+            *V6_DROP,
             "ALTER TABLE record_current DROP COLUMN start_date", "ALTER TABLE record_current DROP COLUMN end_date",
             "ALTER TABLE record_history DROP COLUMN start_date", "ALTER TABLE record_history DROP COLUMN end_date",
             "ALTER TABLE outbox DROP COLUMN start_date", "ALTER TABLE outbox DROP COLUMN end_date",
@@ -240,6 +250,7 @@ abstract class SqlQaHistorySuite {
         }
         // Turn the fresh v4 store back into an exact v3 store (the version 현's iPhone has).
         e.tamper(
+            *V6_DROP,
             "ALTER TABLE record_current DROP COLUMN start_date", "ALTER TABLE record_current DROP COLUMN end_date",
             "ALTER TABLE record_history DROP COLUMN start_date", "ALTER TABLE record_history DROP COLUMN end_date",
             "ALTER TABLE outbox DROP COLUMN start_date", "ALTER TABLE outbox DROP COLUMN end_date",
@@ -270,7 +281,7 @@ abstract class SqlQaHistorySuite {
             s.setConditions(setOf("hypertension"), t0)
         }
         // Turn the fresh v5 store back into an exact v4 store (the version before cloud-history).
-        e.tamper("DROP TABLE cloud_state", "UPDATE store_meta SET schema_version = 4", "PRAGMA user_version = 4")
+        e.tamper(*V6_DROP, "DROP TABLE cloud_state", "UPDATE store_meta SET schema_version = 4", "PRAGMA user_version = 4")
         withStore(e) { s ->
             val snap = s.observeSnapshot().first()
             assertEquals(3, snap.meals.size, "care data survives the v5 migration")
@@ -283,6 +294,72 @@ abstract class SqlQaHistorySuite {
             s.deleteTurn(uuid(2))
         }
         assertEquals(listOf(uuid(2)), withStore(e) { it.pendingTurnDeletes() })
+    }
+
+    @Test
+    fun exactV5StoreGainsCheckinTablesAndTurnColumnsKeepingEverything() = runTest(timeout = 5.minutes) {
+        val e = env()
+        withStore(e) { s ->
+            s.saveSchedule(schedule(1, 0))
+            s.saveTurn(turn(2, t0), emptyList())
+            s.setConditions(setOf("hypertension"), t0)
+        }
+        // Turn the fresh v6 store back into an exact v5 store (the version before the check-in).
+        e.tamper(*V6_DROP, "UPDATE store_meta SET schema_version = 5", "PRAGMA user_version = 5")
+        withStore(e) { s ->
+            assertEquals(3, s.observeSnapshot().first().meals.size, "care data survives the v6 migration")
+            val old = s.turns(t0).single()
+            assertEquals(uuid(2), old.id)
+            assertNull(old.origin, "a row from before the migration is an ordinary turn")
+            assertNull(old.prompt)
+            assertEquals(setOf("hypertension"), s.conditions())
+            assertNull(s.settings(), "nothing saved yet: the defaults apply")
+            assertEquals(CheckinDayState.None, s.dayState(LocalDate(2026, 12, 8), CheckinSlot.MORNING))
+        }
+    }
+
+    @Test
+    fun checkinTurnRoundTripsWithOriginAndPrompt() = runTest(timeout = 5.minutes) {
+        val e = env()
+        val saved = QaTurn(
+            uuid(7), t0, "머리가 조금 아파요", QaInput.TEXT, listOf(StoredSegment.General("말씀해 주셔서 고마워요. 기록해 둘게요.")),
+            "checkin", "rules-1", "a".repeat(64), origin = "checkin_morning", prompt = CheckinSlot.MORNING.prompt,
+        )
+        withStore(e) { it.saveTurn(saved, emptyList()) }
+        assertEquals(listOf(saved), withStore(e) { it.turns(t0 + 1.hours) })
+        // an origin without a prompt (or an unknown origin) is not a valid row
+        withStore(e) { s ->
+            assertFailsWith<PersistenceException> { s.saveTurn(saved.copy(id = uuid(8), prompt = null), emptyList()) }
+            assertFailsWith<PersistenceException> { s.saveTurn(saved.copy(id = uuid(9), origin = "checkin_noon"), emptyList()) }
+        }
+    }
+
+    @Test
+    fun checkinSettingsAndDaysAreStoredOncePerSlotAndDayAndWipedByDeleteAll() = runTest(timeout = 5.minutes) {
+        val e = env()
+        val mine = CheckinSettings(CheckinSlotSetting(true, LocalTime(7, 30)), CheckinSlotSetting(false, LocalTime(22, 5)))
+        val d = LocalDate(2026, 12, 8)
+        withStore(e) { s ->
+            assertNull(s.settings())
+            s.saveSettings(mine)
+            assertEquals(mine, s.settings())
+            assertTrue(s.markDay(d, CheckinSlot.MORNING, CheckinDayState.Skipped))
+            assertFalse(s.markDay(d, CheckinSlot.MORNING, CheckinDayState.Answered), "first write wins")
+            assertTrue(s.markDay(d, CheckinSlot.NIGHT, CheckinDayState.Answered))
+            assertFailsWith<PersistenceException> { s.saveSettings(CheckinSettings(CheckinSlotSetting(true, LocalTime(22, 0)), CheckinSlotSetting(true, LocalTime(21, 0)))) }
+        }
+        withStore(e) { s ->
+            assertEquals(mine, s.settings(), "survives reopening")
+            assertEquals(CheckinDayState.Skipped, s.dayState(d, CheckinSlot.MORNING))
+            assertEquals(CheckinDayState.Answered, s.dayState(d, CheckinSlot.NIGHT))
+            // rows older than 30 days are dropped on the next write
+            assertTrue(s.markDay(d.plus(40, DateTimeUnit.DAY), CheckinSlot.MORNING, CheckinDayState.Answered))
+            assertEquals(CheckinDayState.None, s.dayState(d, CheckinSlot.MORNING))
+            val current = s.observeSnapshot().first()
+            assertIs<MutationResult.Success>(s.deleteAll(DeleteAllCommand(uuid(30), current.generation, t0)))
+            assertEquals(CheckinSettings.defaults(false), s.settings(), "delete all data wipes the settings to the defaults with both slots off (never back on by itself)")
+            assertEquals(CheckinDayState.None, s.dayState(d.plus(40, DateTimeUnit.DAY), CheckinSlot.MORNING))
+        }
     }
 
     @Test
@@ -504,6 +581,7 @@ abstract class SqlQaHistorySuite {
         val e = env()
         withStore(e) { }
         e.tamper(
+            *V6_DROP,
             "ALTER TABLE record_current DROP COLUMN start_date", "ALTER TABLE record_current DROP COLUMN end_date",
             "ALTER TABLE record_history DROP COLUMN start_date", "ALTER TABLE record_history DROP COLUMN end_date",
             "ALTER TABLE outbox DROP COLUMN start_date", "ALTER TABLE outbox DROP COLUMN end_date",
@@ -514,6 +592,12 @@ abstract class SqlQaHistorySuite {
         val failure = assertFailsWith<SqlStoreException> { e.openFixture() }
         assertEquals(PersistenceFailure.UnsupportedSchema, failure.failure)
     }
+
+    /** Turns a fresh v6 store back into the same store without the check-in additions (schema v6, 2026-12-07). */
+    private val V6_DROP = arrayOf(
+        "DROP TABLE checkin_setting", "DROP TABLE checkin_day",
+        "ALTER TABLE qa_turn DROP COLUMN origin", "ALTER TABLE qa_turn DROP COLUMN prompt",
+    )
 
     private fun schedule(op: Int, generation: Long) = SaveScheduleCommand(
         uuid(op), generation, t0, LocalDate(2026, 11, 27), TimeZone.of("Asia/Seoul"),

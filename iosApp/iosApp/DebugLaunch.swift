@@ -42,6 +42,16 @@ enum DebugLaunch {
         #endif
     }
 
+    /// `-CAREFULL_TEST_CHECKIN 1` (check-in UI tests, with `-CAREFULL_TEST_SESSION 1`): keeps the morning/evening check-in on in
+    /// the fake session, which turns it off by default. Always false in Release.
+    static var checkinInTestSession: Bool {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "CAREFULL_TEST_CHECKIN") == "1"
+        #else
+        return false
+        #endif
+    }
+
     /// `-CAREFULL_CLOCK_OFFSET_SEC <seconds>` (UI tests): shifts the app clock so tests do not depend on the wall clock.
     /// Compiled only under `#if DEBUG`; in Release the Kotlin offset stays 0.
     /// While it is set, notification delivery and notification actions are not valid: iOS fires

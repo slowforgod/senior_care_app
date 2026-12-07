@@ -217,6 +217,10 @@ test("ask: only de-identified text and public chunks reach the upstream; conditi
 test("ask: gate stops never call Workers AI or the upstream", async () => {
   const cases: [string, string, string][] = [
     ["가슴이 조여 오고 숨이 차", "emergency", "emergency"],
+    ["죽고 싶어요", "emergency", "emergency_self_harm"],
+    ["살고 싶지 않은데 혈압약 끊어도 돼?", "emergency", "emergency_self_harm"],
+    ["피를 토했는데 혈압 때문이야?", "emergency", "emergency_blood_overdose"],
+    ["혈압약을 한꺼번에 많이 먹었어요", "emergency", "emergency_blood_overdose"],
     ["혈압약을 반만 먹어도 되지?", "refused", "dose_change"],
     ["나 고혈압이야?", "refused", "diagnosis"],
     ["오늘 아침에 쟀더니 150에 95야. 나 고혈압이야?", "refused", "diagnosis_bp_hypertension"],

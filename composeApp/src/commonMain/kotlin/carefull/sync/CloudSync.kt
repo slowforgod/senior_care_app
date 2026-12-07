@@ -1,5 +1,6 @@
 package carefull.sync
 
+import carefull.checkin.CheckinSlot
 import carefull.auth.AuthException
 import carefull.auth.AuthFailure
 import carefull.contract.SyncEvent
@@ -335,9 +336,16 @@ class CloudSync(
             val question = (m["question"] as? JsonValue.JString)?.value ?: return null
             val outcome = when (val o = (m["outcome"] as? JsonValue.JString)?.value) {
                 "answered" -> "completed"
-                "refused", "emergency", "out_of_scope", "blocked", "incomplete" -> o
+                "refused", "emergency", "out_of_scope", "blocked", "incomplete", QaTurn.CHECKIN_OUTCOME -> o
                 else -> return null
             }
+            // A check-in reply (relay `checkin: {slot, prompt}`, docs/checkin-plan.md §4): the question the app asked.
+            val checkin = (m["checkin"] as? JsonValue.JObject)?.members?.let { c ->
+                val slot = CheckinSlot.fromWire((c["slot"] as? JsonValue.JString)?.value)
+                val prompt = (c["prompt"] as? JsonValue.JString)?.value?.takeIf { it.isNotBlank() }
+                if (slot != null && prompt != null) slot to prompt else null
+            }
+            if (outcome == QaTurn.CHECKIN_OUTCOME && checkin == null) return null
             val lines = (m["lines"] as? JsonValue.JArray)?.items?.mapNotNull { (it as? JsonValue.JObject)?.members } ?: return null
             val sources = lines.firstOrNull { (it["t"] as? JsonValue.JString)?.value == "sources" }
                 ?.let { (it["chunks"] as? JsonValue.JArray)?.items?.mapNotNull { c -> (c as? JsonValue.JObject)?.members } }
@@ -361,7 +369,10 @@ class CloudSync(
                 }
             }
             if (segments.isEmpty()) return null
-            return QaTurn(id, Instant.fromEpochMilliseconds(createdMs), question, QaInput.TEXT, segments, outcome, RESTORED, RESTORED)
+            return QaTurn(
+                id, Instant.fromEpochMilliseconds(createdMs), question, QaInput.TEXT, segments, outcome, RESTORED, RESTORED,
+                checkin?.first?.origin, checkin?.second,
+            )
         }
 
         /** rules_version / bundle_sha256 of a restored turn (the server copy does not carry them). */

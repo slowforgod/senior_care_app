@@ -1,5 +1,11 @@
 package carefull.platform
 
+import carefull.checkin.CheckinPlanner
+import carefull.checkin.CheckinSignals
+import carefull.checkin.CheckinSlot
+import carefull.checkin.CheckinStore
+import carefull.checkin.CheckinWindow
+import carefull.checkin.planSource
 import carefull.contract.UserResult
 import carefull.core.time.SystemAppClock
 import carefull.app.RandomIdGenerator
@@ -22,6 +28,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import platform.Foundation.NSDateComponents
 import platform.Foundation.timeIntervalSince1970
+import platform.Foundation.NSTimeZone
+import platform.Foundation.timeZoneWithName
 import carefull.auth.UserDefaultsPendingWithdrawal
 import platform.Foundation.NSLog
 import platform.Foundation.NSURL
@@ -69,7 +77,9 @@ object IosMedicationNotifier : MedicationNotifier {
         val skipped = UNNotificationAction.actionWithIdentifier(ACTION_SKIPPED, resultLabel(UserResult.Skipped), UNNotificationActionOptionAuthenticationRequired)
         val unsure = UNNotificationAction.actionWithIdentifier(ACTION_UNSURE, resultLabel(UserResult.Unsure), UNNotificationActionOptionAuthenticationRequired)
         val category = UNNotificationCategory.categoryWithIdentifier(CATEGORY, listOf(taken, skipped, unsure), emptyList<Any>(), UNNotificationCategoryOptionNone)
-        center.setNotificationCategories(setOf(category))
+        // The check-in notification has no action buttons: a tap opens its question (CheckinSignals).
+        val checkin = UNNotificationCategory.categoryWithIdentifier(CheckinPlanner.CATEGORY, emptyList<Any>(), emptyList<Any>(), UNNotificationCategoryOptionNone)
+        center.setNotificationCategories(setOf(category, checkin))
     }
 
     override suspend fun permission(): NotificationPermission = suspendCancellableCoroutine { cont ->
@@ -95,10 +105,12 @@ object IosMedicationNotifier : MedicationNotifier {
         return permission()
     }
 
-    override suspend fun removeDelivered() {
+    override suspend fun removeDelivered() = removeDeliveredWithPrefix(NotificationPlanner.PREFIX)
+
+    override suspend fun removeDeliveredWithPrefix(prefix: String) {
         val delivered: List<String> = suspendCancellableCoroutine { cont ->
             center.getDeliveredNotificationsWithCompletionHandler { list ->
-                cont.resume(list.orEmpty().mapNotNull { (it as? UNNotification)?.request?.identifier }.filter { it.startsWith(NotificationPlanner.PREFIX) })
+                cont.resume(list.orEmpty().mapNotNull { (it as? UNNotification)?.request?.identifier }.filter { it.startsWith(prefix) })
             }
         }
         if (delivered.isNotEmpty()) center.removeDeliveredNotificationsWithIdentifiers(delivered)
@@ -147,12 +159,14 @@ object IosMedicationNotifier : MedicationNotifier {
             setTitle(p.title)
             setBody(p.body)
             setSound(UNNotificationSound.defaultSound())
-            if (p.alarmKey != null) {
-                setCategoryIdentifier(CATEGORY)
-                setUserInfo(mapOf<Any?, Any?>(USER_INFO_ALARM_KEY to p.alarmKey))
-            }
+            // dose alarms keep the dose category; any other request names its own (check-in)
+            (p.category ?: if (p.alarmKey != null) CATEGORY else null)?.let { setCategoryIdentifier(it) }
+            if (p.alarmKey != null) setUserInfo(mapOf<Any?, Any?>(USER_INFO_ALARM_KEY to p.alarmKey))
         }
         val components = NSDateComponents()
+        // A check-in is asked in the Asia/Seoul day (its window and day records are), so its time is read in that zone
+        // whatever the device zone is. Dose alarms keep the device's local time as before.
+        if (p.category == CheckinPlanner.CATEGORY) components.timeZone = NSTimeZone.timeZoneWithName(CheckinWindow.SEOUL.id)
         when (val t = p.trigger) {
             is NotificationTrigger.Daily -> {
                 components.hour = t.time.hour.toLong()
@@ -205,7 +219,10 @@ object MedicationNotificationBridge {
             else -> null
         }
         if (result == null) {
-            if (requestIdentifier.startsWith(NotificationPlanner.PREFIX)) MedicationSignals.requestOpenMedication()
+            // A check-in request id (`carefull.checkin.<slot>`) opens that question; every other Carefull request the doses.
+            val checkinSlot = CheckinSlot.fromNotificationId(requestIdentifier)
+            if (checkinSlot != null) CheckinSignals.requestOpenCheckin(checkinSlot)
+            else if (requestIdentifier.startsWith(NotificationPlanner.PREFIX)) MedicationSignals.requestOpenMedication()
             completion()
             return
         }
@@ -246,6 +263,8 @@ object MedicationNotificationBridge {
                 is StorageOpenResult.Ready -> MedicationAlarmCoordinator(
                     opened.repository, opened.repository as? CareMaintenance, IosMedicationNotifier, SystemAppClock(), RandomIdGenerator,
                     log = { NSLog(it.replace("%", "%%")) },
+                    // the saved check-in settings: rebuilding the requests after a dose answer must not drop them
+                    checkin = (opened.repository as? CheckinStore)?.planSource(),
                 ).onNotificationAction(alarmKey, firedAt, result)
                 is StorageOpenResult.Unavailable -> NSLog("MED_ALARM action_store_unavailable")
             }

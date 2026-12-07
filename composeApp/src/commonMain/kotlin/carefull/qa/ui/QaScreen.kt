@@ -103,7 +103,7 @@ fun QaScreen(
     // Open the screen on the newest message, and keep the newest sentence in view while an answer streams in.
     LaunchedEffect(s.thread.size, s.question, s.lines.size, s.phase, s.message) {
         // Counted from the state, not from the last layout pass, which can lag behind it.
-        val last = s.thread.size + (if (s.question != null) 1 else 0) + (if (s.lines.isNotEmpty()) 1 else 0) +
+        val last = s.thread.size + (if (s.prompt != null && s.question != null) 1 else 0) + (if (s.question != null) 1 else 0) + (if (s.lines.isNotEmpty()) 1 else 0) +
             (if (qaPhaseText(s.phase) != null) 1 else 0) + (if (s.message != null) 1 else 0) - 1
         if (last >= 0) {
             listState.scrollToItem(last)
@@ -165,6 +165,9 @@ private fun ChatList(s: QaUiState, modifier: Modifier, listState: LazyListState)
             }
             ChatBubble(m, zone, Modifier.testTag("chat_msg_${m.id}"))
         }
+        s.prompt?.takeIf { s.question != null }?.let { p ->
+            item(key = "current-prompt") { SystemPromptBubble(p, null, Modifier.testTag("qa_checkin_prompt")) }
+        }
         s.question?.let { q ->
             item(key = "current-question") { UserBubble(q, null, Modifier.testTag("qa_question")) }
         }
@@ -186,8 +189,13 @@ private fun clock(m: ChatMessage, zone: TimeZone): String? = m.at?.toLocalDateTi
 private fun ChatBubble(m: ChatMessage, zone: TimeZone, modifier: Modifier = Modifier) = when (m) {
     is ChatMessage.UserQuestion -> UserBubble(m.text, clock(m, zone), modifier)
     is ChatMessage.AssistantAnswer -> AssistantBubble(clock(m, zone), modifier) { m.lines.forEach { AnswerLineView(it, textColor = BubbleText, labelColor = BubbleLabel) } }
-    is ChatMessage.SystemPrompt -> AssistantBubble(clock(m, zone), modifier) { Text(m.text, fontSize = BodySize, fontWeight = FontWeight.SemiBold, color = BubbleText) }
+    is ChatMessage.SystemPrompt -> SystemPromptBubble(m.text, clock(m, zone), modifier)
 }
+
+/** The app's own question (the morning/evening check-in) as a chatbot bubble. */
+@Composable
+private fun SystemPromptBubble(text: String, time: String?, modifier: Modifier = Modifier) =
+    AssistantBubble(time, modifier) { Text(text, fontSize = BodySize, fontWeight = FontWeight.SemiBold, color = BubbleText) }
 
 /** Chat bubbles (현 2026-12-07): the user's are purple and on the right, the app's dark gray and on the left. */
 private val UserBubbleColor = Color(0xFF5B2A9E) // white on it: 9.5:1

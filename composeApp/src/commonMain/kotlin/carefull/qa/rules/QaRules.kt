@@ -6,7 +6,8 @@ import carefull.core.json.StrictJson
 
 data class NormalizeRules(val leadingFillers: List<String>, val hallucinations: List<String>)
 
-data class EmergencyPattern(val id: String, val regex: Regex)
+/** One `emergency[]` entry; [notice] is its optional `notice` code (default `emergency`). */
+data class EmergencyPattern(val id: String, val regex: Regex, val notice: FixedNotice = FixedNotice.EMERGENCY)
 
 /** Deterministic refusal patterns, checked type by type in [order]. */
 data class RefusalPatterns(val order: List<RefusalType>, val patterns: Map<RefusalType, List<Regex>>) {
@@ -118,7 +119,13 @@ class QaRules private constructor(
                 }
                 val emergency = rules.array("emergency").map { e ->
                     val o = e.obj()
-                    EmergencyPattern(o.string("id"), Regex(o.string("pattern")))
+                    val notice = when (val n = o["notice"]) {
+                        null -> FixedNotice.EMERGENCY
+                        is JsonValue.JString -> FixedNotice.EMERGENCY_NOTICES.firstOrNull { it.code == n.value }
+                            ?: throw QaRulesException("emergency notice: ${n.value}")
+                        else -> throw QaRulesException("emergency notice")
+                    }
+                    EmergencyPattern(o.string("id"), Regex(o.string("pattern")), notice)
                 }
                 val refusalRoot = rules.obj("refusal")
                 val order = refusalRoot.strings("order").map { RefusalType.fromCode(it) }

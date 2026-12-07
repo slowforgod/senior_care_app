@@ -28,6 +28,13 @@ import carefull.feature.medication.alarm.MedicationNotifier
 import carefull.feature.medication.alarm.MedicationSignals
 import carefull.feature.medication.alarm.NoopMedicationNotifier
 import kotlinx.coroutines.CancellationException
+import carefull.checkin.CheckinController
+import carefull.checkin.CheckinPopup
+import carefull.checkin.CheckinSettingsScreen
+import carefull.checkin.CheckinSettings
+import carefull.checkin.CheckinSignals
+import carefull.checkin.CheckinStore
+import carefull.checkin.planSource
 import carefull.qa.integration.QaFeature
 import carefull.qa.integration.QaPlatform
 import carefull.qa.ui.ConditionsScreen
@@ -53,6 +60,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import carefull.data.SyncEventStore
 import carefull.sync.CloudBackend
 import carefull.sync.CloudLocalState
@@ -85,10 +94,12 @@ private sealed interface AppPhase {
         val ready: StorageOpenResult.Ready?,
         val scope: CoroutineScope,
         val sync: CloudSync? = null,
+        /** Check-in settings and the in-app question (device only); null when the store is unavailable. */
+        val checkin: CheckinController? = null,
     ) : AppPhase
 }
 
-private enum class Tab { Medication, Qa, QaHistory, Conditions, Account }
+private enum class Tab { Medication, Qa, QaHistory, Conditions, Account, Checkin }
 
 /**
  * The installed app. [openStorage] is the platform's encrypted-store opener; it is awaited once and its outcome is the
@@ -116,6 +127,11 @@ fun App(
     authViewModel: ((CoroutineScope, DeviceData) -> AuthViewModel)? = null,
     /** Cloud sync of records, conditions and conversation deletes; null where login is not wired (and in UI tests). */
     cloud: CloudWiring? = null,
+    /**
+     * The morning/evening check-in (docs/checkin-plan.md): its notifications, in-app question and settings. Off for a
+     * fake-session UI-test launch, where a question covering the screens at most hours of the day would break the flows.
+     */
+    checkinEnabled: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     var phase by remember { mutableStateOf<AppPhase>(AppPhase.Opening) }
@@ -125,6 +141,9 @@ fun App(
     // The opened store (null: Unavailable); completed after the first phase is set. A withdrawal resumed at start
     // waits on it (PhasedDeviceData).
     val opened = remember { CompletableDeferred<StorageOpenResult.Ready?>() }
+    // The check-in is offered only to a signed-in account (the login gate puts it on the current consent version).
+    var signedInProvider: () -> Boolean = { false }
+    fun signedIn() = signedInProvider()
     fun running(result: StorageOpenResult.Ready): AppPhase.Running {
         val s = phaseScope()
         val events = result.repository as? SyncEventStore
@@ -140,14 +159,31 @@ fun App(
             )
         } else null
         val history = if (sync != null) SyncingQaHistoryStore(result.qaHistory) { sync.request() } else result.qaHistory
-        qa = platformOnce.value?.let { QaFeature(it, history, clock, ids, s) }
+        val checkinStore = (result.repository as? CheckinStore)?.takeIf { checkinEnabled }
+        qa = platformOnce.value?.let { QaFeature(it, history, clock, ids, s, checkinStore) }
         if (sync != null) {
             // at start, after each local change of the care records, and when the app returns to the foreground
             s.launch { result.repository.observeSnapshot().drop(1).collect { sync.request() } }
             s.launch { MedicationSignals.foreground.collect { sync.request() } }
             sync.request()
         }
-        return AppPhase.Running(AppContainer(GraphMode.EncryptedDevice, result.repository, clock, ids, s, notifier = notifier, log = log), qa, result, s, sync)
+        val plan = checkinStore?.planSource()
+        val gatedPlan: (suspend () -> CheckinSettings)? = plan?.let { src -> suspend { if (signedIn()) src() else CheckinSettings.defaults(false) } }
+        val container = AppContainer(
+            GraphMode.EncryptedDevice, result.repository, clock, ids, s, notifier = notifier, log = log,
+            // while nobody is signed in no check-in request is planned (a logout removed them; a dose answer must not bring them back)
+            checkinSettings = gatedPlan,
+        )
+        val checkin = checkinStore?.let { store ->
+            CheckinController(
+                store, clock, s, consented = { signedIn() }, alarms = container.alarms,
+                // the answer goes through the Q&A view model; false (busy, not wired) keeps the popup and the text
+                answer = { due, prompt, reply -> qa?.qa?.submitCheckinReply(due.slot, due.localDate, prompt, reply) ?: false },
+            )
+        }
+        // A check-in reply cancelled while it was sent goes back to the check-in as its draft, never into the question field.
+        if (checkin != null) qa?.qa?.onCheckinCancelled = checkin::onReplyCancelled
+        return AppPhase.Running(container, qa, result, s, sync, checkin)
     }
     // Kakao login must start on the main thread (IosKakaoLoginProvider), so the view model runs on Dispatchers.Main.
     val auth = authViewModel?.let { factory ->
@@ -188,6 +224,18 @@ fun App(
                     erasing = { ready -> (ready.repository as? CloudLocalState)?.erasePending() == true },
                 ),
             )
+        }
+    }
+    signedInProvider = { auth?.state?.value?.phase == carefull.auth.AuthPhase.SignedIn }
+    // Logout (signed in -> not): the check-in question closes, a replayed notification tap is forgotten and its requests go.
+    if (auth != null) {
+        LaunchedEffect(auth) {
+            var was = false
+            auth.state.collect {
+                val now = it.phase == carefull.auth.AuthPhase.SignedIn
+                if (was && !now) (phase as? AppPhase.Running)?.checkin?.onSignedOut()
+                was = now
+            }
         }
     }
     DisposableEffect(Unit) { onDispose(releaseStorage) }
@@ -268,13 +316,44 @@ private fun RunningScreen(p: AppPhase.Running, auth: AuthViewModel?) {
     }
     var tab by remember { mutableStateOf(Tab.Medication) }
     var medicationSettings by remember { mutableStateOf(false) }
+    // Arrived from a dose notification: the check-in question waits (it must not cover the doses) until the user leaves
+    // the medication screen or answers a dose.
+    var holdForDose by remember { mutableStateOf(false) }
+    LaunchedEffect(tab, medicationSettings) { if (tab != Tab.Medication || medicationSettings) holdForDose = false }
+    LaunchedEffect(holdForDose) {
+        if (!holdForDose) return@LaunchedEffect
+        val answered = p.container.medicationFlow.state.map { s -> s.snapshot.occurrences.count { o -> o.userResult != null } }
+        val base = answered.first()
+        answered.first { it != base }
+        holdForDose = false
+    }
     // A tapped dose notification always lands on today's doses.
     LaunchedEffect(Unit) {
         MedicationSignals.openMedication.collect {
             tab = Tab.Medication
             medicationSettings = false
+            holdForDose = true
             MedicationSignals.consumeOpenMedication()
         }
+    }
+    // The morning/evening check-in: its settings load at start; the question (popup) opens at start and at every return to
+    // the foreground inside a window, and when its notification is tapped (docs/checkin-plan.md §2). It needs the Q&A.
+    val checkin = p.checkin
+    if (checkin != null) {
+        LaunchedEffect(checkin) {
+            checkin.load()
+            if (qa != null) checkin.onForeground()
+            MedicationSignals.foreground.collect { if (qa != null) checkin.onForeground() else checkin.load() }
+        }
+        LaunchedEffect(checkin) {
+            CheckinSignals.openCheckin.collect { slot ->
+                // The question is open: the popup. Otherwise (answered, skipped, window over): the conversation.
+                if (qa != null && !checkin.openSlot(slot)) tab = Tab.Qa
+                CheckinSignals.consumeOpenCheckin()
+            }
+        }
+        // After an answer starts, the conversation is shown.
+        LaunchedEffect(checkin) { checkin.sent.collect { tab = Tab.Qa } }
     }
     // Main screens are reached through the fixed bottom tabs (지침 8); sub-screens (settings, 지난 대화, 내 질환) hide
     // them and offer "돌아가기" at the top left instead.
@@ -283,8 +362,9 @@ private fun RunningScreen(p: AppPhase.Running, auth: AuthViewModel?) {
     val showTabs = !imeUp && when (tab) {
         Tab.Medication -> !medicationSettings
         Tab.Qa, Tab.Account -> true
-        Tab.QaHistory, Tab.Conditions -> false
+        Tab.QaHistory, Tab.Conditions, Tab.Checkin -> false
     }
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
@@ -298,7 +378,8 @@ private fun RunningScreen(p: AppPhase.Running, auth: AuthViewModel?) {
                 )
                 Tab.QaHistory -> if (qa != null) QaHistoryScreen(qa.history, onBack = { tab = Tab.Qa })
                 Tab.Conditions -> if (qa != null) ConditionsScreen(qa.conditions, onBack = { tab = Tab.Qa })
-                Tab.Account -> if (auth != null) AccountScreen(auth, onBack = null)
+                Tab.Account -> if (auth != null) AccountScreen(auth, onBack = null, onOpenCheckin = if (checkin != null) ({ tab = Tab.Checkin }) else null)
+                Tab.Checkin -> if (checkin != null) CheckinSettingsScreen(checkin, onBack = { tab = Tab.Account })
             }
         }
         if (showTabs) {
@@ -310,5 +391,7 @@ private fun RunningScreen(p: AppPhase.Running, auth: AuthViewModel?) {
                 },
             )
         }
+    }
+    if (checkin != null && qa != null && !(holdForDose && tab == Tab.Medication)) CheckinPopup(checkin)
     }
 }
