@@ -1,5 +1,15 @@
 # HANDOFF: senior UI rework (senior-ui branch)
 
+## 라운드 7 (2026-12-07 11:30 KST): 알림 같은 답 처리 확인, 병합 준비됨 (병합 안 함)
+
+- **알림에서 같은 답을 다시 누름**: 고칠 필요가 없었다. `CareEngine.recordAlarmResult`(9ee1c68부터)가 이미 같은 결과면 아무것도 쓰지 않고 Success(변경 0건)를 돌려주고, 다른 결과면 같은 회차를 정정한다. 라운드 4의 "알림 경로는 막혀 있지 않다"는 기록은 틀렸다. 이를 고정하는 commonTest `notificationActionWithTheSameAnswerAgainIsNotRecordedButADifferentOneIsACorrection` 추가(848e665). 저장 값·알림 문구는 그대로.
+- commonTest `./gradlew :composeApp:iosX64Test`: BUILD SUCCESSFUL, 417 tests, 0 failed, 0 skipped (`build/senior-ui-iosX64Test-r7.log`). 이전의 424건보다 적은 것은 voice-qa-m0에서 가져온 8ca9048(e5 Core ML iosTest 3개 파일 제외) 때문이다.
+- **병합 준비됨, 병합은 하지 않음**: 메인 폴더(~/Desktop/harness/carefull, voice-qa-m0)에 커밋되지 않은 변경이 있다(문서 7개 삭제, research 문서 1개 수정, docs/kcc-report 등 미추적 파일, `.merge-backup/`; stash 1개). 조정 지시에 따라 이 상태에서는 병합하지 않았다.
+  - `git merge-tree --write-tree voice-qa-m0 senior-ui`: 충돌 없음. senior-ui는 voice-qa-m0보다 39커밋 앞, 8커밋 뒤.
+  - senior-ui가 바꾸는 파일과 메인 폴더의 미커밋 파일은 겹치지 않는다.
+  - 현 확인 필요: 메인 폴더의 미커밋 변경을 커밋하거나 정리한 뒤, 메인 폴더에서 `git merge --no-ff senior-ui`, 이어서 `./gradlew :composeApp:iosX64Test`.
+- 남은 현 확인 필요: 실제 아이폰에서 알림 버튼 3개와 잠금 화면 동작, harness/archive의 옛 Q&A 고지 문구, 위 병합.
+
 ## 라운드 6 (2026-12-07): UI 테스트의 벽시계 의존 제거, 스위트 16/16 통과
 
 - Cause of the r5c failures (5 tests "occurrence 08:30 not scheduled" etc.): CareEngine never creates occurrences already in the past and marks Scheduled ones NoResponse after 3h, and the tests enter meal times 08:00/12:00/18:00 (08:30 after meal). So the suite only passed before 08:30 KST. It was NOT a regression of 0d70654 (scrollTo wait stays).
