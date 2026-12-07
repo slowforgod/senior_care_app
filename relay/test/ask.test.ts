@@ -465,6 +465,28 @@ test("ask history: an answered question with a turn id is stored once, encrypted
   for (const piece of ["홍길동", TURN_ID, SESSION_USER_ID, "혈압약"]) assert.ok(!logged.includes(piece), piece);
 });
 
+test("ask consent: an account on an outdated consent version gets 409 before any upstream call and nothing is stored (review F12)", async () => {
+  const { db, h, send } = await sessionHarness();
+  const body = { question: "혈압약은 언제 먹어요?", turn_id: TURN_ID };
+  for (const version of ["2025-01-01-old", null]) {
+    db.raw.prepare("UPDATE users SET consent_version = ? WHERE id = ?").run(version, SESSION_USER_ID);
+    const before = { calls: h.calls.length, ai: h.aiTexts.length };
+    const res = await handle(ask(body, { authorization: `Bearer ${SESSION_TOKEN}` }), h.env, h.deps);
+    assert.equal(res.status, 409, `at ${version}`);
+    assert.deepEqual(await res.json(), { error: { code: "consent_version_outdated" } });
+    assert.equal(h.calls.length, before.calls, "no upstream fetch");
+    assert.equal(h.aiTexts.length, before.ai, "no embedding call");
+    assert.equal(db.count("conversation_turns"), 0, "nothing stored");
+    assert.equal(h.logs.at(-1)!.outcome, "consent_version_outdated");
+    assert.equal(h.logs.at(-1)!.status, 409);
+  }
+  // the server's list decides, and a current consent is unaffected
+  h.env.ACCEPTED_CONSENT_VERSIONS = "2025-01-01-old";
+  db.raw.prepare("UPDATE users SET consent_version = ? WHERE id = ?").run("2025-01-01-old", SESSION_USER_ID);
+  assert.deepEqual((await send(body)).last, DONE);
+  assert.equal(db.count("conversation_turns"), 1);
+});
+
 test("ask history: gate stops are stored with their notice; failures, cancels, no turn id and no key store nothing", async () => {
   {
     const { db, send } = await sessionHarness();

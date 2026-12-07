@@ -38,6 +38,7 @@ import { retrievalMode, type RagBundle, type Retrieved, type RetrievalMode } fro
 import { embed, EMBED_MODEL, type AiBinding } from "./rag/embed.ts";
 import { buildUpstreamBody, mapUpstreamStatus, translateUpstream, upstreamUrl } from "./upstream.ts";
 import { authConfigured, authenticate, jsonError, type AuthResult, type Deps, type Env, type LogEntry } from "./worker.ts";
+import { consentAccepted } from "./auth.ts";
 import { healthKey } from "./crypto.ts";
 import { storeTurn, turnOutcome } from "./history.ts";
 
@@ -380,6 +381,23 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
   if (auth === null) {
     finish(401, "unauthorized");
     return jsonError(401, "unauthorized");
+  }
+  // Review F12: an account on a withdrawn consent text sends nothing upstream and stores nothing (same 409 as the data routes).
+  if (auth.userId !== null) {
+    let accepted: boolean;
+    try {
+      accepted = await consentAccepted(env.DB!, env, auth.userId);
+    } catch {
+      finish(503, "misconfigured");
+      return jsonError(503, "upstream_error");
+    }
+    if (!accepted) {
+      finish(409, "consent_version_outdated");
+      return new Response(JSON.stringify({ error: { code: "consent_version_outdated" } }), {
+        status: 409,
+        headers: { "content-type": "application/json", "cache-control": "no-store" },
+      });
+    }
   }
   // One /v1/ask is one upstream chat call, so it shares the chat limiter (no new namespace).
   const { success } = await env.RATE_LIMITER.limit({ key: auth.rateKey });

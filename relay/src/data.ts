@@ -20,7 +20,7 @@
 import { healthKey, aad, blobParam, open, seal, type HealthKey } from "./crypto.ts";
 import { deleteAllTurns, deleteTurn, listTurns } from "./history.ts";
 import { applyEvent, parseSyncBody, snapshot, SYNC_LIMITS, type SyncStatus } from "./sync.ts";
-import { acceptedConsentVersions, findSession } from "./auth.ts";
+import { consentAccepted, findSession } from "./auth.ts";
 import { sha256Hex, type Deps, type Env, type LogEntry } from "./worker.ts";
 
 export const CONDITIONS_PURPOSE = "user_conditions";
@@ -173,12 +173,6 @@ export async function handleDataRoute(request: Request, env: Env, deps: Deps, ta
     // failure have receipts, so the app's resend of the whole batch is answered `duplicate` for them.
     return fail(503, "upstream_error");
   }
-}
-
-/** The account agreed to a consent text the server still accepts (users.consent_version, written at every login). */
-async function consentAccepted(db: D1Database, env: Env, userId: string): Promise<boolean> {
-  const row = await db.prepare("SELECT consent_version FROM users WHERE id = ?").bind(userId).first<{ consent_version: string | null }>();
-  return row !== null && row.consent_version !== null && acceptedConsentVersions(env).includes(row.consent_version);
 }
 
 /** The stored codes ([] when none), or null when the stored row does not decrypt (counted by the caller). */

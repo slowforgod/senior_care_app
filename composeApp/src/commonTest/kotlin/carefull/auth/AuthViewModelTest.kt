@@ -598,6 +598,24 @@ class AuthViewModelTest {
         assertEquals(listOf("erase"), h.backend.calls)
         assertFalse(h.device.erasing)
         assertEquals(AuthPhase.NeedsConsent, h.state.phase)
+        assertEquals(AuthMessage.EraseFinished, h.state.message, "review F13: the user is told once")
+        assertEquals("이전 계정 기록을 마저 지웠어요.", authMessageText(AuthMessage.EraseFinished))
+    }
+
+    @Test
+    fun anEraseFinishedAtStartIsAlsoSaidOnTheSignedInScreen() = runTest {
+        val h = Harness(this, StoredSession("sess-1", 10_000, "순자"))
+        h.device.erasing = true
+        h.vm.restore(); advanceUntilIdle()
+        assertEquals(AuthPhase.SignedIn, h.state.phase)
+        assertEquals(AuthMessage.EraseFinished, h.state.message)
+    }
+
+    @Test
+    fun aStartWithNothingUnfinishedSaysNothing() = runTest {
+        val h = Harness(this, StoredSession("sess-1", 10_000, "순자"))
+        h.vm.restore(); advanceUntilIdle()
+        assertEquals(AuthPhase.SignedIn, h.state.phase)
         assertNull(h.state.message)
     }
 
@@ -627,6 +645,29 @@ class AuthViewModelTest {
         assertEquals(listOf("login:kakao-tok:$CONSENT_VERSION", "erase"), h.backend.calls)
         assertFalse(h.device.erasing)
         assertEquals(REF_A, h.device.owner, "bound only after the erase finished")
+        assertEquals(AuthMessage.EraseFinished, h.state.message, "review F13")
+    }
+
+    @Test
+    fun aConsentOutdated409WhileRunningEndsTheSessionAndAsksConsentAgain() = runTest {
+        val signals = SessionRejections()
+        val store = InMemorySessionStore(StoredSession("sess-1", 10_000, "순자"))
+        val backend = FakeBackend()
+        val vm = AuthViewModel(backend, store, { KakaoLoginResult.Cancelled }, { 1_000L }, backgroundScope, FakeDeviceData(backend.calls), InMemoryPendingWithdrawal(), signals.events, signals.consentOutdated)
+        vm.restore(); runCurrent()
+        assertEquals(AuthPhase.SignedIn, vm.state.value.phase)
+
+        // an answer to an old session's request: stay signed in
+        signals.publishConsentOutdated("older-session"); runCurrent()
+        assertEquals(AuthPhase.SignedIn, vm.state.value.phase)
+
+        // review F12: /v1/ask (or sync) answered 409 for the running session
+        signals.publishConsentOutdated("sess-1"); runCurrent()
+        assertEquals(AuthPhase.NeedsConsent, vm.state.value.phase)
+        assertEquals(AuthMessage.ConsentUpdated, vm.state.value.message)
+        assertNull(store.load())
+        assertTrue("logout:sess-1" in backend.calls)
+        assertTrue(vm.state.value.agreed.isEmpty(), "the new text is read and ticked again")
     }
 
     @Test

@@ -101,6 +101,25 @@ class RelayAuthorizationTest {
     }
 
     @Test
+    fun aConsentVersionOutdated409OnAskReportsTheSessionAndKeepsItUntilTheAppEndsIt() = runTest {
+        val reported = mutableListOf<String>()
+        val store = InMemorySessionStore(StoredSession("live", expiresAtMs = 9_000, nickname = null))
+        val config = RelayConfig("https://relay.test", "", onConsentOutdated = { reported += it }) { store.liveToken(1_000) }
+        val outdated = RelayTransport { flow { throw RelayHttpStatusException(409, """{"error":{"code":"consent_version_outdated"}}""") } }
+        val ask = AskRequest("혈압약은 언제 먹어요?", emptyList(), emptyList(), false)
+        val e = assertFailsWith<LlmException> { RelayClient(config, outdated, { "id" }).ask(ask).toList() }
+        assertEquals(LlmFailureReason.CONSENT_OUTDATED, e.reason)
+        assertEquals(listOf("live"), reported)
+        assertEquals("live", store.load()?.token, "the view model ends the session, not the client")
+        // any other 409 body, and a 409 for the install token, report nothing
+        val other = RelayTransport { flow { throw RelayHttpStatusException(409, null) } }
+        assertFailsWith<LlmException> { RelayClient(config, other, { "id" }).ask(ask).toList() }
+        val install = RelayConfig("https://relay.test", "install-token-0123456789abcdef", onConsentOutdated = { reported += it }) { null }
+        assertFailsWith<LlmException> { RelayClient(install, outdated, { "id" }).ask(ask).toList() }
+        assertEquals(listOf("live"), reported)
+    }
+
+    @Test
     fun clearIfTokenKeepsANewerSession() {
         val store = InMemorySessionStore(StoredSession("new", 9_000, null))
         assertFalse(store.clearIfToken("old"))

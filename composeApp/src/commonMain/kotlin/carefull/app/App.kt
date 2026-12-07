@@ -67,6 +67,7 @@ class CloudWiring(
     val token: () -> String?,
     val blocked: () -> Boolean,
     val onRejected: (String) -> Unit,
+    val onConsentOutdated: (String) -> Unit = {},
 )
 
 private sealed interface AppPhase {
@@ -134,6 +135,7 @@ fun App(
                 // restored records: alarms are planned again and the conditions screen reloads
                 onRestored = { MedicationSignals.appBecameActive(); qa?.conditions?.load() },
                 log = log,
+                onConsentOutdated = cloud.onConsentOutdated,
             )
         } else null
         val history = if (sync != null) SyncingQaHistoryStore(result.qaHistory) { sync.request() } else result.qaHistory

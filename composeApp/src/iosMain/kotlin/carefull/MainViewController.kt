@@ -70,6 +70,7 @@ fun MainViewController(
             relayToken,
             sessionToken = { if (fake) null else sessions.liveToken(nowMs()) },
             onSessionRejected = { if (sessions.clearIfToken(it)) SessionRejections.shared.publish() },
+            onConsentOutdated = { SessionRejections.shared.publishConsentOutdated(it) },
         )
     }
     App(
@@ -85,6 +86,7 @@ fun MainViewController(
                 token = { sessions.liveToken(nowMs()) },
                 blocked = { pendingWithdrawal.isPending() },
                 onRejected = { if (sessions.clearIfToken(it)) SessionRejections.shared.publish() },
+                onConsentOutdated = { SessionRejections.shared.publishConsentOutdated(it) },
             )
         },
         authViewModel = relay?.let { config ->
@@ -108,6 +110,7 @@ fun MainViewController(
                     deviceData = deviceData,
                     pending = pendingWithdrawal,
                     rejections = SessionRejections.shared.events,
+                    consentOutdated = SessionRejections.shared.consentOutdated,
                 )
             }
         },

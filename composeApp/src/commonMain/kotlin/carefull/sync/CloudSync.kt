@@ -88,6 +88,8 @@ class CloudSync(
     private val log: (String) -> Unit = {},
     private val random: Random = Random.Default,
     private val sleep: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
+    /** A data route answered 409 consent_version_outdated (review F12): the app asks for consent again. */
+    private val onConsentOutdated: (String) -> Unit = {},
 ) {
     private val lock = Mutex()
     private var job: Job? = null
@@ -173,6 +175,11 @@ class CloudSync(
                 AuthFailure.UNAUTHORIZED -> {
                     onRejected(bearer)
                     log("CLOUD_SYNC stop=unauthorized")
+                    Outcome.Stop
+                }
+                AuthFailure.CONSENT_OUTDATED -> {
+                    onConsentOutdated(bearer)
+                    log("CLOUD_SYNC stop=consent_outdated")
                     Outcome.Stop
                 }
                 else -> {

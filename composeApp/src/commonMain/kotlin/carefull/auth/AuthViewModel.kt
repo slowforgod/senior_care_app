@@ -46,6 +46,8 @@ enum class AuthMessage {
     OtherAccountEraseFailed,
     /** At start: an erase left unfinished last time still could not erase everything; nothing was signed in. */
     EraseResumeDeviceDataLeft,
+    /** An erase left unfinished (e.g. another account's records) was finished at start or login (review F13). */
+    EraseFinished,
 }
 
 data class AuthUiState(
@@ -90,6 +92,7 @@ class AuthViewModel(
     private val deviceData: DeviceData,
     private val pending: PendingWithdrawal,
     rejections: Flow<Unit>? = null,
+    consentOutdated: Flow<String>? = null,
 ) {
     private val mutable = MutableStateFlow(AuthUiState())
     val state: StateFlow<AuthUiState> = mutable.asStateFlow()
@@ -101,6 +104,21 @@ class AuthViewModel(
 
     init {
         if (rejections != null) scope.launch { rejections.collect { sessionRejected() } }
+        if (consentOutdated != null) scope.launch { consentOutdated.collect { consentChanged(it) } }
+    }
+
+    /**
+     * The relay answered 409 consent_version_outdated while the app is running (review F12: /v1/ask, sync): same as at
+     * [restore], the session ends and the consent screen comes back, so the new text is read before anything is sent
+     * again. Ignored when that session is no longer the stored one (a newer login replaced it).
+     */
+    private suspend fun consentChanged(sessionToken: String) {
+        if (mutable.value.phase != AuthPhase.SignedIn || mutable.value.busy) return
+        if (store.load()?.token != sessionToken) return
+        runCatching { backend.logout(sessionToken) }.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+        if (store.load()?.token != sessionToken) return
+        store.clear()
+        mutable.value = AuthUiState(phase = AuthPhase.NeedsConsent, message = AuthMessage.ConsentUpdated)
     }
 
     private fun sessionRejected() {
@@ -120,14 +138,19 @@ class AuthViewModel(
         }
         // an erase the app did not finish last time (review F9; e.g. killed while erasing another account's records):
         // finished before any session opens. Until it is, nothing of the store is sent (CloudSync).
-        if (eraseUnfinished() && !eraseDevice()) {
-            store.clear()
-            mutable.value = AuthUiState(phase = AuthPhase.NeedsConsent, message = AuthMessage.EraseResumeDeviceDataLeft)
-            return@launch
+        var erasedAtStart = false
+        if (eraseUnfinished()) {
+            if (!eraseDevice()) {
+                store.clear()
+                mutable.value = AuthUiState(phase = AuthPhase.NeedsConsent, message = AuthMessage.EraseResumeDeviceDataLeft)
+                return@launch
+            }
+            erasedAtStart = true // review F13: said once on the next screen
         }
+        val finishedErase = if (erasedAtStart) AuthMessage.EraseFinished else null
         val session = store.load()
         if (session == null) {
-            mutable.update { it.copy(phase = AuthPhase.NeedsConsent) }
+            mutable.update { it.copy(phase = AuthPhase.NeedsConsent, message = finishedErase) }
             return@launch
         }
         if (session.expiresAtMs <= nowMs()) {
@@ -135,7 +158,7 @@ class AuthViewModel(
             mutable.update { it.copy(phase = AuthPhase.NeedsConsent, message = AuthMessage.SessionExpired) }
             return@launch
         }
-        mutable.update { it.copy(phase = AuthPhase.SignedIn, nickname = session.nickname) }
+        mutable.update { it.copy(phase = AuthPhase.SignedIn, nickname = session.nickname, message = finishedErase) }
         try {
             val me = backend.me(session.token)
             if (!consentIsCurrent(me)) {
@@ -264,6 +287,8 @@ class AuthViewModel(
                     KakaoLoginResult.NotAvailable -> AuthMessage.LoginNotAvailable
                     is KakaoLoginResult.Success -> {
                         val response = backend.login(r.accessToken, CONSENT_VERSION, ConsentItem.entries)
+                        // claim finishes an unfinished erase first (review F9); asked before so the user is told (F13)
+                        val finishingErase = eraseUnfinished()
                         val claim = try {
                             deviceData.claim(response.accountRef)
                         } catch (e: CancellationException) {
@@ -281,7 +306,7 @@ class AuthViewModel(
                             !store.save(response.session) -> AuthMessage.LoginFailed
                             else -> {
                                 mutable.update { it.copy(phase = AuthPhase.SignedIn, nickname = response.session.nickname) }
-                                null
+                                if (finishingErase) AuthMessage.EraseFinished else null
                             }
                         }
                     }
@@ -474,6 +499,7 @@ fun authMessageText(m: AuthMessage): String = when (m) {
         "마치지 못한 탈퇴가 있어요. 이 기기의 기록 일부를 아직 지우지 못했어요. 앱을 다시 열면 다시 지워요. 앱을 삭제해도 모두 지워져요."
     AuthMessage.ConsentUpdated -> "동의 내용이 바뀌었어요. 다시 읽어 보시고 동의한 뒤 로그인해 주세요."
     AuthMessage.OtherAccountEraseFailed -> "기록을 모두 지우지 못했어요. 다시 해 주세요."
+    AuthMessage.EraseFinished -> "이전 계정 기록을 마저 지웠어요."
     AuthMessage.EraseResumeDeviceDataLeft ->
         "지우다 멈춘 기록이 있어요. 이 휴대폰의 기록 일부를 아직 지우지 못했어요. 앱을 다시 열면 다시 지워요. 앱을 삭제해도 모두 지워져요."
 }

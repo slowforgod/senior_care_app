@@ -24,6 +24,12 @@ const MAX_LOGIN_BODY_BYTES = 4 * 1024;
  */
 export const ACCEPTED_CONSENT_VERSIONS: readonly string[] = ["2026-12-06-draft"]; // 2026-12-06: + 30-day backup deletion
 
+/** The account agreed to a consent text the server still accepts (users.consent_version, written at every login). */
+export async function consentAccepted(db: D1Database, env: Env, userId: string): Promise<boolean> {
+  const row = await db.prepare("SELECT consent_version FROM users WHERE id = ?").bind(userId).first<{ consent_version: string | null }>();
+  return row !== null && row.consent_version !== null && acceptedConsentVersions(env).includes(row.consent_version);
+}
+
 export function acceptedConsentVersions(env: Env): string[] {
   const fromEnv = (env.ACCEPTED_CONSENT_VERSIONS ?? "").split(",").map((v) => v.trim()).filter((v) => v.length > 0);
   return fromEnv.length > 0 ? fromEnv : [...ACCEPTED_CONSENT_VERSIONS];

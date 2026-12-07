@@ -124,6 +124,9 @@ object IosQaPlatform {
         token: String?,
         sessionToken: () -> String? = { KeychainSessionStore().liveToken(NSDate().timeIntervalSince1970.times(1000).toLong()) },
         onSessionRejected: (String) -> Unit = { if (KeychainSessionStore().clearIfToken(it)) SessionRejections.shared.publish() },
+        onConsentOutdated: (String) -> Unit = { SessionRejections.shared.publishConsentOutdated(it) },
     ): RelayConfig? =
-        if (url.isNullOrBlank()) null else runCatching { RelayConfig(url, token.orEmpty(), onSessionRejected = onSessionRejected, sessionToken = sessionToken) }.getOrNull()
+        if (url.isNullOrBlank()) null else runCatching {
+            RelayConfig(url, token.orEmpty(), onSessionRejected = onSessionRejected, onConsentOutdated = onConsentOutdated, sessionToken = sessionToken)
+        }.getOrNull()
 }
