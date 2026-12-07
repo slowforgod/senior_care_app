@@ -46,7 +46,9 @@ enum DebugLaunch {
     /// Compiled only under `#if DEBUG`; in Release the Kotlin offset stays 0.
     static func applyClockOffset() {
         #if DEBUG
-        guard let raw = UserDefaults.standard.string(forKey: "CAREFULL_CLOCK_OFFSET_SEC"), let sec = Int64(raw) else { return }
+        // Read from the raw arguments: UserDefaults would treat a negative value ("-18000") as the next option name.
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-CAREFULL_CLOCK_OFFSET_SEC"), i + 1 < args.count, let sec = Int64(args[i + 1]) else { return }
         DebugClockOffset.shared.millis = sec * 1000
         NSLog("DEBUG_CLOCK_OFFSET sec=%lld", sec)
         #endif
