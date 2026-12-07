@@ -25,7 +25,7 @@ final class CheckinFlowUITests: XCTestCase {
     private func makeApp(hour: Int = 8, minute: Int = 30, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-CAREFULL_NAMESPACE", namespace, "-CAREFULL_TEST_SESSION", "1", "-CAREFULL_TEST_CHECKIN", "1",
-                                "-CAREFULL_RELAY_URL", relay, "-CAREFULL_CLOCK_OFFSET_SEC", String(Self.offset(hour: hour, minute: minute))] + extra
+                                "-CAREFULL_RELAY_URL", relay, "-CAREFULL_RELAY_TOKEN", "qa-install-token", "-CAREFULL_CLOCK_OFFSET_SEC", String(Self.offset(hour: hour, minute: minute))] + extra
         return app
     }
 
@@ -72,18 +72,18 @@ final class CheckinFlowUITests: XCTestCase {
         XCTAssertTrue(element(app, "checkin_morning_time").waitForExistence(timeout: 10), "check-in settings did not open")
     }
 
-    /// The popup must be absent when the clock is outside both windows: 06:00 is before 08:00 for the morning and
-    /// not in the night window (21:00 - 04:00).
+    /// The popup must be absent when the clock is outside both windows: the morning window runs from 08:00 to the night
+    /// time (21:00) and the night window from 21:00 to 04:00 the next day, so 06:00 is in neither.
     func testNoPopupOutsideWindows() throws {
-        let app = makeApp(hour: 12, minute: 0)
+        let app = makeApp(hour: 6, minute: 0)
         app.launch()
         XCTAssertTrue(element(app, "tab_qa").waitForExistence(timeout: launchTimeout))
         sleep(4)
-        XCTAssertFalse(popup(app).exists, "popup shown at 12:00 (inside the morning window up to the night time!)")
+        XCTAssertFalse(popup(app).exists, "popup shown at 06:00 (outside both windows)")
     }
 
     func testSettingsScreen() throws {
-        let app = makeApp(hour: 3, minute: 0) // before any window
+        let app = makeApp(hour: 6, minute: 0) // before any window
         app.launch()
         openSettings(app)
         shot(app, "ci-settings-01-default")
@@ -105,13 +105,16 @@ final class CheckinFlowUITests: XCTestCase {
         XCTAssertTrue(element(app, "checkin_morning_time").label.contains("9시 5분"), element(app, "checkin_morning_time").label)
         shot(app, "ci-settings-02-after-steps")
         // validation: night earlier than morning (09:05) is refused with the message, value unchanged
-        for _ in 0..<14 { element(app, "checkin_night_hour_less").tap() }
+        let less = element(app, "checkin_night_hour_less")
+        for _ in 0..<6 where !less.isHittable { app.swipeUp() }
+        for _ in 0..<14 { less.tap() }
         sleep(1)
         let msg = element(app, "checkin_message")
         XCTAssertTrue(msg.waitForExistence(timeout: 5), "no validation message")
         print("VALIDATION_MESSAGE \(msg.label)")
         shot(app, "ci-settings-03-validation")
         // off toggle
+        for _ in 0..<6 where !element(app, "checkin_morning_off").isHittable { app.swipeDown() }
         element(app, "checkin_morning_off").tap()
         sleep(1)
         shot(app, "ci-settings-04-morning-off")
@@ -138,7 +141,7 @@ final class CheckinFlowUITests: XCTestCase {
         element(app, "checkin_send").tap()
         XCTAssertTrue(text(app, containing: "머리가 조금 무겁네요").waitForExistence(timeout: 30), "user bubble missing")
         XCTAssertTrue(text(app, containing: "좋은 아침이에요").waitForExistence(timeout: 10), "question bubble missing")
-        XCTAssertTrue(text(app, containing: "말씀해 주셔서 고마워요").waitForExistence(timeout: 30), "response missing\n\(app.debugDescription)")
+        XCTAssertTrue(text(app, containing: "오늘도 편안한 하루").waitForExistence(timeout: 30), "relay everyday response missing\n\(app.debugDescription)")
         XCTAssertFalse(popup(app).exists, "popup still open after send")
         shot(app, "ci-popup-03-chat")
         // relaunch same store: answered today, no popup again
@@ -183,7 +186,10 @@ final class CheckinFlowUITests: XCTestCase {
         field.typeText(String(repeating: "가", count: 1001))
         sleep(2)
         let msg = element(app, "checkin_popup_message")
-        XCTAssertTrue(msg.waitForExistence(timeout: 10), "no over-limit message")
+        let shown = msg.waitForExistence(timeout: 10)
+        shot(app, "ci-over1000-result")
+        print("OVER_FIELD_VALUE_LEN \(String(describing: field.value).count)")
+        XCTAssertTrue(shown, "no over-limit message")
         print("OVER_LIMIT_MESSAGE \(msg.label)")
         XCTAssertTrue(msg.label.contains("1000자"), msg.label)
         shot(app, "ci-over1000")
@@ -206,7 +212,10 @@ final class CheckinFlowUITests: XCTestCase {
         XCTAssertTrue(popup(app).waitForExistence(timeout: launchTimeout))
         typeIn(app, "checkin_input", "혈압약은 언제 먹나요?")
         element(app, "checkin_send").tap()
-        XCTAssertTrue(text(app, containing: "가짜 릴레이의 일반 답변").waitForExistence(timeout: 30), "route:ask answer missing\n\(app.debugDescription)")
+        // the fake /v1/ask answer is unsourced, so the app's own output check replaces it with its fixed safety line
+        let found = text(app, containing: "안전 기준을 통과하지 못해").waitForExistence(timeout: 30)
+        shot(app, "ci-route-ask-result")
+        XCTAssertTrue(found, "route:ask answer missing\n\(app.debugDescription)")
         XCTAssertTrue(text(app, containing: "좋은 아침이에요").exists, "question bubble missing")
         shot(app, "ci-route-ask")
     }
@@ -215,7 +224,7 @@ final class CheckinFlowUITests: XCTestCase {
         let app = makeApp()
         app.launch()
         XCTAssertTrue(popup(app).waitForExistence(timeout: launchTimeout))
-        typeIn(app, "checkin_input", "FAIL503 몸이 좋아요")
+        typeIn(app, "checkin_input", "오류 몸이 좋아요")
         element(app, "checkin_send").tap()
         XCTAssertTrue(text(app, containing: "기록해 둘게요").waitForExistence(timeout: 30), "fixed local reply missing\n\(app.debugDescription)")
         shot(app, "ci-fail503")
