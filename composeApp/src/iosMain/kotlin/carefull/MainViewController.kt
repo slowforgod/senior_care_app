@@ -79,6 +79,7 @@ fun MainViewController(
         log = { marker -> NSLog(marker.replace("%", "%%")) }, // K/N varargs cannot carry a Kotlin String for %@
         qaPlatform = { IosQaPlatform.create(relay) },
         notifier = IosMedicationNotifier,
+        checkinEnabled = !fake, // a fake-session UI-test launch: no question over the screens, no check-in requests
         // Cloud sync (cloud-history) only with a real session: a fake-session build never reaches the relay's data routes.
         cloud = relay?.takeIf { !fake }?.let { config ->
             CloudWiring(
