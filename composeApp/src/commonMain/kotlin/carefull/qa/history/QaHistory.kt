@@ -79,7 +79,8 @@ interface QaHistoryStore {
     suspend fun saveTurn(turn: QaTurn, retrievedTopics: List<String>)
 
     suspend fun deleteTurn(id: String)
-    suspend fun deleteAllTurns()
+    /** [now]: when the user deleted them (the server copy is deleted up to this time, cloud-history). */
+    suspend fun deleteAllTurns(now: Instant)
 
     /** Deletes turns created before [QaRetention.cutoff]; returns how many. Run at app start and once a day. */
     suspend fun purgeExpired(now: Instant): Int

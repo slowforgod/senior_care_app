@@ -58,6 +58,15 @@ class SessionRejections {
         flow.tryEmit(Unit)
     }
 
+    private val consentFlow = MutableSharedFlow<String>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** The relay no longer accepts this session's consent version (409, review F12): the session token it was sent with. */
+    val consentOutdated: SharedFlow<String> = consentFlow.asSharedFlow()
+
+    fun publishConsentOutdated(sessionToken: String) {
+        consentFlow.tryEmit(sessionToken)
+    }
+
     companion object {
         val shared = SessionRejections()
     }

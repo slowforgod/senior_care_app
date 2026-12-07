@@ -21,12 +21,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /**
  * Copy-on-write adapter: each action computes the next state completely, runs [beforeCommit] (the write that may
  * fail), and only then swaps state and publishes a snapshot. A failure or cancellation before the swap leaves
  * state and snapshot untouched.
  */
+@OptIn(ExperimentalTime::class)
 class InMemoryCareStore(
     initial: CareState = CareState.Empty,
     private val beforeCommit: (previous: CareState, next: CareState) -> Unit = { _, _ -> },
@@ -50,6 +53,14 @@ class InMemoryCareStore(
     override suspend fun pending(limit: Int): List<SyncEvent> = mutex.withLock { state.outbox.take(limit) }
 
     override suspend fun applyRemote(event: SyncEvent): ApplySyncResult = transact { CareEngine.applyRemote(it, event) }
+
+    override suspend fun acknowledge(eventIds: Set<String>): Int = transact { CareEngine.acknowledge(it, eventIds) }
+
+    override suspend fun restoreSnapshot(records: List<SyncEvent>, fences: Map<String, Long>): Int? =
+        transact { CareEngine.restoreSnapshot(it, records, fences) }
+
+    override suspend fun mergeSnapshot(records: List<SyncEvent>, fences: Map<String, Long>, now: Instant): Int =
+        transact { CareEngine.mergeSnapshot(it, records, fences, now) }
 
     private suspend fun <R> transact(block: (CareState) -> Transition<R>): R = mutex.withLock {
         val transition = block(state)

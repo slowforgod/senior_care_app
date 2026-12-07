@@ -400,3 +400,148 @@ test("ask: a Kakao session token is accepted without any install token and rate-
   res = await handle(ask(body, { authorization: `Bearer ${SESSION_TOKEN}` }), h.env, h.deps);
   assert.equal(res.status, 503);
 });
+
+// ---- cloud-history: the answered turn is stored encrypted (AC-H01, AC-H02) ------------------------------------------
+
+const TURN_ID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
+const HEALTH_KEY = Buffer.alloc(32, 7).toString("base64");
+
+async function sessionHarness(opts: Opts = {}, keyed = true) {
+  const db = await sessionDb();
+  const h = await harness({
+    ...opts,
+    env: {
+      DB: db.asD1(),
+      ALLOW_INSTALL_TOKEN: undefined,
+      APP_TOKEN_SHA256: undefined,
+      ...(keyed ? { HEALTH_DATA_KEY: HEALTH_KEY, HEALTH_DATA_KEY_VERSION: "1" } : {}),
+      ...opts.env,
+    },
+  });
+  const send = async (body: Record<string, unknown>) => {
+    const res = await handle(ask(body, { authorization: `Bearer ${SESSION_TOKEN}` }), h.env, h.deps);
+    return { res, ...(res.status === 200 ? await read(res) : { events: [], lines: [], last: undefined }) };
+  };
+  return { db, h, send };
+}
+
+test("ask history: an answered question with a turn id is stored once, encrypted, as the user saw it", async () => {
+  const { db, h, send } = await sessionHarness();
+  const body = { question: "홍길동인데 혈압약은 언제 먹어요?", conditions: ["hypertension"], turn_id: TURN_ID, history: [{ question: "이전 질문 비밀", answer: ["이전 답 비밀"] }] };
+  const r = await send(body);
+  assert.deepEqual(r.last, DONE);
+  const rows = db.raw.prepare("SELECT * FROM conversation_turns").all() as Record<string, unknown>[];
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].user_id, SESSION_USER_ID);
+  assert.equal(rows[0].turn_id, TURN_ID);
+  assert.equal(rows[0].outcome, "answered");
+  assert.equal(rows[0].key_version, 1);
+  const raw = Buffer.from(rows[0].enc as Uint8Array);
+  for (const plain of ["홍길동", "혈압약", "드시면", "이전", "kdca:5303#2", "sourced", "질병관리청"]) {
+    assert.ok(!raw.includes(Buffer.from(plain)), `no plaintext ${plain}`);
+  }
+  // decrypts to exactly the question and the shown lines (sources as ids only, no history, no chunk text)
+  const { healthKey, open, aad } = await import("../src/crypto.ts");
+  const key = (await healthKey({ HEALTH_DATA_KEY: HEALTH_KEY, HEALTH_DATA_KEY_VERSION: "1" }))!;
+  const turn = JSON.parse(await open(key, 1, aad("conversation_turns", SESSION_USER_ID, TURN_ID), rows[0].enc));
+  assert.equal(turn.question, body.question);
+  assert.equal(turn.lines[0].t, "sources");
+  assert.deepEqual(turn.lines[0].chunks.map((c: Record<string, unknown>) => Object.keys(c).sort().join()), ["id,publisher,title,updated", "id,publisher,title,updated", "id,publisher,title,updated"]);
+  assert.deepEqual(turn.lines.slice(1), r.lines.slice(1));
+  assert.ok(!JSON.stringify(turn).includes("이전"), "history sent with the request is not stored");
+  await assert.rejects(open(key, 1, aad("conversation_turns", "another-user", TURN_ID), rows[0].enc), "another user's AAD fails");
+  await assert.rejects(open(key, 1, aad("user_conditions", SESSION_USER_ID, TURN_ID), rows[0].enc), "another table's AAD fails");
+  assert.equal(h.logs.at(-1)!.history_write, "stored");
+
+  // a retried request with the same turn id: answered again, nothing replaced (first write wins)
+  const before = Buffer.from(rows[0].enc as Uint8Array);
+  const again = await send({ ...body, question: "다른 질문인데 혈압약은 언제 먹어요?" });
+  assert.deepEqual(again.last, DONE);
+  const after = db.raw.prepare("SELECT enc FROM conversation_turns").all() as { enc: Uint8Array }[];
+  assert.equal(after.length, 1);
+  assert.ok(Buffer.from(after[0].enc).equals(before));
+  assert.equal(h.logs.at(-1)!.history_write, "duplicate");
+  const logged = JSON.stringify(h.logs);
+  for (const piece of ["홍길동", TURN_ID, SESSION_USER_ID, "혈압약"]) assert.ok(!logged.includes(piece), piece);
+});
+
+test("ask consent: an account on an outdated consent version gets 409 before any upstream call and nothing is stored (review F12)", async () => {
+  const { db, h, send } = await sessionHarness();
+  const body = { question: "혈압약은 언제 먹어요?", turn_id: TURN_ID };
+  for (const version of ["2025-01-01-old", null]) {
+    db.raw.prepare("UPDATE users SET consent_version = ? WHERE id = ?").run(version, SESSION_USER_ID);
+    const before = { calls: h.calls.length, ai: h.aiTexts.length };
+    const res = await handle(ask(body, { authorization: `Bearer ${SESSION_TOKEN}` }), h.env, h.deps);
+    assert.equal(res.status, 409, `at ${version}`);
+    assert.deepEqual(await res.json(), { error: { code: "consent_version_outdated" } });
+    assert.equal(h.calls.length, before.calls, "no upstream fetch");
+    assert.equal(h.aiTexts.length, before.ai, "no embedding call");
+    assert.equal(db.count("conversation_turns"), 0, "nothing stored");
+    assert.equal(h.logs.at(-1)!.outcome, "consent_version_outdated");
+    assert.equal(h.logs.at(-1)!.status, 409);
+  }
+  // the server's list decides, and a current consent is unaffected
+  h.env.ACCEPTED_CONSENT_VERSIONS = "2025-01-01-old";
+  db.raw.prepare("UPDATE users SET consent_version = ? WHERE id = ?").run("2025-01-01-old", SESSION_USER_ID);
+  assert.deepEqual((await send(body)).last, DONE);
+  assert.equal(db.count("conversation_turns"), 1);
+});
+
+test("ask history: gate stops are stored with their notice; failures, cancels, no turn id and no key store nothing", async () => {
+  {
+    const { db, send } = await sessionHarness();
+    const r = await send({ question: "혈압약을 반만 먹어도 되지?", turn_id: TURN_ID });
+    assert.equal(r.lines[0].t, "stop");
+    const rows = db.raw.prepare("SELECT outcome FROM conversation_turns").all() as { outcome: string }[];
+    assert.deepEqual(rows.map((x) => x.outcome), ["refused"]);
+  }
+  {
+    const { db, send } = await sessionHarness({ upstream: () => new Response("boom", { status: 500 }) });
+    const r = await send({ question: "혈압약은 언제 먹어요?", turn_id: TURN_ID });
+    assert.ok(r.last && "error" in r.last);
+    assert.equal(db.count("conversation_turns"), 0, "an upstream failure stores nothing");
+  }
+  {
+    const { db, h } = await sessionHarness();
+    const res = await handle(ask({ question: "혈압약은 언제 먹어요?", turn_id: TURN_ID }, { authorization: `Bearer ${SESSION_TOKEN}` }), h.env, h.deps);
+    const reader = res.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+    assert.equal(db.count("conversation_turns"), 0, "a cancelled stream stores nothing");
+  }
+  {
+    const { db, h, send } = await sessionHarness();
+    const r = await send({ question: "혈압약은 언제 먹어요?" });
+    assert.deepEqual(r.last, DONE);
+    assert.equal(db.count("conversation_turns"), 0, "no turn id (an older app) stores nothing");
+    assert.equal(h.logs.at(-1)!.history_write, "skipped");
+  }
+  {
+    const { db, h, send } = await sessionHarness({}, false);
+    const r = await send({ question: "혈압약은 언제 먹어요?", turn_id: TURN_ID });
+    assert.deepEqual(r.last, DONE, "the answer is still given without the key");
+    assert.equal(db.count("conversation_turns"), 0, "fails closed: nothing stored without HEALTH_DATA_KEY");
+    assert.equal(h.logs.at(-1)!.history_write, "no_key");
+  }
+  {
+    // a D1 failure on the write: the answer still ends normally, the log says failed
+    const { db, h, send } = await sessionHarness();
+    const original = db.prepare.bind(db);
+    db.prepare = ((sql: string) => {
+      if (sql.includes("INSERT INTO conversation_turns")) throw new Error("d1 down");
+      return original(sql);
+    }) as typeof db.prepare;
+    const r = await send({ question: "혈압약은 언제 먹어요?", turn_id: TURN_ID });
+    assert.deepEqual(r.last, DONE);
+    assert.equal(h.logs.at(-1)!.history_write, "failed");
+  }
+  {
+    // the install token has no user: nothing stored, no history_write field
+    const h = await harness({ env: { HEALTH_DATA_KEY: HEALTH_KEY, HEALTH_DATA_KEY_VERSION: "1" } });
+    const res = await handle(ask({ question: "혈압약은 언제 먹어요?", turn_id: TURN_ID }), h.env, h.deps);
+    assert.deepEqual((await read(res)).last, DONE);
+    assert.equal(h.logs.at(-1)!.history_write, undefined);
+  }
+  assert.equal(parseAskRequest(JSON.stringify({ request_id: REQUEST_ID, question: "q", turn_id: "not-a-uuid" })), null);
+  assert.equal(parseAskRequest(JSON.stringify({ request_id: REQUEST_ID, question: "q", turn_id: TURN_ID }))!.turnId, TURN_ID);
+});

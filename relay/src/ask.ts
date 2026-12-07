@@ -3,8 +3,11 @@
 // bge-m3, scope + v1 topic filter, RRF top 3) → S10 prompt → S11 OpenAI → S12 output checks → only checked lines out.
 //
 // Privacy rules (MVP §6.9-7, §7.1; reviewers check this file):
-//  - question, history and answers are never logged or stored; the log line carries only status, latency and
-//    category codes (LogEntry.qa)
+//  - question, history and answers are never logged; the log line carries only status, latency and category codes
+//    (LogEntry.qa, LogEntry.history_write)
+//  - with a session and a `turn_id`, the turn the user saw (question as sent + the checked lines, no history, chunk
+//    text or raw model output) is stored only encrypted in conversation_turns for 7 days (src/history.ts), and only
+//    when the answer stream ended normally; without HEALTH_DATA_KEY nothing is stored
 //  - the upstream LLM receives only the PromptBuilder messages: de-identified question/history and public chunks;
 //    `conditions` narrows retrieval only and is never put into the prompt; no request_id, token or user id leaves
 //  - Workers AI (Cloudflare, the same provider as this Worker) receives the S4 question text for its embedding, and
@@ -35,6 +38,9 @@ import { retrievalMode, type RagBundle, type Retrieved, type RetrievalMode } fro
 import { embed, EMBED_MODEL, type AiBinding } from "./rag/embed.ts";
 import { buildUpstreamBody, mapUpstreamStatus, translateUpstream, upstreamUrl } from "./upstream.ts";
 import { authConfigured, authenticate, jsonError, type AuthResult, type Deps, type Env, type LogEntry } from "./worker.ts";
+import { consentAccepted } from "./auth.ts";
+import { healthKey } from "./crypto.ts";
+import { storeTurn, turnOutcome } from "./history.ts";
 
 /**
  * PROVISIONAL (2026-12-04, keep until a reviewed refusal set exists): bge-m3 cosine threshold for the refusal
@@ -67,10 +73,12 @@ export interface AskRequest {
   /** The user's registered condition codes: narrow retrieval only (MVP §7.1), never sent upstream. */
   conditions: string[];
   symptomFollowUp: boolean;
+  /** The app's turn id: with a session, the finished turn is stored under it (first write wins). */
+  turnId: string | null;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ASK_KEYS: ReadonlySet<string> = new Set(["request_id", "question", "history", "conditions", "symptom_follow_up"]);
+const ASK_KEYS: ReadonlySet<string> = new Set(["request_id", "turn_id", "question", "history", "conditions", "symptom_follow_up"]);
 const isStr = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
 
 /** Strict body check; unknown keys are rejected. Null for any invalid body (the reason could echo content). */
@@ -86,6 +94,7 @@ export function parseAskRequest(raw: string): AskRequest | null {
   const o = body as Record<string, unknown>;
   if (Object.keys(o).some((k) => !ASK_KEYS.has(k))) return null;
   if (typeof o.request_id !== "string" || !UUID_RE.test(o.request_id)) return null;
+  if (o.turn_id !== undefined && (typeof o.turn_id !== "string" || !UUID_RE.test(o.turn_id))) return null;
   if (!isStr(o.question, ASK_LIMITS.maxQuestionChars) || o.question.length === 0) return null;
   const history: HistoryTurn[] = [];
   if (o.history !== undefined) {
@@ -108,7 +117,13 @@ export function parseAskRequest(raw: string): AskRequest | null {
     conditions = o.conditions as string[];
   }
   if (o.symptom_follow_up !== undefined && typeof o.symptom_follow_up !== "boolean") return null;
-  return { question: o.question, history, conditions, symptomFollowUp: o.symptom_follow_up === true };
+  return {
+    question: o.question,
+    history,
+    conditions,
+    symptomFollowUp: o.symptom_follow_up === true,
+    turnId: typeof o.turn_id === "string" ? o.turn_id : null,
+  };
 }
 
 interface Compiled {
@@ -333,8 +348,17 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
   const started = deps.now();
   let upstreamStatus: number | null = null;
   let qa: string | undefined;
+  let historyWrite: LogEntry["history_write"];
   const finish = (status: number, outcome: LogEntry["outcome"]) =>
-    deps.log({ status, latency_ms: deps.now() - started, outcome, credits: null, upstream_status: upstreamStatus, ...(qa ? { qa } : {}) });
+    deps.log({
+      status,
+      latency_ms: deps.now() - started,
+      outcome,
+      credits: null,
+      upstream_status: upstreamStatus,
+      ...(qa ? { qa } : {}),
+      ...(historyWrite ? { history_write: historyWrite } : {}),
+    });
 
   if (request.method !== "POST") {
     finish(405, "method_not_allowed");
@@ -357,6 +381,23 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
   if (auth === null) {
     finish(401, "unauthorized");
     return jsonError(401, "unauthorized");
+  }
+  // Review F12: an account on a withdrawn consent text sends nothing upstream and stores nothing (same 409 as the data routes).
+  if (auth.userId !== null) {
+    let accepted: boolean;
+    try {
+      accepted = await consentAccepted(env.DB!, env, auth.userId);
+    } catch {
+      finish(503, "misconfigured");
+      return jsonError(503, "upstream_error");
+    }
+    if (!accepted) {
+      finish(409, "consent_version_outdated");
+      return new Response(JSON.stringify({ error: { code: "consent_version_outdated" } }), {
+        status: 409,
+        headers: { "content-type": "application/json", "cache-control": "no-store" },
+      });
+    }
   }
   // One /v1/ask is one upstream chat call, so it shares the chat limiter (no new namespace).
   const { success } = await env.RATE_LIMITER.limit({ key: auth.rateKey });
@@ -435,6 +476,26 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
     logged = true;
     finish(status, outcome);
   };
+  // What the user is shown, kept for the turn row. Sources keep only what the source label needs (public metadata).
+  const shown: Line[] = [];
+  const userId = auth.userId;
+  const storeShownTurn = async () => {
+    if (userId === null || ask.turnId === null || !env.DB) {
+      historyWrite = userId === null ? undefined : "skipped";
+      return;
+    }
+    const key = await healthKey(env);
+    if (key === null) {
+      historyWrite = "no_key";
+      return;
+    }
+    try {
+      const added = await storeTurn(env.DB, key, userId, ask.turnId, deps.now(), turnOutcome(qa), { question: ask.question, lines: shown });
+      historyWrite = added ? "stored" : "duplicate";
+    } catch {
+      historyWrite = "failed"; // the answer was already shown; the app keeps its own copy
+    }
+  };
   const stream = new ReadableStream<Uint8Array>({
     async pull(controller) {
       let next;
@@ -444,6 +505,8 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
         next = { done: false as const, value: { error: "upstream_error" as ErrorCode } };
       }
       if (next.done) {
+        // Stored before `done` is sent, so a turn is kept only when the stream ended normally.
+        await storeShownTurn();
         controller.enqueue(encoder.encode(sseEvent({ done: true, usage: { credits: null } })));
         logOnce("done");
         controller.close();
@@ -457,7 +520,16 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
         controller.close();
         return;
       }
-      controller.enqueue(encoder.encode(sseEvent({ delta: JSON.stringify(item.line) + "\n" })));
+      const line = item.line;
+      shown.push(
+        line.t === "sources"
+          ? {
+              t: "sources",
+              chunks: (line.chunks as Record<string, unknown>[]).map((c) => ({ id: c.id, publisher: c.publisher, title: c.title, updated: c.updated })),
+            }
+          : line,
+      );
+      controller.enqueue(encoder.encode(sseEvent({ delta: JSON.stringify(line) + "\n" })));
     },
     async cancel() {
       await iterator.return(undefined); // runs the answer's finally: aborts the upstream

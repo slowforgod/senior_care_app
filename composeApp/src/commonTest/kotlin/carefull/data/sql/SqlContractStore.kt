@@ -11,7 +11,10 @@ import carefull.domain.care.RecordResultCommand
 import carefull.domain.care.SaveScheduleCommand
 import kotlinx.coroutines.flow.Flow
 import kotlin.test.AfterTest
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
+@OptIn(ExperimentalTime::class)
 /** Contract adapter over the *production* opener of a platform env; `reopenFromDisk` closes and opens the same file. */
 class SqlContractStore(private val env: SqlNativeEnv) : TestStore {
     private var ready: ProductionResult.Ready = open()
@@ -31,6 +34,11 @@ class SqlContractStore(private val env: SqlNativeEnv) : TestStore {
     override suspend fun deleteAll(command: DeleteAllCommand): MutationResult = ready.store.deleteAll(command)
     override suspend fun pending(limit: Int): List<SyncEvent> = ready.store.pending(limit)
     override suspend fun applyRemote(event: SyncEvent): ApplySyncResult = ready.store.applyRemote(event)
+    override suspend fun acknowledge(eventIds: Set<String>): Int = ready.store.acknowledge(eventIds)
+    override suspend fun restoreSnapshot(records: List<SyncEvent>, fences: Map<String, Long>): Int? =
+        ready.store.restoreSnapshot(records, fences)
+    override suspend fun mergeSnapshot(records: List<SyncEvent>, fences: Map<String, Long>, now: Instant): Int =
+        ready.store.mergeSnapshot(records, fences, now)
 }
 
 /** The shared adapter contract bound to a real encrypted store; platforms only supply [newEnv]. */

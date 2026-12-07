@@ -358,4 +358,153 @@ abstract class CareStoreContract {
         assertEquals(MutationResult.Rejected(RejectionReason.GenerationMismatch, "generation_mismatch"), s.saveSchedule(stale))
         assertTrue(s.snap().meals.isEmpty() && s.snap().occurrences.isEmpty())
     }
+
+    // ---- cloud sync: acknowledge and restore (cloud-history AC-S03, AC-S05) ---------------------------------------
+
+    /** The server's current state as GET /v1/sync/records returns it: the latest event of each live record. */
+    private fun currentRecords(events: List<SyncEvent>): List<SyncEvent> =
+        events.groupBy { it.recordId }.values.map { e -> e.maxBy { it.revision } }.filter { it.operation == Operation.Upsert }
+
+    @Test
+    fun acknowledgeRemovesOnlyTheGivenEventsAndSurvivesReopen() = runTest {
+        var s = create()
+        s.saveSchedule(save(1, 0)).ok()
+        val all = s.pending(100)
+        assertTrue(all.size >= 3)
+        val sent = all.take(2).map { it.eventId }.toSet()
+        assertEquals(2, s.acknowledge(sent))
+        assertEquals(0, s.acknowledge(sent), "a second acknowledge removes nothing")
+        assertEquals(0, s.acknowledge(setOf(uuid(999))), "unknown ids are ignored")
+        assertEquals(all.drop(2), s.pending(100))
+        s = reopen(s)
+        assertEquals(all.drop(2), s.pending(100), "the outbox stays short after reopen")
+        // the receipt stays: the server echoing an acknowledged event back is still a duplicate, not a new write
+        assertEquals(ApplySyncResult.DuplicateEvent, s.applyRemote(all.first()))
+    }
+
+    @Test
+    fun restoreSnapshotRebuildsScheduleAndAnsweredResultsOnAnEmptyStore() = runTest {
+        val source = create()
+        source.saveSchedule(save(1, 0)).ok()
+        val occ = source.snap().occurrences.single()
+        source.recordResult(RecordResultCommand(uuid(2), source.snap().generation, t0, occ.recordId, UserResult.Taken)).ok()
+        val server = currentRecords(source.pending(1000))
+        val want = source.snap()
+
+        var s = create()
+        assertEquals(server.size, s.restoreSnapshot(server, emptyMap()))
+        assertTrue(s.pending(100).isEmpty(), "restored records are not sent back")
+        s = reopen(s)
+        val got = s.snap()
+        assertEquals(want.meals, got.meals)
+        assertEquals(want.alarms, got.alarms)
+        assertEquals(want.occurrences, got.occurrences, "the answered dose comes back linked to its alarm")
+        assertEquals(UserResult.Taken, got.occurrences.single().userResult)
+        assertTrue(got.generation > 0)
+
+        // the user keeps going from the server revision: the next answer is revision 3 of that dose record
+        s.recordResult(RecordResultCommand(uuid(3), got.generation, t0, occ.recordId, UserResult.Skipped)).ok()
+        assertEquals(listOf(3L), s.pending(100).filter { it.recordId == occ.recordId }.map { it.revision })
+        // a store that holds anything refuses a second restore
+        assertEquals(null, s.restoreSnapshot(server, emptyMap()))
+    }
+
+    @Test
+    fun restoreSnapshotKeepsTombstoneFencesAndSkipsFencedRecords() = runTest {
+        val source = create()
+        val base = seededMeal(source)
+        val server = currentRecords(source.pending(1000))
+        val s = create()
+        // the server lists breakfast as deleted (fence 2): it is not restored and never comes back
+        val restored = s.restoreSnapshot(server, mapOf(base.recordId to 2L))
+        assertEquals(server.size - 1, restored)
+        assertTrue(s.snap().meals.none { it.recordId == base.recordId })
+        assertEquals(ApplySyncResult.RejectedByTombstone, s.applyRemote(mealEvent(60, base, 3)))
+    }
+
+    @Test
+    fun restoreSnapshotIsRefusedByAStoreWithRecords() = runTest {
+        val s = create()
+        s.saveSchedule(save(1, 0)).ok()
+        val before = s.snap()
+        val outbox = s.pending(100)
+        assertEquals(null, s.restoreSnapshot(currentRecords(outbox), emptyMap()))
+        assertEquals(before, s.snap())
+        assertEquals(outbox, s.pending(100))
+    }
+
+    // ---- cloud sync: merge before the first sync (review F3) -------------------------------------------------
+
+    /** The old phone: the same schedule (its own record ids) and the 08:30 dose answered. */
+    private suspend fun oldPhone(result: UserResult = UserResult.Taken): List<SyncEvent> {
+        val source = create()
+        source.saveSchedule(save(101, 0)).ok()
+        val occ = source.snap().occurrences.single()
+        source.recordResult(RecordResultCommand(uuid(102), source.snap().generation, t0, occ.recordId, result)).ok()
+        return currentRecords(source.pending(1000))
+    }
+
+    @Test
+    fun mergeKeepsTheDevicesScheduleTombstonesTheServersAndBringsBackTheAnsweredDose() = runTest {
+        val server = oldPhone()
+        var s = create()
+        s.saveSchedule(save(1, 0)).ok() // set up on the new phone before the first sync succeeded
+        val localOcc = s.snap().occurrences.single()
+        val localIds = s.snap().let { it.meals.map { m -> m.recordId } + it.alarms.map { a -> a.recordId } }
+
+        assertEquals(null, s.restoreSnapshot(server, emptyMap()), "not empty: the plain restore refuses")
+        assertEquals(1, s.mergeSnapshot(server, emptyMap(), t0), "only the answered dose is taken over")
+        s = reopen(s)
+        val snap = s.snap()
+        assertEquals(localIds.toSet(), (snap.meals.map { it.recordId } + snap.alarms.map { it.recordId }).toSet(), "one schedule: the device's")
+        val dose = snap.occurrences.single()
+        assertEquals(UserResult.Taken, dose.userResult)
+        assertEquals(server.single { it.payload is SyncPayload.MedicationResult }.recordId, dose.recordId)
+        assertEquals(snap.alarms.single().recordId, dose.alarmRecordId, "linked to the device's alarm")
+
+        val out = s.pending(1000)
+        assertTrue(out.none { it.recordId == localOcc.recordId }, "the device's unanswered copy (never sent) is gone")
+        val serverSchedule = server.filter { it.payload !is SyncPayload.MedicationResult }
+        assertEquals(
+            serverSchedule.map { it.recordId to it.revision + 1 }.toSet(),
+            out.filter { it.operation == Operation.DeleteTombstone }.map { it.recordId to it.revision }.toSet(),
+        )
+        assertTrue(localIds.all { id -> out.any { it.recordId == id && it.operation == Operation.Upsert } }, "the device's schedule is still to be sent")
+        assertEquals(ApplySyncResult.DuplicateEvent, s.applyRemote(server.first { it.payload is SyncPayload.MedicationResult }), "an echo is a duplicate")
+
+        // merging again (a restore interrupted before it was marked done) changes nothing
+        val again = s.snap()
+        assertEquals(0, s.mergeSnapshot(server, emptyMap(), t0))
+        assertEquals(again, s.snap())
+        assertEquals(out, s.pending(1000))
+    }
+
+    @Test
+    fun mergeKeepsADoseAnsweredOnTheDeviceAndTheServersAnswerUnlinked() = runTest {
+        val server = oldPhone(UserResult.Skipped)
+        val s = create()
+        s.saveSchedule(save(1, 0)).ok()
+        val occ = s.snap().occurrences.single()
+        s.recordResult(RecordResultCommand(uuid(3), s.snap().generation, t0, occ.recordId, UserResult.Taken)).ok()
+        s.mergeSnapshot(server, emptyMap(), t0)
+        val doses = s.snap().occurrences
+        assertEquals(2, doses.size)
+        assertEquals(occ.recordId, doses.single { it.alarmRecordId != null }.recordId, "the device's answer keeps its place")
+        assertEquals(UserResult.Skipped, doses.single { it.alarmRecordId == null }.userResult)
+    }
+
+    @Test
+    fun mergeIntoAStoreWithoutItsOwnScheduleTakesTheServersAndDropsWhatTheServerNeverKnew() = runTest {
+        val server = oldPhone()
+        var s = create()
+        s.saveSchedule(save(1, 0)).ok()
+        s.deleteAll(DeleteAllCommand(uuid(2), s.snap().generation, t0)).ok() // device-only records, deleted, never sent
+        assertTrue(s.pending(100).isNotEmpty())
+        assertEquals(server.size, s.mergeSnapshot(server, mapOf(uuid(555) to 4L), t0))
+        s = reopen(s)
+        assertEquals(3, s.snap().meals.size)
+        assertEquals(UserResult.Taken, s.snap().occurrences.single().userResult)
+        assertTrue(s.pending(100).isEmpty(), "nothing to send: the server has these, and never knew the deleted ones")
+        assertEquals(ApplySyncResult.RejectedByTombstone, s.applyRemote(mealEvent(61, server.first { it.payload is SyncPayload.MealTime }, 1).copy(recordId = uuid(555), revision = 5)))
+    }
 }

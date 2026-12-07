@@ -20,6 +20,7 @@ import carefull.qa.history.QaHistoryStore
 import carefull.qa.history.QaProfile
 import carefull.qa.history.QaRetention
 import carefull.qa.history.QaTurn
+import carefull.sync.CloudLocalState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -65,7 +66,7 @@ class SqlCareStore internal constructor(
     private val session: SqlSession,
     initial: CareState,
     private val hooks: SqlStoreHooks = SqlStoreHooks.None,
-) : CareRepository, SyncEventStore, QaHistoryStore, CareMaintenance {
+) : CareRepository, SyncEventStore, QaHistoryStore, CareMaintenance, CloudLocalState {
     private val mutex = Mutex()
     private var state: CareState = initial
     private var blocked: StorageUnavailableException? = null
@@ -75,7 +76,14 @@ class SqlCareStore internal constructor(
     override fun observeSnapshot(): Flow<CareSnapshot> = snapshot
     override suspend fun saveSchedule(command: SaveScheduleCommand) = transact("save_schedule") { CareEngine.saveSchedule(it, command) }
     override suspend fun recordResult(command: RecordResultCommand) = transact("record_result") { CareEngine.recordResult(it, command) }
-    override suspend fun deleteAll(command: DeleteAllCommand) = transact("delete_all") { CareEngine.deleteAll(it, command) }
+    override suspend fun deleteAll(command: DeleteAllCommand) =
+        transact("delete_all", extra = { s ->
+            // "Delete all data" also removes every Q&A conversation and the profile, atomically (spec §10.8). The server
+            // copies follow: every conversation up to now is deleted there and the (now empty) conditions are sent.
+            SqlQaCodec.WIPE_ALL.forEach { sql -> s.execute(sql) }
+            SqlCloudCodec.queueDeleteAllTurns(s, command.occurredAt.toEpochMilliseconds())
+            SqlCloudCodec.markConditionsDirty(s)
+        }) { CareEngine.deleteAll(it, command) }
     override suspend fun refreshOccurrences(command: RefreshOccurrencesCommand) =
         transact("refresh_occurrences") { CareEngine.refreshOccurrences(it, command) }
     override suspend fun recordAlarmResult(command: RecordAlarmResultCommand) =
@@ -85,6 +93,37 @@ class SqlCareStore internal constructor(
     override suspend fun pending(limit: Int): List<SyncEvent> = mutex.withLock {
         requireUsable(forWrite = false)
         state.outbox.take(limit)
+    }
+
+    override suspend fun acknowledge(eventIds: Set<String>): Int = transact("acknowledge") { CareEngine.acknowledge(it, eventIds) }
+
+    override suspend fun restoreSnapshot(records: List<SyncEvent>, fences: Map<String, Long>): Int? =
+        transact("restore_snapshot") { CareEngine.restoreSnapshot(it, records, fences) }
+
+    override suspend fun mergeSnapshot(records: List<SyncEvent>, fences: Map<String, Long>, now: Instant): Int =
+        transact("merge_snapshot") { CareEngine.mergeSnapshot(it, records, fences, now) }
+
+    // ---- cloud state (schema v5, cloud-history) -----------------------------------------------------------------
+
+    override suspend fun pendingTurnDeletes(): List<String> = qaRead { SqlCloudCodec.items(it, SqlCloudCodec.TURN_DELETE) }
+    override suspend fun clearTurnDelete(item: String) = qaWrite("cloud_clear") { SqlCloudCodec.clear(it, SqlCloudCodec.TURN_DELETE, item) }
+    override suspend fun conditionsMarker(): String? = qaRead { SqlCloudCodec.items(it, SqlCloudCodec.CONDITIONS).firstOrNull() }
+    override suspend fun clearConditionsMarker(marker: String) = qaWrite("cloud_clear") { SqlCloudCodec.clear(it, SqlCloudCodec.CONDITIONS, marker) }
+    override suspend fun owner(): String? = qaRead { SqlCloudCodec.items(it, SqlCloudCodec.OWNER).firstOrNull() }
+    override suspend fun bindOwner(ref: String) = qaWrite("cloud_bind") { SqlCloudCodec.bindOwner(it, ref) }
+    override suspend fun restorePending(): Boolean = qaRead { SqlCloudCodec.items(it, SqlCloudCodec.RESTORE).isNotEmpty() }
+    override suspend fun restoreDone() = qaWrite("cloud_restore_done") { it.execute("DELETE FROM cloud_state WHERE kind = ?", listOf(SqlCloudCodec.RESTORE)); Unit }
+    override suspend fun restoreConditions(codes: Set<String>, now: Instant) =
+        qaWrite("cloud_restore_conditions") { SqlQaCodec.setConditions(it, codes, now.toEpochMilliseconds()) }
+
+    override suspend fun forgetCloud() = dropOutboxWith("cloud_forget") { it.execute(SqlCloudCodec.FORGET) }
+    override suspend fun beginErase() = dropOutboxWith("cloud_begin_erase") { SqlCloudCodec.beginErase(it) }
+    override suspend fun erasePending(): Boolean = qaRead { SqlCloudCodec.items(it, SqlCloudCodec.ERASE).isNotEmpty() }
+    override suspend fun eraseDone() = qaWrite("cloud_erase_done") { SqlCloudCodec.clear(it, SqlCloudCodec.ERASE, SqlCloudCodec.PENDING) }
+
+    /** Every unsent event leaves the outbox and [extra] runs, in one transaction (also when the outbox is empty). */
+    private suspend fun dropOutboxWith(kind: String, extra: (SqlSession) -> Unit) {
+        transact(kind, extra, always = true) { s -> CareEngine.acknowledge(s, s.outbox.mapTo(mutableSetOf()) { it.eventId }) }
     }
 
     // ---- Q&A history (spec §10.8) -------------------------------------------------------------------------------
@@ -98,15 +137,25 @@ class SqlCareStore internal constructor(
         }
         qaWrite("qa_save") { SqlQaCodec.insertTurn(it, turn, retrievedTopics) }
     }
-    override suspend fun deleteTurn(id: String) = qaWrite("qa_delete_turn") { SqlQaCodec.deleteTurn(it, id) }
-    override suspend fun deleteAllTurns() = qaWrite("qa_delete_turns") { SqlQaCodec.deleteAllTurns(it) }
+    // A delete also queues the server delete in the same transaction (cloud-history AC-H04).
+    override suspend fun deleteTurn(id: String) = qaWrite("qa_delete_turn") {
+        SqlQaCodec.deleteTurn(it, id)
+        SqlCloudCodec.queueTurnDelete(it, id)
+    }
+    override suspend fun deleteAllTurns(now: Instant) = qaWrite("qa_delete_turns") {
+        SqlQaCodec.deleteAllTurns(it)
+        SqlCloudCodec.queueDeleteAllTurns(it, now.toEpochMilliseconds())
+    }
     override suspend fun purgeExpired(now: Instant): Int = qaWrite("qa_purge") { SqlQaCodec.purgeBefore(it, QaRetention.cutoff(now)) }
     override suspend fun profile(): QaProfile = qaRead { SqlQaCodec.profile(it) }
     override suspend fun deleteTopic(topic: String) = qaWrite("qa_delete_topic") { it.execute("DELETE FROM qa_topic WHERE topic = ?", listOf(topic)); Unit }
     override suspend fun deleteCitedChunk(chunkId: String) = qaWrite("qa_delete_chunk") { it.execute("DELETE FROM qa_chunk WHERE chunk_id = ?", listOf(chunkId)); Unit }
     override suspend fun conditions(): Set<String> = qaRead { SqlQaCodec.conditions(it) }
     override suspend fun setConditions(codes: Set<String>, now: Instant) =
-        qaWrite("qa_set_conditions") { SqlQaCodec.setConditions(it, codes, now.toEpochMilliseconds()) }
+        qaWrite("qa_set_conditions") {
+            SqlQaCodec.setConditions(it, codes, now.toEpochMilliseconds())
+            SqlCloudCodec.markConditionsDirty(it)
+        }
     override suspend fun clearProfile() = qaWrite("qa_clear_profile") { s -> listOf("DELETE FROM qa_topic", "DELETE FROM qa_chunk").forEach { s.execute(it) } }
 
     private suspend fun <T> qaRead(block: (SqlSession) -> T): T {
@@ -159,21 +208,27 @@ class SqlCareStore internal constructor(
         if (forWrite || b.commit == CommitDisposition.Unknown) throw b
     }
 
-    private suspend fun <R> transact(kind: String, block: (CareState) -> Transition<R>): R {
+    /** [always]: commit [extra] even when [block] changes nothing (by default an unchanged state writes nothing). */
+    private suspend fun <R> transact(
+        kind: String,
+        extra: (SqlSession) -> Unit = {},
+        always: Boolean = false,
+        block: (CareState) -> Transition<R>,
+    ): R {
         currentCoroutineContext().ensureActive() // cancelled before anything started: nothing to undo
         return mutex.withLock {
             requireUsable(forWrite = true)
             // Blocking disk I/O (fsync) stays off the caller's (UI) thread. The block itself never suspends, so the
             // BEGIN..COMMIT critical section cannot be interleaved or cancelled half-way; cancellation is only seen
             // after the committed state has been published.
-            withContext(Dispatchers.IO) { writeLocked(kind, block) }
+            withContext(Dispatchers.IO) { writeLocked(kind, extra, always, block) }
         }
     }
 
-    private fun <R> writeLocked(kind: String, block: (CareState) -> Transition<R>): R {
+    private fun <R> writeLocked(kind: String, extra: (SqlSession) -> Unit, always: Boolean, block: (CareState) -> Transition<R>): R {
         val before = state
         val transition = block(before)
-        if (transition.state === before) return transition.result
+        if (transition.state === before && !always) return transition.result
         // Everything that can throw for reasons of content happens before BEGIN.
         val plan = try {
             SqlStateCodec.validate(transition.state)
@@ -183,8 +238,7 @@ class SqlCareStore internal constructor(
         }
         val nextSnapshot = CareEngine.snapshot(transition.state)
         hooks.onCommand(kind)
-        // "Delete all data" also removes every Q&A conversation and the profile, atomically (spec §10.8).
-        commit(plan) { if (kind == "delete_all") SqlQaCodec.WIPE_ALL.forEach { sql -> it.execute(sql) } }
+        commit(plan, extra)
         state = transition.state
         snapshot.value = nextSnapshot
         try {

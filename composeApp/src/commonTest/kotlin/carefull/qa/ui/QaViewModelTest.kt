@@ -66,11 +66,12 @@ class QaViewModelTest {
         var online = true
         var events: (String) -> Flow<QaEvent> = { kotlinx.coroutines.flow.emptyFlow() }
         val asked = mutableListOf<Pair<String, List<QaTurn>>>()
+        val turnIds = mutableListOf<String>()
         override fun isOnline() = online
         override val rulesVersion = "rules-1"
         override val bundleSha256 = "b".repeat(64)
         override fun unavailableNotice() = AnswerLine.Notice("unavailable", "지금은 답할 수 없어요.")
-        override fun ask(question: String, recent: List<QaTurn>): Flow<QaEvent> { asked += question to recent; return events(question) }
+        override fun ask(question: String, recent: List<QaTurn>, turnId: String): Flow<QaEvent> { asked += question to recent; turnIds += turnId; return events(question) }
     }
 
     private fun flowOf(vararg e: QaEvent): Flow<QaEvent> = flow { e.forEach { emit(it) } }
@@ -144,6 +145,7 @@ class QaViewModelTest {
         assertEquals(2, readout.second.spoken.size, "voice answers are read automatically")
 
         val saved = f.history.turns(now).single()
+        assertEquals(f.engine.turnIds.single(), saved.id, "the relay is asked with the id the turn is saved under (cloud-history)")
         assertEquals("혈압약은 언제 먹어요?", saved.question)
         assertEquals("completed", saved.outcome)
         assertEquals(QaInput.VOICE, saved.input)

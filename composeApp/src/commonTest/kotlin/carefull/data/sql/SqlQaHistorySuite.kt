@@ -1,6 +1,18 @@
 package carefull.data.sql
 
+import carefull.app.DeviceDataEraser
+import carefull.app.PhasedDeviceData
+import carefull.auth.DeviceClaim
 import carefull.contract.AlarmType
+import carefull.contract.SyncEvent
+import carefull.core.json.JsonValue
+import carefull.feature.medication.IdGenerator
+import carefull.feature.medication.alarm.NoopMedicationNotifier
+import carefull.fixtures.FixedAppClock
+import carefull.sync.CloudBackend
+import carefull.sync.CloudRecords
+import carefull.sync.CloudSync
+import kotlinx.coroutines.CompletableDeferred
 import carefull.contract.MealSlot
 import carefull.domain.alarm.AlarmSetting
 import carefull.domain.care.DeleteAllCommand
@@ -105,7 +117,7 @@ abstract class SqlQaHistorySuite {
             s.saveTurn(turn(2, t0 + 1.minutes), listOf("운동"))
             s.deleteTurn(uuid(1))
             assertEquals(listOf(uuid(2)), s.turns(t0 + 1.hours).map { it.id })
-            s.deleteAllTurns()
+            s.deleteAllTurns(t0 + 1.hours)
             assertEquals(emptyList(), s.turns(t0 + 1.hours))
             val p = s.profile()
             assertEquals(setOf("식이", "운동"), p.topics.map { it.topic }.toSet())
@@ -191,7 +203,7 @@ abstract class SqlQaHistorySuite {
             "ALTER TABLE record_history DROP COLUMN start_date", "ALTER TABLE record_history DROP COLUMN end_date",
             "ALTER TABLE outbox DROP COLUMN start_date", "ALTER TABLE outbox DROP COLUMN end_date",
             "DROP TABLE qa_segment", "DROP TABLE qa_turn", "DROP TABLE qa_topic", "DROP TABLE qa_chunk", "DROP TABLE qa_condition",
-            "UPDATE store_meta SET schema_version = 1", "PRAGMA user_version = 1",
+            "DROP TABLE cloud_state", "UPDATE store_meta SET schema_version = 1", "PRAGMA user_version = 1",
         )
         withStore(e) { s ->
             assertEquals(3, s.observeSnapshot().first().meals.size, "care data survives the migration")
@@ -208,7 +220,7 @@ abstract class SqlQaHistorySuite {
             "ALTER TABLE record_current DROP COLUMN start_date", "ALTER TABLE record_current DROP COLUMN end_date",
             "ALTER TABLE record_history DROP COLUMN start_date", "ALTER TABLE record_history DROP COLUMN end_date",
             "ALTER TABLE outbox DROP COLUMN start_date", "ALTER TABLE outbox DROP COLUMN end_date",
-            "DROP TABLE qa_condition", "UPDATE store_meta SET schema_version = 2", "PRAGMA user_version = 2",
+            "DROP TABLE qa_condition", "DROP TABLE cloud_state", "UPDATE store_meta SET schema_version = 2", "PRAGMA user_version = 2",
         )
         withStore(e) { s ->
             assertEquals(listOf(uuid(1)), s.turns(t0).map { it.id }, "turns survive the v3 migration")
@@ -231,7 +243,7 @@ abstract class SqlQaHistorySuite {
             "ALTER TABLE record_current DROP COLUMN start_date", "ALTER TABLE record_current DROP COLUMN end_date",
             "ALTER TABLE record_history DROP COLUMN start_date", "ALTER TABLE record_history DROP COLUMN end_date",
             "ALTER TABLE outbox DROP COLUMN start_date", "ALTER TABLE outbox DROP COLUMN end_date",
-            "UPDATE store_meta SET schema_version = 3", "PRAGMA user_version = 3",
+            "DROP TABLE cloud_state", "UPDATE store_meta SET schema_version = 3", "PRAGMA user_version = 3",
         )
         withStore(e) { s ->
             val snap = s.observeSnapshot().first()
@@ -247,6 +259,223 @@ abstract class SqlQaHistorySuite {
             withStore(e) { it.observeSnapshot().first().period },
             "the period is stored in the new columns and read back after reopening",
         )
+    }
+
+    @Test
+    fun exactV4StoreGainsCloudStateKeepingEverythingAndQueuesWork() = runTest(timeout = 5.minutes) {
+        val e = env()
+        withStore(e) { s ->
+            s.saveSchedule(schedule(1, 0))
+            s.saveTurn(turn(2, t0), emptyList())
+            s.setConditions(setOf("hypertension"), t0)
+        }
+        // Turn the fresh v5 store back into an exact v4 store (the version before cloud-history).
+        e.tamper("DROP TABLE cloud_state", "UPDATE store_meta SET schema_version = 4", "PRAGMA user_version = 4")
+        withStore(e) { s ->
+            val snap = s.observeSnapshot().first()
+            assertEquals(3, snap.meals.size, "care data survives the v5 migration")
+            assertTrue(s.pending(100).isNotEmpty(), "the outbox written before the migration is still there to send")
+            assertEquals(listOf(uuid(2)), s.turns(t0).map { it.id })
+            assertEquals(setOf("hypertension"), s.conditions())
+            assertEquals(emptyList(), s.pendingTurnDeletes())
+            assertEquals(null, s.conditionsMarker(), "a migrated store has no pending condition push")
+            assertEquals(null, s.owner())
+            s.deleteTurn(uuid(2))
+        }
+        assertEquals(listOf(uuid(2)), withStore(e) { it.pendingTurnDeletes() })
+    }
+
+    @Test
+    fun cloudStateQueuesDeletesConditionsAndOwnerInTheSameTransaction() = runTest(timeout = 5.minutes) {
+        val e = env()
+        withStore(e) { s ->
+            s.saveTurn(turn(1, t0), emptyList())
+            s.saveTurn(turn(2, t0), emptyList())
+            s.deleteTurn(uuid(1))
+            assertEquals(listOf(uuid(1)), s.pendingTurnDeletes())
+            s.deleteAllTurns(t0)
+            val all = "*:${t0.toEpochMilliseconds()}"
+            assertEquals(listOf(all), s.pendingTurnDeletes(), "delete-all (with its time) replaces the single deletes")
+            s.deleteTurn(uuid(3))
+            assertEquals(listOf(all, uuid(3)), s.pendingTurnDeletes(), "a later single delete is queued too: the delete-all stops at its time")
+            s.deleteAllTurns(t0 + 1.minutes)
+            assertEquals(listOf("*:${(t0 + 1.minutes).toEpochMilliseconds()}"), s.pendingTurnDeletes(), "the newer delete-all covers both")
+            s.clearTurnDelete(s.pendingTurnDeletes().single())
+            assertEquals(emptyList(), s.pendingTurnDeletes())
+
+            s.setConditions(setOf("hypertension"), t0)
+            val first = s.conditionsMarker()
+            s.setConditions(setOf("hypertension", "diabetes"), t0)
+            val second = s.conditionsMarker()
+            assertTrue(first != null && second != null && first != second, "each change gets a new marker")
+            s.clearConditionsMarker(first!!)
+            assertEquals(second, s.conditionsMarker(), "clearing an old marker keeps the newer change pending")
+            s.clearConditionsMarker(second!!)
+            assertEquals(null, s.conditionsMarker())
+
+            s.restoreConditions(setOf("diabetes"), t0)
+            assertEquals(setOf("diabetes"), s.conditions())
+            assertEquals(null, s.conditionsMarker(), "a restored set is not pushed back")
+
+            assertEquals(false, s.restorePending())
+            s.bindOwner("a".repeat(64))
+            assertEquals(true, s.restorePending(), "binding marks the restore as pending")
+            s.restoreDone()
+            assertEquals(false, s.restorePending())
+            s.bindOwner("b".repeat(64))
+            assertEquals("b".repeat(64), s.owner())
+            assertEquals(true, s.restorePending())
+        }
+        // all of it is durable
+        withStore(e) { s ->
+            assertEquals("b".repeat(64), s.owner())
+            assertEquals(true, s.restorePending(), "the pending restore survives a restart")
+            s.saveSchedule(schedule(4, 0))
+            s.deleteAllTurns(t0)
+            s.setConditions(setOf("hypertension"), t0)
+            assertTrue(s.pending(100).isNotEmpty())
+            s.forgetCloud()
+            assertEquals(emptyList(), s.pending(100), "withdrawal drops unsent events")
+            assertEquals(emptyList(), s.pendingTurnDeletes())
+            assertEquals(null, s.conditionsMarker())
+            assertEquals(null, s.owner())
+            assertEquals(false, s.restorePending())
+            assertEquals(3, s.observeSnapshot().first().meals.size, "forgetCloud touches no records (the eraser deletes them)")
+        }
+        withStore(e) { s ->
+            assertEquals(emptyList(), s.pending(100))
+            assertEquals(null, s.owner())
+        }
+    }
+
+    /** Records every relay call; answers as an account with nothing on the server. */
+    private class RecordingBackend(private val ref: String) : CloudBackend {
+        val calls = mutableListOf<String>()
+        override suspend fun accountRef(token: String): String = ref.also { calls += "me" }
+        override suspend fun sendEvents(token: String, events: List<SyncEvent>): List<String> {
+            calls += "events:" + events.joinToString { it.operation.name }
+            return events.map { "applied" }
+        }
+        override suspend fun records(token: String) = CloudRecords(emptyList(), emptyMap(), emptySet()).also { calls += "records" }
+        override suspend fun putConditions(token: String, codes: Set<String>) { calls += "conditions" }
+        override suspend fun conversations(token: String): List<JsonValue.JObject> = emptyList<JsonValue.JObject>().also { calls += "conversations" }
+        override suspend fun deleteConversation(token: String, turnId: String) { calls += "delete:$turnId" }
+        override suspend fun deleteAllConversations(token: String, before: Instant?, sentAt: Instant) { calls += "delete:*" }
+    }
+
+    /**
+     * Review F9: the phone is bound to A; B pressed "기록 지우고 계속하기" and the app was killed right after the eraser's
+     * medication step (A's tombstones and the delete-all queued, owner not yet forgotten in the old order). Real
+     * encrypted SQLite, closed and reopened as after a kill; then A signs in through the App.kt wiring.
+     */
+    @Test
+    fun anEraseKilledAfterTheMedicationStepSendsNothingOfTheOldAccountAndIsFinishedAtItsNextLogin() = runTest(timeout = 5.minutes) {
+        val e = env()
+        val a = "a".repeat(64)
+        withStore(e) { s ->
+            s.bindOwner(a)
+            s.restoreDone()
+            s.saveSchedule(schedule(1, 0))
+            s.acknowledge(s.pending(100).map { it.eventId }.toSet()) // already on A's server
+            s.saveTurn(turn(2, t0), emptyList())
+            s.setConditions(setOf("hypertension"), t0)
+            // DeviceDataEraser's first writes, then the kill
+            s.beginErase()
+            assertEquals(emptyList(), s.pending(100))
+            assertEquals(null, s.conditionsMarker(), "beginErase drops the queued work with the marker")
+            val r = s.deleteAll(DeleteAllCommand(uuid(3), s.observeSnapshot().first().generation, t0))
+            assertTrue(r is MutationResult.Success)
+            assertTrue(s.pending(100).isNotEmpty(), "the medication step queued A's tombstones")
+            assertTrue(s.pendingTurnDeletes().isNotEmpty(), "and A's delete-all")
+        }
+        withStore(e) { s ->
+            assertTrue(s.erasePending(), "the marker survived the kill")
+            val backend = RecordingBackend(a)
+            val sync = CloudSync(backend, { "token-a" }, { false }, {}, s, s, s, { t0 }, this)
+            assertEquals(CloudSync.Outcome.Stop, sync.runOnce())
+            assertEquals(emptyList(), backend.calls, "a signed-in A sends nothing while the erase is unfinished")
+
+            // A signs in: App.kt's claim wiring finishes the erase before binding
+            var n = 100
+            val ids = object : IdGenerator { override fun newId() = uuid(++n) }
+            val data = PhasedDeviceData(
+                CompletableDeferred(s),
+                stopScreens = { null },
+                forgetMemory = {},
+                erase = { st -> DeviceDataEraser(st, st, NoopMedicationNotifier, FixedAppClock(t0), ids, st).erase() },
+                rebuild = {},
+                bind = { st, ref -> if (st.owner() == null) { st.bindOwner(ref); true } else st.owner() == ref },
+                erasing = { it.erasePending() },
+            )
+            assertEquals(DeviceClaim.Ours, data.claim(a))
+            assertFalse(s.erasePending())
+            assertEquals(a, s.owner())
+            assertEquals(emptyList(), s.pending(100))
+            assertEquals(emptyList(), s.pendingTurnDeletes())
+            assertEquals(null, s.conditionsMarker())
+            assertTrue(s.observeSnapshot().first().meals.isEmpty() && s.turns(t0).isEmpty() && s.conditions().isEmpty(), "erase finished")
+
+            assertEquals(CloudSync.Outcome.Done, sync.runOnce())
+            assertEquals(listOf("me", "records", "conversations"), backend.calls, "only A's restore: no delete or tombstone sent")
+        }
+    }
+
+    @Test
+    fun beginEraseIsOneDurableWriteEvenWithAnEmptyOutbox() = runTest(timeout = 5.minutes) {
+        val e = env()
+        withStore(e) { s ->
+            s.bindOwner("a".repeat(64))
+            assertEquals(emptyList(), s.pending(100))
+            s.beginErase()
+        }
+        withStore(e) { s ->
+            assertTrue(s.erasePending())
+            assertEquals(null, s.owner(), "the binding goes with the marker")
+            assertEquals(false, s.restorePending())
+            s.saveSchedule(schedule(4, 0))
+            s.forgetCloud()
+            assertTrue(s.erasePending(), "forgetCloud keeps the marker")
+            assertEquals(emptyList(), s.pending(100))
+            s.eraseDone()
+            assertFalse(s.erasePending())
+        }
+    }
+
+    @Test
+    fun deleteAllDataQueuesTheServerDeleteAndAnEmptyConditionsPush() = runTest(timeout = 5.minutes) {
+        val e = env()
+        withStore(e) { s ->
+            s.saveSchedule(schedule(1, 0))
+            s.saveTurn(turn(2, t0), emptyList())
+            s.setConditions(setOf("hypertension"), t0)
+            s.clearConditionsMarker(s.conditionsMarker()!!)
+            val gen = s.observeSnapshot().first().generation
+            assertIs<MutationResult.Success>(s.deleteAll(DeleteAllCommand(uuid(9), gen, t0)))
+        }
+        withStore(e) { s ->
+            assertEquals(listOf("*:${t0.toEpochMilliseconds()}"), s.pendingTurnDeletes(), "up to the delete-all command's time")
+            assertTrue(s.conditionsMarker() != null)
+            assertEquals(emptySet(), s.conditions())
+        }
+    }
+
+    @Test
+    fun restoredRecordsSurviveReopen() = runTest(timeout = 5.minutes) {
+        val source = env()
+        val server = withStore(source) { s ->
+            s.saveSchedule(schedule(1, 0))
+            s.pending(100).groupBy { it.recordId }.values.map { e -> e.maxBy { it.revision } }
+        }
+        val e = env()
+        val want = withStore(source) { it.observeSnapshot().first() }
+        withStore(e) { s -> assertEquals(server.size, s.restoreSnapshot(server, mapOf(uuid(77) to 3L))) }
+        withStore(e) { s ->
+            val snap = s.observeSnapshot().first()
+            assertEquals(want.meals, snap.meals)
+            assertEquals(want.alarms, snap.alarms)
+            assertEquals(emptyList(), s.pending(100))
+            assertEquals(null, s.restoreSnapshot(server, emptyMap()))
+        }
     }
 
     @Test
@@ -279,7 +508,7 @@ abstract class SqlQaHistorySuite {
             "ALTER TABLE record_history DROP COLUMN start_date", "ALTER TABLE record_history DROP COLUMN end_date",
             "ALTER TABLE outbox DROP COLUMN start_date", "ALTER TABLE outbox DROP COLUMN end_date",
             "DROP TABLE qa_segment", "DROP TABLE qa_turn", "DROP TABLE qa_topic", "DROP TABLE qa_condition",
-            "UPDATE store_meta SET schema_version = 1", "PRAGMA user_version = 1",
+            "DROP TABLE cloud_state", "UPDATE store_meta SET schema_version = 1", "PRAGMA user_version = 1",
         )
         // qa_chunk is left over: not an exact v1 store
         val failure = assertFailsWith<SqlStoreException> { e.openFixture() }

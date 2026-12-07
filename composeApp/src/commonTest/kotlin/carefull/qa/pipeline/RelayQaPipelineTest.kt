@@ -65,6 +65,17 @@ class RelayQaPipelineTest {
         assertEquals(JsonValue.JString("혈압약 언제 먹어요?"), turn["question"])
         assertEquals(JsonValue.JArray(listOf(JsonValue.JString("매일 같은 시간에 드세요."))), turn["answer"])
         assertEquals("https://relay.test/v1/ask", f.server.requests.single().url)
+        assertEquals(null, body["turn_id"], "no turn id given: the key is left out (the relay stores nothing)")
+    }
+
+    @Test
+    fun theTurnIdIsSentSoTheRelayStoresTheTurnUnderTheDevicesId() = runTest {
+        val f = fixture()
+        val id = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+        f.pipeline.ask("혈압 목표는 얼마야?", emptyList(), false, id).toList()
+        val body = FakeAskServer.body(f.server.requests.single()).members
+        assertEquals(JsonValue.JString(id), body["turn_id"])
+        assertEquals(listOf("request_id", "turn_id", "question", "history", "conditions", "symptom_follow_up"), body.keys.toList())
     }
 
     @Test

@@ -115,7 +115,7 @@ class PipelineAnswerEngine(
 
     override fun unavailableNotice() = AnswerLine.Notice(QaPipeline.UNAVAILABLE, QaPipeline.LLM_NOTICES.getValue(QaPipeline.UNAVAILABLE))
 
-    override fun ask(question: String, recent: List<QaTurn>): Flow<QaEvent> = flow {
+    override fun ask(question: String, recent: List<QaTurn>, turnId: String): Flow<QaEvent> = flow {
         val ready = try {
             pipeline.await()
         } catch (e: CancellationException) {
@@ -128,7 +128,7 @@ class PipelineAnswerEngine(
         val history = recent.takeLast(2).map { turn -> HistoryTurn(turn.question, turn.segments.mapNotNull(::spokenText)) }
         val followUp = recent.lastOrNull()?.segments.orEmpty()
             .any { it is StoredSegment.Fixed && it.noticeCode == FixedNotice.DIAGNOSIS_SYMPTOM.code }
-        ready.ask(question, history, followUp).collect { emit(map(it)) }
+        ready.ask(question, history, followUp, turnId).collect { emit(map(it)) }
     }
 
     private fun spokenText(segment: StoredSegment): String? = when (segment) {

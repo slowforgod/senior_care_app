@@ -22,7 +22,13 @@ const MAX_LOGIN_BODY_BYTES = 4 * 1024;
  * asking the user to agree again), and an outdated app cannot record consent to an old text. Overridable with the
  * comma-separated var ACCEPTED_CONSENT_VERSIONS; add the approved version here (or there) when the wording ships.
  */
-export const ACCEPTED_CONSENT_VERSIONS: readonly string[] = ["2026-12-04-draft"];
+export const ACCEPTED_CONSENT_VERSIONS: readonly string[] = ["2026-12-06-draft"]; // 2026-12-06: + 30-day backup deletion
+
+/** The account agreed to a consent text the server still accepts (users.consent_version, written at every login). */
+export async function consentAccepted(db: D1Database, env: Env, userId: string): Promise<boolean> {
+  const row = await db.prepare("SELECT consent_version FROM users WHERE id = ?").bind(userId).first<{ consent_version: string | null }>();
+  return row !== null && row.consent_version !== null && acceptedConsentVersions(env).includes(row.consent_version);
+}
 
 export function acceptedConsentVersions(env: Env): string[] {
   const fromEnv = (env.ACCEPTED_CONSENT_VERSIONS ?? "").split(",").map((v) => v.trim()).filter((v) => v.length > 0);
@@ -30,12 +36,19 @@ export function acceptedConsentVersions(env: Env): string[] {
 }
 
 /**
- * Tables holding a user's rows, deleted on withdrawal in this order before the `users` row.
- * Later tables (conversations, medication records, ...) must be added here with their user column.
+ * Tables holding a user's rows, deleted on withdrawal in this order before the `users` row (one batch).
+ * Every new table with user data must be added here with its user column (test/auth.test.ts checks the schema).
  */
 export const USER_DATA_TABLES: ReadonlyArray<{ table: string; column: string }> = [
   { table: "sessions", column: "user_id" },
   { table: "consents", column: "user_id" },
+  // cloud-history (migrations/0002_cloud_history.sql)
+  { table: "conversation_turns", column: "user_id" },
+  { table: "care_records", column: "user_id" },
+  { table: "care_record_history", column: "user_id" },
+  { table: "care_event_receipts", column: "user_id" },
+  { table: "care_tombstones", column: "user_id" },
+  { table: "user_conditions", column: "user_id" },
 ];
 
 export type AuthErrorCode =
@@ -150,7 +163,16 @@ export async function handleAuthRoute(request: Request, env: Env, deps: Deps, pa
           .prepare(`INSERT INTO sessions (token_sha256, user_id, created_at, expires_at) SELECT ?, id, ?, ? FROM users WHERE kakao_id = ?`)
           .bind(await sha256Hex(token), now, expiresAt, kakao.kakaoId),
       ]);
-      return respond(200, "done", { session_token: token, expires_at: expiresAt, user: { nickname: kakao.nickname } });
+      // account_ref lets the app check, before it stores the session, that the device's records belong to this account
+      // (cloud-history review F2).
+      const user = await db.prepare("SELECT id FROM users WHERE kakao_id = ?").bind(kakao.kakaoId).first<{ id: string }>();
+      if (user === null) return fail(503, "upstream_error");
+      return respond(200, "done", {
+        session_token: token,
+        expires_at: expiresAt,
+        user: { nickname: kakao.nickname },
+        account_ref: await accountRef(user.id),
+      });
     }
 
     const session = await findSession(request, env, deps.now());
@@ -168,7 +190,7 @@ export async function handleAuthRoute(request: Request, env: Env, deps: Deps, pa
         .prepare("SELECT item, version, agreed_at FROM consents WHERE user_id = ? ORDER BY agreed_at, item")
         .bind(session.userId)
         .all<{ item: string; version: string; agreed_at: number }>();
-      return respond(200, "done", { nickname: user.nickname, consents: results });
+      return respond(200, "done", { nickname: user.nickname, consents: results, account_ref: await accountRef(session.userId) });
     }
 
     // DELETE /v1/me: withdrawal
@@ -182,6 +204,15 @@ export async function handleAuthRoute(request: Request, env: Env, deps: Deps, pa
     // so the app treats it as an outage and keeps the session.
     return fail(503, "upstream_error");
   }
+}
+
+/**
+ * An opaque, stable reference to the account for the app's device-store binding (cloud-history): the app syncs its
+ * local records only to the account the store was first bound to, so a second Kakao account on the same phone never
+ * receives the first one's records. A hash of our random user id: reveals nothing, not usable to authenticate.
+ */
+export function accountRef(userId: string): Promise<string> {
+  return sha256Hex(`carefull:account-ref:v1:${userId}`);
 }
 
 /** Deletes the user's rows from every table in USER_DATA_TABLES, then the users row, in one batch. */

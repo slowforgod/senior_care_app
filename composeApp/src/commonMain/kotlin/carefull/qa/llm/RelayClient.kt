@@ -34,11 +34,14 @@ data class AskRequest(
     val history: List<HistoryTurn>,
     val conditions: List<String>,
     val symptomFollowUp: Boolean,
+    /** The app's turn id (UUID); with a session the relay stores the answered turn under it (first write wins). */
+    val turnId: String? = null,
 )
 
 class RelayHttpStatusException(val status: Int, val body: String?) : Exception("relay HTTP $status")
 
-enum class LlmFailureReason { NETWORK, TIMEOUT, UNAUTHORIZED, RATE_LIMITED, BAD_REQUEST, UPSTREAM, PROTOCOL }
+/** [CONSENT_OUTDATED]: the relay no longer accepts the consent text this account agreed to (409, review F12). */
+enum class LlmFailureReason { NETWORK, TIMEOUT, UNAUTHORIZED, RATE_LIMITED, BAD_REQUEST, UPSTREAM, PROTOCOL, CONSENT_OUTDATED }
 
 class LlmException(val reason: LlmFailureReason, cause: Throwable? = null) : Exception(reason.name, cause)
 
@@ -51,11 +54,15 @@ class LlmException(val reason: LlmFailureReason, cause: Throwable? = null) : Exc
  * (session expired or deleted on the server), so the app can drop that local session instead of resending it. After
  * such a rejection this config sends nothing (no silent fallback to the install token) until a session token is
  * available again, i.e. the user signs in again.
+ *
+ * [onConsentOutdated] is called with the session token when `/v1/ask` answers 409 consent_version_outdated (review F12):
+ * the app ends that session and shows the consent screen again. Nothing was sent upstream or stored for that question.
  */
 class RelayConfig(
     val baseUrl: String,
     val installToken: String = "",
     val onSessionRejected: (sessionToken: String) -> Unit = {},
+    val onConsentOutdated: (sessionToken: String) -> Unit = {},
     // last, so `RelayConfig(url, token) { session }` keeps binding the trailing lambda to the session token
     val sessionToken: () -> String? = { null },
 ) {
@@ -86,6 +93,11 @@ class RelayConfig(
         val token = bearer.sessionToken ?: return
         sessionWasRejected = true
         onSessionRejected(token)
+    }
+
+    /** Call on a 409 consent_version_outdated for a request sent with [bearer]; only a session token is reported. */
+    fun consentOutdated(bearer: Bearer) {
+        bearer.sessionToken?.let(onConsentOutdated)
     }
 
     val chatUrl: String get() = baseUrl.trimEnd('/') + "/v1/chat"
@@ -180,7 +192,9 @@ class RelayClient(
             throw e
         } catch (e: RelayHttpStatusException) {
             if (e.status == 401) config.rejected(bearer)
-            throw LlmException(mapStatus(e.status, e.body), e)
+            val reason = mapStatus(e.status, e.body)
+            if (reason == LlmFailureReason.CONSENT_OUTDATED) config.consentOutdated(bearer)
+            throw LlmException(reason, e)
         } catch (e: Exception) {
             throw LlmException(LlmFailureReason.NETWORK, e)
         } finally {
@@ -214,6 +228,7 @@ class RelayClient(
         "rate_limited" -> LlmFailureReason.RATE_LIMITED
         "bad_request" -> LlmFailureReason.BAD_REQUEST
         "unauthorized" -> LlmFailureReason.UNAUTHORIZED
+        "consent_version_outdated" -> LlmFailureReason.CONSENT_OUTDATED
         else -> LlmFailureReason.UPSTREAM
     }
 
@@ -234,13 +249,14 @@ class RelayClient(
 
     companion object {
         /**
-         * `{"request_id","question","history","conditions","symptom_follow_up"}` and nothing else (the relay rejects
-         * extra keys). [AskRequest.conditions] only narrow retrieval on the relay; it never sends them upstream.
+         * `{"request_id","turn_id"?,"question","history","conditions","symptom_follow_up"}` and nothing else (the relay
+         * rejects extra keys). [AskRequest.conditions] only narrow retrieval on the relay; it never sends them upstream.
          */
         fun askBody(requestId: String, request: AskRequest): String = StrictJson.write(
             JsonValue.JObject(
                 linkedMapOf(
                     "request_id" to JsonValue.JString(requestId),
+                    *(request.turnId?.let { arrayOf("turn_id" to JsonValue.JString(it)) } ?: emptyArray()),
                     "question" to JsonValue.JString(request.question),
                     "history" to JsonValue.JArray(
                         request.history.map {

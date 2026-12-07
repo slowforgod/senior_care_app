@@ -52,8 +52,44 @@ fun AuthGate(vm: AuthViewModel, modifier: Modifier = Modifier, signedIn: @Compos
         AuthPhase.NeedsConsent -> ConsentScreen(vm, modifier)
         AuthPhase.NeedsLogin -> LoginScreen(vm, modifier)
         AuthPhase.SignedIn -> signedIn()
+        AuthPhase.OtherAccountData -> OtherAccountScreen(vm, modifier)
     }
 }
+
+/**
+ * Login succeeded but the phone holds another account's records (cloud-history review F2): erase them and continue, or
+ * log out. Nothing of the other account carries over.
+ */
+@Composable
+fun OtherAccountScreen(vm: AuthViewModel, modifier: Modifier = Modifier) {
+    val s by vm.state.collectAsState()
+    Column(
+        modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("이 휴대폰에는 다른 계정의 기록이 있어요", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(OTHER_ACCOUNT_TEXT, fontSize = 19.sp, modifier = Modifier.testTag("other_account_text"))
+        Button(
+            onClick = { vm.eraseOtherAccountData() },
+            enabled = !s.busy,
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("other_account_erase"),
+        ) { Text(if (s.busy) "지우는 중…" else "기록 지우고 계속하기", fontSize = 20.sp) }
+        OutlinedButton(
+            onClick = { vm.leaveOtherAccountData() },
+            enabled = !s.busy,
+            modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("other_account_logout"),
+        ) { Text("로그아웃", fontSize = 20.sp) }
+        s.message?.let { Text(authMessageText(it), fontSize = 20.sp, modifier = Modifier.testTag("auth_message")) }
+    }
+}
+
+/** What erasing another account's records means (cloud-history review F2, recommended behaviour). */
+const val OTHER_ACCOUNT_TEXT =
+    "다른 카카오 계정으로 쓰던 복약 일정·기록, 질문 기록, 내 질환이 이 휴대폰에 남아 있어요. " +
+        "이 계정으로 계속하려면 이 휴대폰의 기록을 모두 지워야 해요. 지운 기록은 이 계정으로 옮겨지지 않고 되돌릴 수 없어요.\n" +
+        "이전 계정에서 아직 서버로 보내지 못한 변경(질문 기록 삭제 포함)도 함께 사라져요. " +
+        "서버의 질문 기록은 7일이 지나면 저절로 지워져요."
 
 /** Three required items, each with its own checkbox and explanation; "다음" only when all are checked (AC-A01). */
 @Composable
@@ -156,9 +192,13 @@ fun AccountScreen(vm: AuthViewModel, onBack: (() -> Unit)?, modifier: Modifier =
     }
 }
 
-/** What withdrawal deletes (MVP §6.9.1, §7.1): the server holds only the account and consents. */
+/**
+ * What withdrawal deletes (MVP §6.9.1, §7.1; review F10): since cloud history the server keeps the account and consents,
+ * Q&A turns (7 days), medication schedules and dose records, and the registered conditions; `DELETE /v1/me` deletes
+ * them all, and D1 backups clear within 30 days (same words as consent item 2, [ConsentItem.HEALTH_DATA]).
+ */
 const val WITHDRAW_CONFIRM_TEXT =
     "탈퇴하면 아래 기록이 모두 지워지고 되돌릴 수 없어요.\n" +
-        "• 서버: 계정·동의 기록\n" +
-        "• 이 기기: 질병 정보, 복약 일정·기록, 질문과 답변 기록, 복약 알림\n" +
-        "카카오 연결도 끊어요."
+        "• 서버: 계정·동의 기록, 질문과 답변 기록(7일), 복약 일정·기록, 등록한 질병\n" +
+        "• 이 기기: 등록한 질병, 복약 일정·기록, 질문과 답변 기록, 복약 알림\n" +
+        "서버 백업에서는 30일 안에 완전히 지워져요. 카카오 연결도 끊어요."

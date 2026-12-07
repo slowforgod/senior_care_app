@@ -9,6 +9,8 @@ import carefull.domain.care.RecordResultCommand
 import carefull.domain.care.RefreshOccurrencesCommand
 import carefull.domain.care.SaveScheduleCommand
 import kotlinx.coroutines.flow.Flow
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /**
  * The only surface the UI sees. Every call is one atomic action; snapshots are published after commit only.
@@ -40,8 +42,22 @@ sealed interface ApplySyncResult {
     data class ContractError(val code: String) : ApplySyncResult
 }
 
-/** Same adapter as [CareRepository]. No transport, no acknowledge: pending is read-only. */
+/** Same adapter as [CareRepository]. The transport is carefull.sync.CloudSync (cloud-history). */
+@OptIn(ExperimentalTime::class)
 interface SyncEventStore {
+    /** The oldest [limit] unsent events, in the order they were written. */
     suspend fun pending(limit: Int): List<SyncEvent>
     suspend fun applyRemote(event: SyncEvent): ApplySyncResult
+
+    /** Removes these events from the outbox (server answered applied/duplicate, or refused them for good). */
+    suspend fun acknowledge(eventIds: Set<String>): Int
+
+    /** Server restore on an empty store (CareEngine.restoreSnapshot): null when the store was not empty. */
+    suspend fun restoreSnapshot(records: List<SyncEvent>, fences: Map<String, Long>): Int?
+
+    /**
+     * Server restore into a store that already has records written on this device before its first sync
+     * (CareEngine.mergeSnapshot). Only for a store none of whose events were ever sent. Returns the restored count.
+     */
+    suspend fun mergeSnapshot(records: List<SyncEvent>, fences: Map<String, Long>, now: Instant): Int
 }

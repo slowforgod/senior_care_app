@@ -16,7 +16,8 @@ enum class ConsentItem(val wire: String, val title: String, val explanation: Str
         wire = "health_data_server_storage",
         title = "건강정보 처리·서버 저장 (필수)",
         explanation = "직접 알려 주신 질병, 복약 알람과 복용 기록, 질문과 답변 기록을 우리 서버에 저장해요. " +
-            "질병 정보는 더 알맞은 건강 정보를 드리는 데만 써요. 질문과 답변 기록은 7일 뒤 지워지고, 탈퇴하면 모두 지워요.",
+            "질병 정보는 더 알맞은 건강 정보를 드리는 데만 써요. 질문과 답변 기록은 7일 뒤 지워지고, 탈퇴하면 모두 지워요. " +
+            "삭제한 기록은 백업에서 30일 안에 완전히 지워져요.",
     ),
     EXTERNAL_AI(
         wire = "external_ai_overseas_transfer",
@@ -28,5 +29,9 @@ enum class ConsentItem(val wire: String, val title: String, val explanation: Str
     ),
 }
 
-/** Sent with every login and stored per item on the server. */
-const val CONSENT_VERSION = "2026-12-04-draft"
+/**
+ * Sent with every login and stored per item on the server. 2026-12-06: item 2 states the 30-day backup deletion
+ * (cloud-history Q6); a stored session whose account agreed only to an older version is asked to agree again
+ * ([AuthViewModel.restore]).
+ */
+const val CONSENT_VERSION = "2026-12-06-draft"

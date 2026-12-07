@@ -737,7 +737,8 @@ final class CarefullFlowUITests: XCTestCase {
         element(app, "account_withdraw").tap()
         let confirmText = element(app, "account_withdraw_text")
         XCTAssertTrue(confirmText.waitForExistence(timeout: 10))
-        for part in ["서버: 계정·동의 기록", "질병 정보", "복약 일정·기록", "질문과 답변 기록", "복약 알림", "카카오 연결"] {
+        for part in ["서버: 계정·동의 기록, 질문과 답변 기록(7일), 복약 일정·기록, 등록한 질병", "이 기기: 등록한 질병",
+                     "30일 안에 완전히 지워져요", "카카오 연결"] {
             XCTAssertTrue(text(app, containing: part).exists, "confirmation does not mention \(part)")
         }
         screenshot(app, "auth-03-withdraw-confirm")
