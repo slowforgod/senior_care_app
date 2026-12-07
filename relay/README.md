@@ -50,6 +50,16 @@ Only the Kakao member number and nickname are stored. All app routes authenticat
   `wrangler.toml` (no `DB` binding, no `ALLOW_INSTALL_TOKEN`) no way to authenticate is configured, so every `/v1/chat`
   and `/v1/speech` answers 503 for the shipped app. Order: create D1 and apply the migration, put the secret, apply
   `PROPOSED-wrangler.diff` (with the real database id and `ALLOW_INSTALL_TOKEN = "1"`), then one `npx wrangler deploy`.
+- **Deploy risk, crisis notices (2026-12-08, 현 to choose before deploying the checkin branch).** `/v1/ask` now stops
+  self-harm words with `notice.code` `emergency_self_harm` (109) and vomiting blood / overdose with
+  `emergency_blood_overdose` (119). An installed app built before this change does not know these codes and shows
+  `check_failed` ("잠시 뒤에 다시 말씀해 주세요") instead, and its own device detector does not know the new words. Pick one:
+  (1) ship the app first and deploy the relay only once participants run it; or (2) until then, have `/v1/ask` send
+  `code:"emergency"` with the new 109/119 `text` (old apps show the relay's text for `emergency`). `/v1/checkin/reply`
+  is not affected (old apps show the relay's text). Details: docs/checkin-plan.md §11.
+- After any qa-rules change, `src/rag/data/rag-data.json` `rules_version` must equal the bundled rules version
+  (test `server bundle: exemplar vectors belong to the current qa-rules`, never skipped); otherwise the refusal
+  classifier fails closed and every unpatterned question answers `check_failed`.
 
 ## Speech (answer read-aloud, 2026-12-03)
 `POST /v1/speech`, same bearer token (session token), JSON `{"text": "<one answer sentence, 1-600 chars>"}` and no other key → `200 audio/mpeg`
