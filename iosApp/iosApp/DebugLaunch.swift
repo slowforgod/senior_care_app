@@ -44,6 +44,8 @@ enum DebugLaunch {
 
     /// `-CAREFULL_CLOCK_OFFSET_SEC <seconds>` (UI tests): shifts the app clock so tests do not depend on the wall clock.
     /// Compiled only under `#if DEBUG`; in Release the Kotlin offset stays 0.
+    /// While it is set, notification delivery and notification actions are not valid: iOS fires
+    /// the scheduled alarms at real time, while the app plans and records them on the shifted clock.
     static func applyClockOffset() {
         #if DEBUG
         // Read from the raw arguments: UserDefaults would treat a negative value ("-18000") as the next option name.

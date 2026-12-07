@@ -6,6 +6,10 @@
 - Fix (Debug only): `DebugClockOffset.millis` (iosMain, default 0) is added by the iOS `SystemAppClock`; Swift `DebugLaunch.applyClockOffset()` sets it from `-CAREFULL_CLOCK_OFFSET_SEC <sec>` and is called from `iOSApp.init()`. The Swift body exists only under `#if DEBUG`, so in Release nothing writes the holder and the offset stays 0. The value is read from `ProcessInfo.arguments`, not UserDefaults (a negative value like -18000 is parsed by UserDefaults as the next option name; this was the first r6 attempt's failure).
 - UI tests: `makeApp` always passes the offset, computed once per test process (static let) so the app runs at today's 03:00 KST; relaunches in a test share the frame. No commonMain change, so commonTest was not rerun.
 - Commits: dfb2c01 (hook + tests), a98574f (raw-argument read).
+- Independent review (Opus, read-only, new context) of dfb2c01..a98574f: PASS, nothing blocking. Release: the only writer of the offset is under `#if DEBUG`, and `SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG` is set only in the Debug configuration. Ordering and the 03:00 KST computation are correct (no DST in Korea; zone is fixed in the app).
+  - Non-blocking a (applied as a comment only): with the offset set, iOS fires notifications at real time while the app plans and records on the shifted clock, so notification delivery and actions are not valid in such a run. UI tests do not use notifications.
+  - Non-blocking b (not changed): a negative offset sits in the middle of `launchArguments`; the reviewer could not confirm by reading that later UserDefaults options stay aligned. r6 shows they do (the Q&A tests that need `-CAREFULL_RELAY_URL` passed). If it ever breaks, move the offset pair to the end of `launchArguments` in `makeApp`.
+- Round 5's "BLOCKED" (16/16 in one run) is resolved by r6.
 - Result: `build/senior-ui-xcodebuild-SE3-r6.log` (run at about 11:00 KST, daytime): Executed 16 tests, 0 failures, `** TEST SUCCEEDED **`, 1862s. FOCUS_RETAP 0, TAB_RETAP 0. The earlier "settings did not open" flake did not recur.
 
 ## 라운드 5 (2026-12-07): 독립 리뷰 4 반영 — 코드 반영 끝, UI 스위트 16/16 재확인은 BLOCKED
