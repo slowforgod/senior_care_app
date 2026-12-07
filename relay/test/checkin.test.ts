@@ -369,6 +369,10 @@ test("storage: the exchange is one encrypted turn (outcome checkin, slot and pro
     lines: [{ t: "general", text: "말씀해 주셔서 고마워요. 오늘도 편안한 하루 보내세요." }, { t: "end" }],
     checkin: { slot: "night", prompt: PROMPT },
   });
+  // restored by GET /v1/conversations with the additive `checkin` field
+  const listed = await handle(new Request("https://relay.example/v1/conversations", { headers: { authorization: `Bearer ${SESSION_TOKEN}` } }), h.env, h.deps);
+  const body = (await listed.json()) as { turns: Record<string, unknown>[] };
+  assert.deepEqual(body.turns.map((x) => [x.turn_id, x.outcome, x.question, x.checkin]), [[TURN_A, "checkin", reply, { slot: "night", prompt: PROMPT }]]);
 
   const [row] = h.summaries();
   assert.deepEqual(
