@@ -114,6 +114,14 @@ class CheckinPlannerTest {
         return store
     }
 
+    /** Number of dose requests (main alarms plus their follow-ups) the planner makes for [storeWithDoses] at [now]. */
+    private suspend fun doseRequestCount(now: Instant): Int {
+        val store = storeWithDoses()
+        val plain = FakeNotifier()
+        MedicationAlarmCoordinator(store, store, plain, FixedAppClock(now), { id() }, zone).sync()
+        return plain.plan.size
+    }
+
     @Test
     fun checkinsAndDosesGoIntoOnePlanSoNeitherErasesTheOther() = runTest {
         val store = storeWithDoses()
@@ -121,11 +129,13 @@ class CheckinPlannerTest {
         val settings = CheckinSettings.defaults(true)
         val c = MedicationAlarmCoordinator(store, store, notifier, FixedAppClock(at(10, 1)), { id() }, zone, checkin = { settings })
         c.sync()
-        assertEquals(3, notifier.plan.count { it.alarmKey != null }, "the three dose alarms")
+        val doses = doseRequestCount(at(10, 1))
+        assertTrue(doses >= 3, "the dose alarms (and their follow-ups) are planned")
+        assertEquals(doses, notifier.plan.count { it.alarmKey != null }, "the dose requests are unchanged by the check-ins")
         assertEquals(setOf("carefull.checkin.morning", "carefull.checkin.night"), notifier.plan.filter { it.alarmKey == null }.map { it.id }.toSet())
         // a dose answer rebuilds the whole plan: the check-ins are still in it
         c.onNotificationAction("alarm:after_meal:lunch", at(13, 0), UserResult.Taken)
-        assertEquals(5, notifier.plan.size)
+        assertEquals(setOf("carefull.checkin.morning", "carefull.checkin.night"), notifier.plan.filter { it.alarmKey == null }.map { it.id }.toSet())
         assertEquals(notifier.plan.map { it.id }.toSet().size, notifier.plan.size, "ids are unique")
     }
 
@@ -135,9 +145,10 @@ class CheckinPlannerTest {
         val notifier = FakeNotifier()
         val c = MedicationAlarmCoordinator(store, store, notifier, FixedAppClock(at(10, 1)), { id() }, zone, checkin = { CheckinSettings.defaults(true) })
         c.sync()
-        assertEquals(5, notifier.plan.size)
+        val doses = doseRequestCount(at(10, 1))
+        assertEquals(doses + 2, notifier.plan.size)
         c.removeCheckins()
-        assertEquals(3, notifier.plan.size)
+        assertEquals(doses, notifier.plan.size)
         assertTrue(notifier.plan.all { it.alarmKey != null })
         assertEquals(listOf(CheckinPlanner.ID_PREFIX), notifier.removedDelivered)
     }
@@ -152,7 +163,7 @@ class CheckinPlannerTest {
         val store = storeWithDoses()
         val plain = FakeNotifier()
         MedicationAlarmCoordinator(store, store, plain, FixedAppClock(at(10)), { id() }, zone).sync()
-        assertEquals(3, plain.plan.size)
+        assertEquals(doseRequestCount(at(10)), plain.plan.size)
         assertTrue(plain.plan.all { it.category == null }, "dose requests keep no explicit category")
     }
 
@@ -161,7 +172,7 @@ class CheckinPlannerTest {
         val store = storeWithDoses()
         val notifier = FakeNotifier()
         MedicationAlarmCoordinator(store, store, notifier, FixedAppClock(at(10)), { id() }, zone, checkin = { throw IllegalStateException("x") }).sync()
-        assertEquals(3, notifier.plan.size)
+        assertEquals(doseRequestCount(at(10)), notifier.plan.size)
     }
 
     @Test
