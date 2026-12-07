@@ -192,6 +192,27 @@ class MedicationPeriodEngineTest {
     }
 
     @Test
+    fun notificationActionWithTheSameAnswerAgainIsNotRecordedButADifferentOneIsACorrection() = runTest {
+        val store = InMemoryCareStore()
+        store.save(at(today, 10), MedicationPeriod(today, null))
+        val key = CareEngine.alarmKey(after30[2]) // dinner, 19:00
+        fun dinner(s: CareSnapshot) = s.occurrences.single { local(it.scheduledAt).date == today && local(it.scheduledAt).hour == 19 }
+        assertIs<MutationResult.Success>(store.recordAlarmResult(RecordAlarmResultCommand(id(), at(today, 19, 2), key, at(today, 19, 0), zone, UserResult.Unsure)))
+        val first = store.snap()
+
+        val same = store.recordAlarmResult(RecordAlarmResultCommand(id(), at(today, 19, 5), key, at(today, 19, 0), zone, UserResult.Unsure))
+        assertIs<MutationResult.Success>(same)
+        assertTrue(same.receipt.changedRecordIds.isEmpty(), "the same answer pressed again writes nothing")
+        assertEquals(first, store.snap(), "the same answer pressed again leaves the stored state unchanged")
+
+        val corrected = store.recordAlarmResult(RecordAlarmResultCommand(id(), at(today, 19, 7), key, at(today, 19, 0), zone, UserResult.Taken))
+        assertIs<MutationResult.Success>(corrected)
+        assertEquals(dinner(first).recordId, corrected.receipt.changedRecordIds.single(), "a different answer corrects the same dose")
+        assertEquals(SystemStatus.Responded, dinner(store.snap()).systemStatus)
+        assertEquals(UserResult.Taken, dinner(store.snap()).userResult)
+    }
+
+    @Test
     fun notificationActionCreatesTheDoseWhenTheAppWasNotOpenedThatDay() = runTest {
         val store = InMemoryCareStore()
         store.save(at(today, 10), MedicationPeriod(today, null))
