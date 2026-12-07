@@ -350,7 +350,7 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: launchTimeout), "title not rendered at largest text size")
         print("LARGE_TEXT title h=\(title.frame.size.height) w=\(title.frame.size.width) pt")
         XCTAssertFalse(element(app, "medication_call_119").exists, "119 button must not exist at largest text size")
-        assertOnScreen(app, "medication_disclaimer", "safety notice not visible at largest text size")
+        XCTAssertFalse(element(app, "medication_disclaimer").exists, "safety notice moved to 내 정보 (medication)")
         screenshot(app, "06-large-text-top")
         openSettings(app, step: 3)
         let save = element(app, "save")
@@ -376,7 +376,8 @@ final class CarefullFlowUITests: XCTestCase {
         let app = makeApp()
         app.launch()
         XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
-        assertOnScreen(app, "medication_disclaimer", "safety notice not on screen (medication)")
+        XCTAssertFalse(element(app, "medication_disclaimer").exists, "safety notice must not be pinned on medication")
+        XCTAssertFalse(element(app, "medication_disclaimer_full").exists, "safety notice must not be on medication")
         XCTAssertFalse(element(app, "medication_call_119").exists, "119 button must not exist (medication)")
 
         openSettings(app)
@@ -640,7 +641,7 @@ final class CarefullFlowUITests: XCTestCase {
         let area = element(app, "qa_answer_area")
         print("ANSWER_AREA_TYPING h=\(area.frame.size.height)")
         XCTAssertGreaterThanOrEqual(area.frame.size.height, 60, "answer area collapsed while typing")
-        assertOnScreen(app, "qa_disclaimer", "safety notice not on screen while typing (Q&A)")
+        XCTAssertFalse(element(app, "qa_disclaimer").exists, "Q&A notice moved to 내 정보")
         XCTAssertFalse(element(app, "qa_call_119").exists, "119 button must not exist (Q&A)")
         element(app, "qa_send").tap()
         // The Korean IME can swallow the first tap while it commits the last syllable: tap again if nothing started.
@@ -648,7 +649,7 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertTrue(text(app, containing: "언제부터").waitForExistence(timeout: 90), "no follow-up questions\n\(app.debugDescription)")
         screenshot(app, "qa-03-follow-up")
         // The answer scrolls to its newest line; the notice must stay on screen (지침 10).
-        assertOnScreen(app, "qa_disclaimer", "safety notice scrolled away under the answer (Q&A)")
+        XCTAssertFalse(element(app, "qa_disclaimer").exists, "Q&A notice moved to 내 정보")
         XCTAssertFalse(element(app, "qa_call_119").exists, "119 button must not exist under the answer (Q&A)")
 
         element(app, "qa_type").tap()
@@ -662,9 +663,10 @@ final class CarefullFlowUITests: XCTestCase {
         print("SYMPTOM_ANSWER \(advice.label)")
     }
 
-    /// Cloud read-aloud (2026-12-03): a typed question's answer is read with "읽어 주기" through the relay's /v1/speech.
-    /// The sound itself is not asserted (Simulator); the relay log shows the speech calls. Needs Secrets.xcconfig (relay).
-    func testQaAnswerIsReadAloudByCloudVoice() throws {
+    /// 현 2026-12-07: no "읽어 주기" / "그만 읽기" buttons and no reading switch on 건강 질문; a typed question's answer
+    /// still shows. (Auto read-aloud after a voice question stays; the Simulator cannot ask by voice.)
+    /// Needs Secrets.xcconfig (relay).
+    func testQaAnswerHasNoReadAloudControls() throws {
         let app = makeApp(login: .fakeSession)
         app.launch()
         let tab = element(app, "tab_qa")
@@ -676,15 +678,34 @@ final class CarefullFlowUITests: XCTestCase {
         // The Korean IME can swallow the first tap while it commits the last syllable: tap again if nothing started.
         if !element(app, "qa_question").waitForExistence(timeout: 5) { element(app, "qa_send").tap() }
         XCTAssertTrue(element(app, "qa_question").waitForExistence(timeout: 10), "question not sent\n\(app.debugDescription)")
-        let read = element(app, "qa_read")
-        XCTAssertTrue(read.waitForExistence(timeout: 120), "no finished answer\n\(app.debugDescription)")
+        XCTAssertTrue(element(app, "qa_line_0").waitForExistence(timeout: 120), "no answer shown\n\(app.debugDescription)")
+        sleep(3)
+        for id in ["qa_read", "qa_stop_reading", "qa_reading_toggle"] {
+            XCTAssertFalse(element(app, id).exists, "\(id) must not exist on 건강 질문")
+        }
         screenshot(app, "qa-tts-01-answer")
-        read.tap()
-        let stop = element(app, "qa_stop_reading")
-        XCTAssertTrue(stop.exists)
-        sleep(20) // let the clips be fetched and played
-        XCTAssertEqual(app.state, .runningForeground, "app went away while reading")
-        screenshot(app, "qa-tts-02-after-reading")
+    }
+
+    /// 내 정보 > 앱 사용시 유의사항 at the largest text size: both notices in full, under the title.
+    func testAccountShowsAppUsageNoticeAtLargestText() throws {
+        let app = makeApp(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], login: .fakeSession)
+        app.launch()
+        XCTAssertTrue(selectTab(app, "tab_account", until: "account_nickname"), "내 정보 tab did not open")
+        let title = element(app, "app_usage_notice_title")
+        scrollTo(app, title)
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "앱 사용시 유의사항 missing")
+        XCTAssertEqual(title.label, "앱 사용시 유의사항")
+        let med = element(app, "app_usage_notice_medication")
+        scrollTo(app, med)
+        XCTAssertTrue(med.waitForExistence(timeout: 10) && med.label.contains("이 앱은 위험한 수치나 응급 상황을 감지하지 않습니다."), "medication notice missing")
+        XCTAssertTrue(med.label.contains("의료기관 또는 119에 연락하세요."))
+        let qa0 = element(app, "app_usage_notice_qa_0")
+        scrollTo(app, qa0)
+        XCTAssertTrue(qa0.waitForExistence(timeout: 10) && qa0.label.contains("AI는 진단하거나 처방을 바꾸지 않아요."), "Q&A notice missing")
+        let qa1 = element(app, "app_usage_notice_qa_1")
+        scrollTo(app, qa1)
+        XCTAssertTrue(qa1.waitForExistence(timeout: 10) && qa1.label.contains("약과 치료는 의료진과 상의하세요."), "Q&A notice 2nd sentence missing")
+        screenshot(app, "account-usage-notice")
     }
 
     /// Login gate (MVP §6.1, project decision 2026-12-04): with a relay and no stored session the app opens on the
@@ -793,9 +814,11 @@ final class CarefullFlowUITests: XCTestCase {
         tapStable(app, firstResult(app, "taken"))
         XCTAssertTrue(text(app, containing: "기록했어요.").waitForExistence(timeout: 20))
         save("08-medication-recorded")
-        XCTAssertTrue(selectTab(app, "tab_qa", until: "qa_disclaimer"), "건강 질문 tab did not open")
+        XCTAssertTrue(selectTab(app, "tab_qa", until: "qa_conditions"), "건강 질문 tab did not open")
         save("09-qa")
         XCTAssertTrue(selectTab(app, "tab_account", until: "account_nickname"), "내 정보 tab did not open")
         save("10-my-info")
+        scrollTo(app, element(app, "app_usage_notice_qa_1"))
+        save("11-my-info-usage-notice")
     }
 }

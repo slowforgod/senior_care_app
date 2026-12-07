@@ -1,11 +1,7 @@
 package carefull.feature.medication
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +21,6 @@ import carefull.ui.MoreBelowHint
 import carefull.ui.PrimaryButton
 import carefull.ui.ScreenHeader
 import carefull.ui.SecondaryButton
-import carefull.ui.SafetyNotice
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -68,13 +63,12 @@ import kotlin.time.ExperimentalTime
 val MinTouchTarget = 56.dp
 
 /**
- * The fixed notice on the medication screen (MVP §6.7, 지침 10). Different from the Q&A notice
- * ([carefull.qa.integration.QaFeature.DISCLAIMER]); its wording is fixed by the project brief.
+ * The fixed medication safety notice (MVP §6.7). Shown in 내 정보 > 앱 사용시 유의사항, no longer on this screen
+ * (현 2026-12-07). Different from the Q&A notice ([carefull.qa.integration.QaFeature.DISCLAIMER]); its wording is fixed
+ * by the project brief.
  */
-/** First sentence of [MEDICATION_SAFETY_NOTICE], pinned by itself when the screen has little room. */
+/** First sentence of [MEDICATION_SAFETY_NOTICE]. */
 const val MEDICATION_SAFETY_NOTICE_FIRST = "이 앱은 위험한 수치나 응급 상황을 감지하지 않습니다."
-/** Pinned instead of the first sentence at the largest text sizes (fontScale >= 1.35), where even that is 3 lines. */
-const val MEDICATION_SAFETY_NOTICE_SHORT = "위험 수치·응급을 감지 못 해요. 이상하면 119·병원에"
 const val MEDICATION_SAFETY_NOTICE =
     "$MEDICATION_SAFETY_NOTICE_FIRST 몸이 이상하면 앱과 관계없이 의료기관 또는 119에 연락하세요."
 
@@ -144,7 +138,7 @@ fun MedicationFlowScreen(viewModel: MedicationFlowViewModel) {
 /**
  * First screen "오늘 드실 약": each dose is a card with its result buttons (지침 5: the daily task on top). Alarm settings
  * are a sub-screen in three steps (1/3 기간, 2/3 식사 시간, 3/3 알람 방식) with saving on the last step and erasing at
- * its bottom. The safety notice stays visible below (지침 10). View-model behaviour is unchanged: a
+ * its bottom. View-model behaviour is unchanged: a
  * card button calls [MedicationFlowViewModel.openOccurrence] then [MedicationFlowViewModel.selectResult].
  */
 @OptIn(ExperimentalTime::class)
@@ -163,19 +157,13 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
     val editable = state.hydrated && !state.storageUnavailable
     var lastTapped by remember { mutableStateOf<String?>(null) }
     val scroll = rememberScrollState()
-    // With little room (small phone, or the largest text sizes) a pinned notice would leave no space for the doses:
-    // the notice then opens the scrolling content right under the title and only the notice stays pinned.
-    val fontScale = LocalDensity.current.fontScale
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-    val largest = fontScale >= 1.35f
-    val roomy = maxHeight >= 520.dp && !largest
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 12.dp)) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("medication_scroll"),
             verticalArrangement = Arrangement.spacedBy(CarefullSizes.Gap),
         ) {
             ScreenHeader("복약", titleTag = "medication_title")
-            if (!roomy) SafetyNotice(listOf(MEDICATION_SAFETY_NOTICE), tag = "medication_disclaimer_full")
             Text("오늘 드실 약", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("today_heading"))
             state.today?.let { Text(koreanDate(it), fontSize = CarefullSizes.Small, color = CarefullColors.Ink2) }
             if (!state.hydrated && !state.storageUnavailable) Text("저장된 설정을 불러오는 중이에요.", fontSize = CarefullSizes.Small, modifier = Modifier.testTag("loading"))
@@ -213,13 +201,6 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
             else SecondaryButton("알람 설정 바꾸기", openSettings, Modifier.fillMaxWidth().testTag("open_alarm_settings"), enabled = state.hydrated)
         }
         MoreBelowHint(scroll)
-        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Always on screen (지침 10): the whole notice, or with little room its first sentence word for word.
-            SafetyNotice(
-                listOf(if (roomy) MEDICATION_SAFETY_NOTICE else if (largest) MEDICATION_SAFETY_NOTICE_SHORT else MEDICATION_SAFETY_NOTICE_FIRST),
-                tag = "medication_disclaimer",
-            )
-        }
     }
     }
 }
@@ -280,9 +261,6 @@ private fun AlarmSettingsScreen(viewModel: MedicationFlowViewModel, state: Medic
     val scroll = rememberScrollState()
     LaunchedEffect(step) { scroll.scrollTo(0) }
     fun go(to: Int) { dismissKeyboard(focusManager, keyboard); step = to }
-    // Decided from the whole window, which does not change with the keyboard, so nothing is re-measured as the keyboard rises.
-    val density = LocalDensity.current
-    val shortScreen = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } < 700.dp || density.fontScale >= 1.35f
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 12.dp)) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("settings_scroll"),

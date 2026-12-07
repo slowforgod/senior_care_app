@@ -23,7 +23,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -50,7 +49,6 @@ import carefull.feature.medication.MinTouchTarget
 import carefull.ui.CarefullColors
 import carefull.ui.CarefullSizes
 import carefull.ui.PrimaryButton
-import carefull.ui.SafetyNotice
 import carefull.ui.SecondaryButton
 
 /** Text sizes: large by default (MVP §8). */
@@ -78,13 +76,12 @@ fun qaPhaseText(p: QaPhase): String? = when (p) {
 
 /**
  * The Q&A screen (spec §9, §11; docs/ux/시니어-UX-UI-지침.md). Big text (≥ 18sp), high contrast, every control ≥ 56dp. No source text cards and no
- * "전체 보기": each sentence carries only its small source label. [disclaimer] is the fixed two-sentence notice that is
- * always visible (MVP §6.7); its wording is data supplied by the caller.
+ * "전체 보기": each sentence carries only its small source label. The fixed notices live in 내 정보 > 앱 사용시 유의사항
+ * (현 2026-12-07), not here.
  */
 @Composable
 fun QaScreen(
     vm: QaViewModel,
-    disclaimer: List<String>,
     onOpenHistory: () -> Unit,
     onOpenConditions: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -118,33 +115,22 @@ fun QaScreen(
                 HeaderButton("내 질환", "qa_conditions", Modifier.weight(1f), onOpenConditions)
                 HeaderButton("지난 대화", "qa_history", Modifier.weight(1f), onOpenHistory)
             }
-            // The notice is always on screen (지침 10). On a short screen (or the largest text) only its first sentence
-            // is pinned, word for word; the whole notice opens the answer area. Unsourced answers carry their own label.
-            val disclaimerInScroll = compact
-            if (disclaimerInScroll) SafetyNotice(disclaimer.take(1), tag = "qa_disclaimer")
-            else SafetyNotice(disclaimer, tag = "qa_disclaimer")
-
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("qa_answer_area"),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (disclaimerInScroll) SafetyNotice(disclaimer, tag = "qa_disclaimer_full")
                 s.question?.let { q ->
                     Text("질문: $q", fontSize = BodySize, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("qa_question"))
                 }
                 s.lines.forEachIndexed { i, line -> AnswerLineView(line, Modifier.testTag("qa_line_$i")) }
                 qaPhaseText(s.phase)?.let { Text(it, fontSize = BodySize, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("qa_phase")) }
                 s.message?.let { Text(qaMessageText(it), fontSize = BodySize, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("qa_message")) }
-                if (!entering) ReadingToggle(s.readingEnabled, vm::onReadingEnabledChanged)
             }
 
             when (s.phase) {
                 QaPhase.Recording -> MicButton("말하기 끝", recording = true, compact = compact, onClick = vm::onMicTapped)
                 QaPhase.Transcribing, QaPhase.Checking, QaPhase.Retrieving, QaPhase.Waiting -> CancelButton(vm)
-                QaPhase.Answering -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (s.canRead) BigOutlined("그만 읽기", Modifier.weight(1f).testTag("qa_stop_reading"), vm::onStopReading)
-                    BigOutlined("취소", Modifier.weight(1f).testTag("qa_cancel"), vm::onCancel)
-                }
+                QaPhase.Answering -> CancelButton(vm)
                 else -> IdleControls(s, vm, typing, compact) { typing = it }
             }
         }
@@ -176,12 +162,6 @@ fun AnswerLineView(line: ShownLine, modifier: Modifier = Modifier) {
 
 @Composable
 private fun IdleControls(s: QaUiState, vm: QaViewModel, typing: Boolean, compact: Boolean, setTyping: (Boolean) -> Unit) {
-    if (s.finished && s.canRead && !s.busy && !typing) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigOutlined("읽어 주기", Modifier.weight(1f).testTag("qa_read"), vm::onReadAloud)
-            BigOutlined("그만 읽기", Modifier.weight(1f).testTag("qa_stop_reading"), vm::onStopReading)
-        }
-    }
     if (typing || s.textOnly) {
         OutlinedTextField(
             value = s.draft,
@@ -227,14 +207,6 @@ private fun MicButton(label: String, recording: Boolean, compact: Boolean, onCli
 
 @Composable
 private fun CancelButton(vm: QaViewModel) = BigOutlined("취소", Modifier.fillMaxWidth().testTag("qa_cancel"), vm::onCancel)
-
-@Composable
-private fun ReadingToggle(enabled: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = MinTouchTarget), verticalAlignment = Alignment.CenterVertically) {
-        Text("답을 소리로 읽어 주기", fontSize = LabelSize, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        Switch(checked = enabled, onCheckedChange = onChange, modifier = Modifier.testTag("qa_reading_toggle"))
-    }
-}
 
 @Composable
 private fun BigButton(label: String, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
