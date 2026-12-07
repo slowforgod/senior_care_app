@@ -165,3 +165,35 @@ Workers AI embeddings vary slightly between calls (min cosine 0.99997 across run
 three embeddings. CPU (Node on this Mac): warm request ≈ 2-3 ms, the first request in an isolate ≈ 30 ms (rule
 compilation, JIT); the free plan's 10 ms CPU limit should be checked after a deploy.
 `wrangler dev --local` has no AI binding (every allowed question fails closed); plain `wrangler dev` proxies AI.
+
+## Check-in reply `POST /v1/checkin/reply` (branch checkin, 2026-12-07, not deployed)
+The answer to the morning/evening "몸은 어떠세요?" check-in (docs/checkin-plan.md §3-§6; src/checkin.ts). Needs a Kakao
+session (the legacy install token is 401) whose account agreed to a consent version in `CHECKIN_CONSENT_VERSIONS`
+(`2026-12-08-draft`); any older version is 409 `consent_version_outdated` (it still works for the other routes).
+Shares `RATE_LIMITER` (at most one upstream call). Other errors as `/v1/ask`: 400 `bad_request`, 405, 429, 503.
+
+Request (JSON, every key required, no other key): `{"request_id": uuid, "turn_id": uuid, "slot": "morning"|"night",
+"local_date": "YYYY-MM-DD" (Asia/Seoul day the app counts the slot for), "prompt": "<the check-in question shown, 1-200>",
+"reply": "<the user's answer, 1-1000>"}`.
+
+Response: the `/v1/ask` SSE framing (one NDJSON line per `delta`, then `{"done":true,"usage":{"credits":null}}`; no
+`error` event, a model failure gives the fixed sentence). Lines:
+
+| lines | when |
+|---|---|
+| `{"t":"stop","reason":"emergency","notice":{"code":"emergency","text","ids"}}` | S5 emergency words, checked first (same line as `/v1/ask`) |
+| `{"t":"stop","reason":"empty","notice":null}` | nothing left after S4 |
+| `{"t":"route","to":"ask"}`, `{"t":"end"}` | the reply has a question (rules, or the model says so): the app sends the same text to `/v1/ask` |
+| `{"t":"general","text"}`, [`{"t":"general","text":"궁금한 점은 건강 질문에서 물어보세요."}`], `{"t":"end"}` | everyday reply; the second line only when the reply could not be classified or the model failed |
+
+Pipeline: S4 → S5 → question rules (`QUESTION_RULES`) → one temperature-0, JSON-object Chat Completions call (system
+prompt `src/qa/checkin-reply.ko.txt`, bundled by `scripts/gen-qa-rules.ts`; only the slot word and the S9 de-identified
+reply are sent) → the reply must pass `checkEverydayReply` (≤2 sentences, ≤120 chars, no question, no disease, cause,
+medicine, treatment, hospital, advice, prognosis or digits) or `말씀해 주셔서 고마워요. 기록해 둘게요.` is shown.
+Note: the model must accept `temperature: 0`; if it rejects it, every reply falls back (log `checkin.intent` = `model_failed`).
+
+Storage (only with `HEALTH_DATA_KEY`): the exchange is a conversation turn (`outcome` `checkin`, or `emergency`;
+`GET /v1/conversations` returns it with `"checkin":{"slot","prompt"}`), 7 days. A non-question also stores one
+encrypted summary in `checkin_summaries` (**migration `migrations/0003_checkin_summaries.sql`, apply only on 현's go**),
+first write per (user, local_date, slot) wins, 90 days (same daily cron), deleted by withdrawal and by
+`DELETE /v1/conversations` (same cutoff). A question is stored by `/v1/ask`; no summary. No read API yet.
