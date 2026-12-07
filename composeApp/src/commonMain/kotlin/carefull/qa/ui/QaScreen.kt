@@ -12,12 +12,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.lazy.LazyListState
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.ExperimentalTime
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -93,9 +99,18 @@ fun QaScreen(
     LaunchedEffect(s.question) { if (s.question != null) { typing = false; focusManager.clearFocus(force = true) } }
     // Speech recognition could not be reached: open the text field right away (MVP §6.9.1).
     LaunchedEffect(s.message) { if (s.message == QaMessage.VoiceUnavailable) typing = true }
-    val scroll = rememberScrollState()
-    // Keep the newest sentence in view while an answer streams in.
-    LaunchedEffect(s.lines.size, s.phase, s.message) { scroll.animateScrollTo(scroll.maxValue) }
+    val listState = rememberLazyListState()
+    // Open the screen on the newest message, and keep the newest sentence in view while an answer streams in.
+    LaunchedEffect(s.thread.size, s.question, s.lines.size, s.phase, s.message) {
+        // Counted from the state, not from the last layout pass, which can lag behind it.
+        val last = s.thread.size + (if (s.question != null) 1 else 0) + (if (s.lines.isNotEmpty()) 1 else 0) +
+            (if (qaPhaseText(s.phase) != null) 1 else 0) + (if (s.message != null) 1 else 0) - 1
+        if (last >= 0) {
+            listState.scrollToItem(last)
+            listState.scrollBy(1_000_000f) // the end of a tall last item
+        }
+    }
+    LaunchedEffect(Unit) { vm.refresh() }
     val entering = typing || s.textOnly
     BoxWithConstraints(modifier.fillMaxSize()) {
         // Small phone, or the keyboard is up (the app pads for the IME): keep the answer area usable.
@@ -114,17 +129,7 @@ fun QaScreen(
                 HeaderButton("내 질환", "qa_conditions", Modifier.weight(1f), onOpenConditions)
                 HeaderButton("지난 대화", "qa_history", Modifier.weight(1f), onOpenHistory)
             }
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("qa_answer_area"),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                s.question?.let { q ->
-                    Text("질문: $q", fontSize = BodySize, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("qa_question"))
-                }
-                s.lines.forEachIndexed { i, line -> AnswerLineView(line, Modifier.testTag("qa_line_$i")) }
-                qaPhaseText(s.phase)?.let { Text(it, fontSize = BodySize, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("qa_phase")) }
-                s.message?.let { Text(qaMessageText(it), fontSize = BodySize, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("qa_message")) }
-            }
+            ChatList(s, Modifier.weight(1f).fillMaxWidth(), listState)
 
             when (s.phase) {
                 QaPhase.Recording -> MicButton("말하기 끝", recording = true, compact = compact, onClick = vm::onMicTapped)
@@ -138,6 +143,89 @@ fun QaScreen(
     }
 }
 
+/** Spacing between chat bubbles. */
+private val BubbleGap = 12.dp
+private val BubbleShape = RoundedCornerShape(16.dp)
+
+/**
+ * The conversation: earlier messages scrolled above, the newest at the bottom (the screen opens on it). The turn being
+ * asked/answered right now is the last part of the same list and keeps its testTags.
+ */
+@OptIn(ExperimentalTime::class)
+@Composable
+private fun ChatList(s: QaUiState, modifier: Modifier, listState: LazyListState) {
+    val zone = remember { TimeZone.of("Asia/Seoul") }
+    LazyColumn(modifier.testTag("qa_answer_area"), state = listState, verticalArrangement = Arrangement.spacedBy(BubbleGap)) {
+        items(s.thread.size, key = { s.thread[it].id }) { i ->
+            val m = s.thread[i]
+            val day = m.at?.toLocalDateTime(zone)?.date
+            val prev = if (i > 0) s.thread[i - 1].at?.toLocalDateTime(zone)?.date else null
+            if (day != null && day != prev) {
+                Text("${day.month.ordinal + 1}월 ${day.day}일", fontSize = CarefullSizes.Small, color = CarefullColors.Ink2, modifier = Modifier.testTag("chat_day_$i"))
+            }
+            ChatBubble(m, zone, Modifier.testTag("chat_msg_${m.id}"))
+        }
+        s.question?.let { q ->
+            item(key = "current-question") { UserBubble(q, null, Modifier.testTag("qa_question")) }
+        }
+        if (s.lines.isNotEmpty()) item(key = "current-answer") {
+            AssistantBubble(null) {
+                s.lines.forEachIndexed { i, line -> AnswerLineView(line, Modifier.testTag("qa_line_$i"), BubbleText, BubbleLabel) }
+            }
+        }
+        qaPhaseText(s.phase)?.let { item(key = "current-phase") { Text(it, fontSize = BodySize, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("qa_phase")) } }
+        s.message?.let { item(key = "current-message") { Text(qaMessageText(it), fontSize = BodySize, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("qa_message")) } }
+    }
+}
+
+@OptIn(ExperimentalTime::class)
+private fun clock(m: ChatMessage, zone: TimeZone): String? = m.at?.toLocalDateTime(zone)?.let { "${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}" }
+
+@OptIn(ExperimentalTime::class)
+@Composable
+private fun ChatBubble(m: ChatMessage, zone: TimeZone, modifier: Modifier = Modifier) = when (m) {
+    is ChatMessage.UserQuestion -> UserBubble(m.text, clock(m, zone), modifier)
+    is ChatMessage.AssistantAnswer -> AssistantBubble(clock(m, zone), modifier) { m.lines.forEach { AnswerLineView(it, textColor = BubbleText, labelColor = BubbleLabel) } }
+    is ChatMessage.SystemPrompt -> AssistantBubble(clock(m, zone), modifier) { Text(m.text, fontSize = BodySize, fontWeight = FontWeight.SemiBold, color = BubbleText) }
+}
+
+/** Chat bubbles (현 2026-12-07): the user's are purple and on the right, the app's dark gray and on the left. */
+private val UserBubbleColor = Color(0xFF5B2A9E) // white on it: 9.5:1
+private val AssistantBubbleColor = Color(0xFF3A3A40) // white on it: 11:1
+private val BubbleText = Color(0xFFFFFFFF)
+private val BubbleLabel = Color(0xFFE9E9EE)
+private val UserShape = RoundedCornerShape(20.dp, 4.dp, 20.dp, 20.dp)
+private val AssistantShape = RoundedCornerShape(4.dp, 20.dp, 20.dp, 20.dp)
+
+@Composable
+private fun TimeLabel(time: String?) {
+    if (time != null) Text(time, fontSize = CarefullSizes.Small, color = CarefullColors.Ink2)
+}
+
+@Composable
+private fun UserBubble(text: String, time: String?, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
+        TimeLabel(time)
+        Spacer(Modifier.size(6.dp))
+        Text(
+            text, fontSize = BodySize, color = BubbleText,
+            modifier = Modifier.weight(1f, fill = false).background(UserBubbleColor, UserShape).padding(horizontal = 16.dp, vertical = 12.dp),
+        )
+    }
+}
+
+@Composable
+private fun AssistantBubble(time: String?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.Bottom) {
+        Column(
+            Modifier.weight(1f, fill = false).background(AssistantBubbleColor, AssistantShape).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) { content() }
+        Spacer(Modifier.size(6.dp))
+        TimeLabel(time)
+    }
+}
+
 /** Below this height (small phone, or keyboard shown) the screen uses the compact layout. */
 private val CompactHeight = 640.dp
 
@@ -146,17 +234,18 @@ private fun HeaderButton(label: String, tag: String, modifier: Modifier, onClick
     SecondaryButton(label, onClick, modifier.testTag(tag))
 
 @Composable
-fun AnswerLineView(line: ShownLine, modifier: Modifier = Modifier) {
+fun AnswerLineView(line: ShownLine, modifier: Modifier = Modifier, textColor: Color = Color.Unspecified, labelColor: Color = CarefullColors.Ink2) {
     Column(modifier.fillMaxWidth()) {
         Text(
             line.text,
             fontSize = BodySize,
+            color = textColor,
             fontWeight = if (line.kind == ShownLine.Kind.Notice) FontWeight.SemiBold else FontWeight.Normal,
         )
         // Plain text, 18sp (지침 1, 6): "출처: 질병관리청 · 고혈압", or the no-source label for general knowledge.
         line.label?.let {
             val shown = if (line.kind == ShownLine.Kind.Sourced) "출처: $it" else it
-            Text(shown, fontSize = CarefullSizes.Small, color = CarefullColors.Ink2, modifier = Modifier.testTag("answer_label"))
+            Text(shown, fontSize = CarefullSizes.Small, color = labelColor, modifier = Modifier.testTag("answer_label"))
         }
     }
 }

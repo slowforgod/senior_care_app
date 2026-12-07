@@ -58,6 +58,7 @@ class QaFeature(platform: QaPlatform, history: QaHistoryStore, clock: AppClock, 
         clock = clock,
         ids = ids,
         scope = scope,
+        notices = notices,
     )
 
     val history = QaHistoryViewModel(history, notices, clock, scope).also { it.startRetention() }

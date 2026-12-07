@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /** Spec §11 states. */
 enum class QaPhase {
@@ -46,6 +47,11 @@ data class QaUiState(
     val message: QaMessage? = null,
     /** The finished answer is still being read aloud: the screen keeps 취소 visible (현 2026-12-07). */
     val speaking: Boolean = false,
+    /**
+     * Earlier messages of the conversation, oldest first (device history incl. the 7-day server-restored turns).
+     * The turn on screen ([question], [lines]) is the newest and is not in here until the next one starts.
+     */
+    val thread: List<ChatMessage> = emptyList(),
 ) {
     val busy: Boolean get() = phase in BUSY
     val finished: Boolean get() = phase in FINISHED
@@ -73,6 +79,7 @@ class QaViewModel(
     private val ids: IdGenerator,
     private val scope: CoroutineScope,
     readingEnabled: Boolean = true,
+    private val notices: QaNoticeTexts = QaNoticeTexts { it },
 ) {
     private val mutable = MutableStateFlow(QaUiState(readingEnabled = readingEnabled))
     val state: StateFlow<QaUiState> = mutable.asStateFlow()
@@ -82,6 +89,70 @@ class QaViewModel(
     private var speakingWatch: Job? = null
     private var pendingAudio: RecordedAudio? = null
     private val sessionTurns = mutableListOf<QaTurn>()
+    private var currentTurnId: String? = null
+    /** Turns whose save to the history store has finished. */
+    private val savedTurnIds = mutableSetOf<String>()
+
+    init {
+        refresh()
+    }
+
+    /**
+     * Loads the conversation shown above the newest turn from the history store (also after the user deleted turns on
+     * the history screen). The turn on screen is left out; a load failure leaves the thread as it was.
+     */
+    fun refresh() {
+        scope.launch {
+            // Saves that had finished before the store was read: only those can be missing because of a deletion.
+            val savedBefore = savedTurnIds.toSet()
+            val turns = try {
+                history.turns(clock.now())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return@launch
+            }
+            val stored = turns.map { it.id }.toSet()
+            // Turns that were saved and are gone from the store now were deleted: drop them from the screen, from the
+            // context sent with the next question and from the bookkeeping.
+            val gone = savedBefore - stored
+            sessionTurns.removeAll { it.id in gone }
+            savedTurnIds.removeAll(gone)
+            val id = currentTurnId
+            val s0 = mutable.value
+            val deleted = id != null && s0.question != null && s0.finished && id in gone
+            if (deleted) {
+                currentTurnId = null
+                speakingWatch?.cancel()
+                speakingWatch = null
+                readout?.stop()
+            }
+            mutable.update { s ->
+                val onScreen = if (deleted) null else id.takeIf { s.question != null }
+                val loaded = turns.filter { it.id != onScreen }.sortedBy { it.createdAt }.flatMap { it.toChatMessages(notices) }
+                // A turn moved up while its save is still running is not in the store yet: keep it.
+                val loadedIds = loaded.map { it.id }.toSet()
+                val pending = sessionTurns.map { it.id }.filter { it !in savedBefore && it !in stored }.toSet()
+                val keep = s.thread.filter { m -> m.id !in loadedIds && pending.any { m.id == "q-$it" || m.id == "a-$it" } }
+                val base = (loaded + keep).sortedBy { it.at ?: Instant.DISTANT_FUTURE }
+                if (deleted) s.copy(thread = base, question = null, lines = emptyList(), phase = QaPhase.Idle, speaking = false, message = null)
+                else s.copy(thread = base)
+            }
+        }
+    }
+
+    /** The finished turn on screen moves up into [QaUiState.thread] when the next one starts. */
+    private fun fresh(old: QaUiState, phase: QaPhase, question: String? = null, canRead: Boolean = false): QaUiState {
+        val id = currentTurnId
+        val moved = if (old.question != null && old.finished && id != null) {
+            listOf(ChatMessage.UserQuestion("q-$id", sessionTurns.lastOrNull { it.id == id }?.createdAt, old.question)) +
+                ChatMessage.AssistantAnswer("a-$id", sessionTurns.lastOrNull { it.id == id }?.createdAt, old.lines)
+        } else emptyList()
+        return QaUiState(
+            readingEnabled = old.readingEnabled, textOnly = old.textOnly, phase = phase, question = question, canRead = canRead,
+            thread = old.thread + moved,
+        )
+    }
 
     // ---- voice ----------------------------------------------------------------------------------------------
 
@@ -100,7 +171,7 @@ class QaViewModel(
             return
         }
         stopActive()
-        mutable.update { QaUiState(readingEnabled = it.readingEnabled, textOnly = it.textOnly, phase = QaPhase.Recording) }
+        mutable.update { fresh(it, QaPhase.Recording) }
         job = scope.launch {
             if (!voice.requestPermission()) {
                 mutable.update { it.copy(phase = QaPhase.Idle, textOnly = true, message = QaMessage.MicDenied) }
@@ -152,11 +223,10 @@ class QaViewModel(
         stopActive()
         val r = readouts.create(input, mutable.value.readingEnabled)
         readout = r
-        mutable.update {
-            QaUiState(readingEnabled = it.readingEnabled, textOnly = it.textOnly, phase = QaPhase.Checking, question = question, canRead = r.canRead)
-        }
         // One id for the request and the saved turn, so the relay's copy and the device copy are the same turn.
         val turnId = ids.newId()
+        mutable.update { fresh(it, QaPhase.Checking, question, r.canRead) }
+        currentTurnId = turnId
         if (!engine.isOnline()) {
             finish(turnId, question, input, emptyList(), engine.unavailableNotice().let { listOf(it) }, QaPhase.Error, "unavailable", message = QaMessage.Offline)
             return
@@ -241,6 +311,7 @@ class QaViewModel(
         scope.launch {
             try {
                 history.saveTurn(turn, topics)
+                savedTurnIds += turn.id
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -260,7 +331,7 @@ class QaViewModel(
     /** Cancel from any state: stop recording and wipe audio, cancel the request, stop reading, back to Idle. */
     fun onCancel() {
         stopActive()
-        mutable.update { QaUiState(readingEnabled = it.readingEnabled, textOnly = it.textOnly) }
+        mutable.update { fresh(it, QaPhase.Idle) }
     }
 
     /**
