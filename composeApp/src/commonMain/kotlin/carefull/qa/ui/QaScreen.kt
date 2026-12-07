@@ -102,7 +102,9 @@ fun QaScreen(
     val listState = rememberLazyListState()
     // Open the screen on the newest message, and keep the newest sentence in view while an answer streams in.
     LaunchedEffect(s.thread.size, s.question, s.lines.size, s.phase, s.message) {
-        val last = listState.layoutInfo.totalItemsCount - 1
+        // Counted from the state, not from the last layout pass, which can lag behind it.
+        val last = s.thread.size + (if (s.question != null) 1 else 0) + (if (s.lines.isNotEmpty()) 1 else 0) +
+            (if (qaPhaseText(s.phase) != null) 1 else 0) + (if (s.message != null) 1 else 0) - 1
         if (last >= 0) {
             listState.scrollToItem(last)
             listState.scrollBy(1_000_000f) // the end of a tall last item

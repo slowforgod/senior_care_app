@@ -89,6 +89,8 @@ class QaViewModel(
     private var pendingAudio: RecordedAudio? = null
     private val sessionTurns = mutableListOf<QaTurn>()
     private var currentTurnId: String? = null
+    /** Turns whose save to the history store has finished. */
+    private val savedTurnIds = mutableSetOf<String>()
 
     init {
         refresh()
@@ -100,6 +102,8 @@ class QaViewModel(
      */
     fun refresh() {
         scope.launch {
+            // Saves that had finished before the store was read: only those can be missing because of a deletion.
+            val savedBefore = savedTurnIds.toSet()
             val turns = try {
                 history.turns(clock.now())
             } catch (e: CancellationException) {
@@ -107,9 +111,25 @@ class QaViewModel(
             } catch (_: Exception) {
                 return@launch
             }
+            val stored = turns.map { it.id }.toSet()
             mutable.update { s ->
-                val onScreen = currentTurnId.takeIf { s.question != null }
-                s.copy(thread = turns.filter { it.id != onScreen }.sortedBy { it.createdAt }.flatMap { it.toChatMessages(notices) })
+                val id = currentTurnId
+                // The turn on screen was deleted from the history: it must not stay on screen or come back in the thread.
+                val deleted = id != null && s.question != null && s.finished && id in savedBefore && id !in stored
+                if (deleted) {
+                    sessionTurns.removeAll { it.id == id }
+                    savedTurnIds.remove(id)
+                    currentTurnId = null
+                }
+                val onScreen = if (deleted) null else id.takeIf { s.question != null }
+                val loaded = turns.filter { it.id != onScreen }.sortedBy { it.createdAt }.flatMap { it.toChatMessages(notices) }
+                // A turn moved up while its save is still running is not in the store yet: keep it.
+                val loadedIds = loaded.map { it.id }.toSet()
+                val pending = sessionTurns.map { it.id }.filter { it !in savedTurnIds && it !in stored }.toSet()
+                val keep = s.thread.filter { m -> m.id !in loadedIds && pending.any { m.id == "q-$it" || m.id == "a-$it" } }
+                val base = loaded + keep
+                if (deleted) s.copy(thread = base, question = null, lines = emptyList(), phase = QaPhase.Idle, speaking = false, message = null)
+                else s.copy(thread = base)
             }
         }
     }
@@ -284,6 +304,7 @@ class QaViewModel(
         scope.launch {
             try {
                 history.saveTurn(turn, topics)
+                savedTurnIds += turn.id
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -421,6 +421,21 @@ class QaViewModelTest {
     }
 
     @Test
+    fun deletedLastTurnLeavesTheScreenAndNeverReturnsInTheThread() = runTest {
+        val f = fixture()
+        f.engine.events = { flowOf(QaEvent.Append(general), QaEvent.Finished("completed")) }
+        f.vm.onDraftChanged("X"); f.vm.onSubmit(); advanceUntilIdle()
+        f.history.deleteAllTurns(now)
+        f.vm.refresh(); advanceUntilIdle()
+        assertNull(f.vm.state.value.question)
+        assertTrue(f.vm.state.value.lines.isEmpty())
+        f.vm.onDraftChanged("Y"); f.vm.onSubmit(); advanceUntilIdle()
+        assertTrue(f.vm.state.value.thread.isEmpty(), "X is gone from the thread")
+        assertEquals("Y", f.vm.state.value.question)
+        assertEquals(emptyList(), f.engine.asked.last().second, "X is not passed as context either")
+    }
+
+    @Test
     fun saveFailureKeepsTheAnswerAndShowsTheNotice() = runTest {
         val failing = object : QaHistoryStore by InMemoryQaHistoryStore() {
             override suspend fun saveTurn(turn: QaTurn, retrievedTopics: List<String>) = throw IllegalStateException("disk")
