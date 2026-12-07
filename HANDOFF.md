@@ -1,3 +1,10 @@
+# HANDOFF — carefull-cloud-history-2026-12-06 (Implementation attempt 4 = fix round 3 done, 2026-12-07)
+
+Resumed after 현's "다시 실행". Release simulator build BUILD SUCCEEDED (no `CAREFULL_*` launch keys in the binary),
+Android compile exit 0, `round3.md` written (harness/03-implementation/carefull-cloud-history-2026-12-06/round3.md).
+Code unchanged since 13826aa. Status READY_FOR_REVIEW → next: a new Code Review session on b2d937c..<this commit>.
+The "STOPPED" section below is the state at the stop; its "NOT done" list is now done.
+
 # HANDOFF — carefull-cloud-history-2026-12-06 (Implementation attempt 4 = fix round 3, STOPPED 2026-12-07 02:42Z on 현's "중단")
 
 Branch cloud-history, worktree /Users/user/Desktop/harness/carefull-auth. Start HEAD b2d937c (Code Review attempt 2,
