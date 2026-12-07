@@ -562,7 +562,9 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertFalse(text(app, containing: "12:30 약").exists)
         screenshot(app, "11-after-restart")
 
-        // change the same occurrence's result, restart again: the latest value wins
+        // change the same occurrence's result, restart again: the latest value wins. After a restart the first
+        // unrecorded dose (12:30) is the open card, so open the 08:30 card first.
+        tapStable(app, responded)
         tapStable(app, firstResult(app, "skipped"))
         XCTAssertTrue(text(app, containing: "기록했어요.").waitForExistence(timeout: 20))
         restart(app)

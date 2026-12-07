@@ -2,6 +2,12 @@ package carefull.feature.medication
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -183,8 +189,10 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
             if (todays.isEmpty() && editable) {
                 Text("오늘 예정된 알람이 없어요.", fontSize = CarefullSizes.Body, modifier = Modifier.testTag("empty_today"))
             }
-            // Every time of today in one block, before the cards (현 2026-12-07: not one at a time).
-            if (todays.isNotEmpty()) TodayOverview(todays)
+            // Every time of today as a compact card list (현 2026-12-07, like a medicine-list screen): time badge, status in
+            // words, one card open at a time for its result buttons (the first not yet recorded is open at the start).
+            var openId by remember { mutableStateOf<String?>(null) }
+            val shownId = openId ?: todays.firstOrNull { it.systemStatus != SystemStatus.Responded }?.recordId
             todays.forEach { o ->
                 val feedback = if (lastTapped == o.recordId) {
                     state.success?.takeIf { it == UiMessage.ResultSucceeded }
@@ -193,7 +201,11 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
                                 it == UiMessage.AlreadyTaken || it == UiMessage.AlreadySkipped || it == UiMessage.AlreadyUnsure
                         }
                 } else null
-                DoseCard(o, enabled = editable && !state.isSaving, feedback = feedback) { r ->
+                DoseCard(
+                    o, expanded = shownId == o.recordId, enabled = editable && !state.isSaving, feedback = feedback,
+                    onToggle = { openId = if (shownId == o.recordId) "" else o.recordId },
+                ) { r ->
+                    openId = o.recordId // stays open to show what was recorded
                     lastTapped = o.recordId
                     viewModel.openOccurrence(o.recordId)
                     viewModel.selectResult(r)
@@ -218,65 +230,59 @@ internal fun todaysOccurrences(all: List<OccurrenceEntry>, today: LocalDate?): L
 @OptIn(ExperimentalTime::class)
 internal fun overviewLine(o: OccurrenceEntry): String = "${formatLocalTime(o)} · ${statusLabel(o)}"
 
-/** All of today's times at a glance: one row per dose, status in words (a ✓ only adds to the word, 지침 1). */
+/** One dose of today: time badge, status in words and a coloured edge; pressing it opens the three result buttons. */
 @OptIn(ExperimentalTime::class)
 @Composable
-private fun TodayOverview(todays: List<OccurrenceEntry>) {
-    Column(
-        Modifier.fillMaxWidth().border(2.dp, CarefullColors.Primary, RoundedCornerShape(12.dp)).padding(16.dp).testTag("today_overview"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text("오늘 약 드실 시간 ${todays.size}번", fontSize = CarefullSizes.Body, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("overview_heading"))
-        todays.forEach { o ->
-            val done = o.systemStatus == SystemStatus.Responded && o.userResult == UserResult.Taken
-            val line = overviewLine(o)
-            Text(
-                (if (done) "✓ " else "") + line,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (done) CarefullColors.Success else CarefullColors.Ink,
-                modifier = Modifier.testTag("overview_${o.recordId}").semantics { contentDescription = line },
-            )
-        }
-    }
-}
-
-/** One dose of today: time, status in words, and the three result buttons right on the card. */
-@OptIn(ExperimentalTime::class)
-@Composable
-private fun DoseCard(o: OccurrenceEntry, enabled: Boolean, feedback: UiMessage?, onResult: (UserResult) -> Unit) {
+private fun DoseCard(o: OccurrenceEntry, expanded: Boolean, enabled: Boolean, feedback: UiMessage?, onToggle: () -> Unit, onResult: (UserResult) -> Unit) {
     val time = formatLocalTime(o)
     val status = statusLabel(o)
-    Column(
-        Modifier.fillMaxWidth().border(2.dp, CarefullColors.Border, RoundedCornerShape(12.dp)).padding(16.dp).testTag("occurrence_${o.recordId}"),
-        verticalArrangement = Arrangement.spacedBy(CarefullSizes.Gap),
+    val edge = when {
+        o.systemStatus == SystemStatus.Responded && o.userResult == UserResult.Taken -> CarefullColors.Success
+        o.systemStatus == SystemStatus.NoResponse || o.systemStatus == SystemStatus.NotificationFailed -> CarefullColors.Danger
+        else -> CarefullColors.Primary
+    }
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).border(2.dp, CarefullColors.Border, RoundedCornerShape(12.dp)).testTag("occurrence_${o.recordId}"),
     ) {
-        Text(
-            "$time · $status",
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.testTag("status_${o.recordId}").semantics { contentDescription = "$time $status" },
-        )
-        UserResult.entries.forEach { r ->
-            val chosen = o.systemStatus == SystemStatus.Responded && o.userResult == r
-            val tag = Modifier.fillMaxWidth().testTag("result_${r.wire}_${o.recordId}")
-            if (chosen) {
-                // The recorded answer: filled, with a check and "선택됨" (지침 1); pressing it again records it again.
-                PrimaryButton("✓ ${resultLabel(r)} · 선택됨", { onResult(r) }, tag.semantics { contentDescription = "${resultLabel(r)}, 선택됨" }, enabled = enabled)
-            } else {
-                SecondaryButton(resultLabel(r), { onResult(r) }, tag, enabled = enabled, fontSize = CarefullSizes.Body)
+        Box(Modifier.width(8.dp).fillMaxHeight().background(edge, RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp)))
+        Column(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = MinTouchTarget)
+                    .clickable(role = Role.Button, onClick = onToggle)
+                    .testTag("status_${o.recordId}")
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "$time $status, " + if (expanded) "기록 버튼 접기" else "눌러서 기록하기"
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(time, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = edge)
+                Text("$status", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(if (expanded) "⌃" else "›", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = CarefullColors.Ink2)
             }
-        }
-        feedback?.let {
-            val ok = it == UiMessage.ResultSucceeded
-            val already = it == UiMessage.AlreadyTaken || it == UiMessage.AlreadySkipped || it == UiMessage.AlreadyUnsure
-            Text(
-                messageText(it),
-                color = if (ok) CarefullColors.Success else if (already) CarefullColors.Ink else CarefullColors.Danger,
-                fontSize = CarefullSizes.Body,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.testTag(if (ok) "success" else if (already) "already_recorded" else "error"),
-            )
+            if (expanded) {
+                UserResult.entries.forEach { r ->
+                    val chosen = o.systemStatus == SystemStatus.Responded && o.userResult == r
+                    val tag = Modifier.fillMaxWidth().testTag("result_${r.wire}_${o.recordId}")
+                    if (chosen) {
+                        // The recorded answer: filled, with a check and "선택됨" (지침 1); pressing it again records it again.
+                        PrimaryButton("✓ ${resultLabel(r)} · 선택됨", { onResult(r) }, tag.semantics { contentDescription = "${resultLabel(r)}, 선택됨" }, enabled = enabled)
+                    } else {
+                        SecondaryButton(resultLabel(r), { onResult(r) }, tag, enabled = enabled, fontSize = CarefullSizes.Body)
+                    }
+                }
+            }
+            feedback?.let {
+                val ok = it == UiMessage.ResultSucceeded
+                val already = it == UiMessage.AlreadyTaken || it == UiMessage.AlreadySkipped || it == UiMessage.AlreadyUnsure
+                Text(
+                    messageText(it),
+                    color = if (ok) CarefullColors.Success else if (already) CarefullColors.Ink else CarefullColors.Danger,
+                    fontSize = CarefullSizes.Body,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.testTag(if (ok) "success" else if (already) "already_recorded" else "error"),
+                )
+            }
         }
     }
 }
