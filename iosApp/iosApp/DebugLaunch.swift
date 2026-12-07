@@ -42,6 +42,16 @@ enum DebugLaunch {
         #endif
     }
 
+    /// `-CAREFULL_CLOCK_OFFSET_SEC <seconds>` (UI tests): shifts the app clock so tests do not depend on the wall clock.
+    /// Compiled only under `#if DEBUG`; in Release the Kotlin offset stays 0.
+    static func applyClockOffset() {
+        #if DEBUG
+        guard let raw = UserDefaults.standard.string(forKey: "CAREFULL_CLOCK_OFFSET_SEC"), let sec = Int64(raw) else { return }
+        DebugClockOffset.shared.millis = sec * 1000
+        NSLog("DEBUG_CLOCK_OFFSET sec=%lld", sec)
+        #endif
+    }
+
     static var faults: StorageFaultInjector? {
         #if DEBUG
         removeKeyIfRequested()

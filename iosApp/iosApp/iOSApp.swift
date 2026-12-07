@@ -46,6 +46,10 @@ struct iOSApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        DebugLaunch.applyClockOffset() // before any clock reader is created (no-op in Release)
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()

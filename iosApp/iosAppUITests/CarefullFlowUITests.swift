@@ -25,9 +25,20 @@ final class CarefullFlowUITests: XCTestCase {
         case gate
     }
 
+    /// The app never creates dose occurrences that are already past and marks old ones as no-response after 3 h, so the
+    /// tests (meal times 08:00/12:00/18:00, after-meal 08:30 …) only hold before 08:30 KST. Run the app at today's 03:00
+    /// KST instead: computed once per test process so relaunches inside a test share the same frame (Debug-only hook).
+    private static let clockOffsetSec: Int = {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Seoul")!
+        let now = Date()
+        let target = cal.date(bySettingHour: 3, minute: 0, second: 0, of: now)!
+        return Int(target.timeIntervalSince(now).rounded())
+    }()
+
     private func makeApp(_ extra: [String] = [], login: Login = .off) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["-CAREFULL_NAMESPACE", namespace] + extra
+        app.launchArguments += ["-CAREFULL_NAMESPACE", namespace, "-CAREFULL_CLOCK_OFFSET_SEC", String(Self.clockOffsetSec)] + extra
         switch login {
         case .off: app.launchArguments += ["-CAREFULL_RELAY_URL", ""]
         case .fakeSession: app.launchArguments += ["-CAREFULL_TEST_SESSION", "1"]
