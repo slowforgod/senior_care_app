@@ -114,10 +114,9 @@ private fun SlotBlock(slot: CheckinSlot, setting: CheckinSlotSetting, vm: Checki
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("$name 질문", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-        Row(horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
-            ChoiceRow("켜기", setting.enabled, { vm.setEnabled(slot, true) }, Modifier.weight(1f).testTag("checkin_${tag}_on"))
-            ChoiceRow("끄기", !setting.enabled, { vm.setEnabled(slot, false) }, Modifier.weight(1f).testTag("checkin_${tag}_off"))
-        }
+        // Stacked, not side by side: a half-width row wraps "켜기" letter by letter next to "선택됨".
+        ChoiceRow("켜기", setting.enabled, { vm.setEnabled(slot, true) }, Modifier.testTag("checkin_${tag}_on"))
+        ChoiceRow("끄기", !setting.enabled, { vm.setEnabled(slot, false) }, Modifier.testTag("checkin_${tag}_off"))
         if (setting.enabled) {
             Text("물어볼 시각", fontSize = CarefullSizes.Body)
             Text(
