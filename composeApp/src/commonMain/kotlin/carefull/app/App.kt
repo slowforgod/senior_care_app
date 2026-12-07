@@ -174,12 +174,15 @@ fun App(
                         val local = ready.repository as? CloudLocalState
                         when (val owner = local?.owner()) {
                             null -> {
+                                // never bind a half-erased store (PhasedDeviceData.claim finishes the erase first)
+                                check(local?.erasePending() != true) { "erase unfinished" }
                                 local?.bindOwner(ref)
                                 true
                             }
                             else -> owner == ref
                         }
                     },
+                    erasing = { ready -> (ready.repository as? CloudLocalState)?.erasePending() == true },
                 ),
             )
         }

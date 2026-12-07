@@ -5,13 +5,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { createHash, createHmac, hkdfSync } from "node:crypto";
-import { aad, healthKey, open, seal } from "../src/crypto.ts";
+import { createDecipheriv, createHash, createHmac, hkdfSync } from "node:crypto";
+import { aad, ENCRYPTION_INFO, FINGERPRINT_INFO, healthKey, open, seal } from "../src/crypto.ts";
 import { purgeExpiredTurns, runDailyPurge, storeTurn, TURN_RETENTION_MS } from "../src/history.ts";
 import { canonicalBody, parseSyncBody, validateEvent } from "../src/sync.ts";
 import { deleteCutoff } from "../src/data.ts";
 import { parseStrict } from "../src/strict-json.ts";
-import { USER_DATA_TABLES, deleteUserData } from "../src/auth.ts";
+import { ACCEPTED_CONSENT_VERSIONS, USER_DATA_TABLES, deleteUserData } from "../src/auth.ts";
 import { handle, sha256Hex, type Deps, type Env, type LogEntry } from "../src/worker.ts";
 import { FakeD1 } from "./fake-d1.ts";
 import { SESSION_TOKEN, SESSION_USER_ID, sessionDb } from "./session-fixture.ts";
@@ -31,7 +31,9 @@ async function key() {
 
 async function setup(opts: { env?: Partial<Env>; allow?: boolean } = {}) {
   const db = await sessionDb();
-  db.raw.prepare("INSERT INTO users (id, kakao_id, nickname, created_at) VALUES (?, ?, ?, ?)").run(OTHER_USER, "4099999999", "이영수", 0);
+  db.raw
+    .prepare("INSERT INTO users (id, kakao_id, nickname, created_at, consent_version) VALUES (?, ?, ?, ?, ?)")
+    .run(OTHER_USER, "4099999999", "이영수", 0, ACCEPTED_CONSENT_VERSIONS[0]);
   db.raw
     .prepare("INSERT INTO sessions (token_sha256, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)")
     .run(await sha256Hex(OTHER_TOKEN), OTHER_USER, 0, 4_000_000_000_000);
@@ -88,6 +90,22 @@ test("crypto: AES-GCM envelope round-trips; AAD, version and tampering are bound
   assert.equal(await open(k, 1, aad("care_record", "u1", "r1:1"), Array.from(blob)), "복용함");
   const other = await seal(k, aad("care_record", "u1", "r1:1"), "복용함");
   assert.ok(!Buffer.from(other).equals(Buffer.from(blob)), "random IV per write");
+
+  // review F11: the AES key is HKDF(secret, ENCRYPTION_INFO), not the secret itself, and not the fingerprint key
+  assert.notEqual(ENCRYPTION_INFO, FINGERPRINT_INFO);
+  const secret = Buffer.from(KEY_B64, "base64");
+  const iv = Buffer.from(blob.slice(1, 13));
+  const body = Buffer.from(blob.slice(13, blob.length - 16));
+  const tag = Buffer.from(blob.slice(blob.length - 16));
+  const decryptWith = (k: Buffer) => {
+    const d = createDecipheriv("aes-256-gcm", k, iv);
+    d.setAAD(aad("care_record", "u1", "r1:1"));
+    d.setAuthTag(tag);
+    return Buffer.concat([d.update(body), d.final()]).toString("utf8");
+  };
+  assert.equal(decryptWith(Buffer.from(hkdfSync("sha256", secret, Buffer.alloc(0), ENCRYPTION_INFO, 32))), "복용함", "HKDF(secret, encryption label)");
+  assert.throws(() => decryptWith(secret), "the raw secret is not the AES key");
+  assert.throws(() => decryptWith(Buffer.from(hkdfSync("sha256", secret, Buffer.alloc(0), FINGERPRINT_INFO, 32))), "nor the fingerprint key");
 
   assert.equal(await healthKey({}), null);
   assert.equal(await healthKey({ HEALTH_DATA_KEY: KEY_B64 }), null, "version required");
@@ -538,6 +556,37 @@ test("data routes: log lines carry route, status and counts only — no content 
 });
 
 // ---- withdrawal (AC-W01) -----------------------------------------------------------------------------------------
+
+test("consent: data routes read or write health data only at an accepted consent version; deletes stay allowed (review F11)", async () => {
+  const s = await setup();
+  const k = await key();
+  await storeTurn(s.db.asD1(), k, SESSION_USER_ID, TURN_A, NOW - DAY, "answered", { question: "혈압약 언제?", lines: [] });
+  for (const version of ["2025-01-01-old", null]) {
+    s.db.raw.prepare("UPDATE users SET consent_version = ? WHERE id = ?").run(version, SESSION_USER_ID);
+    for (const [method, path, body] of [
+      ["GET", "/v1/conversations"],
+      ["GET", "/v1/sync/records"],
+      ["GET", "/v1/me/conditions"],
+      ["PUT", "/v1/me/conditions", { codes: ["hypertension"] }],
+      ["POST", "/v1/sync/events", { events: [] }],
+    ] as [string, string, unknown?][]) {
+      const r = await s.call(method, path, body);
+      assert.equal(r.status, 409, `${method} ${path} at ${version}`);
+      assert.equal(r.body.error.code, "consent_version_outdated");
+    }
+  }
+  assert.equal((s.db.raw.prepare("SELECT COUNT(*) AS n FROM user_conditions").get() as { n: number }).n, 0, "nothing written");
+  // deletes still work for an outdated consent
+  assert.equal((await s.call("DELETE", `/v1/conversations/${TURN_A}`)).status, 204);
+  assert.equal((await s.call("DELETE", "/v1/conversations")).status, 204);
+  // the server's list decides (ACCEPTED_CONSENT_VERSIONS overrides the default)
+  s.db.raw.prepare("UPDATE users SET consent_version = ? WHERE id = ?").run("2025-01-01-old", SESSION_USER_ID);
+  s.env.ACCEPTED_CONSENT_VERSIONS = "2025-01-01-old";
+  assert.equal((await s.call("GET", "/v1/me/conditions")).status, 200);
+  // the other user (current version) is unaffected by the caller's state
+  s.env.ACCEPTED_CONSENT_VERSIONS = undefined;
+  assert.equal((await s.call("GET", "/v1/me/conditions", undefined, OTHER_TOKEN)).status, 200);
+});
 
 test("withdrawal: every table with a user column is in USER_DATA_TABLES and DELETE /v1/me empties it for that user only", async () => {
   const s = await setup();

@@ -1,6 +1,8 @@
 package carefull.app
 
+import carefull.auth.DeviceClaim
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -87,5 +89,57 @@ class PhasedDeviceDataTest {
         val data = PhasedDeviceData(CompletableDeferred(Store()), { null }, { events += "forget" }, { throw IllegalStateException("disk") }, { events += "rebuild" })
         assertFailsWith<IllegalStateException> { data.eraseAll() }
         assertEquals(listOf("forget", "rebuild"), events)
+    }
+
+    @Test
+    fun claimOnAStoreThatCouldNotOpenFailsInsteadOfPassing() = runTest {
+        // review F11: no session is kept without the account check
+        val couldNotOpen = CompletableDeferred<Store?>().apply { complete(null) }
+        val data = PhasedDeviceData(couldNotOpen, { null }, {}, {}, {}, bind = { _, _ -> true })
+        assertFailsWith<IllegalStateException> { data.claim("a".repeat(64)) }
+        assertFalse(data.eraseUnfinished())
+    }
+
+    @Test
+    fun claimWaitsForTheStore() = runTest {
+        val opened = CompletableDeferred<Store?>()
+        val data = PhasedDeviceData(opened, { null }, {}, {}, {}, bind = { _, _ -> true })
+        val claim = async { data.claim("a".repeat(64)) }
+        runCurrent()
+        assertFalse(claim.isCompleted)
+        opened.complete(Store())
+        assertEquals(DeviceClaim.Ours, claim.await())
+    }
+
+    @Test
+    fun anUnfinishedEraseIsFinishedBeforeAnyAccountIsBound() = runTest {
+        // review F9: whichever account signs in next, the erase completes first
+        val events = mutableListOf<String>()
+        var erasing = true
+        val data = PhasedDeviceData(
+            CompletableDeferred(Store()),
+            stopScreens = { events += "opening"; null },
+            forgetMemory = {},
+            erase = { events += "erase"; erasing = false },
+            rebuild = { events += "rebuild" },
+            bind = { _, ref -> events += "bind:${ref.take(1)}"; true },
+            erasing = { erasing },
+        )
+        assertTrue(data.eraseUnfinished())
+        assertEquals(DeviceClaim.Ours, data.claim("a".repeat(64)))
+        assertEquals(listOf("opening", "erase", "rebuild", "bind:a"), events)
+        assertFalse(data.eraseUnfinished())
+    }
+
+    @Test
+    fun anUnfinishedEraseThatFailsAgainFailsTheClaimWithoutBinding() = runTest {
+        val events = mutableListOf<String>()
+        val data = PhasedDeviceData(
+            CompletableDeferred(Store()), { null }, {}, { throw IllegalStateException("disk") }, {},
+            bind = { _, _ -> events += "bind"; true },
+            erasing = { true },
+        )
+        assertFailsWith<IllegalStateException> { data.claim("a".repeat(64)) }
+        assertTrue(events.isEmpty())
     }
 }

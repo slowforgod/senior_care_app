@@ -116,10 +116,14 @@ class SqlCareStore internal constructor(
     override suspend fun restoreConditions(codes: Set<String>, now: Instant) =
         qaWrite("cloud_restore_conditions") { SqlQaCodec.setConditions(it, codes, now.toEpochMilliseconds()) }
 
-    override suspend fun forgetCloud() {
-        val unsent = pending(Int.MAX_VALUE).map { it.eventId }.toSet()
-        if (unsent.isNotEmpty()) acknowledge(unsent)
-        qaWrite("cloud_forget") { it.execute(SqlCloudCodec.WIPE); Unit }
+    override suspend fun forgetCloud() = dropOutboxWith("cloud_forget") { it.execute(SqlCloudCodec.FORGET) }
+    override suspend fun beginErase() = dropOutboxWith("cloud_begin_erase") { SqlCloudCodec.beginErase(it) }
+    override suspend fun erasePending(): Boolean = qaRead { SqlCloudCodec.items(it, SqlCloudCodec.ERASE).isNotEmpty() }
+    override suspend fun eraseDone() = qaWrite("cloud_erase_done") { SqlCloudCodec.clear(it, SqlCloudCodec.ERASE, SqlCloudCodec.PENDING) }
+
+    /** Every unsent event leaves the outbox and [extra] runs, in one transaction (also when the outbox is empty). */
+    private suspend fun dropOutboxWith(kind: String, extra: (SqlSession) -> Unit) {
+        transact(kind, extra, always = true) { s -> CareEngine.acknowledge(s, s.outbox.mapTo(mutableSetOf()) { it.eventId }) }
     }
 
     // ---- Q&A history (spec §10.8) -------------------------------------------------------------------------------
@@ -204,21 +208,27 @@ class SqlCareStore internal constructor(
         if (forWrite || b.commit == CommitDisposition.Unknown) throw b
     }
 
-    private suspend fun <R> transact(kind: String, extra: (SqlSession) -> Unit = {}, block: (CareState) -> Transition<R>): R {
+    /** [always]: commit [extra] even when [block] changes nothing (by default an unchanged state writes nothing). */
+    private suspend fun <R> transact(
+        kind: String,
+        extra: (SqlSession) -> Unit = {},
+        always: Boolean = false,
+        block: (CareState) -> Transition<R>,
+    ): R {
         currentCoroutineContext().ensureActive() // cancelled before anything started: nothing to undo
         return mutex.withLock {
             requireUsable(forWrite = true)
             // Blocking disk I/O (fsync) stays off the caller's (UI) thread. The block itself never suspends, so the
             // BEGIN..COMMIT critical section cannot be interleaved or cancelled half-way; cancellation is only seen
             // after the committed state has been published.
-            withContext(Dispatchers.IO) { writeLocked(kind, extra, block) }
+            withContext(Dispatchers.IO) { writeLocked(kind, extra, always, block) }
         }
     }
 
-    private fun <R> writeLocked(kind: String, extra: (SqlSession) -> Unit, block: (CareState) -> Transition<R>): R {
+    private fun <R> writeLocked(kind: String, extra: (SqlSession) -> Unit, always: Boolean, block: (CareState) -> Transition<R>): R {
         val before = state
         val transition = block(before)
-        if (transition.state === before) return transition.result
+        if (transition.state === before && !always) return transition.result
         // Everything that can throw for reasons of content happens before BEGIN.
         val plan = try {
             SqlStateCodec.validate(transition.state)

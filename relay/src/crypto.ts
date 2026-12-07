@@ -1,7 +1,9 @@
 // Application-level encryption of health content at rest (MVP §7.1; cloud-history design §3).
 //
-// AES-256-GCM (WebCrypto). Key: the Worker secret HEALTH_DATA_KEY (base64 of 32 bytes) with HEALTH_DATA_KEY_VERSION
-// (a positive integer stored next to each row as key_version). Without a valid key every caller fails closed: nothing
+// AES-256-GCM (WebCrypto). Key: derived with HKDF-SHA-256 (empty salt, info ENCRYPTION_INFO) from the Worker secret
+// HEALTH_DATA_KEY (base64 of 32 bytes); HEALTH_DATA_KEY_VERSION (a positive integer) is stored next to each row as
+// key_version. The secret itself is only HKDF input, never a key (cloud-history review F11: strict key separation;
+// changed before anything was deployed, so no stored row needed re-encryption). Without a valid key every caller fails closed: nothing
 // is written in plaintext and nothing is read.
 //
 // Envelope: format byte (1) | 12 random IV bytes | ciphertext + 16-byte tag. The AAD binds a blob to its purpose,
@@ -9,7 +11,7 @@
 // The key never appears in a log line, an error or a response.
 //
 // Receipt fingerprints (sync.ts) are a keyed MAC, never a plain hash of health content: HMAC-SHA-256 under a key derived
-// from the same secret with HKDF-SHA-256 and its own label (FINGERPRINT_INFO), so without the secret a stored
+// from the same secret with HKDF-SHA-256 and its own label (FINGERPRINT_INFO, distinct from ENCRYPTION_INFO), so without the secret a stored
 // fingerprint cannot be checked against guessed contents (cloud-history review F1).
 //
 // Key rotation is not implemented: only the configured HEALTH_DATA_KEY_VERSION decrypts. A row under another version is
@@ -20,9 +22,11 @@ import type { Env } from "./worker.ts";
 const ENVELOPE_FORMAT = 1;
 const IV_BYTES = 12;
 export const FINGERPRINT_INFO = "carefull:v1:fingerprint";
+export const ENCRYPTION_INFO = "carefull:v1:encryption";
 
 export interface HealthKey {
   version: number;
+  /** AES-256-GCM key derived from the secret (HKDF, info ENCRYPTION_INFO). */
   key: CryptoKey;
   /** HMAC-SHA-256 key for receipt fingerprints, derived from the secret (HKDF, info FINGERPRINT_INFO). */
   fingerprintKey: CryptoKey;
@@ -54,15 +58,10 @@ async function importKey(raw: string, versionText: string): Promise<HealthKey | 
   }
   if (bytes.length !== 32) return null;
   try {
-    const key = await crypto.subtle.importKey("raw", bytes, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
     const ikm = await crypto.subtle.importKey("raw", bytes, "HKDF", false, ["deriveKey"]);
-    const fingerprintKey = await crypto.subtle.deriveKey(
-      { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: new TextEncoder().encode(FINGERPRINT_INFO) },
-      ikm,
-      { name: "HMAC", hash: "SHA-256", length: 256 },
-      false,
-      ["sign"],
-    );
+    const hkdf = (info: string) => ({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: new TextEncoder().encode(info) });
+    const key = await crypto.subtle.deriveKey(hkdf(ENCRYPTION_INFO), ikm, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    const fingerprintKey = await crypto.subtle.deriveKey(hkdf(FINGERPRINT_INFO), ikm, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
     return { version: Number(versionText), key, fingerprintKey };
   } catch {
     return null;

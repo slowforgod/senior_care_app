@@ -1,3 +1,42 @@
+# HANDOFF — carefull-cloud-history-2026-12-06 (Implementation attempt 4 = fix round 3, STOPPED 2026-12-07 02:42Z on 현's "중단")
+
+Branch cloud-history, worktree /Users/user/Desktop/harness/carefull-auth. Start HEAD b2d937c (Code Review attempt 2,
+NEEDS_CHANGES F9/F10/F11). Stopped at a safe point: all code for F9/F10/F11 is written and tested and is in the commit
+that adds this section ("클라우드 기록: Code Review 2차 finding 수정 (라운드 3, 중단 시점)"). Nothing uncommitted.
+
+Done (tests below pass on this tree):
+- F9: durable erase marker `cloud_state` `erase/pending`. `CloudLocalState.beginErase()` = one SQLite transaction that
+  drops the outbox + every cloud_state row (owner, restore, turn deletes, conditions) and sets the marker; it is the
+  eraser's first step (fails → nothing erased, `cloud_mark`). `forgetCloud()` now atomic (outbox + rows, keeps marker);
+  `eraseDone()` only when every step succeeded. `CloudSync.runOnce` stops with `skip=erase_unfinished` while set (no
+  request, no binding). `DeviceData.eraseUnfinished()`; `PhasedDeviceData.claim` finishes an unfinished erase before
+  binding (any account); App bind refuses a half-erased store; `AuthViewModel.restore` finishes it at start (failure →
+  NeedsConsent + new `AuthMessage.EraseResumeDeviceDataLeft`, session cleared).
+  Kill test: `SqlQaHistorySuite.anEraseKilledAfterTheMedicationStepSendsNothingOfTheOldAccountAndIsFinishedAtItsNextLogin`
+  (real encrypted SQLite, reopen = kill, A signs in → only me/records/conversations, no delete/tombstone).
+- F10: `WITHDRAW_CONFIRM_TEXT` server line = 계정·동의 기록, 질문과 답변 기록(7일), 복약 일정·기록, 등록한 질병; device line
+  uses 등록한 질병; "서버 백업에서는 30일 안에 완전히 지워져요." (matches consent item 2). Withdrawal result messages
+  now say "서버와 이 기기의 기록". AuthViewModelTest + UI test `testWithdrawConfirmation…` updated.
+- F11: claim fails closed when the store did not open; AES key = HKDF(secret, info `carefull:v1:encryption`) (fingerprint
+  label unchanged, version field kept, nothing deployed so no migration — local dev D1 rows from before must be
+  recreated); data routes answer 409 `consent_version_outdated` unless `users.consent_version` is accepted (DELETE routes
+  exempt so users can always delete; /v1/ask not changed); a refused turn delete stays queued while the restore is
+  pending and the restore skips those turns (also delete-all cutoff). Emergency flag/time left as designed.
+
+Last checks (this tree): relay `npm test` 145 / 143 pass / 0 fail / 2 skipped; `npx tsc --noEmit` exit 0;
+`./gradlew :composeApp:iosX64Test` 498 tests, 0 failed, 0 skipped; network sources check + its test exit 0;
+`git diff --check` clean; Debug `build-for-testing` (iPhone 17 D381E8EA) TEST BUILD SUCCEEDED; UI tests
+testConsentThenNextShowsKakaoLoginScreen, testWithdrawConfirmationListsWhatIsDeletedAndOfflineDeletesNothing,
+testQaAnswerIsReadAloudByCloudVoice 3/3 passed.
+
+NOT done:
+- Release simulator build: first run exited 137 (process killed, cause not determined), the retry was stopped by the
+  "중단". Run: `xcodebuild build -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Release -destination
+  'generic/platform=iOS Simulator' -derivedDataPath <scratch>`.
+- Android compile (`ANDROID_HOME=~/Library/Android/sdk ./gradlew :composeApp:compileDebugKotlinAndroid`) not run.
+- `harness/03-implementation/carefull-cloud-history-2026-12-06/round3.md` not written (content = this section).
+- Then: new Code Review session on the delta b2d937c..<this commit>.
+
 # HANDOFF — carefull-cloud-history-2026-12-06 (Implementation attempt 3 = fix round 2 done, 2026-12-07)
 
 Branch `cloud-history`, worktree `/Users/user/Desktop/harness/carefull-auth`. Round 2 fixes Code Review round 1

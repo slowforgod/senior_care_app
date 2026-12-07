@@ -44,6 +44,8 @@ enum class AuthMessage {
     ConsentUpdated,
     /** The other account's records could not all be erased; nothing was signed in. */
     OtherAccountEraseFailed,
+    /** At start: an erase left unfinished last time still could not erase everything; nothing was signed in. */
+    EraseResumeDeviceDataLeft,
 }
 
 data class AuthUiState(
@@ -114,6 +116,13 @@ class AuthViewModel(
     fun restore(): Job = scope.launch {
         if (pending.isPending()) {
             resumeWithdrawal()
+            return@launch
+        }
+        // an erase the app did not finish last time (review F9; e.g. killed while erasing another account's records):
+        // finished before any session opens. Until it is, nothing of the store is sent (CloudSync).
+        if (eraseUnfinished() && !eraseDevice()) {
+            store.clear()
+            mutable.value = AuthUiState(phase = AuthPhase.NeedsConsent, message = AuthMessage.EraseResumeDeviceDataLeft)
             return@launch
         }
         val session = store.load()
@@ -192,6 +201,15 @@ class AuthViewModel(
                 else -> AuthMessage.WithdrawalResumedServerUnconfirmed
             },
         )
+    }
+
+    private suspend fun eraseUnfinished(): Boolean = try {
+        deviceData.eraseUnfinished()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        // unreadable: the login check (claim) fails closed and CloudSync sends nothing from a store it cannot read
+        false
     }
 
     private suspend fun eraseDevice(): Boolean = try {
@@ -442,18 +460,20 @@ fun authMessageText(m: AuthMessage): String = when (m) {
     AuthMessage.ServerError -> "서버에 문제가 있어요. 잠시 뒤에 다시 해 주세요."
     AuthMessage.SessionExpired -> "다시 로그인해 주세요."
     AuthMessage.LoggedOut -> "로그아웃했어요."
-    AuthMessage.Withdrawn -> "탈퇴했어요. 서버의 계정·동의 기록과 이 기기의 기록을 모두 지우고 카카오 연결을 끊었어요."
+    AuthMessage.Withdrawn -> "탈퇴했어요. 서버와 이 기기의 기록을 모두 지우고 카카오 연결을 끊었어요."
     AuthMessage.WithdrawnKakaoNotUnlinked ->
-        "탈퇴했어요. 서버의 계정·동의 기록과 이 기기의 기록은 모두 지웠지만 카카오 연결 끊기는 확인하지 못했어요."
+        "탈퇴했어요. 서버와 이 기기의 기록은 모두 지웠지만 카카오 연결 끊기는 확인하지 못했어요."
     AuthMessage.WithdrawFailed -> "탈퇴하지 못했어요. 아무것도 지우지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요."
     AuthMessage.WithdrawnDeviceDataLeft ->
-        "탈퇴했어요. 서버의 계정·동의 기록은 지웠지만 이 기기의 기록 일부를 지우지 못했어요. 앱을 다시 열면 다시 지워요. 앱을 삭제해도 모두 지워져요."
+        "탈퇴했어요. 서버의 기록은 지웠지만 이 기기의 기록 일부를 지우지 못했어요. 앱을 다시 열면 다시 지워요. 앱을 삭제해도 모두 지워져요."
     AuthMessage.WithdrawDeviceUnavailable -> "기기 저장소를 열 수 없어 탈퇴하지 못했어요. 앱을 다시 열고 해 주세요."
-    AuthMessage.WithdrawalResumed -> "마치지 못한 탈퇴를 마쳤어요. 서버의 계정·동의 기록과 이 기기의 기록을 모두 지웠어요."
+    AuthMessage.WithdrawalResumed -> "마치지 못한 탈퇴를 마쳤어요. 서버와 이 기기의 기록을 모두 지웠어요."
     AuthMessage.WithdrawalResumedServerUnconfirmed ->
         "마치지 못한 탈퇴를 이어서 이 기기의 기록을 지웠어요. 서버 기록 삭제는 확인하지 못했어요. 다시 로그인해서 탈퇴하면 서버 기록도 지워져요."
     AuthMessage.WithdrawalResumeDeviceDataLeft ->
         "마치지 못한 탈퇴가 있어요. 이 기기의 기록 일부를 아직 지우지 못했어요. 앱을 다시 열면 다시 지워요. 앱을 삭제해도 모두 지워져요."
     AuthMessage.ConsentUpdated -> "동의 내용이 바뀌었어요. 다시 읽어 보시고 동의한 뒤 로그인해 주세요."
     AuthMessage.OtherAccountEraseFailed -> "기록을 모두 지우지 못했어요. 다시 해 주세요."
+    AuthMessage.EraseResumeDeviceDataLeft ->
+        "지우다 멈춘 기록이 있어요. 이 휴대폰의 기록 일부를 아직 지우지 못했어요. 앱을 다시 열면 다시 지워요. 앱을 삭제해도 모두 지워져요."
 }

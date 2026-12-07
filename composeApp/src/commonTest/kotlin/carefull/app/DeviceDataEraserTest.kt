@@ -2,8 +2,10 @@ package carefull.app
 
 import carefull.contract.AlarmType
 import carefull.contract.MealSlot
+import carefull.data.CareRepository
 import carefull.data.memory.InMemoryCareStore
 import carefull.domain.alarm.AlarmSetting
+import carefull.domain.care.DeleteAllCommand
 import carefull.domain.care.MedicationPeriod
 import carefull.domain.care.SaveScheduleCommand
 import carefull.feature.medication.IdGenerator
@@ -116,9 +118,25 @@ class DeviceDataEraserTest {
         assertTrue(care.observeSnapshot().first().alarms.isEmpty())
     }
 
-    /** Records when the cloud state was forgotten relative to the other steps. */
-    private class RecordingCloud(private val qa: QaHistoryStore, var fail: Boolean = false) : CloudLocalState {
+    /** Records when the cloud state was forgotten relative to the other steps, and the erase marker (review F9). */
+    private class RecordingCloud(
+        private val qa: QaHistoryStore,
+        var fail: Boolean = false,
+        var failMark: Boolean = false,
+        val calls: MutableList<String> = mutableListOf(),
+    ) : CloudLocalState {
         var forgotAfterHistoryEmpty: Boolean? = null
+        var erasing = false
+        override suspend fun beginErase() {
+            calls += "begin"
+            if (failMark) throw IllegalStateException("disk")
+            erasing = true
+        }
+        override suspend fun erasePending(): Boolean = erasing
+        override suspend fun eraseDone() {
+            calls += "done"
+            erasing = false
+        }
         override suspend fun pendingTurnDeletes(): List<String> = emptyList()
         override suspend fun clearTurnDelete(item: String) = Unit
         override suspend fun conditionsMarker(): String? = null
@@ -129,6 +147,7 @@ class DeviceDataEraserTest {
         override suspend fun restoreDone() = Unit
         override suspend fun restoreConditions(codes: Set<String>, now: Instant) = Unit
         override suspend fun forgetCloud() {
+            calls += "forget"
             forgotAfterHistoryEmpty = qa.turns(Instant.parse("2026-12-05T01:00:00Z")).isEmpty() && qa.conditions().isEmpty()
             if (fail) throw IllegalStateException("disk")
         }
@@ -150,5 +169,43 @@ class DeviceDataEraserTest {
         }
         assertEquals(listOf("cloud"), e.steps)
         assertTrue(care.observeSnapshot().first().alarms.isEmpty())
+    }
+
+    @Test
+    fun theEraseMarkerIsSetBeforeAnythingIsErasedAndClearedOnlyAfterEveryStep() = runTest {
+        val (care, qa) = filled()
+        val calls = mutableListOf<String>()
+        val recordingCare = object : CareRepository by care {
+            override suspend fun deleteAll(command: DeleteAllCommand) = care.deleteAll(command).also { calls += "medication" }
+        }
+        val cloud = RecordingCloud(qa, calls = calls)
+        DeviceDataEraser(recordingCare, qa, RecordingNotifier(), clock, ids, cloud).erase()
+        assertEquals(listOf("begin", "medication", "forget", "done"), calls)
+        assertEquals(false, cloud.erasing)
+    }
+
+    @Test
+    fun whenTheMarkerCannotBeWrittenNothingIsErased() = runTest {
+        val (care, qa) = filled()
+        val notifier = RecordingNotifier()
+        val e = assertFailsWith<DeviceEraseException> {
+            DeviceDataEraser(care, qa, notifier, clock, ids, RecordingCloud(qa, failMark = true)).erase()
+        }
+        assertEquals(listOf("cloud_mark"), e.steps)
+        assertTrue(care.observeSnapshot().first().alarms.isNotEmpty(), "schedule kept")
+        assertEquals(1, qa.turns(now).size, "Q&A kept")
+        assertTrue(notifier.replaced.isEmpty() && notifier.deliveredRemoved == 0, "notifications untouched")
+    }
+
+    @Test
+    fun aFailedStepKeepsTheEraseMarkerSoTheNextStartOrLoginErasesAgain() = runTest {
+        val (care, qa) = filled()
+        val failingHistory = object : QaHistoryStore by qa {
+            override suspend fun deleteAllTurns(now: Instant) = throw IllegalStateException("disk")
+        }
+        val cloud = RecordingCloud(qa)
+        assertFailsWith<DeviceEraseException> { DeviceDataEraser(care, failingHistory, RecordingNotifier(), clock, ids, cloud).erase() }
+        assertEquals(listOf("begin", "forget"), cloud.calls, "queued work still dropped, marker kept")
+        assertEquals(true, cloud.erasing)
     }
 }

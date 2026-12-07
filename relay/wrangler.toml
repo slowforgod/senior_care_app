@@ -4,7 +4,7 @@
 #   wrangler secret put APP_TOKEN_SHA256    # legacy shared install token(s), only read while ALLOW_INSTALL_TOKEN = "1"
 #   wrangler secret put KAKAO_ADMIN_KEY     # Kakao Admin key, only for unlink on withdrawal (DELETE /v1/me)
 #   wrangler secret put ELEVENLABS_API_KEY  # only when TTS_PROVIDER = "elevenlabs"
-#   wrangler secret put HEALTH_DATA_KEY     # cloud-history: base64 of 32 random bytes (AES-256-GCM, src/crypto.ts);
+#   wrangler secret put HEALTH_DATA_KEY     # cloud-history: base64 of 32 random bytes (HKDF input for the AES-256-GCM and fingerprint keys, src/crypto.ts);
 #                                           # kept offline by 현. Missing: data routes 503, /v1/ask stores no turn.
 # Local dev reads the same names from relay/.dev.vars (git-ignored; see .dev.vars.example).
 name = "carefull-relay"

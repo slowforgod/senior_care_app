@@ -17,6 +17,11 @@ import kotlinx.coroutines.flow.first
  * (the same delete-all as the medication screen), Q&A history and its profile, registered conditions, every pending
  * Carefull dose notification and those already delivered (still in Notification Center). Every step runs even when an earlier one fails; [erase] throws at the end if any
  * failed, so the caller can tell the user that something is left.
+ *
+ * With [cloud] (review F9) the erase is resumable and never sends anything: [CloudLocalState.beginErase] first drops
+ * the unsent events and pending server work and sets a durable marker (if that fails nothing is erased); the steps'
+ * own tombstones and queued deletes are dropped again by [CloudLocalState.forgetCloud]; the marker is cleared only when
+ * every step succeeded. A marker left by a kill or a failed step makes the next start or login run [erase] again.
  */
 class DeviceDataEraser(
     private val repository: CareRepository,
@@ -28,6 +33,15 @@ class DeviceDataEraser(
     private val cloud: CloudLocalState? = null,
 ) {
     suspend fun erase() {
+        if (cloud != null) {
+            try {
+                cloud.beginErase()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                throw DeviceEraseException(listOf("cloud_mark"))
+            }
+        }
         val failed = mutableListOf<String>()
         suspend fun step(name: String, block: suspend () -> Unit) {
             try {
@@ -44,9 +58,12 @@ class DeviceDataEraser(
         step("qa_history") { qaHistory.deleteAllTurns(clock.now()) }
         step("qa_profile") { qaHistory.clearProfile() }
         step("conditions") { qaHistory.setConditions(emptySet(), clock.now()) }
-        // last: the steps above queued server work (deletes, conditions) and tombstones that must never reach the next
-        // account; the server copy is already gone with the account
-        if (cloud != null) step("cloud") { cloud.forgetCloud() }
+        // the steps above queued server work (deletes, conditions) and tombstones that must never be sent: neither to the
+        // next account nor to the erased one (its server records stay as they are; after withdrawal they are gone)
+        if (cloud != null) {
+            step("cloud") { cloud.forgetCloud() }
+            if (failed.isEmpty()) step("cloud_done") { cloud.eraseDone() }
+        }
         if (failed.isNotEmpty()) throw DeviceEraseException(failed)
     }
 

@@ -1,6 +1,18 @@
 package carefull.data.sql
 
+import carefull.app.DeviceDataEraser
+import carefull.app.PhasedDeviceData
+import carefull.auth.DeviceClaim
 import carefull.contract.AlarmType
+import carefull.contract.SyncEvent
+import carefull.core.json.JsonValue
+import carefull.feature.medication.IdGenerator
+import carefull.feature.medication.alarm.NoopMedicationNotifier
+import carefull.fixtures.FixedAppClock
+import carefull.sync.CloudBackend
+import carefull.sync.CloudRecords
+import carefull.sync.CloudSync
+import kotlinx.coroutines.CompletableDeferred
 import carefull.contract.MealSlot
 import carefull.domain.alarm.AlarmSetting
 import carefull.domain.care.DeleteAllCommand
@@ -333,6 +345,99 @@ abstract class SqlQaHistorySuite {
         withStore(e) { s ->
             assertEquals(emptyList(), s.pending(100))
             assertEquals(null, s.owner())
+        }
+    }
+
+    /** Records every relay call; answers as an account with nothing on the server. */
+    private class RecordingBackend(private val ref: String) : CloudBackend {
+        val calls = mutableListOf<String>()
+        override suspend fun accountRef(token: String): String = ref.also { calls += "me" }
+        override suspend fun sendEvents(token: String, events: List<SyncEvent>): List<String> {
+            calls += "events:" + events.joinToString { it.operation.name }
+            return events.map { "applied" }
+        }
+        override suspend fun records(token: String) = CloudRecords(emptyList(), emptyMap(), emptySet()).also { calls += "records" }
+        override suspend fun putConditions(token: String, codes: Set<String>) { calls += "conditions" }
+        override suspend fun conversations(token: String): List<JsonValue.JObject> = emptyList<JsonValue.JObject>().also { calls += "conversations" }
+        override suspend fun deleteConversation(token: String, turnId: String) { calls += "delete:$turnId" }
+        override suspend fun deleteAllConversations(token: String, before: Instant?, sentAt: Instant) { calls += "delete:*" }
+    }
+
+    /**
+     * Review F9: the phone is bound to A; B pressed "기록 지우고 계속하기" and the app was killed right after the eraser's
+     * medication step (A's tombstones and the delete-all queued, owner not yet forgotten in the old order). Real
+     * encrypted SQLite, closed and reopened as after a kill; then A signs in through the App.kt wiring.
+     */
+    @Test
+    fun anEraseKilledAfterTheMedicationStepSendsNothingOfTheOldAccountAndIsFinishedAtItsNextLogin() = runTest(timeout = 5.minutes) {
+        val e = env()
+        val a = "a".repeat(64)
+        withStore(e) { s ->
+            s.bindOwner(a)
+            s.restoreDone()
+            s.saveSchedule(schedule(1, 0))
+            s.acknowledge(s.pending(100).map { it.eventId }.toSet()) // already on A's server
+            s.saveTurn(turn(2, t0), emptyList())
+            s.setConditions(setOf("hypertension"), t0)
+            // DeviceDataEraser's first writes, then the kill
+            s.beginErase()
+            assertEquals(emptyList(), s.pending(100))
+            assertEquals(null, s.conditionsMarker(), "beginErase drops the queued work with the marker")
+            val r = s.deleteAll(DeleteAllCommand(uuid(3), s.observeSnapshot().first().generation, t0))
+            assertTrue(r is MutationResult.Success)
+            assertTrue(s.pending(100).isNotEmpty(), "the medication step queued A's tombstones")
+            assertTrue(s.pendingTurnDeletes().isNotEmpty(), "and A's delete-all")
+        }
+        withStore(e) { s ->
+            assertTrue(s.erasePending(), "the marker survived the kill")
+            val backend = RecordingBackend(a)
+            val sync = CloudSync(backend, { "token-a" }, { false }, {}, s, s, s, { t0 }, this)
+            assertEquals(CloudSync.Outcome.Stop, sync.runOnce())
+            assertEquals(emptyList(), backend.calls, "a signed-in A sends nothing while the erase is unfinished")
+
+            // A signs in: App.kt's claim wiring finishes the erase before binding
+            var n = 100
+            val ids = object : IdGenerator { override fun newId() = uuid(++n) }
+            val data = PhasedDeviceData(
+                CompletableDeferred(s),
+                stopScreens = { null },
+                forgetMemory = {},
+                erase = { st -> DeviceDataEraser(st, st, NoopMedicationNotifier, FixedAppClock(t0), ids, st).erase() },
+                rebuild = {},
+                bind = { st, ref -> if (st.owner() == null) { st.bindOwner(ref); true } else st.owner() == ref },
+                erasing = { it.erasePending() },
+            )
+            assertEquals(DeviceClaim.Ours, data.claim(a))
+            assertFalse(s.erasePending())
+            assertEquals(a, s.owner())
+            assertEquals(emptyList(), s.pending(100))
+            assertEquals(emptyList(), s.pendingTurnDeletes())
+            assertEquals(null, s.conditionsMarker())
+            assertTrue(s.observeSnapshot().first().meals.isEmpty() && s.turns(t0).isEmpty() && s.conditions().isEmpty(), "erase finished")
+
+            assertEquals(CloudSync.Outcome.Done, sync.runOnce())
+            assertEquals(listOf("me", "records", "conversations"), backend.calls, "only A's restore: no delete or tombstone sent")
+        }
+    }
+
+    @Test
+    fun beginEraseIsOneDurableWriteEvenWithAnEmptyOutbox() = runTest(timeout = 5.minutes) {
+        val e = env()
+        withStore(e) { s ->
+            s.bindOwner("a".repeat(64))
+            assertEquals(emptyList(), s.pending(100))
+            s.beginErase()
+        }
+        withStore(e) { s ->
+            assertTrue(s.erasePending())
+            assertEquals(null, s.owner(), "the binding goes with the marker")
+            assertEquals(false, s.restorePending())
+            s.saveSchedule(schedule(4, 0))
+            s.forgetCloud()
+            assertTrue(s.erasePending(), "forgetCloud keeps the marker")
+            assertEquals(emptyList(), s.pending(100))
+            s.eraseDone()
+            assertFalse(s.erasePending())
         }
     }
 

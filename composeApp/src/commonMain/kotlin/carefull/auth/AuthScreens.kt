@@ -202,9 +202,13 @@ fun AccountScreen(vm: AuthViewModel, onBack: () -> Unit, modifier: Modifier = Mo
     }
 }
 
-/** What withdrawal deletes (MVP §6.9.1, §7.1): the server holds only the account and consents. */
+/**
+ * What withdrawal deletes (MVP §6.9.1, §7.1; review F10): since cloud history the server keeps the account and consents,
+ * Q&A turns (7 days), medication schedules and dose records, and the registered conditions; `DELETE /v1/me` deletes
+ * them all, and D1 backups clear within 30 days (same words as consent item 2, [ConsentItem.HEALTH_DATA]).
+ */
 const val WITHDRAW_CONFIRM_TEXT =
     "탈퇴하면 아래 기록이 모두 지워지고 되돌릴 수 없어요.\n" +
-        "• 서버: 계정·동의 기록\n" +
-        "• 이 기기: 질병 정보, 복약 일정·기록, 질문과 답변 기록, 복약 알림\n" +
-        "카카오 연결도 끊어요."
+        "• 서버: 계정·동의 기록, 질문과 답변 기록(7일), 복약 일정·기록, 등록한 질병\n" +
+        "• 이 기기: 등록한 질병, 복약 일정·기록, 질문과 답변 기록, 복약 알림\n" +
+        "서버 백업에서는 30일 안에 완전히 지워져요. 카카오 연결도 끊어요."

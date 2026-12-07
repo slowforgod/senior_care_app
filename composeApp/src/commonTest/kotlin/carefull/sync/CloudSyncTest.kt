@@ -102,6 +102,10 @@ class CloudSyncTest {
         override suspend fun restoreDone() { restore = false }
         override suspend fun restoreConditions(codes: Set<String>, now: Instant) = history.setConditions(codes, now)
         override suspend fun forgetCloud() { forgotten++ }
+        var erasing = false
+        override suspend fun beginErase() { erasing = true }
+        override suspend fun erasePending(): Boolean = erasing
+        override suspend fun eraseDone() { erasing = false }
     }
 
     private inner class Rig(
@@ -431,6 +435,70 @@ class CloudSyncTest {
         rig.backend.turns = emptyList() // the server already deleted it when the restore reads
         assertEquals(CloudSync.Outcome.Done, rig.sync.runOnce())
         assertEquals(listOf("me", "delete:${uuid(70)}", "records", "conversations"), rig.backend.calls)
+    }
+
+    /** Review F11: a delete the relay refuses while the restore is pending must not bring that turn back. */
+    @Test
+    fun aTurnWhoseDeleteWasRefusedIsNotRestoredEvenWhenTheRestoreRunsAgain() = runTest {
+        val rig = Rig(this)
+        rig.local.bindOwner(ref)
+        rig.local.deletes += uuid(70)
+        rig.backend.turns = listOf(
+            serverTurn(uuid(70), "answered", """[{"t":"general","text":"지운 답"},{"t":"end"}]"""),
+            serverTurn(uuid(71), "answered", """[{"t":"general","text":"남은 답"},{"t":"end"}]"""),
+        )
+        val refusing = object : CloudBackend by rig.backend {
+            var conversationsFail = true
+            override suspend fun deleteConversation(token: String, turnId: String) {
+                rig.backend.calls += "delete:$turnId"
+                throw AuthException(AuthFailure.REJECTED)
+            }
+            override suspend fun conversations(token: String): List<JsonValue.JObject> {
+                if (conversationsFail) {
+                    conversationsFail = false
+                    throw AuthException(AuthFailure.NETWORK)
+                }
+                return rig.backend.conversations(token)
+            }
+        }
+        val sync = CloudSync(refusing, { "t" }, { false }, {}, rig.care, rig.local, rig.history, { now }, this, log = { rig.logs += it })
+        assertEquals(CloudSync.Outcome.Retry, sync.runOnce(), "the first restore fails after the refused delete")
+        assertEquals(listOf(uuid(70)), rig.local.deletes, "the refused delete stays queued while the restore is pending")
+        assertEquals(CloudSync.Outcome.Done, sync.runOnce())
+        assertEquals(listOf(uuid(71)), rig.history.turns(now).map { it.id }, "the deleted turn is not brought back")
+        assertTrue(rig.local.deletes.isEmpty(), "set aside once the restore is done")
+        assertFalse(rig.local.restore)
+    }
+
+    @Test
+    fun aRefusedDeleteAllKeepsEveryTurnUpToItsTimeOffTheDevice() = runTest {
+        val rig = Rig(this)
+        rig.local.bindOwner(ref)
+        rig.local.deletes += "*:${now.toEpochMilliseconds()}"
+        rig.backend.turns = listOf(serverTurn(uuid(70), "answered", """[{"t":"general","text":"지운 답"},{"t":"end"}]"""))
+        rig.backend.fail = AuthFailure.REJECTED
+        rig.backend.failOn = "delete:*"
+        assertEquals(CloudSync.Outcome.Done, rig.sync.runOnce())
+        assertTrue(rig.history.turns(now).isEmpty())
+        assertTrue(rig.local.deletes.isEmpty())
+    }
+
+    // ---- unfinished erase (review F9) -----------------------------------------------------------------------
+
+    @Test
+    fun nothingIsSentOrBoundWhileAnEraseIsUnfinished() = runTest {
+        val rig = Rig(this)
+        rig.care.seed()
+        rig.local.deletes += "*:${now.toEpochMilliseconds()}"
+        rig.local.marker = "1"
+        rig.local.erasing = true
+        assertEquals(CloudSync.Outcome.Stop, rig.sync.runOnce())
+        assertTrue(rig.backend.calls.isEmpty(), "no request at all: ${rig.backend.calls}")
+        assertNull(rig.local.bound, "an unbound half-erased store is not bound to the signed-in account")
+        assertEquals(listOf("CLOUD_SYNC skip=erase_unfinished"), rig.logs)
+        rig.local.bound = ref
+        assertEquals(CloudSync.Outcome.Stop, rig.sync.runOnce(), "bound to this very account: still nothing")
+        assertTrue(rig.backend.calls.isEmpty())
     }
 
     // ---- refused requests (review F5, P3) ----------------------------------------------------------------------

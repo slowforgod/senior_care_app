@@ -11,12 +11,16 @@ package carefull.data.sql
  *   cleared only by an erase (withdrawal, or erasing another account's records before a new login)
  * - `restore` / `pending`: set with the owner; the server's records have not been merged in yet, so nothing of this
  *   store may be sent until they are (CloudSync)
+ * - `erase` / `pending` (review F9): a device erase started and has not finished; set alone (every other row dropped,
+ *   with the outbox, in the same transaction) before the first erase step, cleared after the last one. While it is set
+ *   nothing is sent and no account is bound until the erase is finished.
  */
 internal object SqlCloudCodec {
     const val TURN_DELETE = "turn_delete"
     const val CONDITIONS = "conditions"
     const val OWNER = "owner"
     const val RESTORE = "restore"
+    const val ERASE = "erase"
     const val PENDING = "pending"
     const val ALL_TURNS = "*"
 
@@ -55,5 +59,12 @@ internal object SqlCloudCodec {
         session.execute("INSERT INTO cloud_state(kind, item) VALUES (?, ?)", listOf(RESTORE, PENDING))
     }
 
-    const val WIPE = "DELETE FROM cloud_state"
+    /** Every row but the erase marker. */
+    const val FORGET = "DELETE FROM cloud_state WHERE kind <> '$ERASE'"
+
+    /** Drops every row and sets the erase marker (the caller drops the outbox in the same transaction). */
+    fun beginErase(session: SqlSession) {
+        session.execute("DELETE FROM cloud_state")
+        session.execute("INSERT INTO cloud_state(kind, item) VALUES (?, ?)", listOf(ERASE, PENDING))
+    }
 }

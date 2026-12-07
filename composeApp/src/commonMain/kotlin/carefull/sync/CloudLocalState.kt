@@ -35,8 +35,26 @@ interface CloudLocalState {
     /** Restore: the server's set becomes the local one without marking it as changed. */
     suspend fun restoreConditions(codes: Set<String>, now: Instant)
 
-    /** Withdrawal or erase before another account: drop unsent events, the pending work and the account binding. */
+    /**
+     * Withdrawal or erase before another account: drop unsent events, the pending work and the account binding, in one
+     * transaction. Keeps the erase marker ([eraseDone] clears it).
+     */
     suspend fun forgetCloud()
+
+    /**
+     * The first step of every device erase (review F9): in one transaction drops the unsent events, the pending server
+     * work and the account binding, and sets a durable erase marker. While the marker is set nothing of this store is
+     * sent ([CloudSync]) and no account is bound to it: the next start or login finishes the erase first, whichever
+     * account signs in, so a kill half-way can never let the erased account's tombstones or deletes reach its server
+     * records. Throws when the marker could not be written (then nothing may be erased).
+     */
+    suspend fun beginErase()
+
+    /** True from [beginErase] until [eraseDone]: an erase started and has not finished. */
+    suspend fun erasePending(): Boolean
+
+    /** Clears the erase marker; only after every erase step succeeded. */
+    suspend fun eraseDone()
 
     companion object {
         const val ALL_TURNS = "*"

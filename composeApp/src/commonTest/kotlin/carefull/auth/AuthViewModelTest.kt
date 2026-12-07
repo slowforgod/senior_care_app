@@ -40,17 +40,23 @@ class AuthViewModelTest {
         /** The account the store is bound to (DeviceData.claim binds an unbound one; an erase unbinds it). */
         var owner: String? = null
         var claimFails = false
+        /** The erase marker (review F9): set when an erase starts, cleared only when it finished. */
+        var erasing = false
         override fun available() = available
         override suspend fun eraseAll() {
             calls += "erase"
-            eraseResult()
+            erasing = true
             owner = null
+            eraseResult()
+            erasing = false
         }
         override suspend fun claim(accountRef: String): DeviceClaim {
             if (claimFails) throw IllegalStateException("disk")
+            if (erasing) eraseAll() // as PhasedDeviceData: an unfinished erase is finished first, whoever signs in
             val o = owner ?: accountRef.also { owner = it }
             return if (o == accountRef) DeviceClaim.Ours else DeviceClaim.OtherAccount
         }
+        override suspend fun eraseUnfinished() = erasing
     }
 
     /** Records mark/clear into the same call list, so their place relative to the server call and the erase shows. */
@@ -302,10 +308,14 @@ class AuthViewModelTest {
 
     @Test
     fun confirmationNamesWhatIsDeletedWhere() {
-        listOf("서버: 계정·동의 기록", "질병 정보", "복약 일정·기록", "질문과 답변 기록", "복약 알림", "카카오 연결").forEach {
-            assertTrue(it in WITHDRAW_CONFIRM_TEXT, it)
-        }
-        assertFalse("서버에 있는 질병 정보" in WITHDRAW_CONFIRM_TEXT)
+        // review F10: every server item that DELETE /v1/me removes, the 30-day backup sentence of the consent, the device
+        val (server, device) = WITHDRAW_CONFIRM_TEXT.lines().let { l -> l.single { it.startsWith("• 서버:") } to l.single { it.startsWith("• 이 기기:") } }
+        listOf("계정·동의 기록", "질문과 답변 기록(7일)", "복약 일정·기록", "등록한 질병").forEach { assertTrue(it in server, it) }
+        listOf("등록한 질병", "복약 일정·기록", "질문과 답변 기록", "복약 알림").forEach { assertTrue(it in device, it) }
+        assertTrue("백업에서는 30일 안에 완전히 지워져요" in WITHDRAW_CONFIRM_TEXT)
+        assertTrue("백업에서 30일 안에 완전히 지워져요" in ConsentItem.HEALTH_DATA.explanation, "consent says the same")
+        assertTrue("카카오 연결" in WITHDRAW_CONFIRM_TEXT)
+        assertTrue("되돌릴 수 없어요" in WITHDRAW_CONFIRM_TEXT)
     }
 
     @Test
@@ -576,5 +586,62 @@ class AuthViewModelTest {
         assertEquals(AuthMessage.LoginFailed, h.state.message)
         assertNull(h.store.load())
         assertTrue("logout:sess-1" in h.backend.calls)
+    }
+
+    // ---- unfinished erase (review F9) ---------------------------------------------------------------------------
+
+    @Test
+    fun anEraseKilledHalfWayIsFinishedAtTheNextStartBeforeAnythingElse() = runTest {
+        val h = Harness(this)
+        h.device.erasing = true // B pressed "기록 지우고 계속하기", the app was killed mid-erase; B's session was in memory only
+        h.vm.restore(); advanceUntilIdle()
+        assertEquals(listOf("erase"), h.backend.calls)
+        assertFalse(h.device.erasing)
+        assertEquals(AuthPhase.NeedsConsent, h.state.phase)
+        assertNull(h.state.message)
+    }
+
+    @Test
+    fun anEraseThatStillFailsAtStartSignsNobodyInAndTellsTheUser() = runTest {
+        val h = Harness(this, StoredSession("sess-1", 10_000, "순자"))
+        h.device.erasing = true
+        h.device.eraseResult = { throw IllegalStateException("disk") }
+        h.vm.restore(); advanceUntilIdle()
+        assertEquals(AuthPhase.NeedsConsent, h.state.phase)
+        assertEquals(AuthMessage.EraseResumeDeviceDataLeft, h.state.message)
+        assertNull(h.store.load())
+        assertTrue(h.device.erasing, "the marker stays, so nothing is sent and the next start erases again")
+        assertFalse(h.backend.calls.any { it.startsWith("me:") }, "no session check on a half-erased store")
+    }
+
+    @Test
+    fun whenTheOldAccountLogsInAfterAnInterruptedEraseTheEraseIsFinishedFirst() = runTest {
+        val h = Harness(this)
+        h.vm.restore(); advanceUntilIdle()
+        // the start-up resume did not run (e.g. the store opened late); the marker is still there at login
+        h.device.erasing = true
+        ConsentItem.entries.forEach(h.vm::toggle)
+        h.vm.continueToLogin()
+        h.vm.login(); advanceUntilIdle()
+        assertEquals(AuthPhase.SignedIn, h.state.phase)
+        assertEquals(listOf("login:kakao-tok:$CONSENT_VERSION", "erase"), h.backend.calls)
+        assertFalse(h.device.erasing)
+        assertEquals(REF_A, h.device.owner, "bound only after the erase finished")
+    }
+
+    @Test
+    fun aLoginWhoseUnfinishedEraseFailsAgainIsRefusedAndTheSessionEnded() = runTest {
+        val h = Harness(this)
+        h.vm.restore(); advanceUntilIdle()
+        h.device.erasing = true
+        h.device.eraseResult = { throw IllegalStateException("disk") }
+        ConsentItem.entries.forEach(h.vm::toggle)
+        h.vm.continueToLogin()
+        h.vm.login(); advanceUntilIdle()
+        assertEquals(AuthPhase.NeedsLogin, h.state.phase)
+        assertEquals(AuthMessage.LoginFailed, h.state.message)
+        assertNull(h.store.load())
+        assertTrue(h.backend.calls.any { it.startsWith("logout:") }, "the server session is ended")
+        assertTrue(h.device.erasing)
     }
 }

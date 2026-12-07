@@ -52,8 +52,9 @@ interface CloudBackend {
  * with backoff (1 s, 5 s, 30 s, 5 min, then every 30 min at most, with jitter) for as long as the scope lives; a
  * request during the wait (the app came back to the foreground, a new local change) ends the wait at once.
  *
- * Never runs while [blocked] (a withdrawal is in progress) or without a live session ([token]); a 401 hands the token
- * to [onRejected] (clears the session) and stops.
+ * Never runs while [blocked] (a withdrawal is in progress), while an erase of the store is unfinished
+ * ([CloudLocalState.erasePending], review F9: its tombstones and deletes must never be sent) or without a live session
+ * ([token]); a 401 hands the token to [onRejected] (clears the session) and stops.
  *
  * Account binding: the store syncs only with the account it is bound to ([CloudLocalState.owner], GET /v1/me
  * `account_ref`). Login binds it (AuthViewModel, through DeviceData.claim); a store still unbound here (a session
@@ -145,13 +146,22 @@ class CloudSync(
         if (blocked()) return Outcome.Stop
         val bearer = token() ?: return Outcome.Stop
         return try {
+            if (local.erasePending()) {
+                log("CLOUD_SYNC skip=erase_unfinished")
+                return Outcome.Stop
+            }
             if (!bound(bearer)) return Outcome.Stop
             // Q&A deletes first, so a restore never brings back a turn the user deleted and the server still had.
-            var parked = sendTurnDeletes(bearer)
-            if (local.restorePending()) {
-                restore(bearer)
+            val restoring = local.restorePending()
+            // a delete the relay refuses stays queued until the restore is done, so a failed restore that runs again
+            // still knows not to bring that turn back (review F11)
+            val refused = sendTurnDeletes(bearer, keepRefused = restoring)
+            var parked = refused.size
+            if (restoring) {
+                restore(bearer, refused)
                 if (blocked()) return Outcome.Stop
                 local.restoreDone()
+                refused.forEach { local.clearTurnDelete(it) }
             }
             parked += sendConditions(bearer) + sendOutbox(bearer)
             if (parked > 0) log("CLOUD_SYNC parked=$parked")
@@ -190,7 +200,11 @@ class CloudSync(
         return true
     }
 
-    private suspend fun restore(bearer: String) {
+    /**
+     * [refused]: delete items the relay refused: the turns they cover are not brought back from the server copy
+     * (review F11), as the user deleted them on this device.
+     */
+    private suspend fun restore(bearer: String, refused: List<String>) {
         // Read everything first: a failed read leaves the device untouched and the next run starts the restore over.
         val server = backend.records(bearer)
         val conversations = backend.conversations(bearer)
@@ -202,10 +216,13 @@ class CloudSync(
         }
         // Turns the device already has are not saved again (the deletes it queued were sent before this read).
         val known = history.turns(now()).map { it.id.lowercase() }.toSet()
+        val refusedIds = refused.filter { CloudLocalState.deleteAllCutoff(it) == null }.map { it.lowercase() }.toSet()
+        val refusedUpTo = refused.mapNotNull { CloudLocalState.deleteAllCutoff(it) }.maxOrNull()
         var turns = 0
         for (obj in conversations) {
             val turn = turnFromServer(obj) ?: continue
             if (turn.id.lowercase() in known) continue
+            if (turn.id.lowercase() in refusedIds || (refusedUpTo != null && turn.createdAt <= refusedUpTo)) continue
             try {
                 history.saveTurn(turn, emptyList())
                 turns++
@@ -228,8 +245,12 @@ class CloudSync(
         false
     }
 
-    private suspend fun sendTurnDeletes(bearer: String): Int {
-        var parked = 0
+    /**
+     * Sends the queued Q&A deletes; returns the items the relay refused. A refused item is cleared from the queue all the
+     * same (it would be refused again), except with [keepRefused] (the caller clears it after the restore).
+     */
+    private suspend fun sendTurnDeletes(bearer: String, keepRefused: Boolean): List<String> {
+        val parked = mutableListOf<String>()
         for (item in local.pendingTurnDeletes()) {
             val cutoff = CloudLocalState.deleteAllCutoff(item)
             val sent = when {
@@ -240,8 +261,8 @@ class CloudSync(
                     accepted { backend.deleteAllConversations(bearer, minOf(cutoff, sentAt), sentAt) }
                 }
             }
-            if (!sent) parked++
-            local.clearTurnDelete(item)
+            if (!sent) parked += item
+            if (sent || !keepRefused) local.clearTurnDelete(item)
         }
         return parked
     }

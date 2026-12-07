@@ -11,13 +11,16 @@
 // Privacy rules (reviewers check this file):
 //  - a live session is required; the legacy install token has no user and is refused (401)
 //  - every query is scoped by the session's user id
+//  - health data is read or written only for an account whose consent version the server still accepts
+//    (acceptedConsentVersions, as at login): otherwise 409 consent_version_outdated (review F11). Deletes stay allowed,
+//    so a user can always remove their records
 //  - without HEALTH_DATA_KEY every route fails closed (503): nothing is written or read in plaintext
 //  - the log line is LogEntry with the route, status, latency and counts only: no bodies, user/turn/record/event ids
 
 import { healthKey, aad, blobParam, open, seal, type HealthKey } from "./crypto.ts";
 import { deleteAllTurns, deleteTurn, listTurns } from "./history.ts";
 import { applyEvent, parseSyncBody, snapshot, SYNC_LIMITS, type SyncStatus } from "./sync.ts";
-import { findSession } from "./auth.ts";
+import { acceptedConsentVersions, findSession } from "./auth.ts";
 import { sha256Hex, type Deps, type Env, type LogEntry } from "./worker.ts";
 
 export const CONDITIONS_PURPOSE = "user_conditions";
@@ -29,7 +32,14 @@ const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a
 const RETRY_AFTER_SECONDS = 60;
 const EPOCH_MS = /^(0|[1-9][0-9]{0,15})$/;
 
-type DataErrorCode = "bad_request" | "unauthorized" | "rate_limited" | "upstream_error" | "not_found" | "payload_too_large";
+type DataErrorCode =
+  | "bad_request"
+  | "unauthorized"
+  | "rate_limited"
+  | "upstream_error"
+  | "not_found"
+  | "payload_too_large"
+  | "consent_version_outdated";
 
 /** The route a path belongs to, or null when it is not a data route. */
 export function dataRoute(pathname: string): { route: string; turnId?: string } | null {
@@ -91,6 +101,7 @@ export async function handleDataRoute(request: Request, env: Env, deps: Deps, ta
     const userId = session.userId;
     const { success } = await env.DATA_RATE_LIMITER.limit({ key: await sha256Hex(userId) });
     if (!success) return fail(429, "rate_limited");
+    if (request.method !== "DELETE" && !(await consentAccepted(db, env, userId))) return fail(409, "consent_version_outdated");
 
     switch (target.route) {
       case "conversations": {
@@ -162,6 +173,12 @@ export async function handleDataRoute(request: Request, env: Env, deps: Deps, ta
     // failure have receipts, so the app's resend of the whole batch is answered `duplicate` for them.
     return fail(503, "upstream_error");
   }
+}
+
+/** The account agreed to a consent text the server still accepts (users.consent_version, written at every login). */
+async function consentAccepted(db: D1Database, env: Env, userId: string): Promise<boolean> {
+  const row = await db.prepare("SELECT consent_version FROM users WHERE id = ?").bind(userId).first<{ consent_version: string | null }>();
+  return row !== null && row.consent_version !== null && acceptedConsentVersions(env).includes(row.consent_version);
 }
 
 /** The stored codes ([] when none), or null when the stored row does not decrypt (counted by the caller). */
