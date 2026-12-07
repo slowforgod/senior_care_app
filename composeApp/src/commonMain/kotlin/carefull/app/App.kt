@@ -294,7 +294,7 @@ private fun RunningScreen(p: AppPhase.Running, auth: AuthViewModel?) {
                     onSettingsOpenChange = { medicationSettings = it },
                 )
                 Tab.Qa -> if (qa != null) QaScreen(
-                    qa.qa, QaFeature.DISCLAIMER, onOpenHistory = { tab = Tab.QaHistory }, onOpenConditions = { tab = Tab.Conditions },
+                    qa.qa, onOpenHistory = { tab = Tab.QaHistory }, onOpenConditions = { tab = Tab.Conditions },
                 )
                 Tab.QaHistory -> if (qa != null) QaHistoryScreen(qa.history, onBack = { tab = Tab.Qa })
                 Tab.Conditions -> if (qa != null) ConditionsScreen(qa.conditions, onBack = { tab = Tab.Qa })

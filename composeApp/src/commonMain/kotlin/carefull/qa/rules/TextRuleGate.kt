@@ -5,7 +5,7 @@ sealed interface GateResult {
     /** Nothing left after S4; the pipeline ends quietly. */
     data object Empty : GateResult
 
-    /** S5 hit, or S5 itself failed ([hit] null): show the fixed safety notice and the 119 button. */
+    /** S5 hit, or S5 itself failed ([hit] null): show the fixed safety notice. */
     data class Emergency(val hit: EmergencyHit?) : GateResult
 
     /**

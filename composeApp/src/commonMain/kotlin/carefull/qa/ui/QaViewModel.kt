@@ -45,7 +45,6 @@ data class QaUiState(
     val message: QaMessage? = null,
 ) {
     val busy: Boolean get() = phase in BUSY
-    val showEmergencyCall: Boolean get() = phase == QaPhase.Emergency
     val finished: Boolean get() = phase in FINISHED
 
     companion object {
@@ -247,16 +246,7 @@ class QaViewModel(
 
     // ---- reading / cancel -----------------------------------------------------------------------------------
 
-    /** Read button (text answers, or again). */
-    fun onReadAloud() {
-        readout?.readAll()
-    }
-
-    /** "그만": stops reading, keeps the answer. */
-    fun onStopReading() {
-        readout?.stop()
-    }
-
+    /** Not offered on the screen any more (현 2026-12-07); kept with its test. */
     fun onReadingEnabledChanged(enabled: Boolean) {
         if (!enabled) readout?.stop()
         mutable.update { it.copy(readingEnabled = enabled) }

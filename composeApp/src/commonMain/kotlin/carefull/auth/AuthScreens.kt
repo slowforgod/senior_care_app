@@ -26,11 +26,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import carefull.feature.medication.MEDICATION_SAFETY_NOTICE
 import carefull.feature.medication.MinTouchTarget
-import carefull.ui.Call119Button
+import carefull.qa.integration.QaFeature
 import carefull.ui.CarefullColors
 import carefull.ui.MoreBelowHint
 import carefull.ui.DangerButton
@@ -187,8 +190,27 @@ fun AccountScreen(vm: AuthViewModel, onBack: (() -> Unit)?, modifier: Modifier =
             }
         }
         s.message?.let { Text(authMessageText(it), fontSize = 20.sp, modifier = Modifier.testTag("auth_message")) }
-        // 119 is one press away on every main screen (지침 10).
-        Call119Button("account_call_119")
+        AppUsageNotice()
+    }
+}
+
+/**
+ * "앱 사용시 유의사항" (MVP §6.7; 현 2026-12-07): the medication safety notice and the Q&A notice, always expanded, in the
+ * wording of their single constants. They are no longer pinned on the medication and Q&A screens.
+ */
+@Composable
+private fun AppUsageNotice() {
+    Column(Modifier.fillMaxWidth().testTag("app_usage_notice"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("앱 사용시 유의사항", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() }.testTag("app_usage_notice_title"))
+        Column(
+            Modifier.fillMaxWidth().background(CarefullColors.Quiet).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(MEDICATION_SAFETY_NOTICE, fontSize = 20.sp, modifier = Modifier.testTag("app_usage_notice_medication"))
+            QaFeature.DISCLAIMER.forEachIndexed { i, line ->
+                Text(line, fontSize = 20.sp, modifier = Modifier.testTag("app_usage_notice_qa_$i"))
+            }
+        }
     }
 }
 

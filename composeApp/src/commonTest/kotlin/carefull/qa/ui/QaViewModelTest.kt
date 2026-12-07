@@ -199,7 +199,6 @@ class QaViewModelTest {
             f.vm.onDraftChanged("질문"); f.vm.onSubmit(); advanceUntilIdle()
             val s = f.vm.state.value
             assertEquals(phase, s.phase)
-            assertEquals(phase == QaPhase.Emergency, s.showEmergencyCall)
             assertEquals(listOf("안내 $code"), s.lines.map { it.text })
             assertEquals(listOf<StoredSegment>(StoredSegment.Fixed(code)), f.history.turns(now).single().segments)
         }
