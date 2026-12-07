@@ -180,8 +180,10 @@ class AuthViewModelTest {
 
     @Test
     fun theConsentTextStatesTheBackupDeletion() {
-        assertEquals("2026-12-06-draft", CONSENT_VERSION)
+        assertEquals("2026-12-08-draft", CONSENT_VERSION)
         assertTrue(ConsentItem.HEALTH_DATA.explanation.endsWith("삭제한 기록은 백업에서 30일 안에 완전히 지워져요."))
+        assertTrue(ConsentItem.HEALTH_DATA.explanation.contains("아침·저녁 몸 상태 대답은 한두 문장 요약으로 줄여 90일 동안 저장하고"))
+        assertTrue(ConsentItem.EXTERNAL_AI.explanation.contains("몸 상태 대답도 이름·전화번호를 지운 뒤 OpenAI로 보내"))
     }
 
     @Test

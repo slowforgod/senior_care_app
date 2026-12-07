@@ -22,12 +22,30 @@ const MAX_LOGIN_BODY_BYTES = 4 * 1024;
  * asking the user to agree again), and an outdated app cannot record consent to an old text. Overridable with the
  * comma-separated var ACCEPTED_CONSENT_VERSIONS; add the approved version here (or there) when the wording ships.
  */
-export const ACCEPTED_CONSENT_VERSIONS: readonly string[] = ["2026-12-06-draft"]; // 2026-12-06: + 30-day backup deletion
+export const ACCEPTED_CONSENT_VERSIONS: readonly string[] = [
+  "2026-12-08-draft", // 2026-12-08: + check-in mood summaries kept 90 days, check-in replies sent to OpenAI (docs/checkin-plan.md §6)
+  "2026-12-06-draft", // 2026-12-06: + 30-day backup deletion
+];
+
+/**
+ * Consent texts that cover the morning/evening check-in (docs/checkin-plan.md §6): its mood summaries are a new kind of
+ * stored health data, so POST /v1/checkin/reply needs an account on one of these (and still on an accepted version).
+ * An account on an older text keeps the other features and is answered 409 consent_version_outdated here until it
+ * agrees again. Add each later version that keeps the check-in wording.
+ */
+export const CHECKIN_CONSENT_VERSIONS: readonly string[] = ["2026-12-08-draft"];
 
 /** The account agreed to a consent text the server still accepts (users.consent_version, written at every login). */
 export async function consentAccepted(db: D1Database, env: Env, userId: string): Promise<boolean> {
   const row = await db.prepare("SELECT consent_version FROM users WHERE id = ?").bind(userId).first<{ consent_version: string | null }>();
   return row !== null && row.consent_version !== null && acceptedConsentVersions(env).includes(row.consent_version);
+}
+
+/** The account agreed to a text that covers the check-in and that the server still accepts. */
+export async function checkinConsentAccepted(db: D1Database, env: Env, userId: string): Promise<boolean> {
+  const row = await db.prepare("SELECT consent_version FROM users WHERE id = ?").bind(userId).first<{ consent_version: string | null }>();
+  const v = row?.consent_version ?? null;
+  return v !== null && CHECKIN_CONSENT_VERSIONS.includes(v) && acceptedConsentVersions(env).includes(v);
 }
 
 export function acceptedConsentVersions(env: Env): string[] {
