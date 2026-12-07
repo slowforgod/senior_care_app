@@ -332,3 +332,109 @@ tombstoned); delete-all offline + new question online → new question stays; wi
 Status: **NEEDS_CHANGES** — F1 (P1) is fixed and the round-1 P2s are fixed; two new P2s remain: F9 (interrupted
 account-switch erase can delete the previous account's server data) and F10 (withdrawal confirm misstates server
 storage). Both are small; fix before participant distribution, then re-review the delta.
+
+# Code Review — attempt 3 (round-3 fixes)
+
+```text
+Task / Base / Reviewed candidate: carefull-cloud-history-2026-12-06 / attempt-2 review b2d937c /
+  cloud-history a5848a9 (code 13826aa; delta `git diff b2d937c..a5848a9`, 23 files); full-branch base stays b7fb223.
+Worktree: /Users/user/Desktop/harness/carefull-auth, branch cloud-history, tree clean at start (git status --short empty).
+Reviewer: Claude Opus 5.5, fresh context, read-only; did not write this code. Brief from coordinator
+  session_01WYcL1HNyu8Xty2RA9GLzhf. Same provider/model family as the implementer (limit recorded per AGENTS.md).
+Inputs: CLAUDE.md, harness/04-code-review/SKILL.md, attempt-2 section above, round3.md, HANDOFF.md, the whole delta.
+Not done: deploy, push, remote wrangler/D1, Secrets.xcconfig (not opened).
+```
+
+## Scope
+
+Delta matches round3.md's table; nothing out of scope. `ask.ts` / upstream path untouched. No schema change
+(`cloud_state` gains the `erase` row kind only).
+
+## Attempt-2 findings — re-verification
+
+| Finding | Result | Evidence |
+|---|---|---|
+| **F9 (P2)** erase not atomic with dropping the old account's queue | **FIXED** | **Durable first:** `DeviceDataEraser.kt:36-44` calls `beginErase()` before any step; a failure throws `cloud_mark` with nothing erased. `SqlCareStore.dropOutboxWith` → `transact(always = true)`: the outbox acknowledge (care plan) and `SqlCloudCodec.beginErase` (DELETE all `cloud_state`, INSERT `erase/pending`) run in the **same BEGIN..COMMIT on the same `SqlSession`** (`commit()` applies plan then `extra`), also with an empty outbox. **Blocks every send:** `CloudSync` is the only caller of the upload/delete/conditions backend methods (grep over commonMain); `CloudSync.kt:149` stops before `bound()`, so no request at all, not even `/v1/me`. **No bind:** `PhasedDeviceData.kt:40` finishes the erase before `bind`; `App.kt:178` refuses to bind a marked store. **Resumable / finished by any account:** start → `AuthViewModel.kt:123` (after the withdrawal check, before any session is loaded); login of A, B or anyone → `claim` (`PhasedDeviceData.kt:40`); a repeated `beginErase` re-drops whatever the earlier run's steps queued; `eraseDone` (`DeviceDataEraser.kt:65`) only when no step failed. **Kill windows traced:** after `beginErase` / after medication (tombstones + `turn_delete *` queued) / after `qa_history` / after `forgetCloud` / after `eraseDone` but before B's bind / after B's bind but before `store.save`: in every case the marker is set (nothing sent, next start or claim erases again) or the store is empty/unbound or bound to B with nothing of A queued. No path sends A's tombstones or delete-all. The real-SQLite kill test (`SqlQaHistorySuite`, close + reopen) exercises the worst window and asserts zero requests, then `me, records, conversations` only. **Same-account re-login:** A after an interrupted erase → claim erases, binds A, `restore/pending` → A's server copy comes back; A's server data untouched. **Log out:** `leaveOtherAccountData` touches nothing; with a marker left by a failed erase, the next start/login finishes it (the user had chosen to erase; documented). **Live-token race:** a marker can only appear with no stored session (account switch: B's session is in memory, A's was ended) or under the withdrawal flag, so no in-flight `runOnce` holds a token while the steps queue work. |
+| **F10 (P2)** withdrawal confirmation | **FIXED** | `AuthScreens.kt:210-214`. Server line vs `USER_DATA_TABLES` (`auth.ts:36-46`) + `users`: 계정·동의 = users/consents/sessions; 질문과 답변 기록(7일) = conversation_turns (daily cron `0 18 * * *`, so ≤ 8 days physically, listing filtered at 7); 복약 일정·기록 = care_records/history (+ receipts, tombstones: sync metadata); 등록한 질병 = user_conditions. Nothing else on the server holds per-user rows (rate-limiter keys are ephemeral, logs carry no ids). Backup sentence matches consent item 2 (`Consent.kt:20`). Result messages no longer list the wrong items. |
+| F11 store not open at login | FIXED | `PhasedDeviceData.kt:39` throws → `login()` ends the server session and shows `LoginFailed`. Fail-closed. |
+| F11 HKDF key separation | FIXED | `crypto.ts:61-64`: one HKDF IKM, AES key info `carefull:v1:encryption`, HMAC key info `carefull:v1:fingerprint`, both non-extractable; any import/derive error → `null` → data routes 503, `/v1/ask` stores nothing (`historyWrite = "no_key"`). Version story coherent: nothing of cloud-history deployed (HANDOFF; remote D1 never had 0002 applied by this branch), `key_version` stays 1, a stale local dev row is skipped as unreadable (F4 path) — the dev D1 must be recreated before QA, as round3.md says. Relay test decrypts with an independent `node:crypto` HKDF and fails with the raw secret and with the fingerprint key. |
+| F11 consent version on data routes | FIXED | `data.ts:104,179-182`: every non-DELETE data route → 409 unless `users.consent_version` ∈ `acceptedConsentVersions(env)` (same function as login). **DELETE exemption is safe:** it only removes the caller's own rows (`user_id` from the session), returns 204 with no content, and blocking it would keep data the user asked to remove. Sync tombstones (POST) are blocked, but they stay queued and withdrawal deletes everything anyway. App maps 409 → `CONSENT_OUTDATED`, not `REJECTED` (`AuthApi.kt:164,169`), so nothing is dropped — retried with backoff. |
+| F11 refused delete resurrected | FIXED | `CloudSync.kt:155-163,219-225`: refused items stay queued while the restore is pending, the restore skips those ids and every turn ≤ a refused delete-all cutoff (bare `*` = all), and they are cleared only after `restoreDone`. A failed/blocked restore keeps them for the next run. |
+| F6, unreadable rows after a forbidden key change, plaintext `outcome`/`created_at` | OPEN (P3, unchanged, design-approved metadata) | — |
+
+## New findings
+
+### P3 F12 — `/v1/ask` does not check the consent version; the app never re-asks consent on a 409 while running
+
+`relay/src/ask.ts:463-476` (`storeShownTurn` stores the encrypted question/answer with only a session check; the
+question also goes upstream to OpenAI), `composeApp/.../sync/CloudSync.kt` (409 → backoff only).
+
+- Repro: deployed relay, a participant signed in under version X; the operator narrows `ACCEPTED_CONSENT_VERSIONS` to Y
+  (consent text changed). Until the app is restarted (iOS keeps a suspended app for days), every question is still
+  sent overseas and stored for 7 days under the withdrawn consent; the data routes answer 409 and CloudSync retries
+  silently.
+- Impact: the point of narrowing the accepted list is to stop processing under the old text; `/v1/ask` is the route that
+  does the most processing (health question → OpenAI → stored turn). Today it is **not reachable**: one version
+  (`2026-12-06-draft`), list never narrowed, nothing deployed. Hence P3, with a **gate: fix before the accepted list is
+  ever narrowed on a deployed relay** (or before participant distribution if a consent revision is planned during the
+  study).
+- Fix: run `consentAccepted` in the ask path for session callers (409 before any upstream call, no turn stored); in
+  the app treat `CONSENT_OUTDATED` from `/v1/ask` and the data routes like `restore()`'s consent check (end the session,
+  show `ConsentUpdated`). Test: outdated user → `/v1/ask` 409, no upstream fetch, no row.
+
+### P3 F13 — A signing in after an interrupted erase gets an emptied phone without a word
+
+`PhasedDeviceData.kt:40` / `AuthViewModel.kt:123`: when A (the erased account) is the next to sign in or simply reopens
+the app, the erase B chose is finished silently; A's records then come back from the server by the restore, but A's
+changes not yet synced before B's login are gone (dropped by B's choice, same as without a kill). No data reaches the
+wrong account and nothing is deleted on the server, so this is UX only. Optional: show a one-line notice when an
+unfinished erase was completed at start/login.
+
+## Brief checklist (attempt 3)
+
+| # | Item | Result |
+|---|---|---|
+| 1 | F9 marker durable first, blocks every send/bind, resumable | OK (table above; kill test + hand trace of 6 kill windows) |
+| 2 | Finished by next start or ANY account's login before sending | OK (`restore()` before session load; `claim` before bind; CloudSync stops before `/v1/me`) |
+| 3 | Old account's queued deletes never reach the server after a kill | OK — no path found |
+| 4 | Same-account re-login / log-out | OK / OK (marker from a failed erase is finished by the next start/login) |
+| 5 | F10 text vs server storage/deletion | OK |
+| 6 | Store-not-open login fail-closed | OK |
+| 7 | HKDF AES key, own label, no-key refusal, migration story | OK (nothing deployed; recreate local dev D1) |
+| 8 | Data-route consent check; DELETE exemption | OK; exemption safe |
+| 9 | Refused delete not resurrected | OK |
+| 10 | `/v1/ask` consent version | **F12 (P3, gated)** |
+| 11 | Privacy boundary regressions | None: no new log fields (`CLOUD_SYNC skip=erase_unfinished`, a constant), no new plaintext column, no new upstream data, `USER_DATA_TABLES` unchanged and complete |
+
+## Acceptance (rows that change from attempt 2)
+
+| AC | Status | Evidence / gap |
+|---|---|---|
+| H02 no plaintext | DONE | dump attack retried after the HKDF change: 0 hits (below) |
+| H04 manual delete | DONE (unit + real SQLite) | F9 kill test; F11 refused-delete tests. No device run of a kill. |
+| W01 withdrawal | DONE | F10 text, unit + UI test (implementer's run; not re-run here) |
+
+## Checks run by the reviewer (supporting evidence only)
+
+| Check | Command | Result |
+|---|---|---|
+| Relay tests | `cd relay && npm test` | 145 tests, 143 pass, 0 fail, 2 skipped |
+| Relay types | `npx tsc --noEmit` | exit 0 |
+| App tests | `./gradlew :composeApp:iosX64Test --rerun` (first plain run was UP-TO-DATE, so forced) | BUILD SUCCESSFUL, 498 tests, 0 failed, 0 skipped (JUnit XML count) |
+| Dump attack | `node <scratchpad>/fp3/demo.ts` (reviewer scratch, not committed): real `/v1/sync/events` + `/v1/me/conditions` under a random secret, attacker reads all nine tables | Fingerprints: 6 dose-result receipts × 1 440 minutes × all status/result combos, as SHA-256(body), SHA-256(user‖body) and HMAC under 13 dump-derivable keys (empty, zeros, user id, kakao id, nickname, label, sha256(user id), each also through HKDF with the fingerprint label) with the true `occurred_at` handed over: **1 451 520 tries, 0 hits**; control with HKDF(secret): 6/6. AES: 12 dump-derivable keys (raw/sha256 and HKDF with the encryption label) on every `enc`: **72 tries, 0 decrypt**; control 6/6. Plaintext columns unchanged from attempt 2. |
+
+Coverage gaps: no simulator/device run (UI tests and the kill on a device not re-run by the reviewer); no
+`wrangler dev --local`; `/v1/ask` consent path untested (F12).
+
+## QA handoff
+
+Attempt-2 handoff plus round3.md's targets: kill during "기록 지우고 계속하기" → relaunch (erase finishes, no request
+to the local relay) and → sign in as the first account (nothing of it deleted on the local D1, records restored);
+withdrawal confirm text on a device; `ACCEPTED_CONSENT_VERSIONS` narrowed on the local relay → data routes 409, deletes
+204, consent asked at the next start (and note F12: `/v1/ask` still answers and stores). Recreate the local dev D1
+first (AES key derivation changed).
+
+Status: **PASS** — F9 and F10 (P2) are fixed and verified, the F11 items are fixed, no regression of the privacy
+boundary was found. Remaining: P3 F12 (gated: fix before narrowing the accepted consent list on a deployed relay),
+P3 F13 (UX), and the carried P3s (F6, unreadable rows after a forbidden key change, design-approved metadata). PASS is
+not a runtime or deployment approval; Basic QA follows.
