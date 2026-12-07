@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -102,7 +101,7 @@ fun QaScreen(
         // Small phone, or the keyboard is up (the app pads for the IME): keep the answer area usable.
         // ...or the largest text sizes, where the same pieces take far more room.
         val compact = maxHeight < CompactHeight || LocalDensity.current.fontScale >= 1.35f
-        // Typing on a short screen: the notice stays pinned, so the gaps shrink to leave the answer its room.
+        // Typing on a short screen: the gaps shrink to leave the answer its room.
         val tight = compact && entering
         Column(
             Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (tight) 4.dp else if (compact) 8.dp else 16.dp),

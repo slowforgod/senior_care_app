@@ -73,4 +73,19 @@ class MedicationWordingTest {
         assertTrue(MEDICATION_SAFETY_NOTICE_FIRST.contains("감지하지 않습니다"))
         QaFeature.DISCLAIMER.forEach { assertNotEquals(it, MEDICATION_SAFETY_NOTICE) }
     }
+
+    @Test
+    fun appUsageNoticeTextsAreTheApprovedSentencesWordForWord() {
+        assertEquals(
+            "이 앱은 위험한 수치나 응급 상황을 감지하지 않습니다. 몸이 이상하면 앱과 관계없이 의료기관 또는 119에 연락하세요.",
+            MEDICATION_SAFETY_NOTICE,
+        )
+        assertEquals(
+            listOf(
+                "AI는 진단하거나 처방을 바꾸지 않아요.",
+                "'출처 없음' 표시가 있는 답은 AI가 일반 지식으로 만든 설명이라 틀릴 수 있어요. 약과 치료는 의료진과 상의하세요.",
+            ),
+            QaFeature.DISCLAIMER,
+        )
+    }
 }
