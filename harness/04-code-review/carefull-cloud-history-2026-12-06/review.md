@@ -438,3 +438,114 @@ Status: **PASS** — F9 and F10 (P2) are fixed and verified, the F11 items are f
 boundary was found. Remaining: P3 F12 (gated: fix before narrowing the accepted consent list on a deployed relay),
 P3 F13 (UX), and the carried P3s (F6, unreadable rows after a forbidden key change, design-approved metadata). PASS is
 not a runtime or deployment approval; Basic QA follows.
+
+# Code Review — attempt 4 (round-4 delta: F12, F13)
+
+```text
+Task / Base / Reviewed candidate: carefull-cloud-history-2026-12-06 / a5848a9 / cloud-history 3c9e1b9
+  (delta `git diff a5848a9..3c9e1b9`: 13 code/test files + record commits 4dbdf12 review, f1b41d3 QA, round4.md).
+Worktree: /Users/user/Desktop/harness/carefull-auth, branch cloud-history, tree clean at start.
+Reviewer: Claude Opus 5.5, fresh context, read-only; did not write this code. Brief from coordinator
+  session_01WYcL1HNyu8Xty2RA9GLzhf. Same provider/model family as the implementer (limit recorded per AGENTS.md).
+Inputs: CLAUDE.md, harness/04-code-review/SKILL.md, attempts 1–3 above, qa.md, round4.md, the code delta.
+Not done: deploy, push, remote wrangler/D1, Secrets.xcconfig (not opened).
+```
+
+## Scope
+
+Code delta matches round4.md: relay `ask.ts`/`auth.ts`/`data.ts` (+1 test), app `RelayClient`, `SessionStore`
+(`SessionRejections.consentOutdated`), `AuthViewModel`, `CloudSync`, `App.kt`/`MainViewController.kt`/`IosQaPlatform.kt`
+wiring, two test files. No schema, crypto, delete-order or sync-contract change. Nothing out of scope.
+
+## F12 — re-verification: FIXED
+
+| Check | Result | Evidence |
+|---|---|---|
+| Placement in `/v1/ask` | OK | `ask.ts:385-401`: after `authenticate` (401 path unchanged), **before** the rate limiter, content-type/length check, `request.text()`, retrieval/embedding and the upstream call. Body never read on 409. |
+| Nothing stored / sent | OK | Returns before `storeShownTurn` and before any `deps.fetch`; test `ask consent …` asserts 0 upstream calls, 0 embeddings, 0 `conversation_turns`, for an old version and for `NULL`. |
+| No leak in the 409 | OK | Body is exactly `{"error":{"code":"consent_version_outdated"}}`, `no-store`; log entry carries status/outcome only (`finish` adds `qa`/`history_write` only once set, both still unset here). |
+| D1 failure | OK | `consentAccepted` throws → 503 `upstream_error`, fail-closed. `env.DB!` is safe: `auth.userId !== null` only comes from `findSession`, which needs D1. |
+| Legacy install token | Unchanged by design | `userId === null` → no consent check (no account to check). See note on `ALLOW_INSTALL_TOKEN` below. |
+| Consistency with data routes | OK | Same function (`consentAccepted` moved to `auth.ts`, behaviour identical, `data.ts:104` still uses it), same 409 body/code. Order differs (data routes check after their limiter; ask before). Ask's order is the stricter one; the cost is one D1 point read per request for an outdated caller, not rate-limited. Acceptable. |
+| App: `/v1/ask` 409 → signal | OK | `RelayClient.kt:194-197`: only body code `consent_version_outdated` maps to `CONSENT_OUTDATED`; only a session bearer is reported (`RelayConfig.consentOutdated`); install-token 409 and body-less 409 report nothing (test). |
+| App: data-route 409 → signal | OK | `CloudSync.kt:180-184`: `Stop` + `onConsentOutdated(bearer)`; outbox, turn deletes, restore marker untouched (nothing acknowledged on an `AuthException`), so **no data loss** — resent after re-consent/re-login. |
+| View model | OK | `AuthViewModel.kt:115-122`: only when `SignedIn`, not `busy`, and the stored token equals the signalled one (stale signals ignored, re-checked after the logout call); best-effort server logout; `store.clear()`; `NeedsConsent` + `ConsentUpdated`, `agreed` reset so the new text is ticked again. **Device records untouched** (no `deviceData` call). |
+| No loop | OK | After the clear, `CloudSync` has no token (`cloud.token` = Keychain live token) and the Q&A screens leave composition (`AuthGate` shows `ConsentScreen`). Re-consent → login: accepted version → new session, sync resumes; app's `CONSENT_VERSION` not accepted → login 409 → `UpdateRequired` (existing). No repeat cycle. The flow is a `DROP_OLDEST` buffer of 1, so a burst collapses; a dropped signal (e.g. arriving while `busy`) is re-raised by the next 409. |
+| Pending-withdrawal / erasing markers | OK with one race (F14) | Erase marker only exists with no stored session → token check fails → ignored. Withdrawal resume runs in `restore()` before `SignedIn`. During `confirmWithdraw` `busy` is true → ignored at entry. Race only when the signal enters first (F14). |
+| In-flight turns | OK | A question in flight with the same token after the server logout gets 401 → `rejected` latches `sessionWasRejected`, so the Q&A client does **not** fall back to the install token; `clearIfToken` is false (already cleared), no second message. |
+
+## F13 — re-verification: PARTIAL (P3, see F15)
+
+`EraseFinished` is set only when an erase was actually finished (`erasedAtStart` after a successful `eraseDevice`;
+`finishingErase` read before `claim`, shown only on a successful login). Not set on the failure paths
+(`EraseResumeDeviceDataLeft`, `LoginFailed`, claim failures) and overridden by the more important `SessionExpired`
+(expired session at start) and `ConsentUpdated` (start `me()` check). Wording "이전 계정 기록을 마저 지웠어요." is short and
+plain. But on the `SignedIn` paths it is not displayed where the user lands (F15).
+
+## New findings
+
+### P3 F14 — the consent-409 handler can overrun a withdrawal confirmed during its logout call
+
+`AuthViewModel.kt:115-122`. `consentChanged` checks `busy` only on entry and does not set it; it then suspends on
+`backend.logout`. Repro: confirm dialog open (`confirmingWithdraw`), background sync gets 409 → `consentChanged` starts
+the logout; user taps "탈퇴" → `confirmWithdraw` (busy, `pending.mark`, `DELETE /v1/me` with the same token). If the
+server processes the logout first, the withdraw gets 401 → `pending.clear()`, `SessionExpired`; and/or `consentChanged`
+resumes and overwrites the state with `ConsentUpdated`. Impact: the server account is **not** deleted although the user
+confirmed withdrawal; the user is shown "session expired"/"consent changed", not a success, and can log in and withdraw
+again. No data loss, no false success claim, window = one RTT with the dialog already open. Fix: set `busy = true` at
+the start of `consentChanged` (blocks `confirmWithdraw`/`logout`), or re-check `busy` after the logout and leave the
+state to the running operation.
+
+### P3 F15 — F13 notice is invisible on the signed-in paths
+
+`AuthViewModel.kt:150,309` set `EraseFinished` in `SignedIn`, but in that phase messages render only on the "내 계정"
+screen (`AuthScreens.kt:201`); `AuthGate` shows the main screens (medication tab). So after "erase finished at start with
+a stored session" and "erase finished at login" — the two cases F13 was about — the user sees nothing unless they open
+내 계정 later, where the stale line then appears out of context. Only the no-session start path (consent screen) shows
+it. Tests assert view-model state only. UX only, F13 was optional. Fix: show it on the main screen once (e.g. a
+dismissible line above the tabs) or drop it from the signed-in paths.
+
+### P3 F16 — `/v1/transcribe` (and `/v1/speech`) do not check the consent version (same gate as F12)
+
+`transcribe.ts:88`, `speech.ts:73` authenticate the session but skip `consentAccepted`. With a narrowed list, a spoken
+question's audio still goes to OpenAI for transcription before `/v1/ask` answers 409 (nothing stored; one utterance per
+session, since the 409 then ends the session). `/v1/speech` only runs after a successful ask, so not reachable. Fix
+with the same gate as F12 (before narrowing the accepted list on a deployed relay): add the check to transcribe (409,
+same body) and map it in `RelaySpeechToText`.
+
+### P3 — missing unit test for the `CloudSync` consent-409 branch
+
+`CloudSync.kt:180-184` has no test: reverting it to the old `Retry` would pass the suite. The branch is three lines and
+the downstream handler is tested (`AuthViewModelTest`), and the outbox-preservation property is covered by the existing
+`AuthException` tests, so not blocking. Add one `runOnce` test: backend throws `AuthException(CONSENT_OUTDATED)` →
+`Outcome.Stop`, callback called once with the bearer, outbox and restore marker unchanged.
+
+### Notes (no finding)
+
+- `wrangler.toml:38` still has `ALLOW_INSTALL_TOKEN = "1"`; install-token `/v1/ask` calls are not consent-checked by
+  design. Already tracked as "set 0 once login ships"; relevant to the same narrowing gate.
+- If the operator narrows the list to a version the installed app does not know, `ConsentUpdated` ("다시 동의") is followed
+  by `UpdateRequired` at login. Two steps but correct; normal practice ships the new text first.
+
+## Checks run by the reviewer
+
+| Check | Command | Result |
+|---|---|---|
+| Relay tests | `cd relay && npm test` | exit 0; 146 tests, 144 pass, 0 fail, 2 skipped |
+| Relay types | `npx tsc --noEmit` | exit 0 |
+| App tests | `./gradlew :composeApp:iosX64Test --rerun` | exit 0; 502 tests, 0 failures, 0 errors, 0 skipped (JUnit XML) |
+
+Coverage gaps: no simulator/device run (consent-screen return and F13 line not seen on screen); no
+`wrangler dev --local` narrowing run; F14 race reasoned from code, not reproduced.
+
+## QA handoff
+
+Local relay, `ACCEPTED_CONSENT_VERSIONS` narrowed: (1) ask a typed question → consent screen with `ConsentUpdated`, no
+new turn in D1, device medication records intact; (2) background sync 409 → same; (3) re-consent and login with an
+accepted version → outbox sent, nothing lost; (4) voice question → note F16 (transcribe still answers). Interrupted
+erase → login: check whether the user sees the F13 line (expected: not on the medication screen, F15).
+
+Status: **PASS** — F12 is fixed and verified (relay placement, no storage/upstream/leak, app returns to consent without
+touching device records, no loop). F13 is implemented but only visible on the consent-screen path (P3 F15). New P3s:
+F14 (withdraw race, no data loss), F16 (transcribe consent check, gated with F12), missing CloudSync consent test.
+Carried P3s unchanged. PASS is not a runtime or deployment approval.
