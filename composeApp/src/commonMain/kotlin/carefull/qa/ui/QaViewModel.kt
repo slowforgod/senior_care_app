@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /** Spec §11 states. */
 enum class QaPhase {
@@ -112,22 +113,28 @@ class QaViewModel(
                 return@launch
             }
             val stored = turns.map { it.id }.toSet()
+            // Turns that were saved and are gone from the store now were deleted: drop them from the screen, from the
+            // context sent with the next question and from the bookkeeping.
+            val gone = savedBefore - stored
+            sessionTurns.removeAll { it.id in gone }
+            savedTurnIds.removeAll(gone)
+            val id = currentTurnId
+            val s0 = mutable.value
+            val deleted = id != null && s0.question != null && s0.finished && id in gone
+            if (deleted) {
+                currentTurnId = null
+                speakingWatch?.cancel()
+                speakingWatch = null
+                readout?.stop()
+            }
             mutable.update { s ->
-                val id = currentTurnId
-                // The turn on screen was deleted from the history: it must not stay on screen or come back in the thread.
-                val deleted = id != null && s.question != null && s.finished && id in savedBefore && id !in stored
-                if (deleted) {
-                    sessionTurns.removeAll { it.id == id }
-                    savedTurnIds.remove(id)
-                    currentTurnId = null
-                }
                 val onScreen = if (deleted) null else id.takeIf { s.question != null }
                 val loaded = turns.filter { it.id != onScreen }.sortedBy { it.createdAt }.flatMap { it.toChatMessages(notices) }
                 // A turn moved up while its save is still running is not in the store yet: keep it.
                 val loadedIds = loaded.map { it.id }.toSet()
-                val pending = sessionTurns.map { it.id }.filter { it !in savedTurnIds && it !in stored }.toSet()
+                val pending = sessionTurns.map { it.id }.filter { it !in savedBefore && it !in stored }.toSet()
                 val keep = s.thread.filter { m -> m.id !in loadedIds && pending.any { m.id == "q-$it" || m.id == "a-$it" } }
-                val base = loaded + keep
+                val base = (loaded + keep).sortedBy { it.at ?: Instant.DISTANT_FUTURE }
                 if (deleted) s.copy(thread = base, question = null, lines = emptyList(), phase = QaPhase.Idle, speaking = false, message = null)
                 else s.copy(thread = base)
             }

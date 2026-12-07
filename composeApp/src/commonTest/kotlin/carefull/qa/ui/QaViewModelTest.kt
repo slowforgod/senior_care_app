@@ -436,6 +436,19 @@ class QaViewModelTest {
     }
 
     @Test
+    fun deletedEarlierTurnsAreNotSentAsContext() = runTest {
+        val f = fixture()
+        f.engine.events = { flowOf(QaEvent.Append(general), QaEvent.Finished("completed")) }
+        f.vm.onDraftChanged("X"); f.vm.onSubmit(); advanceUntilIdle()
+        f.vm.onDraftChanged("Y"); f.vm.onSubmit(); advanceUntilIdle()
+        f.history.deleteAllTurns(now)
+        f.vm.refresh(); advanceUntilIdle()
+        f.vm.onDraftChanged("Z"); f.vm.onSubmit(); advanceUntilIdle()
+        assertEquals(emptyList(), f.engine.asked.last().second)
+        assertTrue(f.vm.state.value.thread.isEmpty())
+    }
+
+    @Test
     fun saveFailureKeepsTheAnswerAndShowsTheNotice() = runTest {
         val failing = object : QaHistoryStore by InMemoryQaHistoryStore() {
             override suspend fun saveTurn(turn: QaTurn, retrievedTopics: List<String>) = throw IllegalStateException("disk")
