@@ -1,5 +1,9 @@
 package carefull.data.sql
 
+import carefull.checkin.CheckinDayState
+import carefull.checkin.CheckinSettings
+import carefull.checkin.CheckinSlot
+import carefull.checkin.CheckinStore
 import carefull.contract.SyncEvent
 import carefull.data.ApplySyncResult
 import carefull.data.CareMaintenance
@@ -31,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
@@ -66,7 +71,7 @@ class SqlCareStore internal constructor(
     private val session: SqlSession,
     initial: CareState,
     private val hooks: SqlStoreHooks = SqlStoreHooks.None,
-) : CareRepository, SyncEventStore, QaHistoryStore, CareMaintenance, CloudLocalState {
+) : CareRepository, SyncEventStore, QaHistoryStore, CareMaintenance, CloudLocalState, CheckinStore {
     private val mutex = Mutex()
     private var state: CareState = initial
     private var blocked: StorageUnavailableException? = null
@@ -81,6 +86,7 @@ class SqlCareStore internal constructor(
             // "Delete all data" also removes every Q&A conversation and the profile, atomically (spec §10.8). The server
             // copies follow: every conversation up to now is deleted there and the (now empty) conditions are sent.
             SqlQaCodec.WIPE_ALL.forEach { sql -> s.execute(sql) }
+            SqlCheckinCodec.WIPE.forEach { sql -> s.execute(sql) } // check-in settings and answered/skipped days (device only)
             SqlCloudCodec.queueDeleteAllTurns(s, command.occurredAt.toEpochMilliseconds())
             SqlCloudCodec.markConditionsDirty(s)
         }) { CareEngine.deleteAll(it, command) }
@@ -157,6 +163,17 @@ class SqlCareStore internal constructor(
             SqlCloudCodec.markConditionsDirty(it)
         }
     override suspend fun clearProfile() = qaWrite("qa_clear_profile") { s -> listOf("DELETE FROM qa_topic", "DELETE FROM qa_chunk").forEach { s.execute(it) } }
+
+    // ---- check-in (schema v6, device only) ------------------------------------------------------------------------
+
+    override suspend fun settings(): CheckinSettings? = qaRead { SqlCheckinCodec.settings(it) }
+    override suspend fun saveSettings(settings: CheckinSettings) {
+        if (!settings.valid()) throw PersistenceException("plan", IllegalArgumentException("checkin settings"))
+        qaWrite("checkin_settings") { SqlCheckinCodec.saveSettings(it, settings) }
+    }
+    override suspend fun dayState(date: LocalDate, slot: CheckinSlot): CheckinDayState = qaRead { SqlCheckinCodec.dayState(it, date, slot) }
+    override suspend fun markDay(date: LocalDate, slot: CheckinSlot, state: CheckinDayState): Boolean =
+        qaWrite("checkin_day") { SqlCheckinCodec.markDay(it, date, slot, state) }
 
     private suspend fun <T> qaRead(block: (SqlSession) -> T): T {
         currentCoroutineContext().ensureActive()

@@ -68,8 +68,8 @@ internal object SqlQaCodec {
         val now = turn.createdAt.toEpochMilliseconds()
         check(
             session.execute(
-                "INSERT INTO qa_turn(turn_id, created_ms, question, input, outcome, rules_version, bundle_sha256) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                listOf(turn.id, now, turn.question, turn.input.wire, turn.outcome, turn.rulesVersion, turn.bundleSha256),
+                "INSERT INTO qa_turn(turn_id, created_ms, question, input, outcome, rules_version, bundle_sha256, origin, prompt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                listOf(turn.id, now, turn.question, turn.input.wire, turn.outcome, turn.rulesVersion, turn.bundleSha256, turn.origin, turn.prompt),
             ) == 1,
         )
         turn.segments.forEachIndexed { i, s ->
@@ -126,13 +126,24 @@ internal object SqlQaCodec {
 
     fun turnsSince(session: SqlSession, cutoff: Instant): List<QaTurn> {
         val ms = cutoff.toEpochMilliseconds()
-        class Head(val id: String, val ms: Long, val q: String, val input: String, val outcome: String, val rules: String, val sha: String)
+        class Head(
+            val id: String, val ms: Long, val q: String, val input: String, val outcome: String, val rules: String, val sha: String,
+            val origin: String?, val prompt: String?,
+        )
         val heads = session.query(
-            "SELECT turn_id, created_ms, question, input, outcome, rules_version, bundle_sha256 FROM qa_turn WHERE created_ms >= ? ORDER BY created_ms DESC, turn_id",
+            "SELECT turn_id, created_ms, question, input, outcome, rules_version, bundle_sha256, origin, prompt FROM qa_turn WHERE created_ms >= ? ORDER BY created_ms DESC, turn_id",
             listOf(ms),
         ) { c ->
             buildList {
-                while (c.next()) add(Head(c.text("turn_id"), c.integer("created_ms"), c.text("question"), c.text("input"), c.text("outcome"), c.text("rules_version"), c.text("bundle_sha256")))
+                while (c.next()) {
+                    fun opt(col: String) = if (c.kind(col) == SqlValueKind.Null) null else c.text(col)
+                    add(
+                        Head(
+                            c.text("turn_id"), c.integer("created_ms"), c.text("question"), c.text("input"), c.text("outcome"),
+                            c.text("rules_version"), c.text("bundle_sha256"), opt("origin"), opt("prompt"),
+                        ),
+                    )
+                }
             }
         }
         if (heads.isEmpty()) return emptyList()
@@ -158,7 +169,10 @@ internal object SqlQaCodec {
             }
         }
         return heads.map {
-            QaTurn(it.id, Instant.fromEpochMilliseconds(it.ms), it.q, QaInput.fromWire(it.input), segments[it.id].orEmpty(), it.outcome, it.rules, it.sha)
+            QaTurn(
+                it.id, Instant.fromEpochMilliseconds(it.ms), it.q, QaInput.fromWire(it.input), segments[it.id].orEmpty(), it.outcome, it.rules, it.sha,
+                it.origin, it.prompt,
+            )
         }
     }
 
@@ -174,6 +188,8 @@ internal object SqlQaCodec {
 
     fun validate(turn: QaTurn) {
         require(turn.id.isNotBlank()) { "qa turn id" }
+        require((turn.origin == null) == (turn.prompt == null)) { "qa turn origin" }
+        require(turn.origin == null || carefull.checkin.CheckinSlot.fromOrigin(turn.origin) != null) { "qa turn origin" }
         for (s in turn.segments) if (s is StoredSegment.Sourced) {
             require(s.chunkIds.none { it.isEmpty() || it.contains(SEP) }) { "chunk id" }
         }
