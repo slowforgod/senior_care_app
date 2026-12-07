@@ -174,7 +174,8 @@ Shares `RATE_LIMITER` (at most one upstream call). Other errors as `/v1/ask`: 40
 
 Request (JSON, every key required, no other key): `{"request_id": uuid, "turn_id": uuid, "slot": "morning"|"night",
 "local_date": "YYYY-MM-DD" (Asia/Seoul day the app counts the slot for), "prompt": "<the check-in question shown, 1-200>",
-"reply": "<the user's answer, 1-1000>"}`.
+"reply": "<the user's answer, 1-1000>"}`. `prompt` must be exactly one of the app's two check-in questions
+(`좋은 아침이에요. 오늘 몸은 어떠세요?`, `오늘 하루 몸은 어떠셨어요?`; `CHECKIN_PROMPTS`, composeApp `CheckinSlot.prompt`), else 400.
 
 Response: the `/v1/ask` SSE framing (one NDJSON line per `delta`, then `{"done":true,"usage":{"credits":null}}`; no
 `error` event, a model failure gives the fixed sentence). Lines:
@@ -184,16 +185,29 @@ Response: the `/v1/ask` SSE framing (one NDJSON line per `delta`, then `{"done":
 | `{"t":"stop","reason":"emergency","notice":{"code":"emergency","text","ids"}}` | S5 emergency words, checked first (same line as `/v1/ask`) |
 | `{"t":"stop","reason":"empty","notice":null}` | nothing left after S4 |
 | `{"t":"route","to":"ask"}`, `{"t":"end"}` | the reply has a question (rules, or the model says so): the app sends the same text to `/v1/ask` |
-| `{"t":"general","text"}`, [`{"t":"general","text":"궁금한 점은 건강 질문에서 물어보세요."}`], `{"t":"end"}` | everyday reply; the second line only when the reply could not be classified or the model failed |
+| `{"t":"general","text"}`, [`{"t":"general","text":"궁금한 점은 건강 질문에서 물어보세요."}`], `{"t":"end"}` | everyday reply; the second line when the reply could not be classified, the model failed, or the user's reply mentions a symptom, disease or medicine word |
 
-Pipeline: S4 → S5 → question rules (`QUESTION_RULES`) → one temperature-0, JSON-object Chat Completions call (system
+Pipeline: S4 → S5 → question rules (`QUESTION_RULES`: only unambiguous forms, a `?` or a sentence-final question
+ending such as ~까요/~나요/~ㄴ가요/~어도 돼요; "몸살인가 봐요", "넘어질까 봐", "가야 하나 싶어요" stay statements) → one
+JSON-object Chat Completions call (`response_format: json_object`, no `temperature`: some GPT models reject it; system
 prompt `src/qa/checkin-reply.ko.txt`, bundled by `scripts/gen-qa-rules.ts`; only the slot word and the S9 de-identified
 reply are sent) → the reply must pass `checkEverydayReply` (≤2 sentences, ≤120 chars, no question, no disease, cause,
-medicine, treatment, hospital, advice, prognosis or digits) or `말씀해 주셔서 고마워요. 기록해 둘게요.` is shown.
-Note: the model must accept `temperature: 0`; if it rejects it, every reply falls back (log `checkin.intent` = `model_failed`).
+medicine, treatment, hospital, advice such as 쉬세요/주무세요/~하세요/~시면 좋겠어요, prognosis such as 나으실/내리길, or
+digits) or `말씀해 주셔서 고마워요. 기록해 둘게요.` is shown. When the rules and the model cannot tell (ambiguous, or the
+model failed), the reply is treated as NOT a question: no medical answer, plus the pointer line.
 
 Storage (only with `HEALTH_DATA_KEY`): the exchange is a conversation turn (`outcome` `checkin`, or `emergency`;
 `GET /v1/conversations` returns it with `"checkin":{"slot","prompt"}`), 7 days. A non-question also stores one
 encrypted summary in `checkin_summaries` (**migration `migrations/0003_checkin_summaries.sql`, apply only on 현's go**),
 first write per (user, local_date, slot) wins, 90 days (same daily cron), deleted by withdrawal and by
 `DELETE /v1/conversations` (same cutoff). A question is stored by `/v1/ask`; no summary. No read API yet.
+
+### Check-in deploy order (do these in this order; nothing here is done by the branch)
+Once this Worker is deployed, withdrawal, `DELETE /v1/conversations` and the daily cron all touch `checkin_summaries`;
+without the table they fail (withdrawal and delete-all return errors, the cron purge fails). So:
+1. On 현's go, apply the migration to the remote D1 first:
+   `npx wrangler d1 migrations apply carefull --remote` (adds `migrations/0003_checkin_summaries.sql`).
+2. Check the table exists (`npx wrangler d1 execute carefull --remote --command "SELECT count(*) FROM checkin_summaries"`).
+3. Only then `npx wrangler deploy` this Worker.
+4. Then ship the app build that sends `/v1/checkin/reply` and the consent version `2026-12-08-draft`.
+Rollback: redeploy the previous Worker; the extra table is harmless to it.

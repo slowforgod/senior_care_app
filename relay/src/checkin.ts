@@ -2,10 +2,10 @@
 // "몸은 어떠세요?" check-in.
 //
 // Order (plan §3): S4 normalize → S5 emergency words (as /v1/ask: the same stop line) → question rules (a question is
-// answered only by /v1/ask: `{"t":"route","to":"ask"}`) → one temperature-0 LLM call that returns
+// answered only by /v1/ask: `{"t":"route","to":"ask"}`) → one JSON-object LLM call that returns
 // {intent, reply, summary} → the reply passes the everyday-reply check or is replaced by a fixed sentence. When the rules
 // and the model cannot tell, the reply is treated as NOT a question (no medical answer) and a fixed pointer to 건강 질문
-// is added. A model failure is handled the same way.
+// is added. A model failure is handled the same way, and so is a reply that mentions symptoms or medicine.
 //
 // Privacy and safety rules (MVP §6.9-7, §7.1; reviewers check this file):
 //  - a signed-in account on a consent text that covers the check-in (CHECKIN_CONSENT_VERSIONS) is required; the legacy
@@ -51,7 +51,7 @@ export const CHECKIN_PROMPT = CHECKIN_REPLY_PROMPT_FILE.replace(/\n+$/u, "");
 export const CHECKIN_PROMPT_VERSION = "checkin-reply.ko/draft-2026-12-07";
 /** Plan §3: shown when the model's reply fails the check or the model call fails. */
 export const FALLBACK_REPLY = "말씀해 주셔서 고마워요. 기록해 둘게요.";
-/** Plan §3-4: added when the reply could not be classified (ambiguous, or no model answer). */
+/** Plan §3-4: added when the reply could not be classified (ambiguous, or no model answer) or mentions symptoms or medicine. */
 export const GUIDANCE = "궁금한 점은 건강 질문에서 물어보세요.";
 
 export const CHECKIN_LIMITS = {
@@ -79,6 +79,8 @@ export interface CheckinRequest {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CHECKIN_KEYS: ReadonlySet<string> = new Set(["request_id", "turn_id", "slot", "local_date", "prompt", "reply"]);
 const SLOTS: ReadonlySet<string> = new Set(["morning", "night"]);
+/** The app's two check-in questions (composeApp CheckinSlot.prompt); any other prompt text is 400. */
+export const CHECKIN_PROMPTS: ReadonlySet<string> = new Set(["좋은 아침이에요. 오늘 몸은 어떠세요?", "오늘 하루 몸은 어떠셨어요?"]);
 
 /** A real calendar day in YYYY-MM-DD (years 2000-2099). */
 export function isLocalDate(v: string): boolean {
@@ -106,7 +108,7 @@ export function parseCheckinRequest(raw: string): CheckinRequest | null {
   if (typeof o.turn_id !== "string" || !UUID_RE.test(o.turn_id)) return null;
   if (typeof o.slot !== "string" || !SLOTS.has(o.slot)) return null;
   if (typeof o.local_date !== "string" || !isLocalDate(o.local_date)) return null;
-  if (typeof o.prompt !== "string" || o.prompt.trim().length === 0 || o.prompt.length > CHECKIN_LIMITS.maxPromptChars) return null;
+  if (typeof o.prompt !== "string" || o.prompt.trim().length === 0 || o.prompt.length > CHECKIN_LIMITS.maxPromptChars || !CHECKIN_PROMPTS.has(o.prompt)) return null;
   if (typeof o.reply !== "string" || o.reply.trim().length === 0 || o.reply.length > CHECKIN_LIMITS.maxReplyChars) return null;
   return { turnId: o.turn_id.toLowerCase(), slot: o.slot as CheckinSlot, localDate: o.local_date, prompt: o.prompt, reply: o.reply };
 }
@@ -120,36 +122,65 @@ const NIEUN_FINAL = Array.from({ length: 19 * 21 }, (_, i) => String.fromCharCod
 
 /** End of a word: punctuation, space or the end of the text. */
 const B = "(?=[\\s.,!~…。]|$)";
+/** End of a sentence: only spaces, then sentence punctuation or the end of the text ("…인가 봐요" is not an end). */
+const E = "(?=\\s*(?:[.!~…。?？]|$))";
 
 /**
- * Rules that mark a reply as containing a question. Each one was checked against everyday check-in answers that look
- * similar (test/checkin.test.ts): "열이 나요", "아까 먹었어요", "아프니까", "그러니까요", "언제부턴가", "어떻게든",
- * "왜냐하면", "뭐 그럭저럭", "약 하나", "친구 만나요" stay statements. Anything not caught here goes to the model.
+ * Rules that mark the user's reply as containing a question (then only /v1/ask answers it). They are kept to
+ * unambiguous forms: a real '?', or a question ending at the END of a sentence (~까요, ~나요, ~ㄴ가요, ~냐, ~어도
+ * 돼요), or a question word with a question-shaped verb. Everyday forms that look alike stay statements
+ * (test/checkin.test.ts): "몸살인가 봐요", "넘어질까 봐", "먹을까 말까 하다가", "괜찮냐 하더라고요", "가야 하나 싶어요",
+ * "걸어도 괜찮아요", "먹어도 돼서", "어떻게 하다 보니", "언제 그랬냐는 듯", "무슨 약인지", "뭐 먹으면 체해요",
+ * "궁금해요", "열이 나요", "아까", "그러니까요", "언제부턴가", "왜냐하면". Anything not caught here goes to the model,
+ * and an ambiguous or failed model answer is treated as NOT a question.
  */
 export const QUESTION_RULES: ReadonlyArray<readonly [string, RegExp]> = [
   ["question_mark", /[?？]/u],
-  // ~ㄹ까(요), ~을까: not 아까 (earlier), ~니까 (because), 그러니까요 (agreement)
-  ["kka", new RegExp(`(?<![아니])까요|[가-힣](?<![아니])까${B}`, "u")],
-  // ~나요 only after these stems: 열이 나요, 땀이 나요, 친구 만나요 are statements
-  ["nayo", /(?:되|하|있|없|괜찮|좋|맞|먹|드|았|었|였|겠|많|높|낮|싶|않|아프|나|가|오|해|돼|싫)나요/u],
-  ["na", new RegExp(`(?:되|돼|있|없|괜찮|맞|좋)나${B}|야\\s?하나${B}`, "u")],
-  // ~ㄴ가(요): 괜찮은가요, 있으신가요, 아픈 건가; not 언제부턴가, 부터인가, 어딘가, 누군가, 언젠가, 뭔가 (statements)
-  ["ga", new RegExp(`(?<![부어누언터])[${NIEUN_FINAL}]가(?:요)?${B}|어떤가`, "u")],
-  ["nya", new RegExp(`[가-힣]냐${B}`, "u")],
-  // permission: 먹어도 돼(요), 해도 되나, 마셔도 괜찮아 (not 해도 괜찮았어요)
-  ["permission", /(?:어|아|해|여|워|셔|져|쳐|켜|봐|와)도\s?(?:되|돼|괜찮)(?!았|었)/u],
-  ["how", /어떻게(?!든)|어떡하(?:죠|지|나|면)|어쩌(?:죠|지|나|면)/u],
+  // ~ㄹ까(요), ~을까 ending the sentence: not 아까 (earlier), ~니까(요) (because / agreement), ~까 봐, ~까 말까
+  ["kka", new RegExp(`[가-힣](?<![아니])까요?${E}`, "u")],
+  // ~나요 only after these stems, sentence-final: 열이 나요, 땀이 나요, 친구 만나요 are statements
+  ["nayo", new RegExp(`(?:되|하|있|없|괜찮|좋|맞|먹|드|았|었|였|겠|많|높|낮|싶|않|아프|나|가|오|해|돼|싫)나요${E}`, "u")],
+  // ~나 sentence-final: 괜찮나, 되나, 먹어야 하나 (not 가야 하나 싶어요)
+  ["na", new RegExp(`(?:되|돼|있|없|괜찮|맞|좋)나${E}|야\\s?하나${E}`, "u")],
+  // ~ㄴ가(요) sentence-final: 괜찮은가요, 있으신가요, 아픈 건가; not 몸살인가 봐요, 언제부턴가, 누군가, 뭔가
+  ["ga", new RegExp(`(?<![부어누언터])[${NIEUN_FINAL}]가요?${E}|어떤가요?${E}`, "u")],
+  // ~냐 sentence-final: 먹어도 되냐 (not 괜찮냐 하더라고요, 그랬냐는 듯)
+  ["nya", new RegExp(`[가-힣]냐${E}`, "u")],
+  // permission ending the sentence: 먹어도 돼(요), 찜질해도 돼요 (not 걸어도 괜찮아요, 먹어도 돼서; 되나/될까/괜찮을까 are above)
+  ["permission", new RegExp(`(?:어|아|해|여|워|셔|져|쳐|켜|봐|와)도\\s?(?:돼|되)요?${E}`, "u")],
+  // 어떻게 해야/하면/하죠 (not 어떻게든, 어떻게 하다 보니), 어떡하죠, 어쩌죠
+  ["how", new RegExp(`어떻게\\s?(?:해야|하면|하죠|하지${E}|해요?${E})|어떡하(?:죠|지|나|면)|어쩌(?:죠|지)${E}`, "u")],
   ["why", /왜(?!냐)/u],
-  ["when", /언제(?!\s?(?:부턴가|부터인가|부터|나|든))/u],
-  ["what", /(?:뭐|뭘|무엇)(?:가|를|을|이|예요|에요|야|지|죠|해야|하면|먹|드시|좋)|(?:뭐|뭘)\s(?:먹|드시|드셔|마시|해야|하면|좋을)|무슨\s?(?:약|병|음식|운동|뜻|이유|방법)|어떤\s?(?:약|음식|운동|게|걸|것)/u],
-  ["how_much", /얼마나\s?(?:먹|드|해야|자야|걸어|마셔)/u],
-  ["ask_words", /알려\s?(?:줘|주|줄)|가르쳐\s?(?:줘|주)|궁금|여쭤|물어\s?보(?:고|려|면)/u],
+  // 언제 먹어요, 언제 하는 게 좋아요 (not 언제부턴가, 언제나, 언제든, 언제 그랬냐는 듯)
+  ["when", /언제(?!\s?(?:부턴가|부터인가|부터|나|든|그랬|적))/u],
+  // 뭘 먹으면 좋아, 뭐예요, 무슨 운동이 좋아, 어떤 음식을 (not 뭐 먹으면 체해요, 무슨 약인지, 뭐 그럭저럭)
+  [
+    "what",
+    new RegExp(
+      `(?:뭐|뭘|무엇)(?:가|를|을)?\\s?(?:먹|드|마시|마셔|해|하)[가-힣]*\\s?(?:좋|괜찮|돼|되|나아)|(?:뭐|뭘|무엇)(?:예요|에요|이에요|죠|지)${E}|무슨\\s?(?:약|병|음식|운동|뜻|이유|방법)(?!인지)|어떤\\s?(?:약|음식|운동|게|걸|것)(?!인지)`,
+      "u",
+    ),
+  ],
+  // 얼마나 먹어야 해, 얼마나 해야 해요 (not 얼마나 먹었는지)
+  ["how_much", /얼마나\s?(?:먹|드|하|해|자|걸|마시|마셔)[가-힣]*야\s?(?:해|하|돼|되)/u],
+  // asking to be told (not 궁금해요: "손주 소식이 궁금해요"; not 알려 주더라고요)
+  ["ask_words", /알려\s?(?:줘|주세요|주실|줄래|주시겠|주라)|가르쳐\s?(?:줘|주세요|주실|줄래)|여쭤|물어\s?(?:보고\s?싶|보려고|봐도)/u],
 ];
 
 /** The first question rule that matches the (normalized) reply, or null when the rules cannot tell. */
 export function questionRule(text: string): string | null {
   return QUESTION_RULES.find(([, re]) => re.test(text))?.[0] ?? null;
 }
+
+/**
+ * Broad question markers for the MODEL's reply (not the user's): a check-in reply must never ask anything back, so
+ * here a false hit is fine (the fixed sentence is shown instead).
+ */
+const REPLY_QUESTION_MARKERS = new RegExp(
+  `[?？]|(?<![아니])까요|[가-힣](?<![아니])까${B}|나요|[가-힣]냐${B}|(?<![부어누언터])[${NIEUN_FINAL}]가요?${B}|` +
+    `어떠(?:세요|셨|신)|어떻게(?!든)|왜(?!냐)|언제|궁금|알려\\s?(?:줘|주)`,
+  "u",
+);
 
 // ---- everyday-reply check (plan §3-3) -----------------------------------------------------------------------------
 
@@ -164,9 +195,25 @@ export const REPLY_DENYLIST: ReadonlyArray<readonly [string, RegExp]> = [
   ["medicine", /약(?!간|속)|복용|처방|용량|진통|해열|영양제|파스|연고|주사|알씩/u],
   ["treatment", /치료|진료|진찰|검사|수술|처치|찜질|마사지|스트레칭|재활|입원|소독|침\s?맞/u],
   ["care", /의사|의원|보건소|응급|구급|일일구|전문가|상담|선생님|간호/u],
-  ["advice", /드세요|드시고|드시면|드셔|먹|마시|마셔|섭취|운동|식사|음식|물을|수분|잠을|수면|체온|맥박|재\s?보|재세요|측정|조심|주의|피하|삼가|챙기/u],
-  ["prognosis", /나아질|좋아질|괜찮아질|회복|금방\s?나|곧\s?나|걱정\s?(?:마|없)/u],
+  [
+    "advice",
+    /드세요|드시고|드시면|드셔|먹|마시|마셔|섭취|운동|식사|음식|물을|수분|잠을|수면|체온|맥박|재\s?보|재세요|측정|조심|주의|피하|삼가|챙기|주무|쉬세요|쉬시|쉬어|누워|누우|하세요|보세요|하시면|해\s?보시|차\s?한|따뜻하게\s?하|시면\s?좋겠/u,
+  ],
+  ["prognosis", /나아|나으|낫|좋아질|괜찮아질|회복|금방\s?나|곧\s?나|내리길|가라앉|걱정\s?(?:마|없)/u],
 ];
+
+/**
+ * The user's reply mentions a disease, symptom, cause, medicine, treatment or care word (the denylist vocabulary plus
+ * common symptom words): the everyday reply then also gets the fixed pointer to 건강 질문 (plan §3-4).
+ */
+const HEALTH_MENTION: ReadonlyArray<RegExp> = [
+  ...REPLY_DENYLIST.filter(([id]) => ["disease", "cause", "medicine", "treatment", "care"].includes(id)).map(([, re]) => re),
+  /아프|아파|아팠|아픈|통증|쑤시|저리|저려|시려|시리|붓|부었|열이|열나|기침|가래|콧물|어지|두통|몸살|체했|체해|소화|설사|변비|메스|구토|숨|가슴|답답|떨려|떨리|가려|피가|멍/u,
+];
+
+export function mentionsHealth(text: string): boolean {
+  return HEALTH_MENTION.some((re) => re.test(text));
+}
 
 /** The violated rule id, or null when the reply may be shown (1-2 sentences, no question, nothing medical). */
 export function checkEverydayReply(text: string): string | null {
@@ -175,7 +222,7 @@ export function checkEverydayReply(text: string): string | null {
   if (/[\n\r<>{}[\]"`]/u.test(t)) return "markup";
   const sentences = t.split(/[.!。]+/u).filter((s) => s.trim().length > 0);
   if (sentences.length > CHECKIN_LIMITS.maxReplySentences) return "sentences";
-  if (questionRule(t) !== null) return "question";
+  if (questionRule(t) !== null || REPLY_QUESTION_MARKERS.test(t)) return "question";
   const hit = REPLY_DENYLIST.find(([, re]) => re.test(t));
   if (hit !== undefined) return hit[0];
   const general = DefaultAnswerTextRules.violation(t);
@@ -204,12 +251,14 @@ export function checkinMessages(slot: CheckinSlot, deidentifiedReply: string): {
   ];
 }
 
-/** Non-streaming Chat Completions body: temperature 0 and a JSON object answer (plan §3-2). No user, ids or tokens. */
+/**
+ * Non-streaming Chat Completions body with a JSON object answer (plan §3-2). No `temperature` (as upstream.ts: some GPT
+ * models reject anything but the default), no user, ids or tokens; the answer's shape and the reply are checked here.
+ */
 export function checkinUpstreamBody(env: Pick<Env, "MODEL_ID" | "REASONING_EFFORT">, messages: { role: string; content: string }[]): string {
   const body: Record<string, unknown> = {
     model: env.MODEL_ID,
     messages,
-    temperature: 0,
     response_format: { type: "json_object" },
     stream: false,
     max_completion_tokens: MAX_COMPLETION_TOKENS,
@@ -346,6 +395,8 @@ export async function checkinReply(
 
   const ok = checkEverydayReply(answer.reply) === null;
   const ambiguous = answer.intent === "ambiguous";
+  // The pointer to 건강 질문 also follows a reply that talks about symptoms or medicine (N4), even as a statement.
+  const guidance = ambiguous || mentionsHealth(text);
   let summary = answer.summary;
   if (summary !== null) {
     // The model saw only de-identified text; its own output is de-identified again before it is stored.
@@ -363,7 +414,7 @@ export async function checkinReply(
   }
   return {
     intent: ambiguous ? "ambiguous" : "statement",
-    lines: everyday(ok ? answer.reply : FALLBACK_REPLY, ambiguous),
+    lines: everyday(ok ? answer.reply : FALLBACK_REPLY, guidance),
     reply: ok ? "model" : "fallback",
     summary,
   };
