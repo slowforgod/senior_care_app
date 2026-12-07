@@ -1,5 +1,13 @@
 # HANDOFF: senior UI rework (senior-ui branch)
 
+## 라운드 6 (2026-12-07): UI 테스트의 벽시계 의존 제거, 스위트 16/16 통과
+
+- Cause of the r5c failures (5 tests "occurrence 08:30 not scheduled" etc.): CareEngine never creates occurrences already in the past and marks Scheduled ones NoResponse after 3h, and the tests enter meal times 08:00/12:00/18:00 (08:30 after meal). So the suite only passed before 08:30 KST. It was NOT a regression of 0d70654 (scrollTo wait stays).
+- Fix (Debug only): `DebugClockOffset.millis` (iosMain, default 0) is added by the iOS `SystemAppClock`; Swift `DebugLaunch.applyClockOffset()` sets it from `-CAREFULL_CLOCK_OFFSET_SEC <sec>` and is called from `iOSApp.init()`. The Swift body exists only under `#if DEBUG`, so in Release nothing writes the holder and the offset stays 0. The value is read from `ProcessInfo.arguments`, not UserDefaults (a negative value like -18000 is parsed by UserDefaults as the next option name; this was the first r6 attempt's failure).
+- UI tests: `makeApp` always passes the offset, computed once per test process (static let) so the app runs at today's 03:00 KST; relaunches in a test share the frame. No commonMain change, so commonTest was not rerun.
+- Commits: dfb2c01 (hook + tests), a98574f (raw-argument read).
+- Result: `build/senior-ui-xcodebuild-SE3-r6.log` (run at about 11:00 KST, daytime): Executed 16 tests, 0 failures, `** TEST SUCCEEDED **`, 1862s. FOCUS_RETAP 0, TAB_RETAP 0. The earlier "settings did not open" flake did not recur.
+
 ## 라운드 5 (2026-12-07): 독립 리뷰 4 반영 — 코드 반영 끝, UI 스위트 16/16 재확인은 BLOCKED
 
 Review 4 verdict PASS with 5 findings, all applied:
