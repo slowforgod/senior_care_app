@@ -384,6 +384,71 @@ class QaViewModelTest {
     }
 
     @Test
+    fun earlierTurnsAreLoadedIntoTheThreadOldestFirstAndNewestStaysOnScreen() = runTest {
+        val store = InMemoryQaHistoryStore()
+        fun turn(id: String, q: String, at: Instant) = QaTurn(id, at, q, QaInput.TEXT, listOf(StoredSegment.General("답 $q")), "completed", "r", "b")
+        store.saveTurn(turn("t2", "둘째", now), emptyList())
+        store.saveTurn(turn("t1", "첫째", now - kotlin.time.Duration.parse("1h")), emptyList())
+        val f = fixture(store)
+        advanceUntilIdle()
+        val thread = f.vm.state.value.thread
+        assertEquals(listOf("q-t1", "a-t1", "q-t2", "a-t2"), thread.map { it.id })
+        assertEquals("첫째", (thread[0] as ChatMessage.UserQuestion).text)
+        assertEquals(GENERAL_LABEL, (thread[1] as ChatMessage.AssistantAnswer).lines.single().label)
+
+        // The next question moves the finished one up; refresh never shows the turn on screen twice.
+        f.engine.events = { flowOf(QaEvent.Append(general), QaEvent.Finished("completed")) }
+        f.vm.onDraftChanged("셋째"); f.vm.onSubmit(); advanceUntilIdle()
+        assertEquals("셋째", f.vm.state.value.question)
+        assertEquals(4, f.vm.state.value.thread.size)
+        f.vm.refresh(); advanceUntilIdle()
+        assertEquals(4, f.vm.state.value.thread.size, "the turn on screen is not in the thread")
+        f.vm.onDraftChanged("넷째"); f.vm.onSubmit(); advanceUntilIdle()
+        assertEquals(listOf("첫째", "둘째", "셋째"), f.vm.state.value.thread.filterIsInstance<ChatMessage.UserQuestion>().map { it.text })
+        assertEquals("넷째", f.vm.state.value.question)
+    }
+
+    @Test
+    fun deletedHistoryDisappearsFromTheThreadOnRefresh() = runTest {
+        val f = fixture()
+        f.engine.events = { flowOf(QaEvent.Append(general), QaEvent.Finished("completed")) }
+        f.vm.onDraftChanged("a"); f.vm.onSubmit(); advanceUntilIdle()
+        f.vm.onDraftChanged("b"); f.vm.onSubmit(); advanceUntilIdle()
+        assertEquals(2, f.vm.state.value.thread.size)
+        f.history.deleteAllTurns(now)
+        f.vm.refresh(); advanceUntilIdle()
+        assertTrue(f.vm.state.value.thread.isEmpty())
+    }
+
+    @Test
+    fun deletedLastTurnLeavesTheScreenAndNeverReturnsInTheThread() = runTest {
+        val f = fixture()
+        f.engine.events = { flowOf(QaEvent.Append(general), QaEvent.Finished("completed")) }
+        f.vm.onDraftChanged("X"); f.vm.onSubmit(); advanceUntilIdle()
+        f.history.deleteAllTurns(now)
+        f.vm.refresh(); advanceUntilIdle()
+        assertNull(f.vm.state.value.question)
+        assertTrue(f.vm.state.value.lines.isEmpty())
+        f.vm.onDraftChanged("Y"); f.vm.onSubmit(); advanceUntilIdle()
+        assertTrue(f.vm.state.value.thread.isEmpty(), "X is gone from the thread")
+        assertEquals("Y", f.vm.state.value.question)
+        assertEquals(emptyList(), f.engine.asked.last().second, "X is not passed as context either")
+    }
+
+    @Test
+    fun deletedEarlierTurnsAreNotSentAsContext() = runTest {
+        val f = fixture()
+        f.engine.events = { flowOf(QaEvent.Append(general), QaEvent.Finished("completed")) }
+        f.vm.onDraftChanged("X"); f.vm.onSubmit(); advanceUntilIdle()
+        f.vm.onDraftChanged("Y"); f.vm.onSubmit(); advanceUntilIdle()
+        f.history.deleteAllTurns(now)
+        f.vm.refresh(); advanceUntilIdle()
+        f.vm.onDraftChanged("Z"); f.vm.onSubmit(); advanceUntilIdle()
+        assertEquals(emptyList(), f.engine.asked.last().second)
+        assertTrue(f.vm.state.value.thread.isEmpty())
+    }
+
+    @Test
     fun saveFailureKeepsTheAnswerAndShowsTheNotice() = runTest {
         val failing = object : QaHistoryStore by InMemoryQaHistoryStore() {
             override suspend fun saveTurn(turn: QaTurn, retrievedTopics: List<String>) = throw IllegalStateException("disk")
