@@ -30,6 +30,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import carefull.feature.medication.MinTouchTarget
+import carefull.ui.Call119Button
+import carefull.ui.CarefullColors
+import carefull.ui.MoreBelowHint
+import carefull.ui.DangerButton
+import carefull.ui.PrimaryButton
+import carefull.ui.ScreenHeader
+import carefull.ui.SecondaryButton
 
 /**
  * Sign-in flow: consent → Kakao login. Shows [signedIn] once there is a session. App.kt puts it in front of the main
@@ -52,15 +59,17 @@ fun AuthGate(vm: AuthViewModel, modifier: Modifier = Modifier, signedIn: @Compos
 @Composable
 fun ConsentScreen(vm: AuthViewModel, modifier: Modifier = Modifier) {
     val s by vm.state.collectAsState()
+    val scroll = rememberScrollState()
+    Column(modifier.fillMaxSize().padding(16.dp)) {
     Column(
-        modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("시작하기 전에 동의가 필요해요", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        ScreenHeader("시작하기 전에 동의가 필요해요")
         Text(
             "아래 세 가지는 서비스에 꼭 필요해서 모두 동의해야 쓸 수 있어요. 탈퇴하면 언제든 기록을 모두 지울 수 있어요.",
-            fontSize = 18.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 22.sp,
+            color = CarefullColors.Ink,
         )
         ConsentItem.entries.forEach { item ->
             val checked = item in s.agreed
@@ -73,15 +82,15 @@ fun ConsentScreen(vm: AuthViewModel, modifier: Modifier = Modifier) {
                     Checkbox(checked = checked, onCheckedChange = null)
                     Text(item.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
                 }
-                Text(item.explanation, fontSize = 18.sp, modifier = Modifier.padding(start = 48.dp))
+                Text(item.explanation, fontSize = 22.sp, modifier = Modifier.padding(start = 48.dp))
             }
         }
         s.message?.let { Text(authMessageText(it), fontSize = 20.sp, modifier = Modifier.testTag("auth_message")) }
-        Button(
-            onClick = { vm.continueToLogin() },
-            enabled = s.allAgreed,
-            modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("consent_continue"),
-        ) { Text("다음", fontSize = 22.sp) }
+        // Why "다음" cannot be pressed yet, in words (지침 3).
+        if (!s.allAgreed) Text("세 가지에 모두 동의하면 '다음'을 누를 수 있어요.", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("consent_hint"))
+        PrimaryButton("다음", { vm.continueToLogin() }, Modifier.fillMaxWidth().testTag("consent_continue"), enabled = s.allAgreed)
+    }
+    MoreBelowHint(scroll)
     }
 }
 
@@ -92,12 +101,13 @@ private val KakaoLabel = Color(0xD9000000)
 @Composable
 fun LoginScreen(vm: AuthViewModel, modifier: Modifier = Modifier) {
     val s by vm.state.collectAsState()
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("카카오로 로그인", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+    Column(modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Back to the consent screen: the same top-left "돌아가기" as every sub-screen (지침 8).
+        ScreenHeader("카카오로 로그인", onBack = { vm.backToConsent() }, backTag = "login_back", backEnabled = !s.busy)
         Text(
             "카카오 계정으로 로그인해요. 카카오에서는 회원번호와 닉네임만 받아요.",
-            fontSize = 18.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 22.sp,
+            color = CarefullColors.Ink,
         )
         Button(
             onClick = { vm.login() },
@@ -106,40 +116,25 @@ fun LoginScreen(vm: AuthViewModel, modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("kakao_login"),
         ) { Text(if (s.busy) "로그인하는 중…" else "카카오 로그인", fontSize = 22.sp) }
         s.message?.let { Text(authMessageText(it), fontSize = 20.sp, modifier = Modifier.testTag("auth_message")) }
-        OutlinedButton(
-            onClick = { vm.backToConsent() },
-            enabled = !s.busy,
-            modifier = Modifier.heightIn(min = MinTouchTarget).testTag("login_back"),
-        ) { Text("동의 화면으로", fontSize = 18.sp) }
     }
 }
 
-/** Nickname, logout and withdrawal with a confirmation step (AC-A05, AC-A06). */
+/**
+ * "내 정보" tab: nickname, logout and withdrawal with a confirmation step (AC-A05, AC-A06). It is a main tab now
+ * (지침 8), so App passes no [onBack]; given one, the top-left "돌아가기" (account_back) appears.
+ */
 @Composable
-fun AccountScreen(vm: AuthViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun AccountScreen(vm: AuthViewModel, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
     val s by vm.state.collectAsState()
     Column(
         modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("내 계정", fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = onBack, modifier = Modifier.heightIn(min = MinTouchTarget).testTag("account_back")) {
-                Text("돌아가기", fontSize = 18.sp)
-            }
-        }
-        Text("${s.nickname ?: "이름 없음"} 님으로 로그인했어요.", fontSize = 20.sp, modifier = Modifier.testTag("account_nickname"))
-        OutlinedButton(
-            onClick = { vm.logout() },
-            enabled = !s.busy,
-            modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("account_logout"),
-        ) { Text("로그아웃", fontSize = 20.sp) }
+        ScreenHeader("내 정보", onBack = onBack, backTag = "account_back", titleTag = "account_title")
+        Text("${s.nickname ?: "이름 없음"} 님으로 로그인했어요.", fontSize = 22.sp, modifier = Modifier.testTag("account_nickname"))
+        SecondaryButton("로그아웃", { vm.logout() }, Modifier.fillMaxWidth().testTag("account_logout"), enabled = !s.busy)
         if (!s.confirmingWithdraw) {
-            OutlinedButton(
-                onClick = { vm.askWithdraw() },
-                enabled = !s.busy,
-                modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("account_withdraw"),
-            ) { Text("탈퇴하기", fontSize = 20.sp) }
+            DangerButton("탈퇴하기", { vm.askWithdraw() }, Modifier.fillMaxWidth().testTag("account_withdraw"), enabled = !s.busy)
         } else {
             Column(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(16.dp),
@@ -147,22 +142,17 @@ fun AccountScreen(vm: AuthViewModel, onBack: () -> Unit, modifier: Modifier = Mo
             ) {
                 Text(
                     WITHDRAW_CONFIRM_TEXT,
-                    fontSize = 19.sp,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    fontSize = 20.sp,
+                    color = CarefullColors.OnDangerContainer,
                     modifier = Modifier.testTag("account_withdraw_text"),
                 )
-                Button(
-                    onClick = { vm.confirmWithdraw() },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("account_withdraw_confirm"),
-                ) { Text("모두 지우고 탈퇴", fontSize = 20.sp) }
-                OutlinedButton(
-                    onClick = { vm.cancelWithdraw() },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("account_withdraw_cancel"),
-                ) { Text("취소", fontSize = 20.sp) }
+                DangerButton("모두 지우고 탈퇴", { vm.confirmWithdraw() }, Modifier.fillMaxWidth().testTag("account_withdraw_confirm"), filled = true)
+                SecondaryButton("취소", { vm.cancelWithdraw() }, Modifier.fillMaxWidth().testTag("account_withdraw_cancel"))
             }
         }
         s.message?.let { Text(authMessageText(it), fontSize = 20.sp, modifier = Modifier.testTag("auth_message")) }
+        // 119 is one press away on every main screen (지침 10).
+        Call119Button("account_call_119")
     }
 }
 

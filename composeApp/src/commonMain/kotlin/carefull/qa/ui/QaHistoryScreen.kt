@@ -25,6 +25,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import carefull.feature.medication.MinTouchTarget
+import carefull.ui.CarefullColors
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import carefull.ui.DangerButton
+import carefull.ui.ScreenHeader
+import carefull.ui.SecondaryButton
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.ExperimentalTime
@@ -50,25 +57,21 @@ fun QaHistoryScreen(
     modifier: Modifier = Modifier,
 ) {
     val s by vm.state.collectAsState()
+    var confirmClearProfile by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.refresh() }
     Column(modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("지난 대화", fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = onBack, modifier = Modifier.heightIn(min = MinTouchTarget).testTag("history_back")) { Text("돌아가기", fontSize = 18.sp) }
-        }
-        Text("대화는 이 기기에만 암호화해 저장하고 7일이 지나면 지워져요.", fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ScreenHeader("지난 대화", onBack = onBack, backTag = "history_back")
+        Text("대화는 이 기기에만 암호화해 저장하고 7일이 지나면 지워져요.", fontSize = 18.sp, color = CarefullColors.Ink2)
         s.message?.let { Text(historyMessageText(it), fontSize = 20.sp, modifier = Modifier.testTag("history_message")) }
 
         if (!s.loading && s.turns.isEmpty()) Text("저장된 대화가 없어요.", fontSize = 20.sp)
         s.turns.forEach { t ->
             Column(Modifier.fillMaxWidth().testTag("history_turn_${t.id}"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val at = t.turn.createdAt.toLocalDateTime(zone)
-                Text("${at.month.ordinal + 1}월 ${at.day}일 ${at.hour}시 ${at.minute.toString().padStart(2, '0')}분", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${at.month.ordinal + 1}월 ${at.day}일 ${at.hour}시 ${at.minute.toString().padStart(2, '0')}분", fontSize = 18.sp, color = CarefullColors.Ink2)
                 Text("질문: ${t.turn.question}", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 t.lines.forEach { AnswerLineView(it) }
-                OutlinedButton(onClick = { vm.deleteTurn(t.id) }, modifier = Modifier.heightIn(min = MinTouchTarget).testTag("history_delete_${t.id}")) {
-                    Text("이 대화 지우기", fontSize = 18.sp)
-                }
+                DangerButton("이 대화 지우기", { vm.deleteTurn(t.id) }, Modifier.testTag("history_delete_${t.id}"))
                 HorizontalDivider()
             }
         }
@@ -76,18 +79,16 @@ fun QaHistoryScreen(
             if (s.confirmingDeleteAll) {
                 Text("대화 기록을 모두 지울까요? 되돌릴 수 없어요.", fontSize = 20.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = vm::confirmDeleteAll, modifier = Modifier.weight(1f).heightIn(min = MinTouchTarget).testTag("history_delete_all_confirm")) { Text("모두 지우기", fontSize = 18.sp) }
-                    OutlinedButton(onClick = vm::cancelDeleteAll, modifier = Modifier.weight(1f).heightIn(min = MinTouchTarget)) { Text("취소", fontSize = 18.sp) }
+                    DangerButton("모두 지우기", vm::confirmDeleteAll, Modifier.weight(1f).testTag("history_delete_all_confirm"), filled = true)
+                    SecondaryButton("취소", vm::cancelDeleteAll, Modifier.weight(1f))
                 }
             } else {
-                OutlinedButton(onClick = vm::askDeleteAll, modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("history_delete_all")) {
-                    Text("대화 기록 모두 지우기", fontSize = 18.sp)
-                }
+                DangerButton("대화 기록 모두 지우기", vm::askDeleteAll, Modifier.fillMaxWidth().testTag("history_delete_all"))
             }
         }
 
         Text("앱이 기억하는 관심 주제", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text("대화를 지워도 남아요. 질문이나 답의 내용은 저장하지 않아요.", fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("대화를 지워도 남아요. 질문이나 답의 내용은 저장하지 않아요.", fontSize = 18.sp, color = CarefullColors.Ink2)
         if (s.profile.topics.isEmpty() && s.profile.chunks.isEmpty()) Text("아직 없어요.", fontSize = 20.sp)
         s.profile.topics.forEach { topic ->
             ProfileRow("${topic.topic} · ${topic.count}번", "history_topic_${topic.topic}") { vm.deleteTopic(topic.topic) }
@@ -97,8 +98,15 @@ fun QaHistoryScreen(
             ProfileRow("${chunkTitle(c.chunkId)} · ${c.count}번", "history_chunk_${c.chunkId}") { vm.deleteCitedChunk(c.chunkId) }
         }
         if (s.profile.topics.isNotEmpty() || s.profile.chunks.isNotEmpty()) {
-            OutlinedButton(onClick = vm::clearProfile, modifier = Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag("history_clear_profile")) {
-                Text("관심 주제 모두 지우기", fontSize = 18.sp)
+            // Asks once more before erasing (지침 9).
+            if (confirmClearProfile) {
+                Text("관심 주제와 자주 본 자료가 모두 지워져요. 되돌릴 수 없어요.", fontSize = 20.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DangerButton("모두 지우기", { confirmClearProfile = false; vm.clearProfile() }, Modifier.weight(1f).testTag("history_clear_profile_confirm"), filled = true)
+                    SecondaryButton("취소", { confirmClearProfile = false }, Modifier.weight(1f))
+                }
+            } else {
+                DangerButton("관심 주제 모두 지우기", { confirmClearProfile = true }, Modifier.fillMaxWidth().testTag("history_clear_profile"))
             }
         }
     }
@@ -108,6 +116,6 @@ fun QaHistoryScreen(
 private fun ProfileRow(text: String, tag: String, onDelete: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = MinTouchTarget).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
         Text(text, fontSize = 20.sp, modifier = Modifier.weight(1f))
-        OutlinedButton(onClick = onDelete, modifier = Modifier.heightIn(min = MinTouchTarget)) { Text("지우기", fontSize = 18.sp) }
+        DangerButton("지우기", onDelete)
     }
 }

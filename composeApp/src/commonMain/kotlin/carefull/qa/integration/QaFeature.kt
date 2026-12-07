@@ -67,8 +67,8 @@ class QaFeature(platform: QaPlatform, history: QaHistoryStore, clock: AppClock, 
     companion object {
         /** MVP §6.7: the two fixed notices of the Q&A screen. */
         val DISCLAIMER = listOf(
-            "AI는 진단하거나 처방을 바꾸지 않습니다.",
-            "출처 표시가 없는 내용은 AI가 일반 지식으로 만든 답이며 틀릴 수 있습니다. 치료와 약에 관한 결정은 의료진과 상의하세요.",
+            "AI는 진단하거나 처방을 바꾸지 않아요.",
+            "'출처 없음' 표시가 있는 답은 AI가 일반 지식으로 만든 설명이라 틀릴 수 있어요. 약과 치료는 의료진과 상의하세요.",
         )
     }
 }

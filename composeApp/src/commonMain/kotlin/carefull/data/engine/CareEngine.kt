@@ -229,7 +229,7 @@ object CareEngine {
     }
 
     /**
-     * A `복용함 / 건너뜀` notification action: records [RecordAlarmResultCommand.result] on the occurrence of that alarm
+     * A `약 먹음 / 약 안 먹음` notification action: records [RecordAlarmResultCommand.result] on the occurrence of that alarm
      * scheduled closest to the fire time. If the app never materialized it (app not opened that day), it is created
      * first. No generation fence: the user answered that specific alarm, whatever the screen showed.
      */

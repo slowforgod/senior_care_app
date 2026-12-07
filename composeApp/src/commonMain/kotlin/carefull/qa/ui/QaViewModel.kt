@@ -297,4 +297,4 @@ class QaViewModel(
     }
 }
 
-const val GENERAL_LABEL = "AI 일반 지식"
+const val GENERAL_LABEL = "출처 없음 · AI가 만든 설명"

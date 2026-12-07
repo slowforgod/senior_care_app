@@ -2,7 +2,7 @@ import SwiftUI
 import UserNotifications
 import ComposeApp
 
-/// Dose notifications: the delegate must be set before launch finishes so a `복용함 / 건너뜀` tap that launched the app
+/// Dose notifications: the delegate must be set before launch finishes so a `약 먹음 / 약 안 먹음 / 기억이 안남` tap that launched the app
 /// in the background is delivered. Recording happens in Kotlin (MedicationNotificationBridge) on the encrypted store.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(
@@ -45,6 +45,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 struct iOSApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        DebugLaunch.applyClockOffset() // before any clock reader is created (no-op in Release)
+    }
 
     var body: some Scene {
         WindowGroup {
