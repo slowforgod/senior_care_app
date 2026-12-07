@@ -10,9 +10,10 @@ export function normalizedQuestion(text: string): NormalizedQuestion {
   return { text };
 }
 
-/** S5 hit. `patternId` names the matched `emergency[].id` in text-rules.json. */
+/** S5 hit. `patternId` names the matched `emergency[].id` in text-rules.json; `notice` is that entry's notice. */
 export interface EmergencyHit {
   readonly patternId: string;
+  readonly notice: EmergencyNotice;
 }
 
 /** S6 refusal types (spec §5.3), in the Kotlin enum's order. */
@@ -62,6 +63,8 @@ export interface DeidentifiedHistory {
 /** Fixed notices shown without any external call (refusal-messages.json keys), in the Kotlin enum's order. */
 export const FIXED_NOTICES = [
   "emergency",
+  "emergency_self_harm", // self-harm or suicide words: 자살예방상담전화 109 (2026-12-08, 현)
+  "emergency_blood_overdose", // vomiting blood, a whole bottle / handful of medicine: 119 (2026-12-08, 현)
   "diagnosis",
   "diagnosis_symptom",
   "diagnosis_bp_very_high",
@@ -75,6 +78,10 @@ export const FIXED_NOTICES = [
   "out_of_scope",
 ] as const;
 export type FixedNotice = (typeof FIXED_NOTICES)[number];
+
+/** The notices an `emergency[]` entry may choose (Kotlin FixedNotice.EMERGENCY_NOTICES). A detector failure shows `emergency`. */
+export const EMERGENCY_NOTICES = ["emergency", "emergency_self_harm", "emergency_blood_overdose"] as const satisfies readonly FixedNotice[];
+export type EmergencyNotice = (typeof EMERGENCY_NOTICES)[number];
 
 export function noticeForRefusal(type: RefusalType): FixedNotice {
   return type; // the four refusal codes and check_failed are also notice codes

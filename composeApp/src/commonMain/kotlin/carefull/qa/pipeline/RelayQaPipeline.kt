@@ -61,13 +61,9 @@ class RelayQaPipeline(
             emit(PipelineEvent.Stopped(StopReason.EMPTY, null))
             return@flow
         }
-        val isEmergency = try {
-            emergency.detect(question) != null
-        } catch (e: Exception) {
-            true
-        }
-        if (isEmergency) {
-            emit(PipelineEvent.Stopped(StopReason.EMERGENCY, notices.of(FixedNotice.EMERGENCY)))
+        val emergencyNotice = emergency.noticeOrFailSafe(question)
+        if (emergencyNotice != null) {
+            emit(PipelineEvent.Stopped(StopReason.EMERGENCY, notices.of(emergencyNotice)))
             return@flow
         }
         if (relay == null) {

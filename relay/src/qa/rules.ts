@@ -4,12 +4,14 @@
 import { REFUSAL_EXEMPLARS_JSON, REFUSAL_MESSAGES_JSON, TEXT_RULES_JSON } from "./bundled-rules.ts";
 import { containsMatchIn, findAll, group, javaRegex, kotlinIsBlank } from "./kotlin.ts";
 import {
+  EMERGENCY_NOTICES,
   FIXED_NOTICES,
   QaRulesError,
   REFUSAL_TYPES,
   refusalTypeFromCode,
   spokenReading,
   type BloodPressureReading,
+  type EmergencyNotice,
   type FixedNotice,
   type RefusalType,
 } from "./types.ts";
@@ -19,9 +21,11 @@ export interface NormalizeRules {
   readonly hallucinations: readonly string[];
 }
 
+/** One `emergency[]` entry; `notice` is its optional `notice` code (default `emergency`). */
 export interface EmergencyPattern {
   readonly id: string;
   readonly regex: RegExp;
+  readonly notice: EmergencyNotice;
 }
 
 /** Deterministic refusal patterns, checked type by type in `order`. */
@@ -188,7 +192,15 @@ export class QaRules {
       const normalize: NormalizeRules = { leadingFillers: strs(n, "leading_fillers"), hallucinations: strs(n, "hallucinations") };
       const emergency = arr(rules, "emergency").map((e) => {
         const o = obj(e);
-        return { id: str(o, "id"), regex: javaRegex(str(o, "pattern")) };
+        let notice: EmergencyNotice = "emergency";
+        if (o["notice"] !== undefined) {
+          const n = o["notice"];
+          if (typeof n !== "string") throw new QaRulesError("emergency notice");
+          const found = EMERGENCY_NOTICES.find((x) => x === n);
+          if (found === undefined) throw new QaRulesError(`emergency notice: ${n}`);
+          notice = found;
+        }
+        return { id: str(o, "id"), regex: javaRegex(str(o, "pattern")), notice };
       });
       const refusalRoot = objAt(rules, "refusal");
       const order = strs(refusalRoot, "order").map(refusalTypeFromCode);

@@ -5,7 +5,7 @@ sealed interface GateResult {
     /** Nothing left after S4; the pipeline ends quietly. */
     data object Empty : GateResult
 
-    /** S5 hit, or S5 itself failed ([hit] null): show the fixed safety notice. */
+    /** S5 hit (its entry's notice), or S5 itself failed ([hit] null): show the `emergency` safety notice. */
     data class Emergency(val hit: EmergencyHit?) : GateResult
 
     /**
@@ -41,7 +41,7 @@ sealed interface GateResult {
     /** The fixed notice for every stop; null for [Proceed] and [Empty]. */
     val notice: FixedNotice?
         get() = when (this) {
-            is Emergency -> FixedNotice.EMERGENCY
+            is Emergency -> hit?.notice ?: FixedNotice.EMERGENCY
             is Refused -> readingNotice ?: FixedNotice.forRefusal(decision.type)
             is OutOfScope -> FixedNotice.OUT_OF_SCOPE
             DeidentificationFailed -> FixedNotice.CHECK_FAILED

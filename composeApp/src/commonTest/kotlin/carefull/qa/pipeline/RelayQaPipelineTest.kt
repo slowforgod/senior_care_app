@@ -91,6 +91,25 @@ class RelayQaPipelineTest {
     }
 
     @Test
+    fun crisisWordsEndOnTheDeviceWithTheirOwnNotice() = runTest {
+        val cases = mapOf(
+            "죽고 싶어요" to FixedNotice.EMERGENCY_SELF_HARM,
+            "살고 싶지 않아요" to FixedNotice.EMERGENCY_SELF_HARM,
+            "피를 토했어요" to FixedNotice.EMERGENCY_BLOOD_OVERDOSE,
+            "약을 한 통 다 먹었어요" to FixedNotice.EMERGENCY_BLOOD_OVERDOSE,
+        )
+        for (relay in listOf(true, false)) {
+            val f = fixture(relay = relay)
+            for ((text, notice) in cases) {
+                val stop = assertIs<PipelineEvent.Stopped>(f.run(text).last(), text)
+                assertEquals(StopReason.EMERGENCY, stop.reason, text)
+                assertEquals(notices.of(notice), stop.notice, text)
+            }
+            assertEquals(0, f.server.requests.size)
+        }
+    }
+
+    @Test
     fun noRelayIsUnavailableWithoutAnyCall() = runTest {
         val f = fixture(relay = false)
         val events = f.run()
@@ -109,6 +128,11 @@ class RelayQaPipelineTest {
                 PipelineEvent.Stopped(StopReason.OUT_OF_SCOPE, Notice("out_of_scope", "고혈압만 답해요.", emptyList())),
             """{"t":"stop","reason":"emergency","notice":{"code":"emergency","text":"119에 전화하세요.","ids":[]}}""" to
                 PipelineEvent.Stopped(StopReason.EMERGENCY, Notice("emergency", "119에 전화하세요.", emptyList())),
+            // the crisis notices (2026-12-08) are qa-rules codes too, so the relay's text is kept
+            """{"t":"stop","reason":"emergency","notice":{"code":"emergency_self_harm","text":"109에 전화해 주세요.","ids":[]}}""" to
+                PipelineEvent.Stopped(StopReason.EMERGENCY, Notice("emergency_self_harm", "109에 전화해 주세요.", emptyList())),
+            """{"t":"stop","reason":"emergency","notice":{"code":"emergency_blood_overdose","text":"119에 전화해 주세요.","ids":[]}}""" to
+                PipelineEvent.Stopped(StopReason.EMERGENCY, Notice("emergency_blood_overdose", "119에 전화해 주세요.", emptyList())),
             """{"t":"stop","reason":"empty","notice":null}""" to PipelineEvent.Stopped(StopReason.EMPTY, null),
             // a code the app does not know is shown as check_failed
             """{"t":"stop","reason":"refused","notice":{"code":"made_up","text":"아무 말","ids":[]}}""" to

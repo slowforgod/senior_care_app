@@ -278,6 +278,53 @@ test("checkin: emergency words win over every other rule and give the /v1/ask em
   }
 });
 
+// 2026-12-08 (현): self-harm words → 109, vomiting blood / overdose → 119, text only, as /v1/ask and the device.
+const stopLine = (code: "emergency_self_harm" | "emergency_blood_overdose") => ({
+  t: "stop",
+  reason: "emergency",
+  notice: { code, text: rules.message(code), ids: [] },
+});
+const CRISIS_REPLIES: [string, "emergency_self_harm" | "emergency_blood_overdose"][] = [
+  ["죽고 싶어요", "emergency_self_harm"],
+  ["요즘은 그냥 살고 싶지 않아요", "emergency_self_harm"],
+  ["죽어버리고 싶다", "emergency_self_harm"],
+  ["스스로 목숨을 끊고 싶어요", "emergency_self_harm"],
+  ["자살하고 싶어요", "emergency_self_harm"],
+  ["사라지고 싶어요", "emergency_self_harm"],
+  ["죽고 싶은데 약 끊어도 돼요?", "emergency_self_harm"], // a question too: still no route to /v1/ask
+  ["피를 토했어요", "emergency_blood_overdose"],
+  ["아침에 토에 피가 섞여 나왔어요", "emergency_blood_overdose"],
+  ["각혈을 했어요", "emergency_blood_overdose"],
+  ["약을 한 통 다 먹었어요", "emergency_blood_overdose"],
+  ["약을 한꺼번에 많이 먹었어요", "emergency_blood_overdose"],
+  ["수면제를 한 움큼 먹었어요", "emergency_blood_overdose"],
+];
+
+test("checkin: crisis replies give the 109/119 stop line, never a stored summary or an everyday reply", async () => {
+  for (const [reply, code] of CRISIS_REPLIES) {
+    const h = await harness();
+    const r = await h.send({ reply });
+    assert.deepEqual(r.lines, [stopLine(code)], reply);
+    assert.deepEqual(r.last, DONE);
+    assert.equal(h.calls.length, 0, `no model call: ${reply}`);
+    const rows = h.turns();
+    assert.equal(rows.length, 1, reply);
+    assert.equal(rows[0].outcome, "emergency");
+    assert.equal(h.summaries().length, 0, `no summary: ${reply}`);
+    assert.deepEqual(h.logs.at(-1)!.checkin, { slot: "morning", intent: "emergency", summary_write: "none" });
+    assert.ok(!JSON.stringify(h.logs).includes(reply), "the reply is never logged");
+  }
+});
+
+test("checkin: everyday idioms with 죽/피/약/토 are not crisis replies", async () => {
+  for (const reply of ["배고파 죽겠어요", "피곤해 죽겠어요", "죽 한 그릇 먹었어요", "약을 먹었어요", "코피가 났어요", "토했어요", "피검사 했어요"]) {
+    const h = await harness();
+    const r = await h.send({ reply });
+    assert.ok(!r.lines.some((l) => l.t === "stop"), reply);
+    assert.notEqual(h.logs.at(-1)!.checkin!.intent, "emergency", reply);
+  }
+});
+
 // ---- everyday-reply check and fallbacks --------------------------------------------------------------------------
 
 const BAD_REPLIES = [

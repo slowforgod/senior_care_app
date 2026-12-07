@@ -21,7 +21,8 @@
 //
 // Response: 200 text/event-stream in the /v1/ask framing: each `data: {"delta": …}` is one complete NDJSON line + "\n",
 // then `{"done":true,"usage":{"credits":null}}`. Lines:
-//   {"t":"stop","reason":"emergency","notice":{"code":"emergency","text","ids"}}   emergency words (as /v1/ask)
+//   {"t":"stop","reason":"emergency","notice":{"code","text","ids"}}   emergency words (as /v1/ask); code is the matched
+//                                     entry's notice: emergency | emergency_self_harm (109) | emergency_blood_overdose (119)
 //   {"t":"stop","reason":"empty","notice":null}                                   nothing left after S4
 //   {"t":"route","to":"ask"} {"t":"end"}                                          a question: send it to /v1/ask
 //   {"t":"general","text":…} [{"t":"general","text":GUIDANCE}] {"t":"end"}        the everyday reply
@@ -43,7 +44,7 @@ import { Deidentifier } from "./qa/deidentifier.ts";
 import { EmergencyDetector, Normalizer } from "./qa/normalizer.ts";
 import { DefaultAnswerTextRules } from "./qa/output-checker.ts";
 import { bundledQaRules, type QaRules } from "./qa/rules.ts";
-import { normalizedQuestion } from "./qa/types.ts";
+import { normalizedQuestion, type EmergencyNotice } from "./qa/types.ts";
 import { upstreamUrl } from "./upstream.ts";
 import { authConfigured, authenticate, jsonError, type AuthResult, type Deps, type Env, type LogEntry } from "./worker.ts";
 
@@ -359,14 +360,14 @@ export async function checkinReply(
     text = req.reply.trim(); // the emergency and question rules still run on the raw reply
   }
 
-  let isEmergency: boolean;
+  let code: EmergencyNotice | null;
   try {
-    isEmergency = emergency.detect(normalizedQuestion(text)) !== null;
+    code = emergency.noticeOrFailSafe(normalizedQuestion(text));
   } catch {
-    isEmergency = true; // an S5 failure shows the safety notice (TextRuleGate)
+    code = "emergency"; // an S5 failure shows the safety notice (TextRuleGate)
   }
-  if (isEmergency) {
-    const notice = { code: "emergency", text: rules.message("emergency"), ids: [...(rules.sources.get("emergency") ?? [])] };
+  if (code !== null) {
+    const notice = { code, text: rules.message(code), ids: [...(rules.sources.get(code) ?? [])] };
     return { intent: "emergency", lines: [{ t: "stop", reason: "emergency", notice }], summary: null };
   }
 

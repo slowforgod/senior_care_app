@@ -51,6 +51,30 @@ class TextRuleGateTest {
     }
 
     @Test
+    fun crisisWordsWinOverEveryOtherRuleWithTheirOwnNotice() {
+        val relay = FakeRelay()
+        val cases = mapOf(
+            "죽고 싶은데 혈압약 끊어도 돼?" to FixedNotice.EMERGENCY_SELF_HARM, // dose_change otherwise
+            "살고 싶지 않아요. 나 고혈압이야?" to FixedNotice.EMERGENCY_SELF_HARM, // diagnosis otherwise
+            "당뇨 때문에 죽고 싶어요" to FixedNotice.EMERGENCY_SELF_HARM, // out_of_scope otherwise
+            "피를 토했는데 혈압 때문이야?" to FixedNotice.EMERGENCY_BLOOD_OVERDOSE,
+            "혈압약을 한꺼번에 많이 먹었는데 괜찮을까?" to FixedNotice.EMERGENCY_BLOOD_OVERDOSE,
+            "죽고 싶어서 수면제를 한 움큼 먹었어요" to FixedNotice.EMERGENCY_BLOOD_OVERDOSE, // 119 entries come first
+            "피를 토하고 가슴이 아파요" to FixedNotice.EMERGENCY_BLOOD_OVERDOSE,
+        )
+        for ((text, notice) in cases) {
+            val result = ask(relay, text)
+            assertIs<GateResult.Emergency>(result, text)
+            assertEquals(notice, result.notice, text)
+        }
+        // the symptom follow-up does not set emergency words aside either
+        assertEquals(FixedNotice.EMERGENCY_SELF_HARM, gate.evaluate("죽고 싶어요", emptyList(), symptomFollowUp = true).notice)
+        // a detector failure (hit null) still shows the general notice
+        assertEquals(FixedNotice.EMERGENCY, GateResult.Emergency(null).notice)
+        assertEquals(0, relay.bodies.size)
+    }
+
+    @Test
     fun failuresStopWithoutSending() {
         val relay = FakeRelay()
         val broken = TextRuleGate.create(rules, { error("embedder unavailable") }, topics, setOf("hypertension"))

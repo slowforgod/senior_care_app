@@ -182,7 +182,7 @@ Response: the `/v1/ask` SSE framing (one NDJSON line per `delta`, then `{"done":
 
 | lines | when |
 |---|---|
-| `{"t":"stop","reason":"emergency","notice":{"code":"emergency","text","ids"}}` | S5 emergency words, checked first (same line as `/v1/ask`) |
+| `{"t":"stop","reason":"emergency","notice":{"code","text","ids"}}` | S5 emergency words, checked first (same line as `/v1/ask`); `code` is the matched entry's notice: `emergency`, `emergency_self_harm` (109) or `emergency_blood_overdose` (119) |
 | `{"t":"stop","reason":"empty","notice":null}` | nothing left after S4 |
 | `{"t":"route","to":"ask"}`, `{"t":"end"}` | the reply has a question (rules, or the model says so): the app sends the same text to `/v1/ask` |
 | `{"t":"general","text"}`, [`{"t":"general","text":"궁금한 점은 건강 질문에서 물어보세요."}`], `{"t":"end"}` | everyday reply; the second line when the reply could not be classified, the model failed, or the user's reply mentions a symptom, disease or medicine word |

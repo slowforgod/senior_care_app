@@ -27,7 +27,7 @@ class RelayCheckinPort(
 ) : QaCheckinPort {
     private val normalizer = Normalizer(rules.normalize)
     private val emergency = EmergencyDetector(rules.emergency)
-    private val emergencyNotice = AnswerLine.Notice(FixedNotice.EMERGENCY.code, rules.message(FixedNotice.EMERGENCY))
+    private val emergencyNotices = FixedNotice.EMERGENCY_NOTICES.associateWith { AnswerLine.Notice(it.code, rules.message(it)) }
 
     override fun emergencyNotice(text: String): AnswerLine.Notice? {
         val normalized = try {
@@ -35,12 +35,7 @@ class RelayCheckinPort(
         } catch (e: Exception) {
             return null // the relay checks again; nothing is stored or answered from here
         } ?: return null
-        val found = try {
-            emergency.detect(normalized) != null
-        } catch (e: Exception) {
-            true
-        }
-        return if (found) emergencyNotice else null
+        return emergency.noticeOrFailSafe(normalized)?.let { emergencyNotices.getValue(it) }
     }
 
     override suspend fun reply(request: CheckinReplyRequest): CheckinReplyResult =
