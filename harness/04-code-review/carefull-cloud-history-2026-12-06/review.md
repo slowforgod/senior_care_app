@@ -190,3 +190,145 @@ Deploy order (HANDOFF): migration → secret → relay → app; the relay accept
 
 Status: NEEDS_CHANGES — F1 (P1) before Basic QA; F2, F3 (P2) before participant distribution (F2 needs 현's choice of
 behaviour for a second account); F4 is a comment/config fix.
+
+---
+
+# Code Review — attempt 2 (round-2 fixes)
+
+```text
+Task / Base / Reviewed candidate: carefull-cloud-history-2026-12-06 / round-1 review 176592f /
+  cloud-history e0245ef (delta `git diff 176592f..e0245ef`, 36 files); full-branch base stays b7fb223.
+Worktree: /Users/user/Desktop/harness/carefull-auth, branch cloud-history, tree clean at start (git status --short empty).
+Reviewer: Claude Opus 5.5, fresh context, read-only; did not write this code. Brief from coordinator
+  session_01WYcL1HNyu8Xty2RA9GLzhf. Same provider/model family as the implementer (limit recorded per AGENTS.md).
+Inputs: CLAUDE.md, harness/04-code-review/SKILL.md, scope.md, design.md, round-1 review (above), round2.md, HANDOFF.md,
+  the whole delta. Not done: deploy, push, remote wrangler/D1, Secrets.xcconfig (not opened).
+```
+
+## Scope
+
+- Delta matches round2.md's table; no out-of-scope change found. `ask.ts` / upstream path untouched by the delta.
+- `0002_cloud_history.sql` edited in place: acceptable because nothing is deployed (HANDOFF); the local dev D1 must be
+  recreated before Basic QA (round2.md "Data migration").
+
+## Round-1 findings — re-verification
+
+| Finding | Result | Evidence |
+|---|---|---|
+| **F1 (P1)** unkeyed fingerprint | **FIXED** | `relay/src/crypto.ts:58-65` HKDF-SHA-256 (empty salt, info `carefull:v1:fingerprint`) → non-extractable HMAC key, sign only; `sync.ts:279-281` MACs `user_id ‖ "\n" ‖ canonicalBody`. The label differs from the AES use (AES key = raw secret, HMAC key = HKDF output; relay test asserts ≠ HMAC under the raw key). Remaining `sha256Hex` uses are session token, limiter keys, login IP, rules bundle and `accountRef` (`auth.ts:208`, hash of the random user id that is itself plaintext in `users`): none hashes health content. `occurred_at` gone from both care tables; `received_at` = UTC day (`sync.ts:285`). **Dump attack retried** (reviewer script `<scratchpad>/fp2/demo.ts`, real route + random secret): the attacker's view of all six tables holds only ids, revision, `kind`, day, `key_version`, fingerprint. Over 1 440 `scheduled_at` minutes × 4 `system_status` × 3 `user_result` (true `occurred_at` handed to the attacker for free), testing SHA-256(body), SHA-256(user‖body) and HMAC under 5 dump-derivable keys (empty, zeros, user id, account_ref, the label): **69 120 tries, 0 hits**; control with the secret-derived key: 1 hit (the true value is in the searched space). |
+| **F2 (P2)** second account | **FIXED, with a new P2 (F9)** | Login gets `account_ref`; `PhasedDeviceData.claim` binds an unbound store or answers `OtherAccount`; the session waits in memory (`AuthViewModel.kt:252-268`), so no main screen, no stored token, no sync (`token()` null) and no `/v1/ask` under the wrong account. Erase only on the button (`eraseOtherAccountData`, :287); the old account's queue is dropped by the eraser's last step `forgetCloud`. Log out (`leaveOtherAccountData`, :317) ends the waiting session and touches nothing on the phone. Same-account re-login: owner == ref → `Ours`, no rebind, restore not re-armed. Stored session of another account: cleared on `/v1/me` (:140). But see F9: the erase is not atomic with dropping the old account's queue. |
+| **F3 (P2)** restore skipped | **FIXED** | `CloudSync.kt:150-156`: deletes → (restore pending: read records + conversations, `restoreSnapshot ?: mergeSnapshot`, conditions, turns) → `restoreDone` → conditions → outbox. Hold-back holds: no care event or condition leaves while `restore/pending`; the flag is set with the owner in one transaction (`SqlCloudCodec.bindOwner`) and cleared only after the merge. Failure/offline: an exception before `restoreDone` keeps it pending (backoff); `blocked()` after the read stops without marking done. Idempotence traced by hand: a second `mergeSnapshot` sees every server record in `records` or `fences` → `incoming` empty, `ownSchedule` false, state equal → same object; replaced-schedule tombstones have deterministic ids (`derivedUuid("merge:<record>", …)`), so a crash after commit and before `restoreDone` resends nothing new. Restored turns skip known ids. No double schedule: device's own schedule wins and each server schedule record + future unanswered occurrence is tombstoned; the UI always saves a whole schedule with a period (`MedicationFlowViewModel.kt:350`), so the "partial schedule" risk in round2.md is not reachable today. No loss of answered/past doses (restored; a collision with an answered device dose keeps both, server one unlinked). Old schedule records on the server are deleted by the merge tombstones (their server history too, `sync.ts` tombstone batch) — this follows the approved "one schedule per account" rule, recorded as residual risk. |
+| **F4 (P2)** key version | **FIXED** | `wrangler.toml` comment now forbids changing secret/version; list (`history.ts:74-81`), snapshot (`sync.ts`) and conditions (`data.ts`) skip and count. Logs carry only `counts.unreadable` (a number); no row id, turn id or user id in any new log line (`data.ts:55-64`). |
+| F5 400/413 blocks sync | FIXED | `AuthFailure.REJECTED`; deletes/conditions parked and cleared, batch → one-by-one, only the refused event acked; `parked=` count only. |
+| F6 dropped-invalid | OPEN (P3, not in brief) | unchanged |
+| F7 plaintext time | FIXED | see F1 row |
+| F8 items | FIXED except consent-version check on data routes (open P3) | `retry-after: 60`; streamed body cap; delete-all cutoff with clock-offset correction (`data.ts deleteCutoff`, `before ≤ sent_at` so cutoff ≤ server now); tombstone batch guarded, `out[1]` checked; FK test; restore atomicity via pending flag |
+
+## New findings
+
+### P2 F9 — Erasing another account's records is not atomic with dropping that account's queue: a kill mid-erase lets the old account's next login delete its own server records
+
+`composeApp/.../app/DeviceDataEraser.kt:41-49` (steps commit one by one: `medication` → … → `qa_history` → … → `cloud`
+last), `data/engine/CareEngine.kt:143-162` (`deleteAll` puts a tombstone for every record in the outbox),
+`data/sql/SqlCareStore.kt:119-123` (`forgetCloud` = two separate writes), `auth/AuthViewModel.kt:287-299`.
+
+- Repro: phone bound to A; B logs in → `OtherAccountData` → "기록 지우고 계속하기". The `medication` step commits A's
+  tombstones (owner still A); `qa_history` commits `turn_delete *:<now>`. The app is killed (user swipes it away, iOS
+  memory kill, battery) before `forgetCloud` — or `forgetCloud`'s write fails while the earlier ones succeeded. The B
+  session was only in memory, so after restart nobody is signed in. If **A** signs in next: `claim` → owner == A →
+  `Ours`; restore is not pending; `CloudSync` sends A's tombstones and the delete-all → A's schedule, dose history and
+  last-7-day conversations are deleted on the server.
+- Impact: another person's server data (medication history, the research copy) is deleted by an action B took, which
+  the screen describes as erasing only the phone ("이 휴대폰의 기록을 모두 지워야 해요", "서버의 질문 기록은 7일이 지나면
+  저절로 지워져요"). Low likelihood (a kill inside a seconds-long window), high impact, irreversible → P2. The withdrawal
+  path has the same step order but is safe because A's server account is already gone and the pending-withdrawal flag
+  blocks sending.
+- Fix (minimal): before the first erase step of the account-switch path, persist an "erasing" marker in `cloud_state`
+  in one transaction with clearing `owner`, the turn-delete queue and the outbox; `CloudSync` treats the marker as
+  blocked and `claim` answers `OtherAccount` while it is set (so whoever logs in next must finish the erase, as the
+  withdrawal `pending` flag does); `forgetCloud` at the end clears it. Alternatively make the eraser's medication wipe
+  and `cloud_state` wipe one SQLite transaction with no tombstones queued. Add a test: erase interrupted after the
+  `medication` step → A signs in → nothing is sent.
+
+### P2 F10 — Withdrawal confirmation says the server holds only the account and consents
+
+`composeApp/.../auth/AuthScreens.kt:206-210` (`WITHDRAW_CONFIRM_TEXT`: "• 서버: 계정·동의 기록").
+
+- Since cloud history the server also holds encrypted Q&A turns (7 days), medication schedules and dose results with
+  their history, sync receipts/tombstones and registered conditions, all deleted by `DELETE /v1/me`
+  (`USER_DATA_TABLES`), plus up to 30 days in D1 backups (the consent text says so, the confirm does not).
+- Impact: the last screen before an irreversible action misstates what the service kept about the participant; the
+  deletion itself is complete, so no data is left behind — the defect is the disclosure. Must be corrected before any
+  participant sees this build (IRB/consent consistency) → P2. round2.md lists it as a known gap; it was not in any
+  finding before, so it is recorded here.
+- Fix: list the server items ("계정·동의 기록, 질문과 답변 기록, 복약 일정·복용 기록, 내 질환") and the backup sentence
+  matching the consent ("백업에서는 30일 안에 완전히 지워져요"); update the `AuthViewModelTest` assertion at :306 and
+  the withdraw UI test that reads the text.
+
+### P3 F11 — Smaller items
+
+- `PhasedDeviceData.kt:34`: `claim` answers `Ours` when the store did not open, so a login on a phone whose store failed
+  to open (transient keychain/SQLCipher error) stores the session without a binding. On a later offline start the main
+  screens open on whatever store opens (possibly A's) until `/v1/me` answers; `CloudSync`'s mismatch guard still stops
+  uploads to the wrong account, but B's answers can land in A's outbox and later be sent as A's if the user then picks
+  "로그아웃" and A signs in. Rare; consider failing the login (`LoginFailed`) when the store is not open, as is done when
+  it cannot be read.
+- `CloudSync.kt:150-152`: a turn delete refused with 400/413 while the restore is pending is parked (cleared) before the
+  restore reads conversations, so the deleted turn comes back on the device. Only with a malformed id; skip restoring
+  ids that were parked in the same run.
+- `crypto.ts:57-58`: the 32 secret bytes are both the raw AES-GCM key and the HKDF IKM. No known attack, but deriving
+  the AES key with its own HKDF label too would give strict key separation; cheap now because nothing is deployed
+  (round2.md lists it).
+- `conversation_turns.outcome` (incl. `emergency`) and the exact `created_at` stay plaintext (design.md:36, :77 approved them
+  for limits/purge). They tell a D1 reader when a participant asked an emergency-category question. Design-approved,
+  recorded as residual metadata alongside `kind` + receipt day.
+- After a forbidden key change, restore skips unreadable rows and then marks the restore done; those records stay
+  current on the server forever (possible duplicate schedule there). Only after an operator error the config now forbids.
+- F6 and the consent-version check on data routes remain open (P3, unchanged).
+
+## Brief checklist (attempt 2)
+
+| # | Item | Result |
+|---|---|---|
+| 1 | Encryption | OK. Envelope unchanged; F1 fixed and dump attack fails; plaintext left: ids, revision, `kind`, receipt day, `key_version`, turn `created_at`/`outcome` (F11). HKDF IKM = AES key (F11). |
+| 2 | Authz/IDOR | OK. Data routes unchanged except `DELETE /v1/conversations` query (scoped by `user_id`, 400 on any other query); login adds `account_ref` only for the caller. |
+| 3 | Logging | OK. New lines: `counts.unreadable`, `CLOUD_SYNC parked=<n>`, `restored records=<n> turns=<n>`; no ids/content. |
+| 4 | Retention/deletion | OK. Purge unchanged; withdrawal still covers all six tables (+FK test); delete-all cutoff. **F10** wording. |
+| 5 | Sync idempotency/revisions/tombstones | OK. Tombstone batch guarded; merge tombstones deterministic; receipts of restored events kept (echo = duplicate). **F9** erase ordering. |
+| 6 | Restore atomicity / same-account marker | OK. `restore/pending` set with the owner in one transaction, cleared only after merge; same-account re-login does not re-arm it; merge idempotent. |
+| 7 | v4→v5 migration | OK. No schema change in round 2 (`cloud_state` gains row kinds only); a round-1 dev store with an owner and no `restore` row stays done; bare `*` still means every turn. |
+| 8 | Consent | Unchanged (`2026-12-06-draft`). **F10** is the inconsistent withdrawal text. |
+| 9 | Nothing new upstream | OK. `ask.ts`/upstream body untouched; new data only goes app → relay (`before`, `sent_at`, `account_ref` relay → app). |
+
+## Acceptance (rows that change from round 1)
+
+| AC | Status | Evidence / gap |
+|---|---|---|
+| H02 no plaintext | DONE | F1 HMAC + dump attack 0/69 120; F7 columns removed |
+| H04 manual delete | DONE (unit) | delete-all cutoff relay + app; another account's queued deletes dropped only on erase confirm (F9: not crash-safe) |
+| S05 restore | DONE (unit) | merge tests memory + SQLite, CloudSync F3 test; no device run; alarm re-plan after merge not device-tested |
+| L01 limits | DONE | `retry-after` test |
+| W01 withdrawal | DONE (code) / text PARTIAL | F10 |
+
+## Checks run by the reviewer (supporting evidence only)
+
+| Check | Command | Result |
+|---|---|---|
+| Relay tests | `cd relay && npm test` | 144 tests, 142 pass, 0 fail, 2 skipped |
+| Relay types | `npx tsc --noEmit` | exit 0 |
+| App tests | `./gradlew :composeApp:iosX64Test` | BUILD SUCCESSFUL, 482 tests, 0 failed, 0 skipped (iOS x64 simulator) |
+| F1 dump attack | `node --experimental-strip-types <scratchpad>/fp2/demo.ts` (reviewer scratch, not committed) | 69 120 tries, 0 hits without the secret; control 1 hit with it |
+
+Coverage gaps: no `wrangler dev --local` run; no device/simulator run of `OtherAccountScreen` (no UI test), merge, or an
+interrupted erase; F9 untested by construction.
+
+## QA handoff
+
+Round-1 handoff plus: second account → screen → log out keeps A's records and A's next login syncs normally; erase →
+B's records restored; kill the app during erase, then sign in as A (expect nothing of A's deleted on the server once F9
+is fixed); first sync failing → set schedule → merge (one schedule on the server, old answers back, old schedule
+tombstoned); delete-all offline + new question online → new question stays; withdrawal confirm text (F10).
+
+Status: **NEEDS_CHANGES** — F1 (P1) is fixed and the round-1 P2s are fixed; two new P2s remain: F9 (interrupted
+account-switch erase can delete the previous account's server data) and F10 (withdrawal confirm misstates server
+storage). Both are small; fix before participant distribution, then re-review the delta.
