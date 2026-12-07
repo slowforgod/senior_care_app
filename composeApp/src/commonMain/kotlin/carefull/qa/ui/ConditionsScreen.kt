@@ -37,7 +37,7 @@ fun ConditionsScreen(vm: ConditionsViewModel, onBack: () -> Unit, modifier: Modi
     Column(modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ScreenHeader("내 질환", onBack = onBack, backTag = "conditions_back")
         Text(
-            "앓고 계신 질환을 고르면 질문에 답할 때 그 질환 자료를 먼저 찾아봐요. 고른 내용은 이 기기에만 암호화해 저장하고 밖으로 보내지 않아요.",
+            "앓고 계신 질환을 골라 두세요. 고르지 않은 질환도 건강 질문에서 자유롭게 물어볼 수 있어요. 고른 내용은 이 기기에만 암호화해 저장하고 밖으로 보내지 않아요.",
             fontSize = 18.sp,
             color = CarefullColors.Ink2,
         )
@@ -53,7 +53,6 @@ fun ConditionsScreen(vm: ConditionsViewModel, onBack: () -> Unit, modifier: Modi
                 Text(option.label, fontSize = 24.sp, modifier = Modifier.padding(start = 8.dp))
             }
         }
-        Text("지금은 고혈압 정보만 안내해요.", fontSize = 18.sp, color = CarefullColors.Ink2)
         s.message?.let { Text(conditionsMessageText(it), fontSize = 20.sp, modifier = Modifier.testTag("conditions_message")) }
     }
 }
