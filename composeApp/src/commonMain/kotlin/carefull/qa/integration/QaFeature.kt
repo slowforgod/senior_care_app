@@ -30,7 +30,7 @@ class QaPlatform(
     val capture: AudioCapture,
     val stt: () -> SpeechToText,
     val tts: TextToSpeech,
-    /** Read by the pipeline's retrieval; filled from the encrypted store by [QaFeature.conditions]. */
+    /** Read only by the on-device retrieval path (the relay path sends no conditions); filled from the encrypted store by [QaFeature.conditions]. */
     val conditions: RegisteredConditions = RegisteredConditions(),
 ) {
     /**

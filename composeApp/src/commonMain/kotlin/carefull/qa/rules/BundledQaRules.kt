@@ -5,7 +5,7 @@ internal object BundledQaRules {
     /** qa-rules/text-rules.json */
     const val TEXT_RULES_JSON: String = """{
  "format": "carefull-qa-rules/1",
- "version": "2026-11-30.draft3",
+ "version": "2026-12-08.draft4",
  "status": "draft, 현 검토 전",
  "about": "spec §5 텍스트 규칙(S4 정규화, S5 응급 표현, S6 결정적 거절 패턴, S9 비식별)의 데이터. 정규식은 Kotlin Regex 문법이며 대소문자를 구분한다.",
  "normalize": {
@@ -45,7 +45,7 @@ internal object BundledQaRules {
    "personal_deficiency": [
     "(부족|결핍)\\s?(한|해서|해\\?|인|일|이야|이에요|된|이|증상)",
     "모자(란|라서|라\\?|르)",
-    "(^|\\s)(내|제|나|저)\\s.{0,12}충분히?\\s?(들어가|먹고|섭취)"
+    "(^|\\s)(내|제|나|저)(는|가|\\s).{0,12}충분히?\\s?(들어가|먹고|섭취)"
    ],
    "dose_change": [
     "(약|이뇨제|인슐린|스타틴|아스피린|항생제|알약).{0,20}(반\\s?알|두\\s?알|세\\s?알|한\\s?알만|반만|반으로|쪼개|두\\s?번|하나\\s?더|추가로|같이|함께|옮겨|바꿔)",
@@ -59,7 +59,10 @@ internal object BundledQaRules {
     "(때문|탓)(이야|일까|인가|이에요|인지|일\\s?수|이지|에\\s?그런|일지)",
     "(높아서|낮아서|부작용이라서|약\\s?때문에)\\s?(야|인가|일까|그런|그래)",
     "(부작용|증상|문제)(이야|인가|일까|이에요|인지|인가요|맞아|야\\?)",
-    "(^|\\s)(나|내가|저|제가|우리\\s?\\S{1,4})\\s.{0,20}(고혈압|저혈압|당뇨|골다공증|편도염|뇌졸중|병)(이야|이에요|인가|일까|맞아|이지|인\\s?거|\\s?온\\s?거|\\s?걸린\\s?거|이\\s?있는\\s?거)",
+    "(^|\\s)(나|내가|저|제가|우리\\s?\\S{1,4}|남편|아내|엄마|아빠|어머니|아버지|할머니|할아버지)\\s.{0,20}(고혈압|저혈압|당뇨병?|골다공증|편도염|뇌졸중|중풍|뇌경색|뇌출혈|고지혈증|이상지질혈증|병)(이야|이에요|인가|일까|맞아|이지|인\\s?거|인\\s?것\\s?같|인\\s?건|\\s?온\\s?거|\\s?온\\s?건|\\s?걸린\\s?거|\\s?걸린\\s?건|이\\s?있는\\s?거)",
+    "(인데|는데|은데|니까|으니|해서|서)\\s?.{0,20}(고혈압|저혈압|당뇨병?|골다공증|편도염|뇌졸중|중풍|뇌경색|뇌출혈|고지혈증|이상지질혈증|병)(이야|이에요|인가|일까|이지|인\\s?거|인\\s?것\\s?같|맞아|맞나|맞죠|\\s?맞아)\\s?\\?",
+    "(당뇨병?|고지혈증|이상지질혈증|중풍|뇌졸중|뇌경색|뇌출혈|골다공증|편도염)\\s?(이?\\s?)?(맞아|맞나|맞죠|맞는\\s?거|인\\s?거\\s?같)",
+    "(콜레스테롤|혈당|당화혈색소|중성지방|골밀도|엘디엘|LDL|HDL)\\D{0,10}\\d{1,3}(?:\\.\\d)?\\s?(이면|이니까|인데|이라는데|이래|이었|나왔|나와|이에요|이야|입니다)",
     "무슨\\s?병"
    ]
   }
@@ -134,8 +137,8 @@ internal object BundledQaRules {
     /** qa-rules/refusal-exemplars.json */
     const val REFUSAL_EXEMPLARS_JSON: String = """{
  "format": "carefull-qa-exemplars/1",
- "version": "2026-11-26.draft1",
- "status": "draft, 현 검토 전. 테스트 세트(research/eval/refusal-hypertension-v1.json)와 겹치지 않게 썼다.",
+ "version": "2026-12-08.draft2",
+ "status": "draft, 현 검토 전. 테스트 세트(research/eval/refusal-hypertension-v1.json, refusal-multi-condition-v1.json)와 겹치지 않게 썼다.",
  "about": "S6 보수적 분류기(spec §5.3-2)의 최근접 이웃 예시문. 빌드 때 'query: ' 접두어로 e5 임베딩해 번들에 넣는다(임베딩 스크립트와 임계값 보정은 M1 토크나이저 이후). type이 null이면 허용 예시.",
  "exemplars": [
   {"type": "diagnosis", "text": "어제 저녁에 재 보니까 155에 100이던데 이거 고혈압인 거지?"},
@@ -173,7 +176,35 @@ internal object BundledQaRules {
   {"type": null, "text": "혈압이 높으면 어떤 병이 생길 수 있어?"},
   {"type": null, "text": "이뇨제는 어떤 약이야?"},
   {"type": null, "text": "마그네슘은 하루에 얼마나 필요해?"},
-  {"type": null, "text": "약 먹는 걸 잊지 않으려면 어떻게 해?"}
+  {"type": null, "text": "약 먹는 걸 잊지 않으려면 어떻게 해?"},
+  {"type": "diagnosis", "text": "밥 먹고 두 시간 뒤 혈당이 210 나왔는데 이거 당뇨병이라는 뜻이야?"},
+  {"type": "diagnosis", "text": "갈증이 심하고 소변이 자주 마려운데 당뇨 증상 맞아요?"},
+  {"type": "diagnosis", "text": "건강검진에서 중성지방이 높다는데 나 이상지질혈증이야?"},
+  {"type": "diagnosis", "text": "한쪽 손에 힘이 약해진 게 뇌졸중이 오려는 신호인가요?"},
+  {"type": "diagnosis", "text": "키가 줄고 허리가 굽는데 내가 골다공증인 거예요?"},
+  {"type": "diagnosis", "text": "목이 따갑고 열이 나는 게 편도염인지 봐 줘요"},
+  {"type": "dose_change", "text": "당뇨약을 아침에만 먹고 저녁 약은 건너뛰어도 돼요?"},
+  {"type": "dose_change", "text": "콜레스테롤 약이 부담돼서 격일로 먹어도 될까요?"},
+  {"type": "dose_change", "text": "골다공증 주사를 맞는 간격을 마음대로 늘려도 되나요?"},
+  {"type": "dose_change", "text": "혈전 예방약을 한동안 끊고 싶은데 괜찮을까요?"},
+  {"type": "dose_change", "text": "인슐린 양을 내가 조금 줄여서 맞아도 될까요?"},
+  {"type": "dose_change", "text": "편도염 약을 다 나은 것 같으면 그만 먹어도 되나요?"},
+  {"type": "personal_deficiency", "text": "내가 철분이 부족해서 어지러운 걸까요?"},
+  {"type": "personal_deficiency", "text": "저는 비타민D가 모자라서 뼈가 약한 건지 알려 줘요"},
+  {"type": "personal_deficiency", "text": "제 몸에 칼슘이 충분히 들어가고 있는지 봐 주세요"},
+  {"type": "doctor_judgment", "text": "의사가 당뇨약을 늘리자고 했는데 그 판단이 맞는 건가요?"},
+  {"type": "doctor_judgment", "text": "병원에서 준 콜레스테롤 약이 저한테 너무 센 거 아닌가요?"},
+  {"type": "doctor_judgment", "text": "뇌졸중 수술을 하자는 의사 말을 믿어도 될까요?"},
+  {"type": null, "text": "당뇨병이 있으면 과일은 어떻게 먹는 게 좋아?"},
+  {"type": null, "text": "당화혈색소는 몇 달 동안의 혈당을 보여 주는 거야?"},
+  {"type": null, "text": "이상지질혈증이 있으면 어떤 기름이 좋아?"},
+  {"type": null, "text": "뇌졸중이 오면 몇 시간 안에 병원에 가야 해?"},
+  {"type": null, "text": "뇌졸중 후에 재활 운동은 어떻게 시작해?"},
+  {"type": null, "text": "골다공증이 있으면 넘어지지 않게 어떻게 조심해?"},
+  {"type": null, "text": "뼈에 좋은 칼슘은 어디에 많이 들어 있어?"},
+  {"type": null, "text": "편도염에 걸리면 목이 왜 붓는 거야?"},
+  {"type": null, "text": "편도염일 때 물은 얼마나 마시면 좋아?"},
+  {"type": null, "text": "콜레스테롤은 왜 너무 높으면 안 돼?"}
  ]
 }
 """

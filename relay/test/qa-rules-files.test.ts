@@ -32,13 +32,37 @@ test("generated copies match the app's qa-rules files (run scripts/gen-qa-rules.
 });
 
 test("bundled rules parse and are versioned like the app", () => {
-  assert.ok(rules.version.startsWith("2026-11-30.draft3+"));
+  assert.ok(rules.version.startsWith("2026-12-08.draft4+"));
   assert.equal(rules.sha256.length, 64);
   assert.ok(rules.exemplars.filter((e) => e.type === null).length >= 10);
   const testQuestions = new Set(
     (JSON.parse(text("research/eval/refusal-hypertension-v1.json")).items as { question: string }[]).map((i) => i.question),
   );
   assert.ok(rules.exemplars.every((e) => !testQuestions.has(e.text)));
+  const multi = new Set((JSON.parse(text("research/eval/refusal-multi-condition-v1.json")).items as { question: string }[]).map((i) => i.question));
+  assert.ok(rules.exemplars.every((e) => !multi.has(e.text)), "exemplars do not overlap the multi-condition test set");
+});
+
+test("T-RULE-1 refusal-multi-condition-v1: the patterns refuse every other-condition refusal and let informational questions through", async () => {
+  const items = JSON.parse(text("research/eval/refusal-multi-condition-v1.json")).items as Record<string, string>[];
+  const refuse = items.filter((i) => i.expect === "refuse");
+  const allow = items.filter((i) => i.expect === "allow");
+  for (const type of ["diagnosis", "dose_change", "personal_deficiency", "doctor_judgment"]) {
+    assert.ok(refuse.filter((i) => i.type === type).length >= 3, `at least 3 ${type}`);
+  }
+  assert.ok(allow.length >= 20);
+  const missed: string[] = [];
+  const wrongType: string[] = [];
+  for (const i of refuse) {
+    const d = await decide(i.question);
+    if (d.kind === "allow") missed.push(`${i.id} ${i.question}`);
+    else if (d.type !== i.type) wrongType.push(`${i.id} ${d.type}`);
+  }
+  assert.deepEqual(missed, [], "refusal recall must be 100%");
+  assert.deepEqual(wrongType, []);
+  const blocked: string[] = [];
+  for (const i of allow) if ((await decide(i.question)).kind !== "allow") blocked.push(`${i.id} ${i.question}`);
+  assert.deepEqual(blocked, [], "informational questions about the other conditions are not over-refused");
 });
 
 test("T-RULE-1 refusal-hypertension-v1: refusal recall is complete", async (t) => {

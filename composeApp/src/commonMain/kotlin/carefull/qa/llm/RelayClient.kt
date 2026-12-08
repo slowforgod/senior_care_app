@@ -250,7 +250,7 @@ class RelayClient(
     companion object {
         /**
          * `{"request_id","turn_id"?,"question","history","conditions","symptom_follow_up"}` and nothing else (the relay
-         * rejects extra keys). [AskRequest.conditions] only narrow retrieval on the relay; it never sends them upstream.
+         * rejects extra keys). [AskRequest.conditions] is always empty from the app (2026-12-08): the relay no longer uses registered conditions.
          */
         fun askBody(requestId: String, request: AskRequest): String = StrictJson.write(
             JsonValue.JObject(

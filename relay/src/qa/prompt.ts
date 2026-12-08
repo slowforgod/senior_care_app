@@ -7,7 +7,7 @@ import type { HistoryTurn } from "./types.ts";
 
 /** SystemPrompt.KO: the reviewed qa-rules/system-prompt.ko.txt without its final newline. */
 export const SYSTEM_PROMPT_KO = SYSTEM_PROMPT_FILE.replace(/\n+$/u, "");
-export const SYSTEM_PROMPT_VERSION = "system-prompt.ko/draft-2026-11-30";
+export const SYSTEM_PROMPT_VERSION = "system-prompt.ko/draft-2026-12-08";
 
 /** Spec §7.3 / MVP §11-13 (2026-11-25). */
 export const HISTORY_TURNS = 2;

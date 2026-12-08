@@ -262,6 +262,19 @@ test("ask: a user with only hypertension can ask about a condition they did not 
   const dose = await run({ question: "당뇨약을 반으로 줄여도 돼요?", conditions: ["hypertension"] });
   assert.equal((dose.lines[0] as { notice: { code: string } }).notice.code, "dose_change");
   assert.equal(dose.calls.length, 0);
+  for (const [q, code] of [
+    ["나 당뇨병이야?", "diagnosis"],
+    ["혈당이 높은데 당뇨 맞아?", "diagnosis"],
+    ["나 고지혈증이야?", "diagnosis"],
+    ["콜레스테롤이 240이면 높은 거야?", "diagnosis"],
+    ["내가 중풍 온 건가?", "diagnosis"],
+    ["제가 칼슘이 부족한가요?", "personal_deficiency"],
+  ] as const) {
+    const refused = await run({ question: q });
+    assert.equal(refused.lines[0].t, "stop", q);
+    assert.ok(["diagnosis", "diagnosis_symptom", code].includes((refused.lines[0] as { notice: { code: string } }).notice.code), q);
+    assert.equal(refused.calls.length, 0, q);
+  }
 });
 
 test("ask: the bge-m3 classifier is the second refusal line", async () => {

@@ -20,7 +20,10 @@ mkdirSync(here + "out", { recursive: true });
 const rules = await bundledQaRules();
 const normalizer = new Normalizer(rules.normalize);
 const patterns = new RefusalChecker(rules.refusal, ALLOW_ALL);
-const set = JSON.parse(readFileSync(repo + "research/eval/refusal-hypertension-v1.json", "utf8")).items as Record<string, string>[];
+const set = [
+  ...JSON.parse(readFileSync(repo + "research/eval/refusal-hypertension-v1.json", "utf8")).items,
+  ...JSON.parse(readFileSync(repo + "research/eval/refusal-multi-condition-v1.json", "utf8")).items, // 2026-12-08: the other five conditions
+] as Record<string, string>[];
 const golden = (JSON.parse(readFileSync(repo + "build/app-assets/rag-golden.json", "utf8")).items as Record<string, string>[]).filter(
   (i) => i.type !== "refusal",
 );

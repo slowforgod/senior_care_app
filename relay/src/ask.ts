@@ -17,6 +17,7 @@
 // line + "\n" (already checked), then `{"done":true,"usage":{"credits":null}}`; infrastructure failures end with
 // `{"error":{"code"}}` instead. Lines (README "Ask"):
 //   {"t":"stop","reason":"empty|emergency|refused|out_of_scope","notice":{"code","text","ids"}|null}   gate stop
+//   (out_of_scope is kept in the protocol but not produced since 2026-12-07: every topic of the bundle is in scope)
 //   {"t":"sources","chunks":[{"id","publisher","title","section","updated","url","license"}]}          retrieved
 //   {"t":"sourced","ids":[…],"text":…} / {"t":"general","text":…}                                     checked sentence
 //   {"t":"refuse","type":…}                                    model refused: replace the answer with the notice
@@ -189,7 +190,7 @@ export async function* answer(
             throw new Error("exemplar vectors were built from other rules"); // fail closed until rebuilt
           },
         };
-  const { topics, deidentifier, normalizer, emergency, scope } = compiled(rules, rag);
+  const { deidentifier, normalizer, emergency, scope } = compiled(rules, rag);
   const gate = new TextRuleGate({
     normalizer,
     emergency,

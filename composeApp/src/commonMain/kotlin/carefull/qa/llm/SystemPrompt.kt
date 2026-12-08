@@ -6,7 +6,7 @@ package carefull.qa.llm
  * (checked by SystemPromptFileTest on iosX64 through CAREFULL_REPO).
  */
 object SystemPrompt {
-    const val VERSION = "system-prompt.ko/draft-2026-11-30"
+    const val VERSION = "system-prompt.ko/draft-2026-12-08"
 
     val KO: String = """
 너는 어르신과 음성으로 대화하는 건강 정보 도우미다. 답은 소리로 읽힌다.
