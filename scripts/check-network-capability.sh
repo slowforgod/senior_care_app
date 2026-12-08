@@ -35,10 +35,12 @@ android-manifest)
     echo "$variant merged manifest ($m) permissions: ${perms:-<none>}"
     # 2026-12-08 (Android wiring, 현): the relay (voice Q&A, login) needs INTERNET and the offline notice reads
     # ACCESS_NETWORK_STATE. Nothing wider (Wi-Fi state, changing the network, nearby devices) is allowed.
-    echo "$perms" | grep -qE 'WIFI|CHANGE_NETWORK|NEARBY|BLUETOOTH|LOCATION|READ_PHONE' && fail "$variant requests a permission beyond INTERNET and ACCESS_NETWORK_STATE"
+    # allow-list of the reviewed set; any other merged permission (library or future) fails
+    extra=$(echo "$perms" | grep -vE '^android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|RECORD_AUDIO|POST_NOTIFICATIONS|RECEIVE_BOOT_COMPLETED|USE_EXACT_ALARM|SCHEDULE_EXACT_ALARM)$|\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION$' | grep -v '^$')
+    [ -z "$extra" ] || { echo "$extra"; fail "$variant requests a permission outside the reviewed set"; }
     echo "$perms" | grep -qx 'android.permission.INTERNET' || fail "$variant lacks INTERNET (the relay cannot be reached)"
   done
-  echo "merged debug/release manifests: INTERNET and ACCESS_NETWORK_STATE only (no Wi-Fi, location, nearby or phone permission)" ;;
+  echo "merged debug/release manifests: only the reviewed permissions (relay network, microphone, notifications, exact alarms, boot)" ;;
 sources)
   # Allow-list (spec §12.3, MVP §11-15): one approved HTTP client (Ktor) used only by the relay client code in
   # carefull/qa/llm/, at most one approved host, no other network API anywhere (recording/STT/storage included).

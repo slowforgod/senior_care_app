@@ -118,8 +118,11 @@ class AndroidTextToSpeech(context: Context) : TextToSpeech {
             main.post {
                 val e = engine
                 if (closed || e == null) return@post
+                // Only a Korean voice that works offline: answer text must never go to an engine's cloud (iOS parity).
                 ready = status == AndroidTts.SUCCESS &&
-                    e.setLanguage(Locale.KOREA).let { it != AndroidTts.LANG_MISSING_DATA && it != AndroidTts.LANG_NOT_SUPPORTED }
+                    e.setLanguage(Locale.KOREA).let { it != AndroidTts.LANG_MISSING_DATA && it != AndroidTts.LANG_NOT_SUPPORTED } &&
+                    e.voices.orEmpty().filter { it.locale.language == "ko" && !it.isNetworkConnectionRequired }
+                        .firstOrNull { runCatching { e.setVoice(it) }.getOrDefault(AndroidTts.ERROR) == AndroidTts.SUCCESS } != null
             }
         }.also { tts ->
             tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {

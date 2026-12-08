@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Exact dose times. Granted automatically (Android 13+); Google Play limits it to alarm-style apps, so a store release needs that declaration (or SCHEDULE_EXACT_ALARM instead). -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 

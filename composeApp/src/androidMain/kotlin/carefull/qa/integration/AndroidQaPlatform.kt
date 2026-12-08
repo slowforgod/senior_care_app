@@ -37,7 +37,7 @@ object AndroidQaPlatform {
     fun create(context: Context, relay: RelayConfig?): QaPlatform {
         val app = context.applicationContext
         val rules = QaRules.bundled()
-        val network = AndroidNetworkMonitor(app) // watching starts now, before the first question
+        val network = networkMonitor(app) // watching starts now, before the first question
         val conditions = RegisteredConditions()
         val client = relay?.let { RelayClient(it, KtorRelayTransport(relayHttpClient()), { UUID.randomUUID().toString() }) }
         val pipeline = CompletableDeferred(RelayQaPipeline(rules, client))
@@ -56,6 +56,12 @@ object AndroidQaPlatform {
             checkinReply = client?.let(::CheckinReplyClient),
         )
     }
+
+    @Volatile private var monitor: AndroidNetworkMonitor? = null
+
+    /** One monitor (and one network callback) for the process, however often the platform is built. */
+    private fun networkMonitor(context: Context): AndroidNetworkMonitor =
+        monitor ?: synchronized(this) { monitor ?: AndroidNetworkMonitor(context).also { monitor = it } }
 
     private fun answerVoice(context: Context, relay: RelayConfig?): TextToSpeech {
         val device = AndroidTextToSpeech(context)

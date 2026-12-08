@@ -71,8 +71,13 @@ class AndroidSessionStore(
                 val plain = cipher.doFinal(blob, NONCE_BYTES, blob.size - NONCE_BYTES)
                 try { decode(plain.decodeToString()) } finally { plain.fill(0) }
             }
-        } catch (e: Exception) {
+        } catch (e: java.security.GeneralSecurityException) {
+            // wrong key or damaged value (AEADBadTagException, ...): the session is unusable
             null
+        } catch (e: IllegalArgumentException) {
+            null // not valid Base64
+        } catch (e: Exception) {
+            return null // a transient Keystore/IO error must not log the user out; the value stays for the next try
         }
         if (session == null) prefs.edit().remove(prefKey).commit()
         return session

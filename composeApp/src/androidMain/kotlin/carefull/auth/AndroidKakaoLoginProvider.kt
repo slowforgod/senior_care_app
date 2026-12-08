@@ -3,6 +3,7 @@ package carefull.auth
 import android.content.Context
 import carefull.BuildConfig
 import carefull.platform.AndroidHost
+import com.kakao.sdk.auth.TokenManagerProvider
 import com.kakao.sdk.auth.model.OAuthToken
 import com.kakao.sdk.common.KakaoSdk
 import com.kakao.sdk.common.model.ClientError
@@ -35,7 +36,10 @@ class AndroidKakaoLoginProvider(context: Context) : KakaoLoginProvider {
                 if (done) return
                 done = true
                 val result = when {
-                    token != null && token.accessToken.isNotBlank() -> KakaoLoginResult.Success(token.accessToken)
+                    token != null && token.accessToken.isNotBlank() -> KakaoLoginResult.Success(token.accessToken).also {
+                        // the SDK keeps its own copy in its preferences; the token goes only to our relay, so drop it now
+                        runCatching { TokenManagerProvider.instance.manager.clear() }
+                    }
                     error is ClientError && error.reason == ClientErrorCause.Cancelled -> KakaoLoginResult.Cancelled
                     else -> KakaoLoginResult.Failed
                 }

@@ -155,6 +155,8 @@ internal object NotificationScheduler {
         )
         val pending = fire(context, p.id, create = true)!!
         try {
+            // Android 12+ lets the user withdraw exact alarms: then fall back (SecurityException is the other path)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarms.canScheduleExactAlarms()) throw SecurityException("exact alarms not allowed")
             alarms.setAlarmClock(AlarmManager.AlarmClockInfo(at.toEpochMilliseconds(), show), pending)
         } catch (e: SecurityException) {
             // exact alarms refused on this device: still reminded, possibly a few minutes late

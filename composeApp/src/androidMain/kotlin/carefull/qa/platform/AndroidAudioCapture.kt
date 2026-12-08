@@ -37,7 +37,6 @@ class AndroidAudioCapture(context: Context) : AudioCapture {
     override suspend fun record(): PcmBuffer {
         if (!AndroidHost.isGranted(context, Manifest.permission.RECORD_AUDIO)) throw MicrophonePermissionDeniedException()
         if (!recording.compareAndSet(false, true)) throw AudioCaptureException("already recording")
-        stopRequested = false
         val accumulator = PcmAccumulator(endOnSilence = false)
         return try {
             withContext(Dispatchers.IO) {
@@ -73,6 +72,7 @@ class AndroidAudioCapture(context: Context) : AudioCapture {
             accumulator.discard()
             throw if (e is AudioCaptureException || e is CancellationException) e else AudioCaptureException("recording failed", e)
         } finally {
+            stopRequested = false // a stop that arrived while nothing was recording is dropped with the recording
             recording.set(false)
         }
     }
