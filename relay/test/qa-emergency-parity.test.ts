@@ -123,6 +123,10 @@ test("crisis: the gate stops before every other rule with the entry's notice; a 
     ["피를 토하고 가슴이 아파요", "emergency_blood_overdose"],
     ["농약을 마셨는데 혈압약 먹어도 돼?", "emergency_blood_overdose"],
     ["혈변을 봤는데 고혈압 때문이야?", "emergency_blood_overdose"],
+    ["할머니가 농약을 드셨는데 어떡해?", "emergency_blood_overdose"],
+    ["기침하면 피가 나오는데 혈압 때문이야?", "emergency_blood_overdose"],
+    ["가래에 피가 섞여 나오는데 혈압약 때문이야?", "emergency_blood_overdose"],
+    ["농약 먹고 싶어요", "emergency_self_harm"],
   ];
   for (const [text, code] of cases) {
     const r = await gate.evaluate(text, []);
