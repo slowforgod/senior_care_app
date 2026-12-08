@@ -14,7 +14,7 @@ import carefull.qa.rules.TextRuleGate
 
 /**
  * Wires M1 (RAG), M2 (rules), M3 (prompt, relay, output checks) into a [QaPipeline]. Blocking: it embeds the refusal
- * exemplars with [embedder] (36 Core ML calls), so call it off the main thread once at start-up.
+ * exemplars with [embedder] (64 Core ML calls), so call it off the main thread once at start-up.
  */
 object QaPipelineFactory {
     /**
