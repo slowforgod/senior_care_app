@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -99,6 +100,8 @@ kotlin {
             implementation(libs.sqlcipher.android)
             implementation(libs.androidx.sqlite)
             implementation(libs.ktor.client.okhttp)
+            // Kakao login (user API only: access token for our relay). Native app key from android-secrets.properties.
+            implementation(libs.kakao.user)
         }
         // The shared adapter contract suite (commonTest) must also run on the emulator against the encrypted store.
         // A srcDir is used instead of dependsOn(): a manual dependsOn disables the default source-set hierarchy and
@@ -109,6 +112,7 @@ kotlin {
             implementation(libs.androidx.test.ext.junit)
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.ktor.client.mock) // the shared relay tests (commonTest) use MockEngine
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
@@ -129,6 +133,15 @@ tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimu
     environment("CAREFULL_REPO", rootProject.projectDir.absolutePath)
 }
 
+// Android build secrets: the voice Q&A relay host and install token and the Kakao native app key, from the git-ignored
+// android-secrets.properties (scripts/write-android-secrets.sh, from iosApp/iosApp/Secrets.xcconfig) or the environment.
+// Missing values stay empty: Q&A answers "지금은 답할 수 없어요" and the login button reports "not available" (as on iOS).
+val androidSecrets = Properties().apply {
+    rootProject.file("android-secrets.properties").takeIf { it.exists() }?.reader()?.use { load(it) }
+}
+fun androidSecret(name: String): String = (androidSecrets.getProperty(name) ?: System.getenv(name) ?: "").trim()
+fun buildConfigString(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 android {
     namespace = "carefull"
     compileSdk = 35
@@ -140,7 +153,16 @@ android {
         versionCode = 1
         versionName = "0.1.0-foundation"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        val relayHost = androidSecret("CAREFULL_RELAY_HOST")
+        val kakaoKey = androidSecret("KAKAO_NATIVE_APP_KEY")
+        buildConfigField("String", "CAREFULL_RELAY_URL", buildConfigString(if (relayHost.isEmpty()) "" else "https://$relayHost"))
+        buildConfigField("String", "CAREFULL_RELAY_TOKEN", buildConfigString(androidSecret("CAREFULL_RELAY_TOKEN")))
+        buildConfigField("String", "KAKAO_NATIVE_APP_KEY", buildConfigString(kakaoKey))
+        // Kakao returns to the app through kakao<native app key>://oauth; without a key a harmless placeholder scheme is
+        // registered, never the bare "kakao" (same rule as the iOS KAKAO_URL_SCHEME).
+        manifestPlaceholders["kakaoScheme"] = if (kakaoKey.isEmpty()) "carefull-kakao-unset" else "kakao$kakaoKey"
     }
+    buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

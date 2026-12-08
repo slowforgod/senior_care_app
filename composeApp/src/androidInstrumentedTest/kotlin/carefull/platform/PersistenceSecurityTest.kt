@@ -265,11 +265,13 @@ class PersistenceSecurityTest {
     // ---- AC-05/15: no network capability --------------------------------------------------------------------------
 
     @Test
-    fun appHasNoInternetPermissionInTheMergedManifest() {
+    fun appRequestsOnlyTheNetworkPermissionsTheRelayNeeds() {
         val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
         val requested = info.requestedPermissions?.toList().orEmpty()
-        assertFalse("INTERNET must not be requested: $requested", requested.any { it == "android.permission.INTERNET" || it == "android.permission.ACCESS_NETWORK_STATE" })
-        assertNull("no other network-related permission", requested.firstOrNull { it.contains("NETWORK") || it.contains("WIFI") })
+        // 2026-12-08 (Android wiring): the relay needs INTERNET and the offline notice reads ACCESS_NETWORK_STATE; nothing wider.
+        assertTrue("INTERNET is requested: $requested", requested.contains("android.permission.INTERNET"))
+        val network = requested.filter { it.contains("NETWORK") || it.contains("WIFI") || it.contains("NEARBY") || it.contains("LOCATION") }
+        assertEquals("only ACCESS_NETWORK_STATE besides INTERNET: $network", listOf("android.permission.ACCESS_NETWORK_STATE"), network)
     }
 
     private fun parseExcludes(resource: Int): Set<String> {

@@ -33,9 +33,12 @@ android-manifest)
     grep -q '<manifest' "$m" || unknown "$variant merged manifest ($m) is not a manifest document"
     perms=$(grep -o 'uses-permission[^>]*android:name="[^"]*"' "$m" | sed 's/.*android:name="//; s/"//' | sort -u)
     echo "$variant merged manifest ($m) permissions: ${perms:-<none>}"
-    echo "$perms" | grep -qE 'INTERNET|NETWORK_STATE|WIFI|CHANGE_NETWORK' && fail "$variant requests a network permission"
+    # 2026-12-08 (Android wiring, 현): the relay (voice Q&A, login) needs INTERNET and the offline notice reads
+    # ACCESS_NETWORK_STATE. Nothing wider (Wi-Fi state, changing the network, nearby devices) is allowed.
+    echo "$perms" | grep -qE 'WIFI|CHANGE_NETWORK|NEARBY|BLUETOOTH|LOCATION|READ_PHONE' && fail "$variant requests a permission beyond INTERNET and ACCESS_NETWORK_STATE"
+    echo "$perms" | grep -qx 'android.permission.INTERNET' || fail "$variant lacks INTERNET (the relay cannot be reached)"
   done
-  echo "no network permission in merged debug/release manifests" ;;
+  echo "merged debug/release manifests: INTERNET and ACCESS_NETWORK_STATE only (no Wi-Fi, location, nearby or phone permission)" ;;
 sources)
   # Allow-list (spec §12.3, MVP §11-15): one approved HTTP client (Ktor) used only by the relay client code in
   # carefull/qa/llm/, at most one approved host, no other network API anywhere (recording/STT/storage included).
@@ -70,7 +73,16 @@ sources)
   echo "approved hosts in app sources: ${hosts:-<none yet>}"
   inspect "Gradle dependency resolution (debugRuntimeClasspath)" $GRADLEW --no-daemon -q :composeApp:dependencies --configuration debugRuntimeClasspath
   grep -q 'debugRuntimeClasspath' "$OUTF" && grep -q 'kotlin-stdlib' "$OUTF" || unknown "Gradle dependency output does not look like the debugRuntimeClasspath tree"
-  grep -iE 'retrofit|volley|cronet|httpclient|grpc|logging-interceptor|mockwebserver' "$OUTF" && fail "unapproved network library in Android runtime classpath"
+  # 2026-12-08 (Android Kakao login): the Kakao SDK (com.kakao.sdk) brings its own Retrofit/OkHttp stack, used only inside
+  # the SDK (as the Kakao iOS SDK brings Alamofire). Hits inside the com.kakao.sdk subtree of the tree are allowed;
+  # the same libraries anywhere else still fail.
+  stray=$(awk '
+    { d = index($0, "---"); }
+    kd && d && d <= kd { kd = 0 }
+    /com\.kakao\.sdk:/ { if (!kd) kd = d; next }
+    !kd && tolower($0) ~ /retrofit|volley|cronet|httpclient|grpc|logging-interceptor|mockwebserver/ { print }
+  ' "$OUTF")
+  [ -z "$stray" ] || { echo "$stray"; fail "unapproved network library in Android runtime classpath"; }
   # OkHttp/Okio are allowed only as the engine of the approved Ktor client
   if grep -qiE 'okhttp' "$OUTF" && ! grep -q 'io.ktor:ktor-client-okhttp' "$OUTF"; then fail "OkHttp in the Android runtime classpath without the approved Ktor engine"; fi
   echo "Android runtime classpath: network libraries only from the approved Ktor client: $(grep -oE 'io\.ktor:[a-z0-9-]+|com\.squareup\.okhttp3:[a-z0-9-]+' "$OUTF" | sort -u | tr '\n' ' ')" ;;

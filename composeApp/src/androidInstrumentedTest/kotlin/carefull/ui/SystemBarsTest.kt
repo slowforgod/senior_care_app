@@ -33,7 +33,7 @@ class SystemBarsTest {
     fun systemBarIconsStayDarkOnTheLightSurfaceInNightMode() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return // WindowInsetsController appearance needs API 30
         shell("cmd uimode night yes")
-        val intent = Intent(instrumentation.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("carefull.namespace", "uitest-" + System.nanoTime())
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("carefull.namespace", "uitest-" + System.nanoTime()).putExtra("carefull.test_session", "1")
         val a = instrumentation.startActivitySync(intent) as MainActivity
         activity = a
         instrumentation.waitForIdleSync()

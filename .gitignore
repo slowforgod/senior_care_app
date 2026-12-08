@@ -40,3 +40,6 @@ data/*
 
 # iOS build secrets (relay install token)
 iosApp/iosApp/Secrets.xcconfig
+
+# Android build secrets (relay host/token, Kakao native app key)
+android-secrets.properties

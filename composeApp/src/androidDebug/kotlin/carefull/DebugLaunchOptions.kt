@@ -1,6 +1,11 @@
 package carefull
 
 import android.content.Intent
+import carefull.auth.AuthBackend
+import carefull.auth.AuthException
+import carefull.auth.AuthFailure
+import carefull.auth.ConsentItem
+import carefull.auth.Me
 import carefull.platform.StorageFaultInjector
 
 /**
@@ -9,12 +14,32 @@ import carefull.platform.StorageFaultInjector
  * (or `<command>:before_commit` / `<command>:after_commit`) fails exactly one matching write checkpoint of this
  * process, then disarms itself, so a relaunch without the extra behaves normally.
  */
-class DebugLaunchOptions private constructor(val namespace: String?, val faults: StorageFaultInjector?) {
+class DebugLaunchOptions private constructor(
+    val namespace: String?,
+    val faults: StorageFaultInjector?,
+    /** `carefull.test_session=1`: the login gate starts from a seeded in-memory session and an auth relay that is never reached. */
+    val fakeAuthBackend: AuthBackend?,
+    /** `carefull.test_checkin=1`: keep the check-in on in a fake-session launch (check-in UI tests). */
+    val checkinInFakeSession: Boolean,
+) {
     companion object {
         fun from(intent: Intent?): DebugLaunchOptions {
             val spec = intent?.getStringExtra("carefull.fail_once")
-            return DebugLaunchOptions(intent?.getStringExtra("carefull.namespace"), spec?.let(::OneShotFault))
+            return DebugLaunchOptions(
+                intent?.getStringExtra("carefull.namespace"),
+                spec?.let(::OneShotFault),
+                if (intent?.getStringExtra("carefull.test_session") == "1") OfflineAuthBackend else null,
+                intent?.getStringExtra("carefull.test_checkin") == "1",
+            )
         }
+    }
+
+    /** Every account call fails as if offline, so nothing reaches the relay. */
+    private object OfflineAuthBackend : AuthBackend {
+        override suspend fun login(kakaoAccessToken: String, consentVersion: String, items: Collection<ConsentItem>) = throw AuthException(AuthFailure.NETWORK)
+        override suspend fun me(sessionToken: String): Me = throw AuthException(AuthFailure.NETWORK)
+        override suspend fun logout(sessionToken: String) = throw AuthException(AuthFailure.NETWORK)
+        override suspend fun withdraw(sessionToken: String): Boolean = throw AuthException(AuthFailure.NETWORK)
     }
 
     private class OneShotFault(spec: String) : StorageFaultInjector {

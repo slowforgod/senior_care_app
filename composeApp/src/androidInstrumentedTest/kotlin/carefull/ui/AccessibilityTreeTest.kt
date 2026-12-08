@@ -23,7 +23,7 @@ class AccessibilityTreeTest {
     }
 
     private fun launch(): MainActivity {
-        val intent = Intent(instrumentation.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("carefull.namespace", "uitest-" + System.nanoTime())
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("carefull.namespace", "uitest-" + System.nanoTime()).putExtra("carefull.test_session", "1")
         return (instrumentation.startActivitySync(intent) as MainActivity).also { activity = it }
     }
 
