@@ -147,7 +147,7 @@ The device still ends empty and emergency questions itself (emergency notice and
 
 Pipeline (src/ask.ts): gate (src/qa) with the bge-m3 nearest-neighbour refusal classifier (threshold 0.84,
 **provisional** until a reviewed refusal set exists — `eval/bge-m3/calibrate.ts`: lowest value with no allowed/golden
-question blocked, refusal recall 94/94 (patterns + classifier, 2026-12-08) with the patterns, draft sets only) → retrieval (src/rag: all six topics are searchable, no
+question blocked, refusal recall on the team's own draft sets (patterns + classifier, 2026-12-08; on fresh free-form phrasings the patterns alone catch only about half, so rule 3 of the system prompt remains the last line) with the patterns, draft sets only) → retrieval (src/rag: all six topics are searchable, no
 user-condition filter; a question naming a topic searches that topic's documents, otherwise every document; then `RETRIEVAL_MODE`: unset/`hybrid` = BM25 + bge-m3 RRF top 3 (default, 96/107), `dense` =
 bge-m3 top 3 (103/107); any other value → 503. Not set in wrangler.toml while 현 decides; to try dense,
 `RETRIEVAL_MODE = "dense"` under `[vars]`) → PromptBuilder (port of the app's, system prompt from qa-rules/system-prompt.ko.txt) → OpenAI → SegmentParser
