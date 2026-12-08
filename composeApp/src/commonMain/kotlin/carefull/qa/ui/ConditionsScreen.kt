@@ -37,7 +37,7 @@ fun ConditionsScreen(vm: ConditionsViewModel, onBack: () -> Unit, modifier: Modi
     Column(modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ScreenHeader("내 질환", onBack = onBack, backTag = "conditions_back")
         Text(
-            "앓고 계신 질환을 골라 두세요. 고르지 않은 질환도 건강 질문에서 자유롭게 물어볼 수 있어요. 고른 내용은 이 기기에만 암호화해 저장하고 밖으로 보내지 않아요.",
+            "앓고 계신 질환을 골라 두세요. 고르지 않은 질환도 건강 질문에서 자유롭게 물어볼 수 있어요. 고른 내용은 건강 질문에 쓰이지 않고 기록으로만 남아요. 이 기기에 암호화해 저장하고, 로그인해 두셨다면 서버 백업에도 암호화해 보관해요.",
             fontSize = 18.sp,
             color = CarefullColors.Ink2,
         )

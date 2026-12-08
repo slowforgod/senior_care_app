@@ -31,7 +31,8 @@ import kotlinx.coroutines.flow.transformWhile
  * question and an emergency question end here without any network call, so the fixed emergency notice
  * work offline. [QaPipeline] (on-device RAG and checks) stays in the code but is not wired by default.
  *
- * [userConditions] are sent only for retrieval scope (the relay never forwards them upstream). Fail-closed as
+ * The user's registered conditions are not sent (2026-12-08): the relay no longer uses them for retrieval, so `conditions`
+ * is always an empty list. Fail-closed as
  * [carefull.qa.llm.LlmAnswerer]: a relay or network failure is `unavailable`, an unexpected line is `answer_blocked`,
  * a stream without `end` is `answer_incomplete`.
  */
@@ -39,7 +40,6 @@ class RelayQaPipeline(
     private val rules: QaRules,
     /** Null when no relay is configured: every non-empty, non-emergency question ends in `unavailable`. */
     private val relay: RelayClient?,
-    private val userConditions: () -> Collection<String>,
     private val work: CoroutineDispatcher = Dispatchers.Default,
 ) : QuestionPipeline {
     private val normalizer = Normalizer(rules.normalize)
@@ -79,7 +79,7 @@ class RelayQaPipeline(
         val request = AskRequest(
             question = confirmedText,
             history = history.map { carefull.qa.llm.HistoryTurn(it.question, it.answerSentences) },
-            conditions = userConditions().toList(),
+            conditions = emptyList(),
             symptomFollowUp = symptomFollowUp,
             turnId = turnId,
         )

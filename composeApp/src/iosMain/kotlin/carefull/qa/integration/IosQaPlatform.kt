@@ -67,7 +67,7 @@ object IosQaPlatform {
         val client = relay?.let { RelayClient(it, KtorRelayTransport(relayHttpClient()), { NSUUID().UUIDString.lowercase() }) }
         val pipeline: Deferred<QuestionPipeline> = if (!onDeviceRag) {
             bundleSha = RelayQaPipeline.BUNDLE_ID
-            CompletableDeferred(RelayQaPipeline(rules, client, userConditions = { conditions.codes }))
+            CompletableDeferred(RelayQaPipeline(rules, client))
         } else background.async {
             val bundle = IosRagBundle.load()
             val modelUrl = NSBundle.mainBundle.URLForResource("e5-emb16", withExtension = "mlmodelc")

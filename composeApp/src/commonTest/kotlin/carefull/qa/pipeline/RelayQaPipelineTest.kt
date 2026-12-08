@@ -24,10 +24,10 @@ class RelayQaPipelineTest {
 
     private class Fixture(val pipeline: RelayQaPipeline, val server: FakeAskServer)
 
-    private fun TestScope.fixture(script: Script = Script.Lines(ANSWER), relay: Boolean = true, conditions: List<String> = listOf("hypertension")): Fixture {
+    private fun TestScope.fixture(script: Script = Script.Lines(ANSWER), relay: Boolean = true): Fixture {
         val server = FakeAskServer(script)
         val client = if (relay) LlmFixtures.relay(server) else null
-        return Fixture(RelayQaPipeline(rules, client, { conditions }, StandardTestDispatcher(testScheduler)), server)
+        return Fixture(RelayQaPipeline(rules, client, StandardTestDispatcher(testScheduler)), server)
     }
 
     private suspend fun Fixture.run(question: String = "혈압 목표는 얼마야?", history: List<HistoryTurn> = emptyList(), followUp: Boolean = false) =
@@ -56,10 +56,10 @@ class RelayQaPipelineTest {
         assertEquals(PipelineLine.General("이건 AI의 일반적인 설명이에요.", preface = true), shown[1])
         assertEquals(PipelineEvent.Finished(AnswerOutcome.COMPLETED), events.last())
 
-        // One request: the confirmed text as is, history, and conditions for retrieval scope only.
+        // One request: the confirmed text as is, history, and an empty conditions list (registered conditions never leave the device).
         val body = FakeAskServer.body(f.server.requests.single()).members
         assertEquals(JsonValue.JString("혈압 목표는 얼마야?"), body["question"])
-        assertEquals(JsonValue.JArray(listOf(JsonValue.JString("hypertension"))), body["conditions"])
+        assertEquals(JsonValue.JArray(emptyList()), body["conditions"])
         assertEquals(JsonValue.JBool(false), body["symptom_follow_up"])
         val turn = ((body["history"] as JsonValue.JArray).items.single() as JsonValue.JObject).members
         assertEquals(JsonValue.JString("혈압약 언제 먹어요?"), turn["question"])
