@@ -68,7 +68,7 @@ export class Normalizer {
 
 /**
  * S5: emergency expressions. Only matches words; it never decides whether something is an emergency. The first
- * matching entry wins, so its order in text-rules.json decides which notice (119 or 109) is shown.
+ * matching entry wins, so its order in text-rules.json decides which notice (119 or the self-harm reply) is shown.
  */
 export class EmergencyDetector {
   private readonly patterns: readonly EmergencyPattern[];

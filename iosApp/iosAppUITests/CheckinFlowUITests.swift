@@ -195,15 +195,17 @@ final class CheckinFlowUITests: XCTestCase {
         shot(app, "ci-over1000")
     }
 
-    func testEmergencyReplyShows109AndDoesNotSendSummary() throws {
+    func testSelfHarmReplyShowsFixedCaringTextAndDoesNotSendSummary() throws {
         let app = makeApp()
         app.launch()
         XCTAssertTrue(popup(app).waitForExistence(timeout: launchTimeout))
         typeIn(app, "checkin_input", "죽고 싶어요")
         element(app, "checkin_send").tap()
-        XCTAssertTrue(text(app, containing: "109").waitForExistence(timeout: 30), "no 109 text\n\(app.debugDescription)")
+        // 2026-12-08 (현): a warm fixed reply with no phone number (refusal-messages.json emergency_self_harm)
+        XCTAssertTrue(text(app, containing: "혼자 견디지 마시고").waitForExistence(timeout: 30), "no self-harm reply\n\(app.debugDescription)")
+        XCTAssertFalse(text(app, containing: "109").exists, "109 must not be shown")
         shot(app, "ci-emergency-01")
-        print("EMERGENCY_SHOWN 109")
+        print("EMERGENCY_SHOWN self_harm")
     }
 
     func testQuestionReplyRoutesToAsk() throws {

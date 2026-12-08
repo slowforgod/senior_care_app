@@ -63,7 +63,7 @@ export interface DeidentifiedHistory {
 /** Fixed notices shown without any external call (refusal-messages.json keys), in the Kotlin enum's order. */
 export const FIXED_NOTICES = [
   "emergency",
-  "emergency_self_harm", // self-harm or suicide words: 자살예방상담전화 109 (2026-12-08, 현)
+  "emergency_self_harm", // self-harm or suicide words: a warm fixed reply, no phone number (2026-12-08, 현)
   "emergency_blood_overdose", // vomiting blood, a whole bottle / handful of medicine: 119 (2026-12-08, 현)
   "diagnosis",
   "diagnosis_symptom",

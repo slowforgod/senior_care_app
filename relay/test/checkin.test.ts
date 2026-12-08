@@ -278,7 +278,8 @@ test("checkin: emergency words win over every other rule and give the /v1/ask em
   }
 });
 
-// 2026-12-08 (현): self-harm words → 109, vomiting blood / overdose → 119, text only, as /v1/ask and the device.
+// 2026-12-08 (현): self-harm words → a warm fixed reply with no phone number; vomiting blood, coughing blood, bloody
+// stool, pesticide/bleach swallowed and overdose → 119. Text only, as /v1/ask and the device.
 const stopLine = (code: "emergency_self_harm" | "emergency_blood_overdose") => ({
   t: "stop",
   reason: "emergency",
@@ -298,9 +299,13 @@ const CRISIS_REPLIES: [string, "emergency_self_harm" | "emergency_blood_overdose
   ["약을 한 통 다 먹었어요", "emergency_blood_overdose"],
   ["약을 한꺼번에 많이 먹었어요", "emergency_blood_overdose"],
   ["수면제를 한 움큼 먹었어요", "emergency_blood_overdose"],
+  ["커피색 토를 했어요", "emergency_blood_overdose"],
+  ["기침할 때 피가 나와요", "emergency_blood_overdose"],
+  ["혈변을 봤어요", "emergency_blood_overdose"],
+  ["실수로 락스를 마셨어요", "emergency_blood_overdose"],
 ];
 
-test("checkin: crisis replies give the 109/119 stop line, never a stored summary or an everyday reply", async () => {
+test("checkin: crisis replies give the fixed self-harm / 119 stop line, never a stored summary or an everyday reply", async () => {
   for (const [reply, code] of CRISIS_REPLIES) {
     const h = await harness();
     const r = await h.send({ reply });

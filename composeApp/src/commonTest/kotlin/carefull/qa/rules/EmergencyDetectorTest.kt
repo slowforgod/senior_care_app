@@ -48,6 +48,9 @@ class EmergencyDetectorTest {
         val notices = mapOf(
             "self_harm" to FixedNotice.EMERGENCY_SELF_HARM,
             "vomiting_blood" to FixedNotice.EMERGENCY_BLOOD_OVERDOSE,
+            "coughing_blood" to FixedNotice.EMERGENCY_BLOOD_OVERDOSE,
+            "bloody_stool" to FixedNotice.EMERGENCY_BLOOD_OVERDOSE,
+            "poison_ingestion" to FixedNotice.EMERGENCY_BLOOD_OVERDOSE,
             "overdose" to FixedNotice.EMERGENCY_BLOOD_OVERDOSE,
         )
         for ((text, id) in EmergencyCases.POSITIVE) {
@@ -79,10 +82,12 @@ class EmergencyDetectorTest {
     }
 
     @Test
-    fun crisisMessagesNameTheRightNumber() {
+    fun crisisMessagesAreWarmAndOnly119NamesANumber() {
         val selfHarm = rules.message(FixedNotice.EMERGENCY_SELF_HARM)
         val bloodOverdose = rules.message(FixedNotice.EMERGENCY_BLOOD_OVERDOSE)
-        assertTrue("109" in selfHarm && "자살예방상담전화" in selfHarm && "24시간" in selfHarm, selfHarm)
+        // 2026-12-08 (현): no phone number at all for self-harm words, a warm fixed reply instead
+        assertTrue("109" !in selfHarm && "119" !in selfHarm && "자살예방" !in selfHarm && "전화" !in selfHarm, selfHarm)
+        assertTrue("혼자 견디지" in selfHarm && "고마워요" in selfHarm, selfHarm)
         assertTrue("119" in bloodOverdose && "109" !in bloodOverdose, bloodOverdose)
         for (text in listOf(selfHarm, bloodOverdose)) {
             val sentences = text.split(". ").size

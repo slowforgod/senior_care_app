@@ -22,7 +22,7 @@
 // Response: 200 text/event-stream in the /v1/ask framing: each `data: {"delta": …}` is one complete NDJSON line + "\n",
 // then `{"done":true,"usage":{"credits":null}}`. Lines:
 //   {"t":"stop","reason":"emergency","notice":{"code","text","ids"}}   emergency words (as /v1/ask); code is the matched
-//                                     entry's notice: emergency | emergency_self_harm (109) | emergency_blood_overdose (119)
+//                                     entry's notice: emergency | emergency_self_harm (no number) | emergency_blood_overdose (119)
 //   {"t":"stop","reason":"empty","notice":null}                                   nothing left after S4
 //   {"t":"route","to":"ask"} {"t":"end"}                                          a question: send it to /v1/ask
 //   {"t":"general","text":…} [{"t":"general","text":GUIDANCE}] {"t":"end"}        the everyday reply

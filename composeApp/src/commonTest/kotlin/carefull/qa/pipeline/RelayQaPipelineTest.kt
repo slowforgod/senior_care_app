@@ -129,8 +129,8 @@ class RelayQaPipelineTest {
             """{"t":"stop","reason":"emergency","notice":{"code":"emergency","text":"119에 전화하세요.","ids":[]}}""" to
                 PipelineEvent.Stopped(StopReason.EMERGENCY, Notice("emergency", "119에 전화하세요.", emptyList())),
             // the crisis notices (2026-12-08) are qa-rules codes too, so the relay's text is kept
-            """{"t":"stop","reason":"emergency","notice":{"code":"emergency_self_harm","text":"109에 전화해 주세요.","ids":[]}}""" to
-                PipelineEvent.Stopped(StopReason.EMERGENCY, Notice("emergency_self_harm", "109에 전화해 주세요.", emptyList())),
+            """{"t":"stop","reason":"emergency","notice":{"code":"emergency_self_harm","text":"혼자 견디지 마세요.","ids":[]}}""" to
+                PipelineEvent.Stopped(StopReason.EMERGENCY, Notice("emergency_self_harm", "혼자 견디지 마세요.", emptyList())),
             """{"t":"stop","reason":"emergency","notice":{"code":"emergency_blood_overdose","text":"119에 전화해 주세요.","ids":[]}}""" to
                 PipelineEvent.Stopped(StopReason.EMERGENCY, Notice("emergency_blood_overdose", "119에 전화해 주세요.", emptyList())),
             """{"t":"stop","reason":"empty","notice":null}""" to PipelineEvent.Stopped(StopReason.EMPTY, null),

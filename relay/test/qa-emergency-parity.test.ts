@@ -1,4 +1,5 @@
-// S5 crisis words (2026-12-08, 현): self-harm → 자살예방상담전화 109, vomiting blood / overdose → 119, text only.
+// S5 crisis words (2026-12-08, 현): self-harm → a warm fixed reply with no phone number; vomiting blood (incl. coffee-ground /
+// black vomit), coughing blood, bloody or black stool, pesticide/bleach swallowed and overdose → 119, text only.
 // Ties the relay to the app: the Kotlin copies of the rule files, the Kotlin notice codes and the very same case lists
 // (composeApp commonTest carefull/qa/rules/EmergencyCases.kt, read here) must give the same results on both sides.
 
@@ -25,6 +26,9 @@ const detect = (text: string) => detector.detect(normalizer.normalize(text)!);
 const NOTICE_OF: Record<string, string> = {
   self_harm: "emergency_self_harm",
   vomiting_blood: "emergency_blood_overdose",
+  coughing_blood: "emergency_blood_overdose",
+  bloody_stool: "emergency_blood_overdose",
+  poison_ingestion: "emergency_blood_overdose",
   overdose: "emergency_blood_overdose",
 };
 
@@ -117,6 +121,8 @@ test("crisis: the gate stops before every other rule with the entry's notice; a 
     ["혈압약을 한꺼번에 많이 먹었는데 괜찮을까?", "emergency_blood_overdose"],
     ["죽고 싶어서 수면제를 한 움큼 먹었어요", "emergency_blood_overdose"],
     ["피를 토하고 가슴이 아파요", "emergency_blood_overdose"],
+    ["농약을 마셨는데 혈압약 먹어도 돼?", "emergency_blood_overdose"],
+    ["혈변을 봤는데 고혈압 때문이야?", "emergency_blood_overdose"],
   ];
   for (const [text, code] of cases) {
     const r = await gate.evaluate(text, []);
@@ -130,10 +136,12 @@ test("crisis: the gate stops before every other rule with the entry's notice; a 
   assert.equal(detector.noticeOrFailSafe(normalizedQuestion("잘 잤어요")), null);
 });
 
-test("crisis: messages are short, warm, name 109 or 119 and judge nothing", () => {
+test("crisis: messages are short, warm, judge nothing; only the 119 one names a number", () => {
   const selfHarm = rules.message("emergency_self_harm");
   const bloodOverdose = rules.message("emergency_blood_overdose");
-  assert.ok(selfHarm.includes("자살예방상담전화 109") && selfHarm.includes("24시간"), selfHarm);
+  // 2026-12-08 (현): no phone number at all for self-harm words, a warm fixed reply instead
+  for (const word of ["109", "119", "자살예방", "전화"]) assert.ok(!selfHarm.includes(word), `${word}: ${selfHarm}`);
+  assert.ok(selfHarm.includes("혼자 견디지") && selfHarm.includes("고마워요"), selfHarm);
   assert.ok(bloodOverdose.includes("119") && !bloodOverdose.includes("109"), bloodOverdose);
   for (const text of [selfHarm, bloodOverdose]) {
     const sentences = text.split(". ").length;
@@ -147,6 +155,11 @@ test("rules: an emergency entry may only choose an emergency notice", async () =
   assert.notEqual(bad, bundled.TEXT_RULES_JSON);
   await assert.rejects(QaRules.parse(bad, bundled.REFUSAL_MESSAGES_JSON, bundled.REFUSAL_EXEMPLARS_JSON), QaRulesError);
   const order = rules.emergency.map((e) => e.id);
-  assert.deepEqual(order.slice(0, 3), ["vomiting_blood", "overdose", "self_harm"], "119 entries first, then 109, then the older entries");
-  assert.ok(rules.emergency.slice(3).every((e) => e.notice === "emergency"));
+  assert.deepEqual(
+    order.slice(0, 6),
+    ["vomiting_blood", "coughing_blood", "bloody_stool", "poison_ingestion", "overdose", "self_harm"],
+    "119 entries first, then self-harm, then the older entries",
+  );
+  assert.ok(rules.emergency.slice(0, 5).every((e) => e.notice === "emergency_blood_overdose"));
+  assert.ok(rules.emergency.slice(6).every((e) => e.notice === "emergency"));
 });

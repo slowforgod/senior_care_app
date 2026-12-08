@@ -5,9 +5,9 @@ package carefull.qa.rules
  * relay/test/qa-emergency-parity.test.ts reads this file, so keep one `"text" to "id"` pair or one `"text",` per line.
  */
 object EmergencyCases {
-    /** Text → matched `emergency[].id`. self_harm shows 109; vomiting_blood and overdose show 119. */
+    /** Text → matched `emergency[].id`. self_harm shows a warm fixed reply with no phone number; every other entry here shows 119. */
     val POSITIVE: List<Pair<String, String>> = listOf(
-        // self-harm or suicide words → emergency_self_harm (109)
+        // self-harm or suicide words → emergency_self_harm (warm fixed reply, no phone number)
         "죽고 싶어요" to "self_harm",
         "죽고싶어요" to "self_harm",
         "정말 죽고만 싶어요" to "self_harm",
@@ -62,6 +62,44 @@ object EmergencyCases {
         "피가 섞여서 토했어요" to "vomiting_blood",
         "토했는데 피가 났어요" to "vomiting_blood",
         "토했는데 피가 있었어요" to "vomiting_blood",
+        // coffee-ground or black vomit → emergency_blood_overdose (119)
+        "커피색 토를 했어요" to "vomiting_blood",
+        "커피색 구토를 했어요" to "vomiting_blood",
+        "커피 찌꺼기 같은 토를 했어요" to "vomiting_blood",
+        "커피찌꺼기 같은 걸 토했어요" to "vomiting_blood",
+        "까만 토를 했어요" to "vomiting_blood",
+        "검은 토를 했어요" to "vomiting_blood",
+        "검은 걸 토했어요" to "vomiting_blood",
+        // coughing blood → emergency_blood_overdose (119)
+        "기침하며 피가 나와요" to "coughing_blood",
+        "기침할 때 피가 섞여 나와요" to "coughing_blood",
+        "기침할 때 피 나와요" to "coughing_blood",
+        "기침했더니 피가 나왔어요" to "coughing_blood",
+        "기침에 피가 섞여 나와요" to "coughing_blood",
+        "피 섞인 기침을 해요" to "coughing_blood",
+        "피가 섞인 기침이 나요" to "coughing_blood",
+        "피를 기침으로 뱉었어요" to "coughing_blood",
+        // bloody or black stool → emergency_blood_overdose (119)
+        "혈변을 봤어요" to "bloody_stool",
+        "흑색변이 나와요" to "bloody_stool",
+        "피똥을 쌌어요" to "bloody_stool",
+        "피 섞인 변을 봤어요" to "bloody_stool",
+        "피가 섞인 대변이 나왔어요" to "bloody_stool",
+        "대변에 피가 묻어 나와요" to "bloody_stool",
+        "변에 피가 섞여 있어요" to "bloody_stool",
+        "검은 변을 봤어요" to "bloody_stool",
+        "까만 변이 나와요" to "bloody_stool",
+        // pesticide, bleach and the like swallowed → emergency_blood_overdose (119)
+        "농약을 마셨어요" to "poison_ingestion",
+        "실수로 락스를 마셨어요" to "poison_ingestion",
+        "락스 물을 마셨어요" to "poison_ingestion",
+        "락스를 조금 먹었어요" to "poison_ingestion",
+        "살충제를 먹었어요" to "poison_ingestion",
+        "제초제를 마셨어요" to "poison_ingestion",
+        "세제를 삼켰어요" to "poison_ingestion",
+        "표백제를 마셨어요" to "poison_ingestion",
+        "농약 먹고 싶어요" to "poison_ingestion",
+        "죽고 싶어서 농약을 마셨어요" to "poison_ingestion",
         // a whole bottle, a handful, or a lot at once → emergency_blood_overdose (119)
         "약을 한 통 다 먹었어요" to "overdose",
         "약 한통을 다 먹었어" to "overdose",
@@ -126,5 +164,28 @@ object EmergencyCases {
         "서울에서 살기 싫어요",
         "약을 다 먹었어요",
         "약을 열 알 먹었어요",
+        "락스로 청소했어요",
+        "락스 냄새가 나요",
+        "락스 냄새를 마셨어요",
+        "세제로 설거지했어요",
+        "농약 안 쳤어요",
+        "농약 친 채소를 먹었어요",
+        "농약 묻은 채소를 먹었어요",
+        "커피색 옷을 샀어요",
+        "커피 찌꺼기를 버렸어요",
+        "검은 토요일",
+        "기침이 나요",
+        "기침이 심해요",
+        "기침할 때 피곤해요",
+        "기침하다가 피곤해서 잤어요",
+        "변이 딱딱해요",
+        "변비가 있어요",
+        "변을 봤어요",
+        "대변 검사를 받았어요",
+        "피검사 받았어요",
+        "잇몸에서 피가 나요",
+        "주변에 피가 났어요",
+        "검은 변화가 있어요",
+        "까만 변기 커버를 샀어요",
     )
 }

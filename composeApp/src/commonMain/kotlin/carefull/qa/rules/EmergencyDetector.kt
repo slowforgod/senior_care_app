@@ -3,7 +3,7 @@ package carefull.qa.rules
 /**
  * S5 (spec §5.2): emergency expressions. A hit shows the fixed safety notice before anything
  * else. This only matches words; it never decides whether something is an emergency.
- * The first matching entry wins, so its order in text-rules.json decides which notice (119 or 109) is shown.
+ * The first matching entry wins, so its order in text-rules.json decides which notice (119 or the self-harm reply) is shown.
  */
 class EmergencyDetector(private val patterns: List<EmergencyPattern>) {
     fun detect(question: NormalizedQuestion): EmergencyHit? =

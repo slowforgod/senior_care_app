@@ -20,6 +20,9 @@ class RelayCheckinPortTest {
         val expected = mapOf(
             "self_harm" to notice(FixedNotice.EMERGENCY_SELF_HARM),
             "vomiting_blood" to notice(FixedNotice.EMERGENCY_BLOOD_OVERDOSE),
+            "coughing_blood" to notice(FixedNotice.EMERGENCY_BLOOD_OVERDOSE),
+            "bloody_stool" to notice(FixedNotice.EMERGENCY_BLOOD_OVERDOSE),
+            "poison_ingestion" to notice(FixedNotice.EMERGENCY_BLOOD_OVERDOSE),
             "overdose" to notice(FixedNotice.EMERGENCY_BLOOD_OVERDOSE),
         )
         for ((text, id) in EmergencyCases.POSITIVE) assertEquals(expected.getValue(id), port.emergencyNotice(text), text)

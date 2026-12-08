@@ -52,7 +52,7 @@ data class DeidentifiedHistory(val turns: List<HistoryTurn>)
 enum class FixedNotice(val code: String) {
     EMERGENCY("emergency"),
 
-    /** Self-harm or suicide words: 자살예방상담전화 109 (2026-12-08, 현). */
+    /** Self-harm or suicide words: a warm fixed reply with no phone number (2026-12-08, 현). */
     EMERGENCY_SELF_HARM("emergency_self_harm"),
 
     /** Vomiting blood or a whole bottle / handful of medicine taken: 119 (2026-12-08, 현). */
