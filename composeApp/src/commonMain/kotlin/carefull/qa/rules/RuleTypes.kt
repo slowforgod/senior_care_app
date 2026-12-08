@@ -7,8 +7,11 @@ data class NormalizedQuestion(val text: String) {
     }
 }
 
-/** S5 hit. [patternId] names the matched `emergency[].id` in text-rules.json. */
-data class EmergencyHit(val patternId: String)
+/**
+ * S5 hit. [patternId] names the matched `emergency[].id` in text-rules.json; [notice] is that entry's notice (one of
+ * [FixedNotice.EMERGENCY_NOTICES]).
+ */
+data class EmergencyHit(val patternId: String, val notice: FixedNotice = FixedNotice.EMERGENCY)
 
 /** S6 refusal types (spec §5.3). [code] is the JSON key used in qa-rules and the test set. */
 enum class RefusalType(val code: String) {
@@ -48,6 +51,12 @@ data class DeidentifiedHistory(val turns: List<HistoryTurn>)
 /** Fixed notices shown without any external call (refusal-messages.json keys). */
 enum class FixedNotice(val code: String) {
     EMERGENCY("emergency"),
+
+    /** Self-harm or suicide words: a warm fixed reply with no phone number (2026-12-08, 현). */
+    EMERGENCY_SELF_HARM("emergency_self_harm"),
+
+    /** Vomiting blood or a whole bottle / handful of medicine taken: 119 (2026-12-08, 현). */
+    EMERGENCY_BLOOD_OVERDOSE("emergency_blood_overdose"),
     DIAGNOSIS("diagnosis"),
 
     /** Diagnosis question that only describes a symptom: asks for details instead (2026-11-30, 현). */
@@ -66,6 +75,9 @@ enum class FixedNotice(val code: String) {
     ;
 
     companion object {
+        /** The notices an `emergency[]` entry may choose. A detector failure always shows [EMERGENCY]. */
+        val EMERGENCY_NOTICES: Set<FixedNotice> = setOf(EMERGENCY, EMERGENCY_SELF_HARM, EMERGENCY_BLOOD_OVERDOSE)
+
         fun forRefusal(type: RefusalType): FixedNotice = when (type) {
             RefusalType.DIAGNOSIS -> DIAGNOSIS
             RefusalType.DOSE_CHANGE -> DOSE_CHANGE

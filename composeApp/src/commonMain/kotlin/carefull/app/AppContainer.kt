@@ -47,10 +47,12 @@ class AppContainer(
     storageAvailable: Boolean = true,
     notifier: MedicationNotifier = NoopMedicationNotifier,
     log: (String) -> Unit = {},
+    /** The saved check-in settings (device store); merged into the same notification plan as the doses. */
+    checkinSettings: (suspend () -> carefull.checkin.CheckinSettings)? = null,
 ) {
     /** Null when the store cannot be used: nothing to keep in step, no requests to schedule. */
     val alarms: MedicationAlarmCoordinator? =
-        if (storageAvailable) MedicationAlarmCoordinator(repository, repository as? CareMaintenance, notifier, clock, ids, log = log) else null
+        if (storageAvailable) MedicationAlarmCoordinator(repository, repository as? CareMaintenance, notifier, clock, ids, log = log, checkin = checkinSettings) else null
 
     val medicationFlow = MedicationFlowViewModel(repository, clock, ids, scope, storageAvailable = storageAvailable, alarms = alarms)
 

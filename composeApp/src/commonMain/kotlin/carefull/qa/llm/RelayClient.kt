@@ -38,6 +38,13 @@ data class AskRequest(
     val turnId: String? = null,
 )
 
+/**
+ * One answer to the morning/evening check-in for POST /v1/checkin/reply (relay README "Check-in reply"): the app's
+ * turn id, the slot word (`morning` / `night`), the Asia/Seoul day the slot counts for, the question shown and the
+ * user's reply.
+ */
+data class CheckinReplyRequest(val turnId: String, val slot: String, val localDate: String, val prompt: String, val reply: String)
+
 class RelayHttpStatusException(val status: Int, val body: String?) : Exception("relay HTTP $status")
 
 /** [CONSENT_OUTDATED]: the relay no longer accepts the consent text this account agreed to (409, review F12). */
@@ -105,6 +112,9 @@ class RelayConfig(
     /** Server-side checks and retrieval (relay README "Ask", 2026-12-04): question in, checked answer lines out. */
     val askUrl: String get() = baseUrl.trimEnd('/') + "/v1/ask"
 
+    /** Check-in answer (docs/checkin-plan.md §3): everyday reply, emergency stop, or "send it to /v1/ask". */
+    val checkinReplyUrl: String get() = baseUrl.trimEnd('/') + "/v1/checkin/reply"
+
     /** Answer read-aloud (spec §7.4a): one sentence in, MP3 out. */
     val speechUrl: String get() = baseUrl.trimEnd('/') + "/v1/speech"
 
@@ -146,6 +156,9 @@ class RelayClient(
      * per delta ([AskLineParser]). Same SSE framing, timeouts and failures as [stream].
      */
     fun ask(request: AskRequest): Flow<String> = post(config.askUrl) { askBody(newRequestId(), request) }
+
+    /** POST /v1/checkin/reply: the same framing, timeouts and failures as [ask]; lines are read by [CheckinLineParser]. */
+    fun checkinReply(request: CheckinReplyRequest): Flow<String> = post(config.checkinReplyUrl) { checkinBody(newRequestId(), request) }
 
     private fun post(url: String, body: () -> String): Flow<String> = channelFlow {
         val bearer = config.bearer() ?: throw LlmException(LlmFailureReason.UNAUTHORIZED)
@@ -270,6 +283,20 @@ class RelayClient(
                     ),
                     "conditions" to JsonValue.JArray(request.conditions.map(JsonValue::JString)),
                     "symptom_follow_up" to JsonValue.JBool(request.symptomFollowUp),
+                ),
+            ),
+        )
+
+        /** `{"request_id","turn_id","slot","local_date","prompt","reply"}` and nothing else (the relay rejects extra keys). */
+        fun checkinBody(requestId: String, request: CheckinReplyRequest): String = StrictJson.write(
+            JsonValue.JObject(
+                linkedMapOf(
+                    "request_id" to JsonValue.JString(requestId),
+                    "turn_id" to JsonValue.JString(request.turnId),
+                    "slot" to JsonValue.JString(request.slot),
+                    "local_date" to JsonValue.JString(request.localDate),
+                    "prompt" to JsonValue.JString(request.prompt),
+                    "reply" to JsonValue.JString(request.reply),
                 ),
             ),
         )

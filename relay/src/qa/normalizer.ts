@@ -2,7 +2,7 @@
 
 import { containsMatchIn, javaRegex, kotlinTrim, nfc, replaceAll } from "./kotlin.ts";
 import type { EmergencyPattern, NormalizeRules } from "./rules.ts";
-import { QaRulesError, normalizedQuestion, type EmergencyHit, type NormalizedQuestion } from "./types.ts";
+import { QaRulesError, normalizedQuestion, type EmergencyHit, type EmergencyNotice, type NormalizedQuestion } from "./types.ts";
 
 const SPACE = javaRegex("[\\s\\u00A0\\u3000]+", true);
 const SPACE_PATTERN = "[\\s\\u00A0\\u3000]*";
@@ -66,7 +66,10 @@ export class Normalizer {
   }
 }
 
-/** S5: emergency expressions. Only matches words; it never decides whether something is an emergency. */
+/**
+ * S5: emergency expressions. Only matches words; it never decides whether something is an emergency. The first
+ * matching entry wins, so its order in text-rules.json decides which notice (119 or the self-harm reply) is shown.
+ */
 export class EmergencyDetector {
   private readonly patterns: readonly EmergencyPattern[];
 
@@ -76,6 +79,15 @@ export class EmergencyDetector {
 
   detect(question: NormalizedQuestion): EmergencyHit | null {
     const p = this.patterns.find((x) => containsMatchIn(x.regex, question.text));
-    return p === undefined ? null : { patternId: p.id };
+    return p === undefined ? null : { patternId: p.id, notice: p.notice };
+  }
+
+  /** The notice for `question`, or null. A detector failure counts as an emergency (`emergency`). */
+  noticeOrFailSafe(question: NormalizedQuestion): EmergencyNotice | null {
+    try {
+      return this.detect(question)?.notice ?? null;
+    } catch {
+      return "emergency";
+    }
   }
 }

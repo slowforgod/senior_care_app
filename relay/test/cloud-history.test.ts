@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { createDecipheriv, createHash, createHmac, hkdfSync } from "node:crypto";
 import { aad, ENCRYPTION_INFO, FINGERPRINT_INFO, healthKey, open, seal } from "../src/crypto.ts";
-import { purgeExpiredTurns, runDailyPurge, storeTurn, TURN_RETENTION_MS } from "../src/history.ts";
+import { purgeExpiredTurns, runDailyPurge, storeCheckinSummary, storeTurn, TURN_RETENTION_MS } from "../src/history.ts";
 import { canonicalBody, parseSyncBody, validateEvent } from "../src/sync.ts";
 import { deleteCutoff } from "../src/data.ts";
 import { parseStrict } from "../src/strict-json.ts";
@@ -167,7 +167,7 @@ test("conversations: a queued delete-all removes only turns up to the device's d
   let r = await s.call("DELETE", `/v1/conversations?before=${before}&sent_at=${sentAt}`);
   assert.equal(r.status, 204);
   assert.deepEqual((await s.call("GET", "/v1/conversations")).body.turns.map((t: { turn_id: string }) => t.turn_id), [TURN_B]);
-  assert.deepEqual(s.logs.at(-2)!.counts, { deleted: 1 });
+  assert.deepEqual(s.logs.at(-2)!.counts, { deleted: 1, checkin_deleted: 0 });
   for (const q of ["?before=1", "?before=x&sent_at=1", "?before=5&sent_at=4", "?before=1&sent_at=2&x=1", "?all=1", "?before=-1&sent_at=2"]) {
     r = await s.call("DELETE", `/v1/conversations${q}`);
     assert.equal(r.status, 400, q);
@@ -189,7 +189,7 @@ test("purge: the daily job deletes turns at or past 7 days in pages and logs onl
 
   const logs: LogEntry[] = [];
   await runDailyPurge({ DB: d1 }, () => NOW + 2, (e) => logs.push(e));
-  assert.deepEqual(logs, [{ status: 200, latency_ms: 0, outcome: "done", credits: null, upstream_status: null, route: "cron:purge", counts: { deleted: 1 } }]);
+  assert.deepEqual(logs, [{ status: 200, latency_ms: 0, outcome: "done", credits: null, upstream_status: null, route: "cron:purge", counts: { deleted: 1, checkin_deleted: 0 } }]);
   db.failing = true;
   await runDailyPurge({ DB: d1 }, () => NOW, (e) => logs.push(e));
   assert.equal(logs.at(-1)!.outcome, "upstream_error");
@@ -601,6 +601,7 @@ test("withdrawal: every table with a user column is in USER_DATA_TABLES and DELE
     await s.call("POST", "/v1/sync/events", { events: [event(1, 1, 1, TAKEN), event(2, 1, 2, SKIPPED), event(3, 2, 1, null)] }, token);
     await s.call("PUT", "/v1/me/conditions", { codes: ["hypertension"] }, token);
     s.db.raw.prepare("INSERT INTO consents (user_id, item, version, agreed_at) VALUES (?, 'account', 'v', 0)").run(userId);
+    await storeCheckinSummary(s.db.asD1(), k, userId, { localDate: "2027-01-15", slot: "morning", turnId: TURN_A, createdAt: NOW, state: "good" }, { summary: "s", symptoms: [] });
   }
   for (const { table } of USER_DATA_TABLES) assert.ok(s.db.count(table) >= 2, `${table} has rows for both users`);
   const r = await s.call("DELETE", "/v1/me");

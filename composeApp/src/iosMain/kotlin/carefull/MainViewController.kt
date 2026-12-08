@@ -52,6 +52,7 @@ fun MainViewController(
     relayUrl: String? = null,
     relayToken: String? = null,
     fakeSession: Boolean = false,
+    checkinInFakeSession: Boolean = false,
 ) = ComposeUIViewController {
     // Every controller (recreated view, second scene) claims the process-wide store instead of opening its own; the
     // claim ends when this controller's composition is disposed, and the store closes only after the last claim.
@@ -79,6 +80,7 @@ fun MainViewController(
         log = { marker -> NSLog(marker.replace("%", "%%")) }, // K/N varargs cannot carry a Kotlin String for %@
         qaPlatform = { IosQaPlatform.create(relay) },
         notifier = IosMedicationNotifier,
+        checkinEnabled = !fake || (checkinInFakeSession && Platform.isDebugBinary), // a fake-session UI-test launch: no question over the screens, no check-in requests, unless `-CAREFULL_TEST_CHECKIN 1` (check-in UI tests)
         // Cloud sync (cloud-history) only with a real session: a fake-session build never reaches the relay's data routes.
         cloud = relay?.takeIf { !fake }?.let { config ->
             CloudWiring(

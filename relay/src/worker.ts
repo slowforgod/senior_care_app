@@ -9,6 +9,7 @@ import { parseAppRequest, sseEvent, type ErrorCode, type RelayEvent } from "./co
 import { buildUpstreamBody, mapUpstreamStatus, translateUpstream, upstreamUrl, type UpstreamConfig } from "./upstream.ts";
 import { handleSpeech } from "./speech.ts";
 import { handleAsk } from "./ask.ts";
+import { handleCheckin } from "./checkin.ts";
 import type { AiBinding } from "./rag/embed.ts";
 import type { RagBundle } from "./rag/bundle.ts";
 import { handleTranscribe } from "./transcribe.ts";
@@ -95,6 +96,16 @@ export interface LogEntry {
   counts?: Record<string, number>;
   /** /v1/ask with a session: whether the answered turn was stored (cloud-history design §4). */
   history_write?: "stored" | "duplicate" | "failed" | "no_key" | "skipped";
+  /**
+   * /v1/checkin/reply only (src/checkin.ts): the slot, how the reply was classified, whether the shown reply is the
+   * model's or the fixed sentence, and whether a summary was stored. Codes only: never the reply, prompt or summary.
+   */
+  checkin?: {
+    slot: "morning" | "night";
+    intent: string;
+    reply?: "model" | "fallback";
+    summary_write?: "stored" | "duplicate" | "failed" | "no_key" | "none";
+  };
 }
 
 export interface Deps {
@@ -119,6 +130,7 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   const url = new URL(request.url);
   if (url.pathname === "/v1/speech") return handleSpeech(request, env, deps);
   if (url.pathname === "/v1/ask") return handleAsk(request, env, deps);
+  if (url.pathname === "/v1/checkin/reply") return handleCheckin(request, env, deps);
   if (url.pathname === "/v1/transcribe") return handleTranscribe(request, env, deps);
   const data = dataRoute(url.pathname);
   if (data !== null) return handleDataRoute(request, env, deps, data);
@@ -285,7 +297,7 @@ export function authConfigured(env: Env): boolean {
 }
 
 /**
- * The one authentication check for app routes (/v1/chat, /v1/speech, /v1/ask, /v1/transcribe).
+ * The one authentication check for app routes (/v1/chat, /v1/speech, /v1/ask, /v1/checkin/reply, /v1/transcribe).
  * A live session token in D1 wins; the shared install token is accepted only when ALLOW_INSTALL_TOKEN is "1".
  * Returns null when the request is not authenticated. Throws only when D1 itself fails.
  */

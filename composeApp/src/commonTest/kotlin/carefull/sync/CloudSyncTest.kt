@@ -604,6 +604,35 @@ class CloudSyncTest {
         assertNull(CloudSync.turnFromServer(StrictJson.parse("""{"turn_id":"x","outcome":"answered"}""") as JsonValue.JObject))
     }
 
+    @Test
+    fun serverCheckinTurnsCarryTheirSlotAndPromptAndOldAppsFieldsStayOptional() {
+        fun checkinTurn(id: String, outcome: String, lines: String, checkin: String) = StrictJson.parse(
+            """{"turn_id":"$id","created_at":${now.toEpochMilliseconds() - 3_600_000},"outcome":"$outcome","question":"허리가 뻐근해요","lines":$lines$checkin}""",
+        ) as JsonValue.JObject
+        val everyday = CloudSync.turnFromServer(
+            checkinTurn(uuid(80), "checkin", """[{"t":"general","text":"말씀해 주셔서 고마워요. 기록해 둘게요."},{"t":"end"}]""", ""","checkin":{"slot":"night","prompt":"오늘 하루 몸은 어떠셨어요?"}"""),
+        )
+        assertEquals("checkin_night", everyday?.origin)
+        assertEquals("오늘 하루 몸은 어떠셨어요?", everyday?.prompt)
+        assertEquals("checkin", everyday?.outcome)
+        assertEquals(listOf<StoredSegment>(StoredSegment.General("말씀해 주셔서 고마워요. 기록해 둘게요.")), everyday?.segments)
+        assertTrue(everyday!!.checkinOnly)
+
+        val emergency = CloudSync.turnFromServer(
+            checkinTurn(uuid(81), "emergency", """[{"t":"stop","reason":"emergency","notice":{"code":"emergency","text":"…","ids":[]}}]""", ""","checkin":{"slot":"morning","prompt":"좋은 아침이에요. 오늘 몸은 어떠세요?"}"""),
+        )
+        assertEquals("checkin_morning", emergency?.origin)
+        assertEquals(listOf<StoredSegment>(StoredSegment.Fixed("emergency")), emergency?.segments)
+
+        // a turn without the field (every /v1/ask turn, rows from before the check-in) stays an ordinary turn
+        val plain = CloudSync.turnFromServer(checkinTurn(uuid(82), "answered", """[{"t":"general","text":"답"},{"t":"end"}]""", ""))
+        assertNull(plain?.origin)
+        assertNull(plain?.prompt)
+        // a check-in outcome without its question, or with an unknown slot, is not shown
+        assertNull(CloudSync.turnFromServer(checkinTurn(uuid(83), "checkin", """[{"t":"general","text":"답"},{"t":"end"}]""", "")))
+        assertNull(CloudSync.turnFromServer(checkinTurn(uuid(84), "checkin", """[{"t":"general","text":"답"},{"t":"end"}]""", ""","checkin":{"slot":"noon","prompt":"x"}""")))
+    }
+
     // ---- scheduling: single flight, backoff, wake ------------------------------------------------------------
 
     @Test

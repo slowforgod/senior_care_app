@@ -2,7 +2,9 @@ package carefull.qa.integration
 
 import carefull.core.time.AppClock
 import carefull.feature.medication.IdGenerator
+import carefull.checkin.CheckinStore
 import carefull.qa.history.QaHistoryStore
+import carefull.qa.llm.CheckinReplyClient
 import carefull.qa.pipeline.QuestionPipeline
 import carefull.qa.platform.AudioCapture
 import carefull.qa.platform.SpeechToText
@@ -32,6 +34,8 @@ class QaPlatform(
     val tts: TextToSpeech,
     /** Read only by the on-device retrieval path (the relay path sends no conditions); filled from the encrypted store by [QaFeature.conditions]. */
     val conditions: RegisteredConditions = RegisteredConditions(),
+    /** The relay's check-in reply route (docs/checkin-plan.md §3); null: check-in answers are answered locally. */
+    val checkinReply: CheckinReplyClient? = null,
 ) {
     /**
      * Withdrawal (review R6-2): this platform outlives the erased phase, so drop what the previous user left in it —
@@ -47,7 +51,15 @@ class QaPlatform(
 }
 
 /** The Q&A screens' view models over the encrypted history store. Starts the 7-day retention loop. */
-class QaFeature(platform: QaPlatform, history: QaHistoryStore, clock: AppClock, ids: IdGenerator, scope: CoroutineScope) {
+class QaFeature(
+    platform: QaPlatform,
+    history: QaHistoryStore,
+    clock: AppClock,
+    ids: IdGenerator,
+    scope: CoroutineScope,
+    /** Where the check-in's answered/skipped days are kept; null: the check-in answer is not offered. */
+    checkinStore: CheckinStore? = null,
+) {
     val notices = RulesNoticeTexts(platform.rules)
 
     val qa = QaViewModel(
@@ -58,6 +70,8 @@ class QaFeature(platform: QaPlatform, history: QaHistoryStore, clock: AppClock, 
         clock = clock,
         ids = ids,
         scope = scope,
+        notices = notices,
+        checkin = checkinStore?.let { RelayCheckinPort(platform.rules, platform.checkinReply, it) },
     )
 
     val history = QaHistoryViewModel(history, notices, clock, scope).also { it.startRetention() }

@@ -2,6 +2,7 @@ package carefull.auth
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -100,8 +101,9 @@ fun ConsentScreen(vm: AuthViewModel, modifier: Modifier = Modifier) {
     val s by vm.state.collectAsState()
     val scroll = rememberScrollState()
     Column(modifier.fillMaxSize().padding(16.dp)) {
+    Box(Modifier.weight(1f).fillMaxWidth()) {
     Column(
-        Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
+        Modifier.fillMaxSize().verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ScreenHeader("시작하기 전에 동의가 필요해요")
@@ -130,6 +132,7 @@ fun ConsentScreen(vm: AuthViewModel, modifier: Modifier = Modifier) {
         PrimaryButton("다음", { vm.continueToLogin() }, Modifier.fillMaxWidth().testTag("consent_continue"), enabled = s.allAgreed)
     }
     MoreBelowHint(scroll)
+    }
     }
 }
 
@@ -163,7 +166,7 @@ fun LoginScreen(vm: AuthViewModel, modifier: Modifier = Modifier) {
  * (지침 8), so App passes no [onBack]; given one, the top-left "돌아가기" (account_back) appears.
  */
 @Composable
-fun AccountScreen(vm: AuthViewModel, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun AccountScreen(vm: AuthViewModel, onBack: (() -> Unit)?, modifier: Modifier = Modifier, onOpenCheckin: (() -> Unit)? = null) {
     val s by vm.state.collectAsState()
     Column(
         modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
@@ -171,6 +174,7 @@ fun AccountScreen(vm: AuthViewModel, onBack: (() -> Unit)?, modifier: Modifier =
     ) {
         ScreenHeader("내 정보", onBack = onBack, backTag = "account_back", titleTag = "account_title")
         Text("${s.nickname ?: "이름 없음"} 님으로 로그인했어요.", fontSize = 22.sp, modifier = Modifier.testTag("account_nickname"))
+        if (onOpenCheckin != null) SecondaryButton("몸 상태 물어보기", onOpenCheckin, Modifier.fillMaxWidth().testTag("account_checkin"))
         SecondaryButton("로그아웃", { vm.logout() }, Modifier.fillMaxWidth().testTag("account_logout"), enabled = !s.busy)
         if (!s.confirmingWithdraw) {
             DangerButton("탈퇴하기", { vm.askWithdraw() }, Modifier.fillMaxWidth().testTag("account_withdraw"), enabled = !s.busy)

@@ -36,7 +36,25 @@ data class QaTurn(
     val outcome: String,
     val rulesVersion: String,
     val bundleSha256: String,
-)
+    /**
+     * Set for a morning/evening check-in exchange (`checkin_morning` / `checkin_night`); [question] is then the user's
+     * reply and [prompt] the question the app asked. Null for an ordinary question (and for rows saved before schema v6).
+     */
+    val origin: String? = null,
+    val prompt: String? = null,
+) {
+    /**
+     * A check-in exchange that was not a question to the Q&A (the everyday reply, or an emergency stop): it never goes
+     * into the context sent with the next `/v1/ask` question (docs/checkin-plan.md §3: no medical answer unprompted).
+     */
+    val checkinOnly: Boolean get() = origin != null && outcome in CHECKIN_ONLY_OUTCOMES
+
+    companion object {
+        /** Outcome of a check-in exchange the relay (or the device) answered with the everyday reply. */
+        const val CHECKIN_OUTCOME = "checkin"
+        private val CHECKIN_ONLY_OUTCOMES = setOf(CHECKIN_OUTCOME, "emergency")
+    }
+}
 
 /** `qa_profile` row: interest per topic, from the `field` of retrieved chunks (spec §10.8). */
 @OptIn(ExperimentalTime::class)

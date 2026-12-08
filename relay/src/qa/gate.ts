@@ -29,7 +29,7 @@ export type RefusedResult = {
 export type GateResult =
   /** Nothing left after S4; the pipeline ends quietly. */
   | { readonly kind: "empty" }
-  /** S5 hit, or S5 itself failed (`hit` null): fixed safety notice and the 119 button. */
+  /** S5 hit (its entry's notice), or S5 itself failed (`hit` null): the `emergency` safety notice. Text only, no button. */
   | { readonly kind: "emergency"; readonly hit: EmergencyHit | null }
   /** S6 refusal, including check_failed (see TextRuleGate.kt for `reading`/`readingNotice`). */
   | RefusedResult
@@ -55,7 +55,7 @@ export type GateResult =
 export function gateNotice(result: GateResult): FixedNotice | null {
   switch (result.kind) {
     case "emergency":
-      return "emergency";
+      return result.hit?.notice ?? "emergency";
     case "refused":
       return result.readingNotice ?? noticeForRefusal(result.decision.type);
     case "out_of_scope":
