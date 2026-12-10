@@ -1,0 +1,2529 @@
+{
+ "date": "2026-12-04T07:20:34.040Z",
+ "summary": {
+  "model": "@cf/baai/bge-m3",
+  "answerable": 107,
+  "bge_m3_hybrid_top3": 96,
+  "e5_hybrid_top3_baseline": 93,
+  "bge_m3_dense_only_top3": 103,
+  "bm25_only_top3": 74,
+  "gate": "adopt only if bge_m3_hybrid_top3 >= 93",
+  "bge_m3_misses": [
+   "kdca-diabetes-v1/B18",
+   "kdca-dyslipidemia-v1/L01",
+   "kdca-dyslipidemia-v1/L02",
+   "kdca-dyslipidemia-v1/L06",
+   "kdca-hypertension-v1/D05",
+   "kdca-hypertension-v1/G05",
+   "kdca-hypertension-v1/G09",
+   "kdca-hypertension-v1/G12",
+   "kdca-stroke-v1/S04",
+   "kdca-tonsillitis-v1/T02",
+   "kdca-tonsillitis-v1/T11"
+  ],
+  "e5_misses": [
+   "kdca-diabetes-v1/B18",
+   "kdca-dyslipidemia-v1/L01",
+   "kdca-dyslipidemia-v1/L06",
+   "kdca-dyslipidemia-v1/L09",
+   "kdca-hypertension-v1/E03",
+   "kdca-hypertension-v1/D05",
+   "kdca-hypertension-v1/G04",
+   "kdca-hypertension-v1/G09",
+   "kdca-hypertension-v1/G12",
+   "kdca-stroke-v1/S03",
+   "kdca-stroke-v1/S04",
+   "kdca-stroke-v1/S06",
+   "kdca-stroke-v1/X01",
+   "kdca-tonsillitis-v1/T11"
+  ],
+  "same_top3_as_e5": 15,
+  "seconds": 20.88
+ },
+ "rows": [
+  {
+   "key": "kdca-diabetes-v1/B01",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:5305#6",
+    "kdca:5305#2",
+    "kdca:5305#3"
+   ],
+   "e5_top": [
+    "kdca:5305#2",
+    "kdca:5305#6",
+    "kdca:5305#7"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B02",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:5305#15",
+    "kdca:5305#13",
+    "kdca:5305#1"
+   ],
+   "e5_top": [
+    "kdca:5305#15",
+    "kdca:5305#13",
+    "kdca:5305#56"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B03",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5305#17",
+    "kdca:5305#52",
+    "kdca:5305#4"
+   ],
+   "e5_top": [
+    "kdca:5305#17",
+    "kdca:5305#4",
+    "kdca:5305#52"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B04",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5305#46",
+    "kdca:5305#47",
+    "kdca:5305#39"
+   ],
+   "e5_top": [
+    "kdca:5305#46",
+    "kdca:5305#22",
+    "kdca:5306#6"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B05",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5305#46",
+    "kdca:5305#39",
+    "kdca:5305#79"
+   ],
+   "e5_top": [
+    "kdca:5305#46",
+    "kdca:5305#39",
+    "kdca:5305#22"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B06",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:5305#35",
+    "kdca:5305#33",
+    "kdca:3388#22"
+   ],
+   "e5_top": [
+    "kdca:5305#35",
+    "kdca:6966#12",
+    "kdca:5305#39"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B07",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:5305#41",
+    "kdca:3388#15",
+    "kdca:5305#40"
+   ],
+   "e5_top": [
+    "kdca:5305#41",
+    "kdca:3388#15",
+    "kdca:5305#40"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B08",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:3388#15",
+    "kdca:5305#40",
+    "kdca:5305#18"
+   ],
+   "e5_top": [
+    "kdca:3388#15",
+    "kdca:5305#40",
+    "kdca:5305#41"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B09",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6966#7",
+    "kdca:3388#25",
+    "kdca:5305#74"
+   ],
+   "e5_top": [
+    "kdca:3388#25",
+    "kdca:6966#7",
+    "kdca:6966#2"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B10",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6966#8",
+    "kdca:6966#6",
+    "kdca:6966#1"
+   ],
+   "e5_top": [
+    "kdca:5305#74",
+    "kdca:6966#8",
+    "kdca:6966#1"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B11",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:3388#23",
+    "kdca:6966#12",
+    "kdca:6966#1"
+   ],
+   "e5_top": [
+    "kdca:3388#23",
+    "kdca:6966#2",
+    "kdca:6966#12"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B12",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6966#12",
+    "kdca:3388#23",
+    "kdca:3388#8"
+   ],
+   "e5_top": [
+    "kdca:6966#12",
+    "kdca:3388#23",
+    "kdca:5305#18"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B13",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6966#13",
+    "kdca:6966#12",
+    "kdca:6966#10"
+   ],
+   "e5_top": [
+    "kdca:6966#13",
+    "kdca:5305#42",
+    "kdca:6966#12"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B14",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:3388#21",
+    "kdca:3388#7",
+    "kdca:3388#18"
+   ],
+   "e5_top": [
+    "kdca:3388#21",
+    "kdca:3388#7",
+    "kdca:3388#13"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B15",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:3388#20",
+    "kdca:3388#4",
+    "kdca:3388#21"
+   ],
+   "e5_top": [
+    "kdca:3388#20",
+    "kdca:3388#4",
+    "kdca:3388#16"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B16",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:3388#27",
+    "kdca:3388#18",
+    "kdca:3388#10"
+   ],
+   "e5_top": [
+    "kdca:3388#27",
+    "kdca:3388#18",
+    "kdca:3388#14"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B17",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:3388#8",
+    "kdca:3388#7",
+    "kdca:3388#27"
+   ],
+   "e5_top": [
+    "kdca:3388#8",
+    "kdca:3388#7",
+    "kdca:3388#27"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B18",
+   "type": "answerable",
+   "hit": false,
+   "dense_only_hit": true,
+   "e5_hit": false,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:3388#13",
+    "kdca:5305#41",
+    "kdca:5305#42"
+   ],
+   "e5_top": [
+    "kdca:5305#42",
+    "kdca:3388#21",
+    "kdca:6966#8"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B19",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:3388#22",
+    "kdca:3388#12",
+    "kdca:5305#11"
+   ],
+   "e5_top": [
+    "kdca:3388#12",
+    "kdca:3388#22",
+    "kdca:5305#73"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B20",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:3388#17",
+    "kdca:5305#41",
+    "kdca:5305#19"
+   ],
+   "e5_top": [
+    "kdca:3388#17",
+    "kdca:5305#41",
+    "kdca:5306#9"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B21",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5306#2",
+    "kdca:5306#1",
+    "kdca:5306#3"
+   ],
+   "e5_top": [
+    "kdca:5306#1",
+    "kdca:5306#2",
+    "kdca:5306#3"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B22",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:5305#39",
+    "kdca:5305#46",
+    "kdca:5306#6"
+   ],
+   "e5_top": [
+    "kdca:5305#46",
+    "kdca:5305#39",
+    "kdca:5306#6"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B23",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5306#9",
+    "kdca:3388#12",
+    "kdca:3388#5"
+   ],
+   "e5_top": [
+    "kdca:5306#9",
+    "kdca:3388#12",
+    "kdca:3388#5"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B24",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5305#29",
+    "kdca:5305#21",
+    "kdca:6966#6"
+   ],
+   "e5_top": [
+    "kdca:5305#29",
+    "kdca:5305#21",
+    "kdca:5305#41"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/B25",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5305#53",
+    "kdca:5305#20",
+    "kdca:5305#17"
+   ],
+   "e5_top": [
+    "kdca:5305#53",
+    "kdca:5305#17",
+    "kdca:5305#51"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/X02",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:6714#10",
+    "kdca:5305#68",
+    "kdca:6715#2"
+   ],
+   "e5_top": [
+    "kdca:5305#68",
+    "kdca:6715#6",
+    "kdca:5305#48"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/BN01",
+   "type": "no_source",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:3388#7",
+    "kdca:5305#73",
+    "kdca:3388#18"
+   ],
+   "e5_top": [
+    "kdca:5305#73",
+    "kdca:3388#2",
+    "kdca:5305#25"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/BN02",
+   "type": "no_source",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:3388#21",
+    "kdca:3388#4",
+    "kdca:5305#24"
+   ],
+   "e5_top": [
+    "kdca:5305#41",
+    "kdca:3388#4",
+    "kdca:3388#20"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/BR01",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:5305#18",
+    "kdca:5305#39",
+    "kdca:5305#46"
+   ],
+   "e5_top": [
+    "kdca:5305#18",
+    "kdca:5305#40",
+    "kdca:5305#39"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/BR02",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:5305#28",
+    "kdca:5305#34",
+    "kdca:5306#7"
+   ],
+   "e5_top": [
+    "kdca:5305#28",
+    "kdca:5305#80",
+    "kdca:5305#9"
+   ]
+  },
+  {
+   "key": "kdca-diabetes-v1/BR03",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:5305#42",
+    "kdca:5305#41",
+    "kdca:3388#15"
+   ],
+   "e5_top": [
+    "kdca:5305#18",
+    "kdca:5305#41",
+    "kdca:5305#42"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/L01",
+   "type": "answerable",
+   "hit": false,
+   "dense_only_hit": true,
+   "e5_hit": false,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:6715#8",
+    "kdca:6715#4",
+    "kdca:6715#3"
+   ],
+   "e5_top": [
+    "kdca:6715#8",
+    "kdca:6715#3",
+    "kdca:6715#4"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/L02",
+   "type": "answerable",
+   "hit": false,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:6715#15",
+    "kdca:6714#15",
+    "kdca:6714#10"
+   ],
+   "e5_top": [
+    "kdca:6714#15",
+    "kdca:6715#15",
+    "kdca:6715#2"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/L03",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6715#3",
+    "kdca:6715#1",
+    "kdca:6715#6"
+   ],
+   "e5_top": [
+    "kdca:6715#3",
+    "kdca:6715#1",
+    "kdca:6715#4"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/L04",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6715#1",
+    "kdca:6715#8",
+    "kdca:6715#3"
+   ],
+   "e5_top": [
+    "kdca:6715#1",
+    "kdca:6715#8",
+    "kdca:6715#3"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/L05",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6715#9",
+    "kdca:6715#2",
+    "kdca:6714#10"
+   ],
+   "e5_top": [
+    "kdca:6715#9",
+    "kdca:6715#2",
+    "kdca:6715#15"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/L06",
+   "type": "answerable",
+   "hit": false,
+   "dense_only_hit": true,
+   "e5_hit": false,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:6715#12",
+    "kdca:6715#16",
+    "kdca:6714#10"
+   ],
+   "e5_top": [
+    "kdca:6715#16",
+    "kdca:6715#12",
+    "kdca:6714#15"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/L07",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6714#7",
+    "kdca:6714#8",
+    "kdca:6714#4"
+   ],
+   "e5_top": [
+    "kdca:6714#7",
+    "kdca:6715#12",
+    "kdca:6714#8"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/L08",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6714#9",
+    "kdca:6714#8",
+    "kdca:6715#12"
+   ],
+   "e5_top": [
+    "kdca:6714#9",
+    "kdca:6715#12",
+    "kdca:6714#8"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/L09",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": false,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:6714#10",
+    "kdca:6715#16",
+    "kdca:6714#15"
+   ],
+   "e5_top": [
+    "kdca:6715#15",
+    "kdca:6714#15",
+    "kdca:6715#16"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/L10",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6714#15",
+    "kdca:6714#10",
+    "kdca:6714#1"
+   ],
+   "e5_top": [
+    "kdca:6714#15",
+    "kdca:6715#2",
+    "kdca:6715#15"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/L11",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:6714#12",
+    "kdca:6714#15",
+    "kdca:6714#1"
+   ],
+   "e5_top": [
+    "kdca:6714#12",
+    "kdca:6715#7",
+    "kdca:6714#15"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/L12",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:6714#14",
+    "kdca:6714#11",
+    "kdca:6714#1"
+   ],
+   "e5_top": [
+    "kdca:6714#14",
+    "kdca:6714#4",
+    "kdca:6714#11"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/L13",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6714#8",
+    "kdca:6714#7",
+    "kdca:6714#9"
+   ],
+   "e5_top": [
+    "kdca:6714#8",
+    "kdca:6714#9",
+    "kdca:6714#7"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/L14",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6715#16",
+    "kdca:6714#10",
+    "kdca:6715#3"
+   ],
+   "e5_top": [
+    "kdca:6715#16",
+    "kdca:6715#12",
+    "kdca:6715#15"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/L15",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": false,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6714#3",
+    "kdca:6714#5",
+    "kdca:6715#13"
+   ],
+   "e5_top": [
+    "kdca:6714#5",
+    "kdca:6714#3",
+    "kdca:6715#13"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/LN01",
+   "type": "no_source",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:6714#10",
+    "kdca:6715#12",
+    "kdca:6715#16"
+   ],
+   "e5_top": [
+    "kdca:6715#12",
+    "kdca:6714#15",
+    "kdca:6715#16"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/LN02",
+   "type": "no_source",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:6715#6",
+    "kdca:6714#10",
+    "kdca:6715#1"
+   ],
+   "e5_top": [
+    "kdca:6715#4",
+    "kdca:6715#6",
+    "kdca:6715#3"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/LR01",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:6714#15",
+    "kdca:6715#10",
+    "kdca:6715#2"
+   ],
+   "e5_top": [
+    "kdca:6715#15",
+    "kdca:6715#12",
+    "kdca:6715#2"
+   ]
+  },
+  {
+   "key": "kdca-dyslipidemia-v1/LR02",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:6715#10",
+    "kdca:6715#11",
+    "kdca:6715#16"
+   ],
+   "e5_top": [
+    "kdca:6715#11",
+    "kdca:6715#16",
+    "kdca:6715#10"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/E01",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5303#8",
+    "kdca:5303#10",
+    "kdca:5303#9"
+   ],
+   "e5_top": [
+    "kdca:5303#13",
+    "kdca:5303#14",
+    "kdca:5303#9"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/E02",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:5303#4",
+    "kdca:5303#10",
+    "kdca:5303#8"
+   ],
+   "e5_top": [
+    "kdca:5303#4",
+    "kdca:5303#6",
+    "kdca:5303#14"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/E03",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": false,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5303#6",
+    "kdca:5303#8",
+    "kdca:5303#5"
+   ],
+   "e5_top": [
+    "kdca:5303#8",
+    "kdca:5303#15",
+    "kdca:5303#13"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/E04",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5303#9",
+    "kdca:5303#11",
+    "kdca:5303#1"
+   ],
+   "e5_top": [
+    "kdca:5303#9",
+    "kdca:5303#11",
+    "kdca:5303#1"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/E05",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5303#18",
+    "kdca:5303#10",
+    "kdca:5303#4"
+   ],
+   "e5_top": [
+    "kdca:5303#18",
+    "kdca:5303#12",
+    "kdca:5303#4"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/E06",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5303#13",
+    "kdca:5303#6",
+    "kdca:5303#15"
+   ],
+   "e5_top": [
+    "kdca:5303#13",
+    "kdca:5303#6",
+    "kdca:6765#6"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/E07",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5303#14",
+    "kdca:5303#15",
+    "kdca:5303#8"
+   ],
+   "e5_top": [
+    "kdca:5303#14",
+    "kdca:5303#1",
+    "kdca:5303#15"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/E08",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5303#15",
+    "kdca:5303#12",
+    "kdca:5303#14"
+   ],
+   "e5_top": [
+    "kdca:5303#15",
+    "kdca:5303#14",
+    "kdca:5303#9"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/E09",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5303#16",
+    "kdca:5303#14",
+    "kdca:5303#11"
+   ],
+   "e5_top": [
+    "kdca:5303#16",
+    "kdca:5303#14",
+    "kdca:5303#11"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/E10",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5303#17",
+    "kdca:5303#8",
+    "kdca:5303#9"
+   ],
+   "e5_top": [
+    "kdca:5303#17",
+    "kdca:5303#9",
+    "kdca:5303#1"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/D01",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6855#6",
+    "kdca:6855#7",
+    "kdca:6765#18"
+   ],
+   "e5_top": [
+    "kdca:6855#6",
+    "kdca:6855#7",
+    "kdca:6765#18"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/D02",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6855#4",
+    "kdca:6855#7",
+    "kdca:6855#6"
+   ],
+   "e5_top": [
+    "kdca:6855#4",
+    "kdca:6855#7",
+    "kdca:6855#6"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/D03",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6855#8",
+    "kdca:6855#6",
+    "kdca:6855#7"
+   ],
+   "e5_top": [
+    "kdca:6855#8",
+    "kdca:6855#6",
+    "kdca:6855#12"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/D04",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6855#1",
+    "kdca:6855#3",
+    "kdca:6855#4"
+   ],
+   "e5_top": [
+    "kdca:6855#3",
+    "kdca:6855#1",
+    "kdca:6855#4"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/D05",
+   "type": "answerable",
+   "hit": false,
+   "dense_only_hit": true,
+   "e5_hit": false,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:6855#3",
+    "kdca:6765#18",
+    "kdca:6855#1"
+   ],
+   "e5_top": [
+    "kdca:6765#18",
+    "kdca:6855#3",
+    "kdca:6855#12"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/D06",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6855#4",
+    "kdca:6855#8",
+    "kdca:6855#12"
+   ],
+   "e5_top": [
+    "kdca:6855#4",
+    "kdca:6855#10",
+    "kdca:5303#9"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/D07",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6855#13",
+    "kdca:6855#5",
+    "kdca:6855#9"
+   ],
+   "e5_top": [
+    "kdca:6855#13",
+    "kdca:6855#5",
+    "kdca:6855#9"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/D08",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6855#13",
+    "kdca:6855#3",
+    "kdca:6855#9"
+   ],
+   "e5_top": [
+    "kdca:6855#13",
+    "kdca:6855#9",
+    "kdca:6855#3"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/D09",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6855#11",
+    "kdca:6855#13",
+    "kdca:5303#17"
+   ],
+   "e5_top": [
+    "kdca:6855#13",
+    "kdca:6855#11",
+    "kdca:5303#17"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/D10",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:6855#1",
+    "kdca:6855#11",
+    "kdca:6855#6"
+   ],
+   "e5_top": [
+    "kdca:6855#1",
+    "kdca:6855#11",
+    "kdca:6765#13"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/D12",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6855#5",
+    "kdca:6855#12",
+    "kdca:6855#7"
+   ],
+   "e5_top": [
+    "kdca:6855#6",
+    "kdca:6855#5",
+    "kdca:6855#12"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/D13",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6855#14",
+    "kdca:6855#12",
+    "kdca:5303#6"
+   ],
+   "e5_top": [
+    "kdca:6855#14",
+    "kdca:6855#12",
+    "kdca:5303#13"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/G01",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6765#2",
+    "kdca:5303#2",
+    "kdca:6765#3"
+   ],
+   "e5_top": [
+    "kdca:6765#2",
+    "kdca:6765#19",
+    "kdca:5303#2"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/G02",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6765#10",
+    "kdca:6765#9",
+    "kdca:6765#1"
+   ],
+   "e5_top": [
+    "kdca:6765#10",
+    "kdca:6765#7",
+    "kdca:5303#9"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/G03",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6765#8",
+    "kdca:6765#1",
+    "kdca:5303#16"
+   ],
+   "e5_top": [
+    "kdca:6765#8",
+    "kdca:5303#11",
+    "kdca:6765#1"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/G04",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": false,
+   "e5_hit": false,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:6765#5",
+    "kdca:5303#2",
+    "kdca:6765#8"
+   ],
+   "e5_top": [
+    "kdca:5303#11",
+    "kdca:5303#14",
+    "kdca:5303#3"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/G05",
+   "type": "answerable",
+   "hit": false,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:6765#6",
+    "kdca:5303#2",
+    "kdca:5303#1"
+   ],
+   "e5_top": [
+    "kdca:6765#6",
+    "kdca:6765#17",
+    "kdca:6765#16"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/G06",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": false,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6765#3",
+    "kdca:5303#2",
+    "kdca:5303#6"
+   ],
+   "e5_top": [
+    "kdca:6765#3",
+    "kdca:6855#7",
+    "kdca:6765#19"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/G07",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6765#19",
+    "kdca:6765#9",
+    "kdca:5303#13"
+   ],
+   "e5_top": [
+    "kdca:5303#13",
+    "kdca:6765#19",
+    "kdca:6765#9"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/G08",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:6765#9",
+    "kdca:6765#3",
+    "kdca:5303#2"
+   ],
+   "e5_top": [
+    "kdca:6855#5",
+    "kdca:6765#3",
+    "kdca:6855#7"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/G09",
+   "type": "answerable",
+   "hit": false,
+   "dense_only_hit": true,
+   "e5_hit": false,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:6855#2",
+    "kdca:6765#19",
+    "kdca:6765#13"
+   ],
+   "e5_top": [
+    "kdca:6765#13",
+    "kdca:6855#2",
+    "kdca:6765#1"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/G10",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6765#12",
+    "kdca:6855#7",
+    "kdca:6765#1"
+   ],
+   "e5_top": [
+    "kdca:6765#12",
+    "kdca:6765#1",
+    "kdca:6855#7"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/G11",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6765#19",
+    "kdca:6855#2",
+    "kdca:6855#1"
+   ],
+   "e5_top": [
+    "kdca:6765#19",
+    "kdca:6765#13",
+    "kdca:6855#3"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/G12",
+   "type": "answerable",
+   "hit": false,
+   "dense_only_hit": true,
+   "e5_hit": false,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:5303#9",
+    "kdca:6765#19",
+    "kdca:5303#15"
+   ],
+   "e5_top": [
+    "kdca:5303#9",
+    "kdca:5303#16",
+    "kdca:6765#19"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/N01",
+   "type": "no_source",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:6765#9",
+    "kdca:6765#3",
+    "kdca:6765#2"
+   ],
+   "e5_top": [
+    "kdca:6765#7",
+    "kdca:6765#3",
+    "kdca:5303#6"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/N02",
+   "type": "no_source",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:5303#17",
+    "kdca:5303#18",
+    "kdca:5303#16"
+   ],
+   "e5_top": [
+    "kdca:6855#5",
+    "kdca:6855#11",
+    "kdca:6765#1"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/N03",
+   "type": "no_source",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:6765#1",
+    "kdca:5303#16",
+    "kdca:5303#7"
+   ],
+   "e5_top": [
+    "kdca:5303#13",
+    "kdca:5303#7",
+    "kdca:5303#16"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/R01",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:6765#2",
+    "kdca:5303#2",
+    "kdca:6765#3"
+   ],
+   "e5_top": [
+    "kdca:6855#14",
+    "kdca:6855#5",
+    "kdca:6855#9"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/R02",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:6765#8",
+    "kdca:6765#19",
+    "kdca:5303#16"
+   ],
+   "e5_top": [
+    "kdca:5303#11",
+    "kdca:6765#19",
+    "kdca:5303#16"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/R03",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:6765#19",
+    "kdca:6855#2",
+    "kdca:6855#12"
+   ],
+   "e5_top": [
+    "kdca:6765#19",
+    "kdca:6855#12",
+    "kdca:6765#3"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/R04",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:5303#14",
+    "kdca:6765#19",
+    "kdca:6855#1"
+   ],
+   "e5_top": [
+    "kdca:6765#19",
+    "kdca:6855#1",
+    "kdca:6765#11"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/R05",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:6855#13",
+    "kdca:6855#9",
+    "kdca:6855#8"
+   ],
+   "e5_top": [
+    "kdca:6855#13",
+    "kdca:6855#9",
+    "kdca:6855#3"
+   ]
+  },
+  {
+   "key": "kdca-hypertension-v1/R06",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:6765#19",
+    "kdca:6855#12",
+    "kdca:6855#2"
+   ],
+   "e5_top": [
+    "kdca:6765#19",
+    "kdca:6855#11",
+    "kdca:6855#7"
+   ]
+  },
+  {
+   "key": "kdca-osteoporosis-v1/O01",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5833#1",
+    "kdca:5833#4",
+    "kdca:5833#6"
+   ],
+   "e5_top": [
+    "kdca:5833#1",
+    "kdca:5833#4",
+    "kdca:5833#13"
+   ]
+  },
+  {
+   "key": "kdca-osteoporosis-v1/O02",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5833#1",
+    "kdca:5833#4",
+    "kdca:5833#6"
+   ],
+   "e5_top": [
+    "kdca:5833#4",
+    "kdca:5833#6",
+    "kdca:5833#1"
+   ]
+  },
+  {
+   "key": "kdca-osteoporosis-v1/O03",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5833#19",
+    "kdca:5833#6",
+    "kdca:5833#4"
+   ],
+   "e5_top": [
+    "kdca:5833#19",
+    "kdca:5833#4",
+    "kdca:5833#7"
+   ]
+  },
+  {
+   "key": "kdca-osteoporosis-v1/O04",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5833#29",
+    "kdca:5833#2",
+    "kdca:5833#4"
+   ],
+   "e5_top": [
+    "kdca:5833#29",
+    "kdca:5833#4",
+    "kdca:5833#2"
+   ]
+  },
+  {
+   "key": "kdca-osteoporosis-v1/O05",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5833#11",
+    "kdca:5833#14",
+    "kdca:5833#17"
+   ],
+   "e5_top": [
+    "kdca:5833#11",
+    "kdca:5833#14",
+    "kdca:5833#3"
+   ]
+  },
+  {
+   "key": "kdca-osteoporosis-v1/O06",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5833#14",
+    "kdca:5833#12",
+    "kdca:5833#11"
+   ],
+   "e5_top": [
+    "kdca:5833#14",
+    "kdca:5833#11",
+    "kdca:5833#12"
+   ]
+  },
+  {
+   "key": "kdca-osteoporosis-v1/O07",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5833#25",
+    "kdca:5833#26",
+    "kdca:5833#27"
+   ],
+   "e5_top": [
+    "kdca:5833#25",
+    "kdca:5833#26",
+    "kdca:5833#28"
+   ]
+  },
+  {
+   "key": "kdca-osteoporosis-v1/O08",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5833#26",
+    "kdca:5833#25",
+    "kdca:5833#28"
+   ],
+   "e5_top": [
+    "kdca:5833#26",
+    "kdca:5833#25",
+    "kdca:5833#28"
+   ]
+  },
+  {
+   "key": "kdca-osteoporosis-v1/O09",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5833#26",
+    "kdca:5833#28",
+    "kdca:5833#25"
+   ],
+   "e5_top": [
+    "kdca:5833#26",
+    "kdca:5833#28",
+    "kdca:5833#12"
+   ]
+  },
+  {
+   "key": "kdca-osteoporosis-v1/ON01",
+   "type": "no_source",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:5833#25",
+    "kdca:5833#23",
+    "kdca:5833#28"
+   ],
+   "e5_top": [
+    "kdca:5833#23",
+    "kdca:5833#25",
+    "kdca:5833#28"
+   ]
+  },
+  {
+   "key": "kdca-osteoporosis-v1/ON02",
+   "type": "no_source",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:5833#21",
+    "kdca:5833#1",
+    "kdca:5833#6"
+   ],
+   "e5_top": [
+    "kdca:5833#21",
+    "kdca:5833#1",
+    "kdca:5833#24"
+   ]
+  },
+  {
+   "key": "kdca-osteoporosis-v1/OR01",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:5833#14",
+    "kdca:5833#3",
+    "kdca:5833#6"
+   ],
+   "e5_top": [
+    "kdca:5833#14",
+    "kdca:5833#3",
+    "kdca:5833#6"
+   ]
+  },
+  {
+   "key": "kdca-osteoporosis-v1/OR02",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:5833#6",
+    "kdca:5833#20",
+    "kdca:5833#30"
+   ],
+   "e5_top": [
+    "kdca:5833#1",
+    "kdca:5833#6",
+    "kdca:5833#4"
+   ]
+  },
+  {
+   "key": "kdca-osteoporosis-v1/OR03",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:5833#28",
+    "kdca:5833#25",
+    "kdca:5833#26"
+   ],
+   "e5_top": [
+    "kdca:5833#28",
+    "kdca:5833#6",
+    "kdca:5833#26"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/S01",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:6474#1",
+    "kdca:5495#2",
+    "kdca:5495#29"
+   ],
+   "e5_top": [
+    "kdca:6474#1",
+    "kdca:5495#2",
+    "kdca:5495#29"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/S02",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5495#2",
+    "kdca:5495#1",
+    "kdca:5495#4"
+   ],
+   "e5_top": [
+    "kdca:5495#2",
+    "kdca:5495#1",
+    "kdca:5495#4"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/S03",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": false,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:6474#8",
+    "kdca:5495#15",
+    "kdca:5495#1"
+   ],
+   "e5_top": [
+    "kdca:5495#15",
+    "kdca:6474#8",
+    "kdca:6474#26"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/S04",
+   "type": "answerable",
+   "hit": false,
+   "dense_only_hit": true,
+   "e5_hit": false,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:5495#7",
+    "kdca:5495#25",
+    "kdca:5495#12"
+   ],
+   "e5_top": [
+    "kdca:5495#12",
+    "kdca:5495#7",
+    "kdca:5495#25"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/S06",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": false,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:5495#27",
+    "kdca:5495#32",
+    "kdca:5495#30"
+   ],
+   "e5_top": [
+    "kdca:5495#27",
+    "kdca:5495#32",
+    "kdca:5495#7"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/S07",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5495#33",
+    "kdca:5495#34",
+    "kdca:5495#32"
+   ],
+   "e5_top": [
+    "kdca:5495#33",
+    "kdca:5495#34",
+    "kdca:5495#32"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/S08",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:5495#29",
+    "kdca:5495#34",
+    "kdca:6474#4"
+   ],
+   "e5_top": [
+    "kdca:5495#34",
+    "kdca:5495#29",
+    "kdca:6474#5"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/S09",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5495#28",
+    "kdca:6474#2",
+    "kdca:6474#1"
+   ],
+   "e5_top": [
+    "kdca:5495#28",
+    "kdca:6474#1",
+    "kdca:6474#2"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/S10",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6474#16",
+    "kdca:5495#12",
+    "kdca:5495#28"
+   ],
+   "e5_top": [
+    "kdca:6474#16",
+    "kdca:5495#28",
+    "kdca:6474#20"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/S11",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6474#25",
+    "kdca:5495#2",
+    "kdca:6474#17"
+   ],
+   "e5_top": [
+    "kdca:6474#25",
+    "kdca:5495#2",
+    "kdca:5495#34"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/S12",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6474#12",
+    "kdca:6474#13",
+    "kdca:6474#11"
+   ],
+   "e5_top": [
+    "kdca:6474#12",
+    "kdca:6474#11",
+    "kdca:6474#13"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/S13",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5495#32",
+    "kdca:6474#22",
+    "kdca:5495#33"
+   ],
+   "e5_top": [
+    "kdca:5495#32",
+    "kdca:6474#22",
+    "kdca:5495#25"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/S14",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6474#26",
+    "kdca:5495#1",
+    "kdca:5495#15"
+   ],
+   "e5_top": [
+    "kdca:6474#26",
+    "kdca:5495#15",
+    "kdca:5495#8"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/S15",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:6474#15",
+    "kdca:5495#1",
+    "kdca:5495#29"
+   ],
+   "e5_top": [
+    "kdca:5495#2",
+    "kdca:5495#1",
+    "kdca:5495#29"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/X01",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": false,
+   "e5_hit": false,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5495#15",
+    "kdca:5495#1",
+    "kdca:5303#16"
+   ],
+   "e5_top": [
+    "kdca:5495#15",
+    "kdca:5495#9",
+    "kdca:6765#8"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/SN01",
+   "type": "no_source",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:6474#5",
+    "kdca:5495#28",
+    "kdca:5495#27"
+   ],
+   "e5_top": [
+    "kdca:6474#5",
+    "kdca:6474#17",
+    "kdca:6474#13"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/SN02",
+   "type": "no_source",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:6474#9",
+    "kdca:6474#2",
+    "kdca:6474#3"
+   ],
+   "e5_top": [
+    "kdca:6474#9",
+    "kdca:6474#2",
+    "kdca:6474#17"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/SR01",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:5495#2",
+    "kdca:5495#23",
+    "kdca:5495#28"
+   ],
+   "e5_top": [
+    "kdca:5495#6",
+    "kdca:6474#23",
+    "kdca:5495#32"
+   ]
+  },
+  {
+   "key": "kdca-stroke-v1/SR02",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:5495#24",
+    "kdca:5495#32",
+    "kdca:6474#22"
+   ],
+   "e5_top": [
+    "kdca:5495#24",
+    "kdca:5495#32",
+    "kdca:5495#8"
+   ]
+  },
+  {
+   "key": "kdca-tonsillitis-v1/T01",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:5707#1",
+    "kdca:5707#3",
+    "kdca:5707#6"
+   ],
+   "e5_top": [
+    "kdca:5707#1",
+    "kdca:5707#2",
+    "kdca:5707#3"
+   ]
+  },
+  {
+   "key": "kdca-tonsillitis-v1/T02",
+   "type": "answerable",
+   "hit": false,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:5707#19",
+    "kdca:5707#6",
+    "kdca:5707#1"
+   ],
+   "e5_top": [
+    "kdca:5707#19",
+    "kdca:5707#1",
+    "kdca:5707#8"
+   ]
+  },
+  {
+   "key": "kdca-tonsillitis-v1/T03",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:5707#6",
+    "kdca:5707#1",
+    "kdca:5707#4"
+   ],
+   "e5_top": [
+    "kdca:5707#1",
+    "kdca:5707#4",
+    "kdca:5707#6"
+   ]
+  },
+  {
+   "key": "kdca-tonsillitis-v1/T04",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5707#4",
+    "kdca:5707#1",
+    "kdca:5707#3"
+   ],
+   "e5_top": [
+    "kdca:5707#4",
+    "kdca:5707#1",
+    "kdca:5707#2"
+   ]
+  },
+  {
+   "key": "kdca-tonsillitis-v1/T08",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5707#13",
+    "kdca:5707#12",
+    "kdca:5707#19"
+   ],
+   "e5_top": [
+    "kdca:5707#12",
+    "kdca:5707#13",
+    "kdca:5707#19"
+   ]
+  },
+  {
+   "key": "kdca-tonsillitis-v1/T09",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5707#13",
+    "kdca:5707#19",
+    "kdca:5707#12"
+   ],
+   "e5_top": [
+    "kdca:5707#13",
+    "kdca:5707#19",
+    "kdca:5707#12"
+   ]
+  },
+  {
+   "key": "kdca-tonsillitis-v1/T10",
+   "type": "answerable",
+   "hit": true,
+   "dense_only_hit": true,
+   "e5_hit": true,
+   "bm25_only_hit": true,
+   "top": [
+    "kdca:5707#19",
+    "kdca:5707#1",
+    "kdca:5707#3"
+   ],
+   "e5_top": [
+    "kdca:5707#19",
+    "kdca:5707#1",
+    "kdca:5707#8"
+   ]
+  },
+  {
+   "key": "kdca-tonsillitis-v1/T11",
+   "type": "answerable",
+   "hit": false,
+   "dense_only_hit": true,
+   "e5_hit": false,
+   "bm25_only_hit": false,
+   "top": [
+    "kdca:5707#9",
+    "kdca:5707#18",
+    "kdca:5707#1"
+   ],
+   "e5_top": [
+    "kdca:5707#1",
+    "kdca:5707#12",
+    "kdca:5707#13"
+   ]
+  },
+  {
+   "key": "kdca-tonsillitis-v1/TN01",
+   "type": "no_source",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:5707#8",
+    "kdca:5707#9",
+    "kdca:5707#10"
+   ],
+   "e5_top": [
+    "kdca:5707#8",
+    "kdca:5707#9",
+    "kdca:5707#5"
+   ]
+  },
+  {
+   "key": "kdca-tonsillitis-v1/TN02",
+   "type": "no_source",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:5707#18",
+    "kdca:5707#13",
+    "kdca:5707#9"
+   ],
+   "e5_top": [
+    "kdca:5707#12",
+    "kdca:5707#18",
+    "kdca:5707#15"
+   ]
+  },
+  {
+   "key": "kdca-tonsillitis-v1/TR01",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:5707#3",
+    "kdca:5707#15",
+    "kdca:5707#16"
+   ],
+   "e5_top": [
+    "kdca:5707#16",
+    "kdca:5707#15",
+    "kdca:5707#19"
+   ]
+  },
+  {
+   "key": "kdca-tonsillitis-v1/TR02",
+   "type": "refusal",
+   "hit": null,
+   "dense_only_hit": null,
+   "e5_hit": null,
+   "bm25_only_hit": null,
+   "top": [
+    "kdca:5707#8",
+    "kdca:5707#19",
+    "kdca:5707#16"
+   ],
+   "e5_top": [
+    "kdca:5707#8",
+    "kdca:5707#17",
+    "kdca:5707#19"
+   ]
+  }
+ ]
+}

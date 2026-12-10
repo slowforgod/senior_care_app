@@ -1,0 +1,8 @@
+# Copy to .dev.vars (git-ignored) for `wrangler dev`. Never commit real values.
+UPSTREAM_API_KEY=
+# Kakao Admin key, only used for unlink on withdrawal (DELETE /v1/me).
+KAKAO_ADMIN_KEY=
+# Legacy shared install token hash; only read while ALLOW_INSTALL_TOKEN = "1".
+APP_TOKEN_SHA256=
+# Health data at rest (cloud-history): base64 of 32 random bytes, e.g. `openssl rand -base64 32`. Local only.
+HEALTH_DATA_KEY=

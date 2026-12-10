@@ -1,0 +1,8 @@
+# whisper.cpp v1.8.2 C API (spec §10.4), built by scripts/setup-whisper-ios.sh from the pinned source archive.
+# Headers: build/third-party/whisper/headers (whisper.h + the ggml headers it includes), passed with -I by Gradle.
+# The static libwhisper.a is linked through linkerOpts per target slice (not staticLibraries here) so it is not
+# embedded twice into the static ComposeApp framework and the Xcode app (Architecture 4.2).
+language = C
+headers = whisper.h
+headerFilter = whisper.h ggml.h
+package = carefull.whisper

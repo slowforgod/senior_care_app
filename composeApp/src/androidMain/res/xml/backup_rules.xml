@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and below (android:fullBackupContent). The encrypted DB lives in databases/carefull/ (the whole database domain is excluded: lint forbids subdirectories there);
+     the key envelope lives in noBackupFilesDir (never backed up) and files/carefull/ is excluded as well.
+     files/profileInstalled is the androidx.profileinstaller per-install marker found by the generated-file inventory; it is a
+     per-device state flag, so it is excluded too. -->
+<full-backup-content>
+    <exclude domain="database" path="." />
+    <exclude domain="file" path="carefull/" />
+    <exclude domain="file" path="profileInstalled" />
+    <exclude domain="sharedpref" path="." />
+</full-backup-content>

@@ -1,0 +1,14 @@
+// Build settings shared by Debug and Release of the iosApp target.
+// The voice Q&A relay host and install token come from Secrets.xcconfig (git-ignored, 2026-11-30 현 decision).
+// Create it with scripts/write-ios-secrets.sh (reads .env) or copy Secrets.xcconfig.example.
+// Without it both stay empty and voice Q&A answers "지금은 답할 수 없어요".
+// Host only, no scheme: "//" starts a comment in xcconfig, the app adds https://.
+CAREFULL_RELAY_HOST =
+CAREFULL_RELAY_TOKEN =
+// Kakao Developers native app key (2026-12-04 Kakao login). Empty: the login button says login is not available.
+KAKAO_NATIVE_APP_KEY =
+// URL scheme Kakao login returns through: kakao<native app key>, set in Secrets.xcconfig next to the key. The default
+// is a harmless app-specific placeholder so a build without a key never registers the bare, generic "kakao" scheme.
+KAKAO_URL_SCHEME = carefull-kakao-unset
+
+#include? "Secrets.xcconfig"
