@@ -134,7 +134,7 @@ flowchart LR
 - 음성 원본: 서버에서 글자로 바꾼 뒤 폐기.
 - 대화 기록: 서버 DB에 암호화 저장, 7일 보존. 복약 기록은 암호화 동기화.
 - 탈퇴(`DELETE /v1/me`): 서버의 사용자 데이터를 모두 지우고 카카오 연결도 끊습니다.
-- 비밀값(API 키, 서버 시크릿)은 저장소에 없습니다. `.env.example`, `relay/.dev.vars.example`, `iosApp/iosApp/Secrets.xcconfig.example`을 참고해 로컬에서 채웁니다.
+- 비밀값(API 키, 서버 시크릿)은 저장소에 없습니다. `relay/.dev.vars.example`, `iosApp/iosApp/Secrets.xcconfig.example`을 참고해 로컬에서 채웁니다(루트 `.env`는 올리지 않습니다).
 
 ---
 

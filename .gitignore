@@ -8,7 +8,6 @@ xcuserdata/
 __pycache__/
 .env
 .env.*
-!.env.example
 .venv/
 
 # harness: generated/binary evidence stays local; text reports, scripts and small JSON are tracked (2026-11-26)
