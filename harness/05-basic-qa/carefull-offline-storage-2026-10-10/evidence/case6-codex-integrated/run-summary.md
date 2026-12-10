@@ -1,9 +1,0 @@
-# Case 6: interrupted integrated QA
-
-Task carefull-offline-storage-2026-10-10, Basic QA, REPORT_ONLY. Candidate manifest SHA-256 ebc4f4893b8377b33c52d09bd91116e2596995fee4ffc6a9fa4092cbd6e8f8d1; before and after interruption checks 170/170 OK. Simulator iPhone 17 Pro CEB78CCC-1804-44BB-83EB-3436F44A5E8A iOS 26.5, Android Medium_Phone_API_36, macOS 26.6.2, Xcode 26.5, JDK 21, Anaconda Python 3.11.7. One serial executor, no helper.
-
-The first launch at 19:34:06 KST used Python 3.14 without jsonschema, was stopped as a preflight interruption (exit 143) and is preserved in interrupted-preflight-verify-local.log/times. Recovery started 19:35:59 KST with Anaconda and caffeinate. Contract schema 1, valid 14, invalid 45, failures 0; Android host unit 96/96, iosX64 153/153, iOS XCTest 23/23, no skipped or failed; AC-05 harness 68 passed. Detailed commands and output are in verify-local.log.
-
-AC-05 checkpoint opened 19:51:22 and expired 20:21:22 KST without a fresh collector. Agent usage-limit interruption prevented timely notification. It returned BLOCKED_ENV for the measurement; no current-session runtime result. The verifier continued; at 23:43 KST parent requested safe termination to free resources for an authorized fresh run. Android instrumentation had reached 128/160, 0 failed or skipped; it was incomplete. Process groups 64177 and 96230 were terminated; verifier, dedicated Gradle/test process and emulator stopped. There is no whole-command exit code; overall case INTERRUPTED, AC-01 BLOCKED, no product defect inferred. Earlier AC-05-only PASS remains separate prior evidence. Participant release NOT_IN_SCOPE.
-
-The user-started early collector session 20261107T234109-963fa8fd was not used; it was still alive during cleanup and was left to the user to stop. Fresh run must use a new checkpoint and fresh collector. Next owner: parent coordinator / Basic QA for case7 after resource release.

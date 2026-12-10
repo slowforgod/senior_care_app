@@ -1,3 +1,0 @@
-workspace manifest entries checked (excluding 27 declared-changed): 507
-mismatching/missing: 1
-  AGENTS.md

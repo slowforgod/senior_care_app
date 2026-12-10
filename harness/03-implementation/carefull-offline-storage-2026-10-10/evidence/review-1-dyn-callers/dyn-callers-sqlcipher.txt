@@ -1,4 +1,0 @@
-# image sha256 9cc510870b9b5ddbc798a7fccb353ce326b10ce31e57cdb3031f69080f7d7172
-# method: llvm-objdump --indirect-symbols slots ['_dlopen', '_dlsym']; E8/E9 rel32 to stub and rip-relative to GOT in __text; llvm-nm -n symbolization; direct references only
-   1 _unixDlOpen:	_dlopen
-   1 _unixDlSym:	_dlsym

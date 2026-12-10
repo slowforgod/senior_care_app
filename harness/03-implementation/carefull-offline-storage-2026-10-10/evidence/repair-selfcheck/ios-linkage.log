@@ -1,5 +1,0 @@
-linked non-system frameworks:
-	@rpath/iosApp.debug.dylib (compatibility version 0.0.0, current version 0.0.0)
-	@rpath/SQLCipher.framework/SQLCipher (compatibility version 1.0.0, current version 1.0.0)
-network-related system libraries linked directly: 
-embedded framework version strings: 4.10.0 

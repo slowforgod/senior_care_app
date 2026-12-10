@@ -1,5 +1,0 @@
-Query chain:
- →Find: Target Application 'carefull.foundation.dev'
-  ↪︎Find: Descendants matching type Any
-    ↪︎Find: Elements matching predicate '"result_taken" IN identifiers'
-      ↪︎Find: First Match

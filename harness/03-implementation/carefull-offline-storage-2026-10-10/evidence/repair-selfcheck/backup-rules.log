@@ -1,9 +1,0 @@
-debug manifest attributes: allowBackup(0x01010280)=true dataExtractionRules(0x0101063e)=@0x7f0b0001 fullBackupContent(0x010104eb)=@0x7f0b0000 
-res/xml/backup_rules.xml [all] excludes: [('database', '.'), ('file', 'carefull/'), ('file', 'profileInstalled'), ('sharedpref', '.')]
-res/xml/data_extraction_rules.xml [cloud-backup] excludes: [('database', '.'), ('file', 'carefull/'), ('file', 'profileInstalled'), ('sharedpref', '.')]
-res/xml/data_extraction_rules.xml [device-transfer] excludes: [('database', '.'), ('file', 'carefull/'), ('file', 'profileInstalled'), ('sharedpref', '.')]
-release manifest attributes: allowBackup(0x01010280)=true dataExtractionRules(0x0101063e)=@0x7f0b0001 fullBackupContent(0x010104eb)=@0x7f0b0000 
-res/xml/backup_rules.xml [all] excludes: [('database', '.'), ('file', 'carefull/'), ('file', 'profileInstalled'), ('sharedpref', '.')]
-res/xml/data_extraction_rules.xml [cloud-backup] excludes: [('database', '.'), ('file', 'carefull/'), ('file', 'profileInstalled'), ('sharedpref', '.')]
-res/xml/data_extraction_rules.xml [device-transfer] excludes: [('database', '.'), ('file', 'carefull/'), ('file', 'profileInstalled'), ('sharedpref', '.')]
-backup rules: both rule sets exclude the store domains in debug and release APKs

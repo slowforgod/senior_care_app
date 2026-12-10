@@ -1,6 +1,0 @@
-== scenario restart
-EXPECT ok: am start (cold) --es carefull.namespace <ns>
-EXPECT ok: first launch renders
-FAIL restart: could not scroll to field 아침 식사 시간
-== summary
-FAIL restart

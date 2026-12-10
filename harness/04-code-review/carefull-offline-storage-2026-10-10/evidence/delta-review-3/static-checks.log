@@ -1,7 +1,0 @@
-# 2026-10-12T15:37:56Z
-py_compile rc=0
-bash -n verify-local rc=0
-/usr/bin/python3 (Python 3.9.6) compile driver rc=0
-git diff --check rc=0
-107:  step "iOS AC-05 prepare: build-for-testing, capability audit, built identity, collector source/hash" python3 -I scripts/ios_ac05_session.py prepare --sim "$SIM_ID"
-109:    python3 -I scripts/ios_ac05_session.py run --sim "$SIM_ID" --pid-preflight --wait-ready "${CAREFULL_AC05_WAIT_SECONDS:-1800}"

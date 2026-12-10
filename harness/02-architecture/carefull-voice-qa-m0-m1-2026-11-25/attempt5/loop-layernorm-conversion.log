@@ -1,4 +1,0 @@
-Running MIL frontend_milinternal pipeline: 0 passes [00:00, ? passes/s]Running MIL frontend_milinternal pipeline: 0 passes [00:00, ? passes/s]
-Running MIL default pipeline:   0%|          | 0/91 [00:00<?, ? passes/s]Running MIL default pipeline: 100%|██████████| 91/91 [00:00<00:00, 1096.89 passes/s]
-Running MIL backend_mlprogram pipeline:   0%|          | 0/12 [00:00<?, ? passes/s]Running MIL backend_mlprogram pipeline: 100%|██████████| 12/12 [00:00<00:00, 1337.79 passes/s]
-SAVED loop-layernorm

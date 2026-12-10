@@ -1,7 +1,0 @@
-# 2026-10-12T14:42:26Z ./gradlew --no-daemon :composeApp:testDebugUnitTest --tests MedicationFlowHydrationTest --tests StorageOwnershipTest --tests MedicationFlowStorageStateTest
-java version "21.0.12.1" 2026-08-18 LTS
-rc=0
-# end 2026-10-12T14:42:49Z
-testsuite name="carefull.app.StorageOwnershipTest" tests="8" skipped="0" failures="0" errors="0"
-testsuite name="carefull.feature.medication.MedicationFlowHydrationTest" tests="6" skipped="0" failures="0" errors="0"
-testsuite name="carefull.feature.medication.MedicationFlowStorageStateTest" tests="8" skipped="0" failures="0" errors="0"

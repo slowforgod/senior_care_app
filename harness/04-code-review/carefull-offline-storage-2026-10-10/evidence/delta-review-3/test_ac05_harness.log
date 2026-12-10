@@ -1,9 +1,0 @@
-# start 2026-10-12T15:37:06Z python3 -I scripts/test_ac05_harness.py (driver 41cc3052bd5c92c574947bdbfb79fa06645d14fc131c81d89db27008c08bdce7, tests 2174e6b0b0ad4c1ca977f5efcd5493cba418d0e7eb0c2ef148863242342547e8) python=Python 3.11.7
-test_test_without_building_banner_is_success_and_failures_are_not (__main__.XcodeSuccess.test_test_without_building_banner_is_success_and_failures_are_not) ... ok
-
-----------------------------------------------------------------------
-Ran 68 tests in 50.113s
-
-OK
-rc=0
-# end 2026-10-12T15:37:56Z

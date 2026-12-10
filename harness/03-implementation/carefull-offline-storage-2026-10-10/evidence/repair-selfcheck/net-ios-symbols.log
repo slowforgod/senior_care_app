@@ -1,4 +1,0 @@
-build/ios-derived/Build/Products/Debug-iphonesimulator/iosApp.app/iosApp: undefined network imports: none (31 undefined symbols scanned)
-build/ios-derived/Build/Products/Debug-iphonesimulator/iosApp.app/iosApp.debug.dylib: undefined network imports: none (922 undefined symbols scanned)
-build/ios-derived/Build/Products/Debug-iphonesimulator/iosApp.app/Frameworks/SQLCipher.framework/SQLCipher: undefined network imports: none (115 undefined symbols scanned)
-positive control: pattern matches a compiled program importing socket/getaddrinfo

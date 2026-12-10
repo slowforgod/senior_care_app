@@ -1,4 +1,0 @@
-REQ /v1/checkin/reply {"request_id":"6afc2dd2-d59e-4305-b9b8-4cc40013b8ed","turn_id":"2dee5353-df52-443c-b6a1-53fbfb42e6fe","slot":"morning","local_date":"2026-12-08","prompt":"좋은 아침이에요. 오늘 몸은 어떠세요?","reply":"오류 몸이 좋아요"}
-REQ /v1/checkin/reply {"request_id":"a7cc073a-7ff1-44e6-8a53-9ae40aab9869","turn_id":"e38a20e4-ab39-4770-98e0-be39799c3573","slot":"morning","local_date":"2026-12-08","prompt":"좋은 아침이에요. 오늘 몸은 어떠세요?","reply":"머리가 조금 무겁네요"}
-REQ /v1/checkin/reply {"request_id":"63d7e12a-8bce-45fa-a78f-f18bb70a53f5","turn_id":"9c466146-3797-452d-a69d-743df24c1190","slot":"morning","local_date":"2026-12-08","prompt":"좋은 아침이에요. 오늘 몸은 어떠세요?","reply":"혈압약은 언제 먹나요?"}
-REQ /v1/ask {"request_id":"60627434-9d75-4df1-a3d8-e97069f1c02c","turn_id":"9c466146-3797-452d-a69d-743df24c1190","question":"혈압약은 언제 먹나요?","history":[],"conditions":[],"symptom_follow_up":false}

@@ -1,4 +1,0 @@
-baseline workspace entries 534 excluded (candidate or declared change) 124 checked 410 mismatch/missing 1
-['AGENTS.md']
-## implementation-equivalent rule (exclude declared M/A/D): declared 74 checked 507 mismatch 1 ['AGENTS.md']
-AGENTS.md mtime Oct 12 23:32:01 2026 (after candidate preservation.txt Oct 12 22:07:39 2026); handoff memo says user added usage-limit section 2026-10-12

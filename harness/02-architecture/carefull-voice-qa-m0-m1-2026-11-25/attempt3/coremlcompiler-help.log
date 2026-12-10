@@ -1,3 +1,0 @@
-coremlcompiler: error: unexpected command name help
-coremlcompiler: error: usage: coremlcompiler <command> <inputdocument> <outputpath> [options ...]
-

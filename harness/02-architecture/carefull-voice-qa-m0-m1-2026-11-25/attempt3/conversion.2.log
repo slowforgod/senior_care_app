@@ -1,38 +1,0 @@
-Running MIL frontend_milinternal pipeline: 0 passes [00:00, ? passes/s]Running MIL frontend_milinternal pipeline: 0 passes [00:00, ? passes/s]
-Running MIL default pipeline:   0%|          | 0/92 [00:00<?, ? passes/s]Running MIL default pipeline:   2%|▏         | 2/92 [00:00<00:06, 14.95 passes/s]Running MIL default pipeline:   4%|▍         | 4/92 [00:00<00:07, 11.50 passes/s]Running MIL default pipeline:   7%|▋         | 6/92 [00:00<00:06, 12.90 passes/s]Running MIL default pipeline:   9%|▊         | 8/92 [00:00<00:06, 13.77 passes/s]Running MIL default pipeline:  11%|█         | 10/92 [00:00<00:05, 14.35 passes/s]
-
-ERROR - 'common::sanitize_input_output_names' graph pass produces the following error:
-
-Running MIL default pipeline:  12%|█▏        | 11/92 [00:00<00:06, 13.30 passes/s]
-Traceback (most recent call last):
-  File "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/convert_exact_graph.py", line 152, in <module>
-    lower()
-  File "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/convert_exact_graph.py", line 141, in lower
-    core = ct.convert(program, source='milinternal', convert_to='mlprogram',
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages/coremltools/converters/_converters_entry.py", line 646, in convert
-    mlmodel = mil_convert(
-              ^^^^^^^^^^^^
-  File "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages/coremltools/converters/mil/converter.py", line 186, in mil_convert
-    return _mil_convert(
-           ^^^^^^^^^^^^^
-  File "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages/coremltools/converters/mil/converter.py", line 218, in _mil_convert
-    proto, mil_program = mil_convert_to_proto(
-                         ^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages/coremltools/converters/mil/converter.py", line 297, in mil_convert_to_proto
-    PassPipelineManager.apply_pipeline(prog, main_pipeline)
-  File "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages/coremltools/converters/mil/mil/passes/pass_pipeline.py", line 501, in apply_pipeline
-    raise e  # re-raise exception
-    ^^^^^^^
-  File "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages/coremltools/converters/mil/mil/passes/pass_pipeline.py", line 496, in apply_pipeline
-    graph_pass(prog)
-  File "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages/coremltools/converters/mil/mil/passes/graph_pass.py", line 56, in __call__
-    self.apply(prog)
-  File "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages/coremltools/converters/mil/mil/passes/defs/preprocess.py", line 318, in apply
-    NameSanitizer.sanitize_block(
-  File "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages/coremltools/converters/mil/mil/passes/defs/preprocess.py", line 215, in sanitize_block
-    NameSanitizer._sanitize_block_input_vars(
-  File "/Users/user/Desktop/harness/carefull/harness/02-architecture/carefull-voice-qa-m0-m1-2026-11-25/attempt3/conversion-venv/lib/python3.11/site-packages/coremltools/converters/mil/mil/passes/defs/preprocess.py", line 240, in _sanitize_block_input_vars
-    assert input_name == var.name, msg.format(input_name, var.name)
-           ^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: Main block's input name, 'input_ids', is different from its corresponding var's name, 'token_type_ids'.

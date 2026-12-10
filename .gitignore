@@ -43,3 +43,7 @@ iosApp/iosApp/Secrets.xcconfig
 
 # Android build secrets (relay host/token, Kakao native app key)
 android-secrets.properties
+
+# school report files (contain personal identifiers) stay local only
+docs/kcc-report/
+.merge-backup/

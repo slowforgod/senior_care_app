@@ -1,1 +1,0 @@
-649d2c6cf6c57b28d145c762d595ef47ab3ce4bc1706fec5de675370d36bad50  harness/03-implementation/carefull-offline-storage-2026-10-10/review-2-frozen-candidate/review-2-source-snapshot.tar.gz

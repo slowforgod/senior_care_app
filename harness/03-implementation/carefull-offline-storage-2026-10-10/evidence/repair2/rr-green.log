@@ -1,4 +1,0 @@
-# 2026-10-12T15:09:05Z GREEN: python3 -I scripts/test_ac05_harness.py RunBindsAuditedBytes (fixed scripts/ios_ac05_session.py sha256 0dfec0299d121b631b31a5f704fd634e1f3ed1adff04becefa8f4766a7e28b7c)
-test_installed_identity_compares_with_the_prepared_hashes_not_with_the_live_app_files (__main__.RunBindsAuditedBytes.test_installed_identity_compares_with_the_prepared_hashes_not_with_the_live_app_files) ... ok
-Ran 8 tests in 2.085s
-OK

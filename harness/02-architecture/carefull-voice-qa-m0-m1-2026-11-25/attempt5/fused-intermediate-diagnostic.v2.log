@@ -1,7 +1,0 @@
-rows 300
-float32_center max 3.4332275390625e-05 different 1230871
-float32_moment max 3.4332275390625e-05 different 1235318
-float64_center max 3.4332275390625e-05 different 1259270
-float64_moment max 3.4332275390625e-05 different 1259270
-sequential_fp32_moment max 0.0 different 0
-first {'key': 'kdca-diabetes-v1/B01', 'layer': 0, 'epsilon': 9.999999960041972e-13, 'tests': {'float32_center': {'max_abs': 1.6689300537109375e-06, 'different': 3271}, 'float32_moment': {'max_abs': 1.6689300537109375e-06, 'different': 3666}, 'float64_center': {'max_abs': 1.6689300537109375e-06, 'different': 3588}, 'float64_moment': {'max_abs': 1.6689300537109375e-06, 'different': 3588}, 'sequential_fp32_moment': {'max_abs': 0.0, 'different': 0}}}

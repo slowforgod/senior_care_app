@@ -1,1 +1,0 @@
-started. Coordinator verified at 16:20:42 KST (07:20:42Z): new session 20261013T162025-f8a1394b created 16:20:25 KST, before the 16:34:32 KST deadline, containing READY.json and capture.txt; collector processes 61044/61085/61086 running; driver pid 45785 alive. Not one of the stale sessions.

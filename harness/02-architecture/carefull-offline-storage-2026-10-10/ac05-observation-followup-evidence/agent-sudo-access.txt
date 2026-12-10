@@ -1,3 +1,0 @@
-command: ['/usr/bin/sudo', '-n', '/usr/bin/true']
-exit: 1
-sudo: a password is required

@@ -1,9 +1,0 @@
-== scenario restart
-EXPECT ok: am start (cold) --es carefull.namespace <ns>
-EXPECT ok: first launch renders
-EXPECT ok: save success message shown
-EXPECT ok: occurrence 08:30 scheduled
-EXPECT ok: occurrence 12:30 scheduled
-FAIL restart: occurrence 18:30 scheduled
-== summary
-FAIL restart

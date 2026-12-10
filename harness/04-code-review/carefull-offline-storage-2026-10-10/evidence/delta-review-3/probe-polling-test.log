@@ -1,9 +1,0 @@
-# 2026-10-12T15:36:08Z python3 -I probe_polling_test.py scripts/test_ac05_harness.py (current driver 41cc3052)
-----------------------------------------------------------------------
-Ran 1 test in 0.062s
-
-OK
-test ok: True
-trace: [('wait_entry_final_bytes', 185), ('read', True)]
-unparsed polls inside wait_for_final: 0
-rc=0

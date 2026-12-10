@@ -1,3 +1,0 @@
-command: ['csrutil', 'status']
-exit: 0
-System Integrity Protection status: enabled.

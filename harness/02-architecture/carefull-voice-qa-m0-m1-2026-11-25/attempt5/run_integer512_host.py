@@ -1,6 +1,0 @@
-import json,time,resource
-from pathlib import Path
-import numpy as np,onnxruntime as ort,coremltools as ct
-O=Path(__file__).resolve().parent;rows=[];start=time.monotonic();model=ct.models.MLModel(str(O/'integer512.mlpackage'),compute_units=ct.ComputeUnit.CPU_ONLY);op=ort.SessionOptions();op.intra_op_num_threads=2;s=ort.InferenceSession(str(O/'integer512.onnx'),op,providers=['CPUExecutionProvider']);load=time.monotonic()-start
-for length in [1,12,512]:
- a=np.random.default_rng(1000+length).integers(0,256,(1,length,384),dtype=np.uint8);expected=s.run(None,{'a':a})[0];begin=time.monotonic();actual=model.predict({'a':a.astype(np.float32),'az':np.array([123],dtype=np.int32)})['y'];rows.append({'shape':[1,length,1536],'different':int(np.count_nonzero(actual!=expected)),'max_abs':int(np.max(np.abs(actual.astype(np.int64)-expected.astype(np.int64)))),'seconds':time.monotonic()-begin,'maxrss_raw':resource.getrusage(resource.RUSAGE_SELF).ru_maxrss});(O/'integer512-host-diagnostic.json').write_text(json.dumps({'kind':'bounded host operator feasibility; not Simulator/model acceptance','load_seconds':load,'max_pair_intermediate_elements':1*512*64*128,'rows':rows},indent=2));print(rows[-1],flush=True)
