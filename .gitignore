@@ -1,0 +1,49 @@
+.DS_Store
+.gradle/
+.kotlin/
+build/
+local.properties
+*.xcuserstate
+xcuserdata/
+__pycache__/
+.env
+.env.*
+!.env.example
+.venv/
+
+# harness: generated/binary evidence stays local; text reports, scripts and small JSON are tracked (2026-11-26)
+harness/**/*venv*/
+harness/**/*.mlpackage/
+harness/**/*.mlmodelc/
+harness/**/*.app/
+harness/**/*.xcresult/
+harness/**/*.xcframework/
+harness/**/*module-cache*/
+harness/**/ModuleCache.noindex/
+harness/**/simulator-devices/
+harness/**/scratch/
+harness/**/*.onnx
+harness/**/*.npz
+harness/**/*.npy
+harness/**/*.f32
+harness/**/*.tar.gz
+harness/**/*.zip
+harness/**/CoreMLProbe-arm64
+harness/**/arch-probe
+harness/**/*.a
+harness/**/*.mp4
+harness/**/native-link-smoke-*
+# source datasets stay local; only the small derived topic map is tracked
+data/*
+!data/kdca-topics.json
+.wrangler/
+
+# iOS build secrets (relay install token)
+iosApp/iosApp/Secrets.xcconfig
+
+# Android build secrets (relay host/token, Kakao native app key)
+android-secrets.properties
+
+# school report files (contain personal identifiers) stay local only
+docs/kcc-report/
+.merge-backup/

@@ -1,0 +1,99 @@
+# Carefull relay (spec §7.4). Deployed to workers.dev with 현's approval (2026-11-29, Cloudflare free tier).
+# Secrets (never in this file or git):
+#   wrangler secret put UPSTREAM_API_KEY    # OpenAI API key (현's carefull_OPEN_API)
+#   wrangler secret put APP_TOKEN_SHA256    # legacy shared install token(s), only read while ALLOW_INSTALL_TOKEN = "1"
+#   wrangler secret put KAKAO_ADMIN_KEY     # Kakao Admin key, only for unlink on withdrawal (DELETE /v1/me)
+#   wrangler secret put ELEVENLABS_API_KEY  # only when TTS_PROVIDER = "elevenlabs"
+#   wrangler secret put HEALTH_DATA_KEY     # cloud-history: base64 of 32 random bytes (HKDF input for the AES-256-GCM and fingerprint keys, src/crypto.ts);
+#                                           # kept offline by 현. Missing: data routes 503, /v1/ask stores no turn.
+# Local dev reads the same names from relay/.dev.vars (git-ignored; see .dev.vars.example).
+name = "carefull-relay"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+RETRIEVAL_MODE = "dense"
+# OpenAI Chat Completions (spec §7.5).
+UPSTREAM_BASE_URL = "https://api.openai.com"
+MODEL_ID = "gpt-6-luna"
+# Spec §7.5 asks for "low" ("" omits it).
+REASONING_EFFORT = "low"
+# Answer read-aloud (spec §7.4a, 2026-12-03 현): one answer sentence -> MP3. Voice and style are settings.
+# Provider: "openai" or "elevenlabs" (현 2026-12-03 wants ElevenLabs). ElevenLabs needs the secret
+#   wrangler secret put ELEVENLABS_API_KEY
+# and ELEVENLABS_VOICE_ID below; until both exist keep "openai".
+TTS_PROVIDER = "elevenlabs"
+ELEVENLABS_MODEL_ID = "eleven_flash_v2_5"
+ELEVENLABS_VOICE_ID = "uyVNoMrnUku1dZyVEXwD"
+TTS_MODEL_ID = "gpt-4o-mini-tts"
+TTS_VOICE = "coral"
+# Speech recognition for POST /v1/transcribe (MVP §6.9.1, 현 2026-12-04); uses UPSTREAM_API_KEY.
+STT_MODEL_ID = "gpt-4o-mini-transcribe"
+TTS_INSTRUCTIONS = "한국어 원어민처럼 자연스럽게 말하세요. 어르신께 건강 정보를 설명하듯 따뜻하고 차분하게, 조금 천천히 또박또박 읽으세요. 숫자와 단위는 한국어로 읽으세요."
+# Kakao login (MVP §6.1, 2026-12-04). Native app id from Kakao Developers; /v1/auth/kakao requires
+# access_token_info.app_id to equal it. Empty = login fails closed with 503.
+KAKAO_APP_ID = "1680531"
+# "1" keeps the shared install token (APP_TOKEN_SHA256) working until the app ships login; set "0" afterwards.
+ALLOW_INSTALL_TOKEN = "1"
+# Version of HEALTH_DATA_KEY, stored with every encrypted row (key_version). Do NOT change the secret or this version:
+# only the configured version decrypts (reading older versions is not implemented), so rows under the old key become
+# unreadable (skipped and counted) and receipt fingerprints stop matching. Rotation needs a re-encryption migration first.
+HEALTH_DATA_KEY_VERSION = "1"
+
+# Accounts, consents, sessions (migrations/0001_users.sql); cloud history (0002_cloud_history.sql, not yet applied
+# remotely: `wrangler d1 migrations apply carefull --remote` only on 현's go). Create once with `wrangler d1 create carefull`
+# and paste its id here, then `wrangler d1 migrations apply carefull --remote`.
+[[d1_databases]]
+binding = "DB"
+database_name = "carefull"
+database_id = "1819f2db-8214-4278-bacc-30d54ec55558"
+migrations_dir = "migrations"
+
+# Per-user call limit (key = sha256 of the server user id; sha256 of the install token on the legacy path).
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
+# Login has no user yet: per-client-IP limit on POST /v1/auth/kakao (key = sha256 of CF-Connecting-IP).
+[[ratelimits]]
+name = "AUTH_RATE_LIMITER"
+namespace_id = "1004"
+simple = { limit = 10, period = 60 }
+
+# Speech is one call per answer sentence, so it has its own, larger per-user limit.
+[[ratelimits]]
+name = "TTS_RATE_LIMITER"
+namespace_id = "1002"
+simple = { limit = 60, period = 60 }
+
+# Speech recognition: one call per spoken question, its own per-caller limit.
+[[ratelimits]]
+name = "STT_RATE_LIMITER"
+namespace_id = "1003"
+simple = { limit = 10, period = 60 }
+
+# Health-data routes (/v1/conversations*, /v1/sync/*, /v1/me/conditions): per-user limit (key = sha256 of user id).
+[[ratelimits]]
+name = "DATA_RATE_LIMITER"
+namespace_id = "1005"
+simple = { limit = 60, period = 60 }
+
+# cloud-history: daily delete of conversation turns older than 7 days (src/index.ts scheduled, 18:00 UTC = 03:00 KST).
+# Proposal only: takes effect on the next deploy, which waits for 현's go (with the 0002 migration and the secret).
+[triggers]
+crons = ["0 18 * * *"]
+
+# Workers AI: bge-m3 embeddings for /v1/ask (server RAG and refusal classifier, 2026-12-04).
+[ai]
+binding = "AI"
+
+# Keep only our own one-line log (worker.ts LogEntry). Invocation logs are off so request metadata is not kept;
+# request/response bodies are never logged by the code.
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false

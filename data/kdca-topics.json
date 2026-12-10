@@ -1,0 +1,93 @@
+{
+ "about": "KDCA 문서 ↔ 질환 코드 매핑. 앱이 사용자가 고른 질환(기기 안 저장)으로 검색 범위를 좁힐 때 쓴다. 매핑 없는 문서는 모든 사용자에게 검색된다.",
+ "topics": {
+  "hypertension": {
+   "label": "고혈압",
+   "keywords": [
+    "고혈압",
+    "혈압"
+   ]
+  },
+  "diabetes": {
+   "label": "당뇨병",
+   "keywords": [
+    "당뇨",
+    "혈당",
+    "당화혈색소",
+    "인슐린"
+   ]
+  },
+  "dyslipidemia": {
+   "label": "이상지질혈증",
+   "keywords": [
+    "이상지질혈증",
+    "고지혈증",
+    "콜레스테롤",
+    "중성지방"
+   ]
+  },
+  "stroke": {
+   "label": "뇌졸중",
+   "keywords": [
+    "뇌졸중",
+    "중풍",
+    "뇌경색",
+    "뇌출혈"
+   ]
+  },
+  "osteoporosis": {
+   "label": "골다공증",
+   "keywords": [
+    "골다공증",
+    "골밀도"
+   ]
+  },
+  "tonsillitis": {
+   "label": "편도염",
+   "keywords": [
+    "편도"
+   ]
+  }
+ },
+ "documents": {
+  "kdca:6765": [
+   "hypertension"
+  ],
+  "kdca:6855": [
+   "hypertension"
+  ],
+  "kdca:5303": [
+   "hypertension"
+  ],
+  "kdca:5305": [
+   "diabetes"
+  ],
+  "kdca:6966": [
+   "diabetes"
+  ],
+  "kdca:3388": [
+   "diabetes"
+  ],
+  "kdca:5306": [
+   "diabetes"
+  ],
+  "kdca:6714": [
+   "dyslipidemia"
+  ],
+  "kdca:6715": [
+   "dyslipidemia"
+  ],
+  "kdca:5495": [
+   "stroke"
+  ],
+  "kdca:6474": [
+   "stroke"
+  ],
+  "kdca:5833": [
+   "osteoporosis"
+  ],
+  "kdca:5707": [
+   "tonsillitis"
+  ]
+ }
+}

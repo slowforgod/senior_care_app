@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The voice Q&A relay and login (HTTPS only). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Voice questions: recorded in memory only, sent to the relay for speech recognition. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Dose and check-in notifications (asked at run time on Android 13+); armed again after a reboot. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Exact dose times. Granted automatically (Android 13+); Google Play limits it to alarm-style apps, so a store release needs that declaration (or SCHEDULE_EXACT_ALARM instead). -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+
+    <!-- Pill-envelope photo: taken in memory by the in-app CameraX screen only. No storage permission (system Photo Picker). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+
+    <queries>
+        <!-- Kakao login checks whether the KakaoTalk app is installed. -->
+        <package android:name="com.kakao.talk" />
+    </queries>
+
+    <application
+        android:label="Carefull"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity
+            android:name="carefull.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Kakao login returns here through kakao<native app key>://oauth (the scheme comes from the build, see build.gradle.kts). -->
+        <activity
+            android:name="com.kakao.sdk.auth.AuthCodeHandlerActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:host="oauth" android:scheme="${kakaoScheme}" />
+            </intent-filter>
+        </activity>
+
+        <!-- In-app envelope camera (CameraX, in-memory capture; the result never leaves the process). -->
+        <activity
+            android:name="carefull.envelope.capture.EnvelopeCameraActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <receiver android:name="carefull.platform.AlarmFiredReceiver" android:exported="false" />
+        <receiver android:name="carefull.platform.DoseActionReceiver" android:exported="false" />
+        <receiver android:name="carefull.platform.RescheduleReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

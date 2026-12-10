@@ -1,0 +1,4 @@
+language = C
+headers = SQLCipher/sqlite3.h
+package = carefull.sqlcipher
+headerFilter = **/sqlite3.h
