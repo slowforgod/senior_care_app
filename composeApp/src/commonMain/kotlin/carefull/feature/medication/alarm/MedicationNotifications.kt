@@ -7,6 +7,7 @@ import carefull.domain.alarm.AlarmSetting
 import carefull.domain.alarm.DomainValidationException
 import carefull.domain.care.CareSnapshot
 import carefull.domain.care.MedicationPeriod
+import carefull.domain.care.OccurrenceEntry
 import carefull.domain.care.ScheduleId
 import carefull.domain.care.ScheduleView
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -181,7 +182,7 @@ object NotificationPlanner {
     }
 
     private fun withLabels(text: String, schedules: List<ScheduleView>, labelled: Boolean): String =
-        if (!labelled || schedules.isEmpty()) text else "$text (" + schedules.joinToString("·") { "일정 ${it.no}" } + ")"
+        if (!labelled || schedules.isEmpty()) text else "$text (" + schedules.map { "일정 ${it.no}" }.distinct().joinToString("·") + ")"
 
     fun plan(snapshot: CareSnapshot, now: Instant, zone: TimeZone): List<PlannedNotification> {
         val today = now.toLocalDateTime(zone).date
@@ -214,7 +215,8 @@ object NotificationPlanner {
     private class Layout(val slot: Slot, val need: Int, val minDays: Int, val must: Boolean)
 
     /**
-     * Days of one-shots per slot; a slot without an entry gets a daily request. A slot is laid out as one-shots when its
+     * Days of one-shots per slot; a slot without an entry gets a daily request (always so when a member runs today with
+     * no end date; its body then names nobody unless nothing can change, see [plan]). A slot is laid out as one-shots when its
      * membership changes (a member ends, or starts later) within the days its share of the budget covers, or when it
      * must be: nobody runs today yet, and a daily request would ring before the start.
      */
@@ -227,6 +229,9 @@ object NotificationPlanner {
                 )
             }
             if (changes.isEmpty()) return@mapNotNull null
+            // a member running today with no end date keeps a repeating request: dated one-shots would stop after the
+            // last one if the app is never opened, and a daily next to them would ring twice (R1)
+            if (slot.members.any { it.period.endDate == null && it.period.startDate <= today }) return@mapNotNull null
             val first = slot.members.minOf { maxOf(today, it.period.startDate) }
             val ends = slot.members.map { it.period.endDate }
             val need = if (ends.all { it != null }) first.daysUntil(ends.filterNotNull().max()) + 1 else UNBOUNDED
@@ -304,7 +309,8 @@ object NotificationPlanner {
 
     /**
      * Slot doses whose notification can leave the lock screen: every stored occurrence of the slot at that time (of the
-     * schedules that still exist) has an answer (any of 약 먹음 / 약 안 먹음 / 기억이 안남). One unanswered schedule keeps it.
+     * schedules that still exist) has an answer (any of 약 먹음 / 약 안 먹음 / 기억이 안남). One unanswered schedule keeps
+     * it, and so does a running schedule of the slot that has no stored occurrence yet: it has not answered either.
      */
     fun answeredDoses(snapshot: CareSnapshot, now: Instant, zone: TimeZone): List<AnsweredDose> {
         val today = now.toLocalDateTime(zone).date
@@ -316,9 +322,22 @@ object NotificationPlanner {
                 day >= today.plus(-1, DateTimeUnit.DAY) && day <= today.plus(FOLLOW_UP_DAYS, DateTimeUnit.DAY)
             }
             .groupBy { slotKey(it.scheduledAt.toLocalDateTime(it.zone).time) to it.scheduledAt }
-            .filterValues { group -> group.all { it.systemStatus == carefull.contract.SystemStatus.Responded } }
+            .filter { (k, group) -> group.all { it.systemStatus == carefull.contract.SystemStatus.Responded } && everyRunningMemberStored(snapshot, k.second, group) }
             .map { (k, _) -> AnsweredDose(k.first, k.second) }
             .sortedBy { it.scheduledAt }
+    }
+
+    private fun everyRunningMemberStored(snapshot: CareSnapshot, scheduledAt: Instant, group: List<OccurrenceEntry>): Boolean {
+        val local = scheduledAt.toLocalDateTime(group.first().zone)
+        val meals: Map<MealSlot, LocalTime> = snapshot.meals.associate { it.slot to it.localTime }
+        val stored = group.map { it.scheduleId }.toSet()
+        return snapshot.schedules.all { s ->
+            val period = s.period
+            val rings = period != null && local.date in period && s.alarms.any { a ->
+                try { timeOfDay(a.setting, meals) == local.time } catch (e: DomainValidationException) { false }
+            }
+            !rings || s.id in stored
+        }
     }
 
     /**

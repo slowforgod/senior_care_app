@@ -118,25 +118,97 @@ class NotificationPlannerTest {
     // ---- F6: an ended or not yet started schedule is never in a body -------------------------------------------------
 
     @Test
-    fun aScheduleThatEndsDropsOutOfTheBodyFromTheNextDay() {
+    fun aScheduleThatEndsNeverAppearsInAnOpenEndedSlotsDailyBody() {
         val s = snapshot(listOf(schedule(1, ScheduleId.Legacy, open(), time(8)), schedule(2, uuid(2), MedicationPeriod(today, day(1)), time(8))))
         val doses = plan(s).filter { !isFollowUp(it) && it.alarmKey == "alarm:fixed_time:08:00" }
+        assertEquals(1, doses.size, "one daily request, never a daily next to one-shots")
+        assertTrue(doses.single().trigger is NotificationTrigger.Daily)
+        assertEquals(NotificationPlanner.BODY, doses.single().body, "the daily body cannot know when schedule 2 ends: no numbers")
+    }
+
+    @Test
+    fun aScheduleThatStartsLaterIsNeverNamedInAnOpenEndedSlotsDailyBody() {
+        val s = snapshot(listOf(schedule(1, ScheduleId.Legacy, open(), time(8)), schedule(2, uuid(2), open(day(3)), time(8))))
+        val doses = plan(s).filter { !isFollowUp(it) && it.alarmKey == "alarm:fixed_time:08:00" }
+        assertEquals(1, doses.size)
+        assertTrue(doses.single().trigger is NotificationTrigger.Daily)
+        assertEquals(NotificationPlanner.BODY, doses.single().body)
+    }
+
+    @Test
+    fun finiteSlotsKeepDatedOneShotsThatNameOnlyTheScheduleOfTheDay() {
+        val s = snapshot(
+            listOf(
+                schedule(1, ScheduleId.Legacy, MedicationPeriod(today, day(3)), time(8)),
+                schedule(2, uuid(2), MedicationPeriod(today, day(1)), time(8)),
+            ),
+        )
+        val doses = plan(s).filter { !isFollowUp(it) && it.alarmKey == "alarm:fixed_time:08:00" }
         val byDate = doses.associate { onceDate(it) to it.body }
-        assertEquals("약 드실 시간이에요 (일정 1·일정 2)", byDate[today])
         assertEquals("약 드실 시간이에요 (일정 1·일정 2)", byDate[day(1)])
         assertEquals("약 드실 시간이에요 (일정 1)", byDate[day(2)], "the day after its end date it is gone")
-        assertTrue(doses.none { it.trigger is NotificationTrigger.Daily }, "a daily request would keep naming it")
+        assertTrue(doses.none { it.trigger is NotificationTrigger.Daily })
         assertTrue(doses.filter { onceDate(it) > day(1) }.none { "일정 2" in it.body })
     }
 
     @Test
-    fun aScheduleThatStartsLaterIsNotNamedBeforeItsStart() {
-        val s = snapshot(listOf(schedule(1, ScheduleId.Legacy, open(), time(8)), schedule(2, uuid(2), open(day(3)), time(8))))
-        val doses = plan(s).filter { !isFollowUp(it) && it.alarmKey == "alarm:fixed_time:08:00" }
-        val byDate = doses.associate { onceDate(it) to it.body }
-        assertEquals("약 드실 시간이에요 (일정 1)", byDate[day(1)])
+    fun aFiniteSlotWithAFutureScheduleNamesItOnlyFromItsStart() {
+        val s = snapshot(
+            listOf(
+                schedule(1, ScheduleId.Legacy, MedicationPeriod(today, day(5)), time(8)),
+                schedule(2, uuid(2), MedicationPeriod(day(3), day(5)), time(8)),
+            ),
+        )
+        val byDate = plan(s).filter { !isFollowUp(it) && it.alarmKey == "alarm:fixed_time:08:00" }.associate { onceDate(it) to it.body }
         assertEquals("약 드실 시간이에요 (일정 1)", byDate[day(2)])
         assertEquals("약 드실 시간이에요 (일정 1·일정 2)", byDate[day(3)])
+    }
+
+    // ---- R1: an open-ended running schedule always keeps its repeating request --------------------------------------
+
+    @Test
+    fun anOpenEndedScheduleSharingASlotWithAnEndingOneStillHasADailyRequest() {
+        val s = snapshot(listOf(schedule(1, ScheduleId.Legacy, open(), time(8)), schedule(2, uuid(2), MedicationPeriod(today, day(1)), time(8))))
+        val doses = plan(s).filter { !isFollowUp(it) && it.alarmKey == "alarm:fixed_time:08:00" }
+        assertTrue(doses.any { it.trigger is NotificationTrigger.Daily }, "otherwise the open-ended alarm stops after the last one-shot")
+        assertTrue(doses.none { it.trigger is NotificationTrigger.Once }, "a daily next to one-shots would ring twice")
+        assertTrue(doses.all { "일정" !in it.body }, doses.map { it.body }.toString())
+    }
+
+    @Test
+    fun theSameHoldsWithSixSlotsAndEveryOpenEndedAlarmStaysDaily() {
+        val times = (0 until 6).map { time(6 + it, 30) }.toTypedArray()
+        val s = snapshot(
+            listOf(
+                schedule(1, ScheduleId.Legacy, open(), *times),
+                schedule(2, uuid(2), MedicationPeriod(today, day(1)), *times),
+            ),
+        )
+        val doses = plan(s).filter { !isFollowUp(it) && it.alarmKey != null }
+        assertEquals(6, doses.size)
+        assertTrue(doses.all { it.trigger is NotificationTrigger.Daily })
+        assertTrue(doses.all { it.body == NotificationPlanner.BODY })
+    }
+
+    @Test
+    fun aSlotWithoutBoundariesKeepsItsNumbersWhileAMixedSlotIsGeneric() {
+        // slot 08:00 is open-ended only; slot 20:00 mixes. The first keeps its numbers, the second is generic.
+        val s = snapshot(
+            listOf(
+                schedule(1, ScheduleId.Legacy, open(), time(8), time(20)),
+                schedule(2, uuid(2), MedicationPeriod(today, day(2)), time(20)),
+            ),
+        )
+        val doses = plan(s).filter { !isFollowUp(it) && it.alarmKey != null }
+        assertTrue(doses.all { it.trigger is NotificationTrigger.Daily })
+        assertEquals(NotificationPlanner.BODY, doses.single { it.alarmKey == "alarm:fixed_time:20:00" }.body)
+        assertEquals("약 드실 시간이에요 (일정 1)", doses.single { it.alarmKey == "alarm:fixed_time:08:00" }.body)
+    }
+
+    @Test
+    fun aNumberSharedByTwoSchedulesIsNotRepeatedInTheBody() {
+        val s = snapshot(listOf(schedule(1, ScheduleId.Legacy, open(), time(8)), schedule(1, uuid(2), open(), time(8))))
+        assertEquals("약 드실 시간이에요 (일정 1)", plan(s).single { !isFollowUp(it) }.body)
     }
 
     @Test
@@ -231,6 +303,17 @@ class NotificationPlannerTest {
         assertEquals(emptyList(), NotificationPlanner.answeredDoses(half, at(today, 8, 5), zone))
         val all = snapshot(schedules, listOf(dose(a, today, 8, answered = true), dose(b, today, 8, answered = true)))
         assertEquals(listOf(AnsweredDose("alarm:fixed_time:08:00", at(today, 8))), NotificationPlanner.answeredDoses(all, at(today, 8, 5), zone))
+    }
+
+    @Test
+    fun aRunningScheduleWithoutAStoredDoseKeepsTheDeliveredNotification() {
+        val a = ScheduleId.Legacy
+        val b = uuid(2)
+        val s = snapshot(
+            listOf(schedule(1, a, open(), time(8)), schedule(2, b, open(), time(8))),
+            listOf(dose(a, today, 8, answered = true)),
+        )
+        assertEquals(emptyList(), NotificationPlanner.answeredDoses(s, at(today, 8, 5), zone), "schedule 2 has not answered")
     }
 
     @Test
