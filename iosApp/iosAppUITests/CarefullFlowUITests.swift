@@ -289,7 +289,7 @@ final class CarefullFlowUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
         openSettings(app, step: 2)
-        element(app, "dose_count_plus").tap()
+        tapStable(app, element(app, "dose_count_plus"))
         goToStep(app, 3)
         tapStable(app, element(app, "add_time"))
         let breakfast = element(app, "time_0")
@@ -368,7 +368,7 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
         openSettings(app, step: 2)
         XCTAssertFalse(element(app, "settings_call_119").exists, "119 button must not exist (settings)")
-        element(app, "dose_count_plus").tap()
+        tapStable(app, element(app, "dose_count_plus"))
         goToStep(app, 3)
         tapStable(app, element(app, "add_time"))
         for id in ["time_0", "time_1"] {

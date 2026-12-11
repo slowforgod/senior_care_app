@@ -167,3 +167,11 @@ RED(새 테스트만 추가): 두 클래스 60개 중 3 실패(P2 2, P3 편집 1
 전체 검증: `iosX64Test`(lockf) 689 tests, 4 failed(알려진 환경: RealAnswerReplay, GoldenQuestions×2, RefusalTestSet). Android `compileDebugKotlinAndroid compileDebugUnitTestKotlinAndroid testDebugUnitTest --rerun` BUILD SUCCESSFUL.
 
 남은 위험(기존 동작 유지): 오늘 진행 중인 구성원이 없고 모든 구성원이 나중에 시작하는 슬롯은 시작 전에 Daily가 울리지 않도록 날짜별 one-shot이며, 종료일 없는 구성원이 있으면 예산 안(약 47일, 슬롯 4개면 약 12일) 뒤 앱을 열지 않으면 멈춘다. `existedAt`의 슬롯 확인은 알람 payload 기준이라 식사 시각 변경은 반영하지 않는다.
+
+## 14. Attempt 4 (Basic QA 테스트 결함 2건, 테스트만 수정, 시작 428200f)
+
+원인: XXXL 글자에서 2/3단계 `dose_count_plus`가 하단 고정 바 뒤에서 시작해 맨 `.tap()`이 빗나가고 횟수가 1로 남아 `add_time`이 (제품 동작대로) 숨겨짐. 제품 코드는 바꾸지 않았다.
+
+변경: `CarefullFlowUITests.swift`의 `testLargestTextNextFieldFocusesOnFirstTapAfterReturn`, `testSettingsHasNo119ButtonAndFocusedFieldVisibleWhileTyping` 두 곳에서 `element(app, "dose_count_plus").tap()`을 `tapStable(app, element(app, "dose_count_plus"))`로 교체(2줄).
+
+검증(Carefull SE3 senior-ui 시뮬레이터 1대, lockf): 두 테스트 모두 PASS (각 약 59초 실행, 빌드 포함 355초/335초). 로그·xcresult는 scratchpad `a4-test*.log`, `a4-test*.xcresult`.
