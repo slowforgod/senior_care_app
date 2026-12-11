@@ -54,6 +54,20 @@ class MedicationAlarmCoordinator(
 
     fun openSettings() = notifier.openSettings()
 
+    /**
+     * A schedule was deleted: its pending requests leave with the rebuilt plan, and the already delivered notifications of
+     * the slots only that schedule had ([slotKeys], from [NotificationPlanner.exclusiveSlotKeys] before the delete) are
+     * removed from the lock screen. A slot another schedule still has keeps its notification.
+     */
+    suspend fun afterScheduleDeleted(slotKeys: Set<String>): NotificationPermission {
+        val permission = run(ask = false)
+        mutex.withLock {
+            // a request id is "carefull.alarm.<slot key>[.<date>[.f<k>]]" and a slot key has a fixed width
+            for (key in slotKeys) notifier.removeDeliveredWithPrefix(NotificationPlanner.ALARM_PREFIX + key)
+        }
+        return permission
+    }
+
     suspend fun onNotificationAction(alarmKey: String, firedAt: Instant, result: UserResult): MutationResult? {
         val r = maintenance?.recordAlarmResult(RecordAlarmResultCommand(ids.newId(), clock.now(), alarmKey, firedAt, zone, result))
         log("MED_ALARM action result=${result.wire} outcome=${r?.let { if (it is MutationResult.Success) "ok" else "rejected" } ?: "no_store"}")
@@ -62,7 +76,7 @@ class MedicationAlarmCoordinator(
     }
 
     private suspend fun run(ask: Boolean, askForCheckin: Boolean = false): NotificationPermission = mutex.withLock {
-        val permission = if (askForCheckin || (ask && repository.observeSnapshot().first().schedules.any { it.alarms.isNotEmpty() })) notifier.requestPermission() else notifier.permission()
+        val permission = if (askForCheckin || (ask && repository.observeSnapshot().first().schedules.any { !it.ended && it.alarms.isNotEmpty() })) notifier.requestPermission() else notifier.permission()
         val allowed = when (permission) {
             NotificationPermission.Granted -> true
             NotificationPermission.Denied -> false
