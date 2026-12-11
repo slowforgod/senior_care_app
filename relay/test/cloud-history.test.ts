@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createDecipheriv, createHash, createHmac, hkdfSync } from "node:crypto";
 import { aad, ENCRYPTION_INFO, FINGERPRINT_INFO, healthKey, open, seal } from "../src/crypto.ts";
 import { purgeExpiredTurns, runDailyPurge, storeCheckinSummary, storeTurn, TURN_RETENTION_MS } from "../src/history.ts";
-import { canonicalBody, parseSyncBody, validateEvent } from "../src/sync.ts";
+import { canonicalBody, encodeEvent, parseSyncBody, validateEvent } from "../src/sync.ts";
 import { deleteCutoff } from "../src/data.ts";
 import { parseStrict } from "../src/strict-json.ts";
 import { ACCEPTED_CONSENT_VERSIONS, USER_DATA_TABLES, deleteUserData } from "../src/auth.ts";
@@ -202,9 +202,9 @@ const fixtureFiles = (kind: "valid" | "invalid") => readdirSync(new URL(`${kind}
 const fixture = (kind: "valid" | "invalid", f: string) => readFileSync(new URL(`${kind}/${f}`, FIXTURES), "utf8");
 
 test("sync contract: every valid fixture validates, every invalid one is rejected (as the app's codec)", () => {
-  assert.equal(fixtureFiles("valid").length, 16);
+  assert.equal(fixtureFiles("valid").length, 22);
   for (const f of fixtureFiles("valid")) assert.notEqual(validateEvent(parseStrict(fixture("valid", f))), null, f);
-  assert.equal(fixtureFiles("invalid").length, 50);
+  assert.equal(fixtureFiles("invalid").length, 61);
   for (const f of fixtureFiles("invalid")) {
     const text = fixture("invalid", f);
     let tree;
@@ -241,6 +241,74 @@ function event(n: number, record: number, revision: number, payload: Record<stri
 const TAKEN = { type: "medication_result", scheduled_at: "2026-12-06T08:30:00+09:00", system_status: "responded", user_result: "taken" };
 const SKIPPED = { ...TAKEN, user_result: "skipped" };
 const MEAL = { type: "meal_time", meal_slot: "breakfast", local_time: "08:00", time_zone: "Asia/Seoul" };
+
+// multi-schedule (2026-12-11): schedule_id / schedule_no are optional additive v1.0 fields (design §3, C2–C4)
+test("sync contract: schedule fields — canonical vectors equal the app's SyncEventCanonical (C2)", () => {
+  // the same strings ContractFixtureTest pins (computed independently with Python json sort_keys)
+  const goldens: Record<string, string> = {
+    "17-medication-period-schedule.json":
+      '{"occurred_at":"1791360000.000000000","operation":"upsert","payload":{"end_date":"2026-12-15","schedule_id":"5c1d0a2e-7b3f-4c9a-8e21-0f6d4b8a9c10",' +
+      '"schedule_no":2,"start_date":"2026-12-11","time_zone":"Asia/Seoul","type":"medication_period"},"record_id":"22222222-2222-4222-8222-222222222222","revision":1,"schema_version":"1.0"}',
+    "18-alarm-fixed-schedule.json":
+      '{"occurred_at":"1791360000.000000000","operation":"upsert","payload":{"alarm_type":"fixed_time","local_time":"08:00","schedule_id":"5c1d0a2e-7b3f-4c9a-8e21-0f6d4b8a9c10",' +
+      '"time_zone":"Asia/Seoul","type":"alarm_setting"},"record_id":"22222222-2222-4222-8222-222222222222","revision":1,"schema_version":"1.0"}',
+    "19-medication-responded-schedule.json":
+      '{"occurred_at":"1791360000.000000000","operation":"upsert","payload":{"schedule_id":"5c1d0a2e-7b3f-4c9a-8e21-0f6d4b8a9c10","scheduled_at":"1797030000.000000000",' +
+      '"system_status":"responded","type":"medication_result","user_result":"taken"},"record_id":"22222222-2222-4222-8222-222222222222","revision":2,"schema_version":"1.0"}',
+  };
+  for (const [f, body] of Object.entries(goldens)) assert.equal(canonicalBody(validateEvent(parseStrict(fixture("valid", f)))!), body, f);
+});
+
+test("sync contract: events without schedule fields keep their canonical body byte for byte (C3)", () => {
+  // pinned before multi-schedule (same strings as ContractFixtureTest.canonicalBodyAndFingerprintMatchIndependentGoldens)
+  const before: Record<string, string> = {
+    "01-meal-time-breakfast.json":
+      '{"occurred_at":"1791360000.000000000","operation":"upsert","payload":{"local_time":"08:00","meal_slot":"breakfast","time_zone":"Asia/Seoul","type":"meal_time"},' +
+      '"record_id":"22222222-2222-4222-8222-222222222222","revision":1,"schema_version":"1.0"}',
+    "07-medication-responded-taken.json":
+      '{"occurred_at":"1791360000.000000000","operation":"upsert","payload":{"scheduled_at":"1791325800.000000000","system_status":"responded","type":"medication_result",' +
+      '"user_result":"taken"},"record_id":"22222222-2222-4222-8222-222222222222","revision":2,"schema_version":"1.0"}',
+    "12-delete-tombstone.json":
+      '{"occurred_at":"1791360000.000000000","operation":"delete_tombstone","payload":null,"record_id":"22222222-2222-4222-8222-222222222222","revision":3,"schema_version":"1.0"}',
+  };
+  for (const [f, body] of Object.entries(before)) assert.equal(canonicalBody(validateEvent(parseStrict(fixture("valid", f)))!), body, f);
+  // the same period without its schedule fields is exactly the old period body
+  const withSchedule = validateEvent(parseStrict(fixture("valid", "17-medication-period-schedule.json")))!;
+  const { schedule_id: _id, schedule_no: _no, ...plain } = withSchedule.payload as Record<string, unknown>;
+  const old = validateEvent(parseStrict(JSON.stringify({ ...JSON.parse(fixture("valid", "17-medication-period-schedule.json")), payload: plain })))!;
+  assert.ok(canonicalBody(old).includes('"payload":{"end_date":"2026-12-15","start_date":"2026-12-11","time_zone":"Asia/Seoul","type":"medication_period"}'));
+  assert.ok(!encodeEvent(old).includes("schedule"));
+});
+
+test("sync contract: encodeEvent(validateEvent(x)) keeps every field of every valid fixture, schedule_id included (C4)", () => {
+  for (const f of fixtureFiles("valid")) {
+    const original = JSON.parse(fixture("valid", f));
+    const stored = JSON.parse(encodeEvent(validateEvent(parseStrict(fixture("valid", f)))!));
+    assert.deepEqual(stored, original, f);
+  }
+});
+
+test("sync apply: schedule fields survive encryption and come back unchanged on restore (C4, design F2)", async () => {
+  const s = await setup();
+  const SID = "5c1d0a2e-7b3f-4c9a-8e21-0f6d4b8a9c10";
+  const period = { type: "medication_period", start_date: "2026-12-11", time_zone: "Asia/Seoul", schedule_id: SID, schedule_no: 2 };
+  const alarm = { type: "alarm_setting", alarm_type: "fixed_time", local_time: "08:00", time_zone: "Asia/Seoul", schedule_id: SID };
+  const dose = { ...TAKEN, schedule_id: SID };
+  const legacyAlarm = { type: "alarm_setting", alarm_type: "fixed_time", local_time: "08:00", time_zone: "Asia/Seoul" };
+  const sent = [event(1, 1, 1, period), event(2, 2, 1, alarm), event(3, 3, 1, dose), event(4, 4, 1, legacyAlarm)];
+  const r = await s.call("POST", "/v1/sync/events", { events: sent });
+  assert.deepEqual(r.body.results.map((x: { status: string }) => x.status), ["applied", "applied", "applied", "applied"]);
+  for (const row of s.db.raw.prepare("SELECT enc FROM care_records").all() as { enc: Uint8Array }[]) {
+    assert.ok(!Buffer.from(row.enc).includes(Buffer.from(SID)), "the schedule id is inside the encrypted body only");
+  }
+  const restored = await s.call("GET", "/v1/sync/records");
+  assert.deepEqual(restored.body.records, sent, "same records, schedule fields included; the legacy alarm still has none");
+  // an invalid schedule field is refused per event, nothing stored
+  const bad = await s.call("POST", "/v1/sync/events", {
+    events: [event(5, 5, 1, { ...alarm, schedule_id: SID.toUpperCase() }), event(6, 6, 1, { ...period, schedule_no: undefined }), event(7, 7, 1, { ...MEAL, schedule_id: SID })],
+  });
+  assert.deepEqual(bad.body.results.map((x: { status: string }) => x.status), ["invalid", "invalid", "invalid"]);
+});
 
 test("sync apply: statuses follow CareEngine.applyRemote (duplicate, conflict, stale, gap, kind change, tombstone fence)", async () => {
   const s = await setup();

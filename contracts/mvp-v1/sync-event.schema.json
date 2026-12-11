@@ -33,6 +33,12 @@
     "timeZone": { "type": "string", "format": "iana-time-zone", "pattern": "^(UTC|[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)+)$" },
     "mealSlot": { "enum": ["breakfast", "lunch", "dinner"] },
     "positiveSafeInt": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+    "scheduleId": {
+      "description": "Additive v1.0 field (2026-12-11, multi-schedule): the medication schedule a record belongs to. Lowercase uuid only, so one schedule never has two spellings. Absent = the original schedule (schedule 1).",
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "scheduleNo": { "description": "Display number of a schedule (period records only).", "type": "integer", "minimum": 1, "maximum": 999 },
     "upsertPayload": {
       "type": "object",
       "oneOf": [
@@ -64,7 +70,8 @@
         "alarm_type": { "enum": ["before_meal", "after_meal"] },
         "meal_slot": { "$ref": "#/$defs/mealSlot" },
         "offset_minutes": { "$ref": "#/$defs/positiveSafeInt" },
-        "time_zone": { "$ref": "#/$defs/timeZone" }
+        "time_zone": { "$ref": "#/$defs/timeZone" },
+        "schedule_id": { "$ref": "#/$defs/scheduleId" }
       }
     },
     "alarmFixed": {
@@ -75,7 +82,8 @@
         "type": { "const": "alarm_setting" },
         "alarm_type": { "const": "fixed_time" },
         "local_time": { "$ref": "#/$defs/localTime" },
-        "time_zone": { "$ref": "#/$defs/timeZone" }
+        "time_zone": { "$ref": "#/$defs/timeZone" },
+        "schedule_id": { "$ref": "#/$defs/scheduleId" }
       }
     },
     "medicationResponded": {
@@ -86,7 +94,8 @@
         "type": { "const": "medication_result" },
         "scheduled_at": { "$ref": "#/$defs/timestamp" },
         "system_status": { "const": "responded" },
-        "user_result": { "enum": ["taken", "skipped", "unsure"] }
+        "user_result": { "enum": ["taken", "skipped", "unsure"] },
+        "schedule_id": { "$ref": "#/$defs/scheduleId" }
       }
     },
     "medicationNotResponded": {
@@ -96,19 +105,23 @@
       "properties": {
         "type": { "const": "medication_result" },
         "scheduled_at": { "$ref": "#/$defs/timestamp" },
-        "system_status": { "enum": ["scheduled", "no_response", "notification_failed"] }
+        "system_status": { "enum": ["scheduled", "no_response", "notification_failed"] },
+        "schedule_id": { "$ref": "#/$defs/scheduleId" }
       }
     },
     "medicationPeriod": {
-      "description": "Additive v1.0 type (2026-12-02). end_date absent = no end date; end_date >= start_date is checked by the runner/Kotlin codec.",
+      "description": "Additive v1.0 type (2026-12-02). end_date absent = no end date; end_date >= start_date is checked by the runner/Kotlin codec. schedule_id and schedule_no (2026-12-11) come together or not at all.",
       "type": "object",
       "additionalProperties": false,
       "required": ["type", "start_date", "time_zone"],
+      "dependentRequired": { "schedule_id": ["schedule_no"], "schedule_no": ["schedule_id"] },
       "properties": {
         "type": { "const": "medication_period" },
         "start_date": { "$ref": "#/$defs/localDate" },
         "end_date": { "$ref": "#/$defs/localDate" },
-        "time_zone": { "$ref": "#/$defs/timeZone" }
+        "time_zone": { "$ref": "#/$defs/timeZone" },
+        "schedule_id": { "$ref": "#/$defs/scheduleId" },
+        "schedule_no": { "$ref": "#/$defs/scheduleNo" }
       }
     }
   }
