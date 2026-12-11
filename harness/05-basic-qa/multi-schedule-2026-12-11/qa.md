@@ -76,3 +76,10 @@ QA 실행자: Claude Sonnet 5.5 (구현·리뷰에 참여하지 않음). 후보 
 Review after repair: 해당 없음(수정 없음).
 Status: NEEDS_CHANGES (테스트 코드 2건 수정 필요, 제품 코드는 영향 없음. 상기 NOT_RUN 항목 때문에 AC-05/08/09/10/12/13~15의 native 증거는 비어 있음)
 Participant release: NOT_IN_SCOPE
+
+## 재검증 (attempt 4, 2026-12-12)
+
+- 변경: `a7b190a` UI 테스트 2줄(`dose_count_plus`를 `tapStable`로). 제품 코드는 QA 후보 `0acb52d`와 같다.
+- 리뷰: 부모 조정자(Claude Opus 5.5, 작성자 아님)가 diff를 확인했다. 테스트 helper 교체뿐이고 단언은 바뀌지 않았다. 변경이 테스트 2줄이라 별도 리뷰 agent는 생략했다.
+- 재실행(Carefull SE3 senior-ui, iOS 26.5): `testLargestTextNextFieldFocusesOnFirstTapAfterReturn` PASS(58.5s), `testSettingsHasNo119ButtonAndFocusedFieldVisibleWhileTyping` PASS(59.4s). 증거: scratchpad `a4-*.log`, `a4-*.xcresult`.
+- 결과: iOS UI 22/22 PASS. 남은 NOT_RUN(알림 버튼, 대기 알림 수, 업그레이드, 동기화·복원)은 실기기 확인 항목으로 유지한다.
