@@ -381,6 +381,22 @@ class CareEngineScheduleTest {
     }
 
     @Test
+    fun aScheduleAddedAfterTheNotificationFiredIsNotRecordedByItsButton() = runTest {
+        val s = store()
+        s.save(listOf(fixed(8))).ok()
+        // the 08:00 notification fired for schedule 1 only; at 08:10 schedule 2 is added with an 08:00 alarm from today
+        s.save(listOf(fixed(8)), now = at(today, 8, 10)).ok()
+        val two = s.snap().schedule(2)
+        val before = s.snap().occurrencesOf(two).filter { local(it.scheduledAt).date == today && local(it.scheduledAt).hour == 8 }
+        s.recordAlarmResult(RecordAlarmResultCommand(id(), at(today, 8, 20), "alarm:fixed_time:08:00", at(today, 8), zone, UserResult.Taken))
+        val one = s.snap().schedule(1)
+        assertEquals(UserResult.Taken, s.snap().occurrencesOf(one).single { local(it.scheduledAt).date == today && local(it.scheduledAt).hour == 8 }.userResult)
+        val after = s.snap().occurrencesOf(two).filter { local(it.scheduledAt).date == today && local(it.scheduledAt).hour == 8 }
+        assertEquals(before, after, "schedule 2 was never notified about this dose, so it gets no Responded dose")
+        assertTrue(after.none { it.systemStatus == SystemStatus.Responded })
+    }
+
+    @Test
     fun aSlotWithoutAnyScheduleIsRejected() = runTest {
         val s = store()
         s.save(listOf(fixed(8))).ok()

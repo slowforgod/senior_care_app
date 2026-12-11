@@ -326,6 +326,8 @@ object CareEngine {
                 if (!inSlot(alarm)) continue
                 anyAlarm = true
                 if (key in nearbyStored) continue
+                // a schedule saved or edited after the notification fired was never notified about it: no new dose (R2)
+                if (!existedAt(state, schedule.sid, key, cmd.firedAt)) continue
                 val candidate = try {
                     listOf(fireDate.plus(-1, DateTimeUnit.DAY), fireDate, fireDate.plus(1, DateTimeUnit.DAY))
                         .flatMap { AlarmCalculator.occurrencesOn(alarm, meals, it, cmd.zone) }
@@ -422,6 +424,14 @@ object CareEngine {
         }
         return out
     }
+
+    /** The alarm record [alarmLogicalKey] and the period of schedule [sid] were both last written at or before [at]. */
+    private fun existedAt(state: CareState, sid: String?, alarmLogicalKey: String, at: Instant): Boolean =
+        state.records.values.none { r ->
+            val p = r.payload
+            val mine = r.logicalKey == alarmLogicalKey || (p is SyncPayload.MedicationPeriod && p.scheduleId == sid)
+            mine && r.updatedAt > at
+        }
 
     private fun mealsOf(state: CareState): Map<MealSlot, LocalTime> =
         state.records.values.mapNotNull { it.payload as? SyncPayload.MealTime }.associate { it.mealSlot to LocalTime.parse(it.localTime) }
