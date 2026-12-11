@@ -1,5 +1,6 @@
 package carefull.sync
 
+import carefull.domain.care.allAlarms
 import carefull.auth.AuthException
 import carefull.auth.AuthFailure
 import carefull.contract.AlarmType
@@ -182,6 +183,27 @@ class CloudSyncTest {
         assertTrue(outbox.events.isEmpty(), "every final status leaves the outbox")
         assertEquals(listOf("CLOUD_SYNC sent=2 dropped=4"), rig.logs)
         assertTrue(rig.logs.none { line -> (1..6).any { line.contains(uuid(1000 + it)) || line.contains(uuid(2000 + it)) } })
+    }
+
+    /**
+     * multi-schedule audit F1 (design §7, §10.2): a relay that does not know `schedule_id` answers `invalid`, and the app
+     * treats it as final like every other status: the events leave the outbox and are lost for the server. This pins
+     * that behavior, the reason the relay must be deployed before the app.
+     */
+    @Test
+    fun scheduleEventsRefusedAsInvalidByAnOlderRelayLeaveTheOutbox() = runTest {
+        val rig = Rig(this)
+        rig.local.bound = ref
+        val r = rig.care.saveSchedule(
+            SaveScheduleCommand(uuid(1), 0, early, today, zone, emptyMap(), listOf(AlarmSetting.Fixed(LocalTime(9, 0))), carefull.domain.care.MedicationPeriod(today, null)),
+        )
+        check(r is MutationResult.Success)
+        val pending = rig.care.pending(100)
+        assertTrue(pending.isNotEmpty() && pending.all { it.payload == null || carefull.data.engine.scheduleIdOf(it.payload!!) != null }, "a new schedule's events carry schedule_id")
+        rig.backend.statuses = { batch -> batch.map { "invalid" } }
+        assertEquals(CloudSync.Outcome.Done, rig.sync.runOnce())
+        assertTrue(rig.care.pending(100).isEmpty(), "refused events are dropped, not retried")
+        assertEquals(listOf("CLOUD_SYNC sent=0 dropped=${pending.size}"), rig.logs)
     }
 
     @Test
@@ -401,7 +423,7 @@ class CloudSyncTest {
         assertEquals(CloudSync.Outcome.Done, rig.sync.runOnce())
         val snap = rig.care.observeSnapshot().first()
         assertEquals(3, snap.meals.size, "one schedule: the device's")
-        assertEquals(1, snap.alarms.size)
+        assertEquals(1, snap.allAlarms.size)
         val dose = snap.occurrences.single()
         assertEquals(UserResult.Taken, dose.userResult, "the old phone's answer is back")
         assertTrue(dose.recordId in server.records.map { it.recordId })

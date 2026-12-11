@@ -1,5 +1,7 @@
 package carefull.data.engine
 
+import carefull.domain.care.allAlarms
+import carefull.domain.care.firstPeriod
 import carefull.contract.AlarmType
 import carefull.contract.ContractException
 import carefull.contract.MealSlot
@@ -55,7 +57,10 @@ class MedicationPeriodEngineTest {
         period: MedicationPeriod?,
         alarms: List<AlarmSetting> = after30,
         mealTimes: Map<MealSlot, LocalTime> = meals,
-    ): MutationResult = saveSchedule(SaveScheduleCommand(id(), snap().generation, now, local(now).date, zone, mealTimes, alarms, period))
+        // one schedule edited again and again (multi-schedule: a save without a schedule id would add another one)
+    ): MutationResult = saveSchedule(
+        SaveScheduleCommand(id(), snap().generation, now, local(now).date, zone, mealTimes, alarms, period, snap().schedules.firstOrNull()?.id),
+    )
 
     private suspend fun InMemoryCareStore.refresh(now: Instant, allowed: Boolean? = true) =
         refreshOccurrences(RefreshOccurrencesCommand(id(), now, zone, allowed))
@@ -65,7 +70,7 @@ class MedicationPeriodEngineTest {
         val store = InMemoryCareStore()
         assertIs<MutationResult.Success>(store.save(at(today, 10), MedicationPeriod(today, LocalDate(2026, 12, 15))))
         val s = store.snap()
-        assertEquals(MedicationPeriod(today, LocalDate(2026, 12, 15)), s.period)
+        assertEquals(MedicationPeriod(today, LocalDate(2026, 12, 15)), s.firstPeriod)
         // 08:30 today is already past at 10:00: an alarm set now never creates a dose it could not have announced.
         assertEquals(listOf("2일 13:00", "2일 19:00", "3일 8:30", "3일 13:00", "3일 19:00"), times(s))
         assertTrue(s.occurrences.all { it.systemStatus == SystemStatus.Scheduled })
@@ -147,7 +152,7 @@ class MedicationPeriodEngineTest {
         store.recordResult(RecordResultCommand(id(), store.snap().generation, at(today, 13, 1), lunch.recordId, UserResult.Taken))
         store.save(at(today, 14), period, alarms = listOf(AlarmSetting.Fixed(LocalTime(21, 0))))
         val s = store.snap()
-        assertEquals(listOf(AlarmSetting.Fixed(LocalTime(21, 0))), s.alarms.map { it.setting }, "old meal alarms are removed")
+        assertEquals(listOf(AlarmSetting.Fixed(LocalTime(21, 0))), s.allAlarms.map { it.setting }, "old meal alarms are removed")
         assertEquals(listOf("2일 13:00", "2일 21:00", "3일 21:00"), times(s))
         assertEquals(SystemStatus.Responded, s.occurrences.first().systemStatus)
     }
@@ -192,7 +197,7 @@ class MedicationPeriodEngineTest {
     }
 
     @Test
-    fun notificationActionWithTheSameAnswerAgainIsNotRecordedButADifferentOneIsACorrection() = runTest {
+    fun notificationActionOnAnAnsweredDoseIsNotRecordedAgainNorOverwritten() = runTest {
         val store = InMemoryCareStore()
         store.save(at(today, 10), MedicationPeriod(today, null))
         val key = CareEngine.alarmKey(after30[2]) // dinner, 19:00
@@ -205,11 +210,12 @@ class MedicationPeriodEngineTest {
         assertTrue(same.receipt.changedRecordIds.isEmpty(), "the same answer pressed again writes nothing")
         assertEquals(first, store.snap(), "the same answer pressed again leaves the stored state unchanged")
 
-        val corrected = store.recordAlarmResult(RecordAlarmResultCommand(id(), at(today, 19, 7), key, at(today, 19, 0), zone, UserResult.Taken))
-        assertIs<MutationResult.Success>(corrected)
-        assertEquals(dinner(first).recordId, corrected.receipt.changedRecordIds.single(), "a different answer corrects the same dose")
-        assertEquals(SystemStatus.Responded, dinner(store.snap()).systemStatus)
-        assertEquals(UserResult.Taken, dinner(store.snap()).userResult)
+        // multi-schedule Q2 (현 2026-12-11): the shared button records only doses not answered yet; a different answer
+        // is not an overwrite (a correction is made in the app, per dose)
+        val other = store.recordAlarmResult(RecordAlarmResultCommand(id(), at(today, 19, 7), key, at(today, 19, 0), zone, UserResult.Taken))
+        assertIs<MutationResult.Success>(other)
+        assertTrue(other.receipt.changedRecordIds.isEmpty())
+        assertEquals(UserResult.Unsure, dinner(store.snap()).userResult)
     }
 
     @Test
@@ -249,7 +255,7 @@ class MedicationPeriodEngineTest {
         val store = InMemoryCareStore()
         store.save(at(today, 10), MedicationPeriod(today, null))
         store.deleteAll(carefull.domain.care.DeleteAllCommand(id(), store.snap().generation, at(today, 11)))
-        assertNull(store.snap().period)
+        assertNull(store.snap().firstPeriod)
         assertEquals(emptyList(), store.snap().occurrences)
         store.refresh(at(tomorrow, 9))
         assertEquals(emptyList(), store.snap().occurrences)

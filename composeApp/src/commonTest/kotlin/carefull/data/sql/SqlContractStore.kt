@@ -31,6 +31,7 @@ class SqlContractStore(private val env: SqlNativeEnv) : TestStore {
     override fun observeSnapshot(): Flow<CareSnapshot> = ready.store.observeSnapshot()
     override suspend fun saveSchedule(command: SaveScheduleCommand): MutationResult = ready.store.saveSchedule(command)
     override suspend fun recordResult(command: RecordResultCommand): MutationResult = ready.store.recordResult(command)
+    override suspend fun deleteSchedule(command: carefull.domain.care.DeleteScheduleCommand): MutationResult = ready.store.deleteSchedule(command)
     override suspend fun deleteAll(command: DeleteAllCommand): MutationResult = ready.store.deleteAll(command)
     override suspend fun pending(limit: Int): List<SyncEvent> = ready.store.pending(limit)
     override suspend fun applyRemote(event: SyncEvent): ApplySyncResult = ready.store.applyRemote(event)

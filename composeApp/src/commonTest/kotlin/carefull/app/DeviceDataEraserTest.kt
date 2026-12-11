@@ -1,5 +1,7 @@
 package carefull.app
 
+import carefull.domain.care.allAlarms
+import carefull.domain.care.firstPeriod
 import carefull.contract.AlarmType
 import carefull.contract.MealSlot
 import carefull.data.CareRepository
@@ -74,13 +76,13 @@ class DeviceDataEraserTest {
     @Test
     fun erasesMedicationQaHistoryProfileConditionsAndNotifications() = runTest {
         val (care, qa) = filled()
-        assertTrue(care.observeSnapshot().first().alarms.isNotEmpty())
+        assertTrue(care.observeSnapshot().first().allAlarms.isNotEmpty())
         val notifier = RecordingNotifier()
 
         DeviceDataEraser(care, qa, notifier, clock, ids).erase()
 
         val snapshot = care.observeSnapshot().first()
-        assertTrue(snapshot.meals.isEmpty() && snapshot.alarms.isEmpty() && snapshot.occurrences.isEmpty() && snapshot.period == null)
+        assertTrue(snapshot.meals.isEmpty() && snapshot.allAlarms.isEmpty() && snapshot.occurrences.isEmpty() && snapshot.firstPeriod == null)
         assertTrue(qa.turns(now).isEmpty())
         assertEquals(QaProfile.Empty, qa.profile())
         assertTrue(qa.conditions().isEmpty())
@@ -99,7 +101,7 @@ class DeviceDataEraserTest {
         val e = assertFailsWith<DeviceEraseException> { DeviceDataEraser(care, failingHistory, notifier, clock, ids).erase() }
 
         assertEquals(listOf("qa_history"), e.steps)
-        assertTrue(care.observeSnapshot().first().alarms.isEmpty())
+        assertTrue(care.observeSnapshot().first().allAlarms.isEmpty())
         assertEquals(listOf(emptyList()), notifier.replaced)
         assertTrue(qa.conditions().isEmpty())
         assertEquals(QaProfile.Empty, qa.profile())
@@ -115,7 +117,7 @@ class DeviceDataEraserTest {
         assertEquals(listOf("delivered_notifications"), e.steps)
         assertEquals(1, notifier.deliveredRemoved)
         assertTrue(qa.turns(now).isEmpty() && qa.conditions().isEmpty())
-        assertTrue(care.observeSnapshot().first().alarms.isEmpty())
+        assertTrue(care.observeSnapshot().first().allAlarms.isEmpty())
     }
 
     /** Records when the cloud state was forgotten relative to the other steps, and the erase marker (review F9). */
@@ -168,7 +170,7 @@ class DeviceDataEraserTest {
             DeviceDataEraser(care, qa, RecordingNotifier(), clock, ids, RecordingCloud(qa, fail = true)).erase()
         }
         assertEquals(listOf("cloud"), e.steps)
-        assertTrue(care.observeSnapshot().first().alarms.isEmpty())
+        assertTrue(care.observeSnapshot().first().allAlarms.isEmpty())
     }
 
     @Test
@@ -192,7 +194,7 @@ class DeviceDataEraserTest {
             DeviceDataEraser(care, qa, notifier, clock, ids, RecordingCloud(qa, failMark = true)).erase()
         }
         assertEquals(listOf("cloud_mark"), e.steps)
-        assertTrue(care.observeSnapshot().first().alarms.isNotEmpty(), "schedule kept")
+        assertTrue(care.observeSnapshot().first().allAlarms.isNotEmpty(), "schedule kept")
         assertEquals(1, qa.turns(now).size, "Q&A kept")
         assertTrue(notifier.replaced.isEmpty() && notifier.deliveredRemoved == 0, "notifications untouched")
     }

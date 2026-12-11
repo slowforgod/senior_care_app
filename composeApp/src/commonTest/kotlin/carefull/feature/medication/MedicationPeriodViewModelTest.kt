@@ -1,5 +1,6 @@
 package carefull.feature.medication
 
+import carefull.domain.care.firstPeriod
 import carefull.contract.MealSlot
 import carefull.data.memory.InMemoryCareStore
 import carefull.domain.care.MedicationPeriod
@@ -43,7 +44,7 @@ class MedicationPeriodViewModelTest {
         vm.save()
         advanceUntilIdle()
         assertEquals(UiMessage.SaveSucceeded, vm.state.value.success)
-        assertEquals(MedicationPeriod(today, null), vm.state.value.snapshot.period)
+        assertEquals(MedicationPeriod(today, null), vm.state.value.snapshot.firstPeriod)
     }
 
     @Test
@@ -57,7 +58,7 @@ class MedicationPeriodViewModelTest {
         vm.onMealChanged(MealSlot.Lunch, "12:00")
         vm.save()
         advanceUntilIdle()
-        assertEquals(MedicationPeriod(LocalDate(2026, 12, 3), LocalDate(2026, 12, 9)), vm.state.value.snapshot.period)
+        assertEquals(MedicationPeriod(LocalDate(2026, 12, 3), LocalDate(2026, 12, 9)), vm.state.value.snapshot.firstPeriod)
 
         vm.onPeriodDaysChanged("0")
         vm.save()

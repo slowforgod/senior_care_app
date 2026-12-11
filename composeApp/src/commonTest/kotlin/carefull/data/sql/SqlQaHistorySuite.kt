@@ -1,5 +1,7 @@
 package carefull.data.sql
 
+import carefull.domain.care.allAlarms
+import carefull.domain.care.firstPeriod
 import carefull.app.DeviceDataEraser
 import carefull.checkin.CheckinDayState
 import carefull.checkin.CheckinSettings
@@ -27,6 +29,12 @@ import carefull.domain.care.DeleteAllCommand
 import carefull.domain.care.MedicationPeriod
 import carefull.domain.care.MutationResult
 import carefull.domain.care.SaveScheduleCommand
+import carefull.domain.care.RecordResultCommand
+import carefull.domain.care.RefreshOccurrencesCommand
+import carefull.domain.care.ScheduleId
+import carefull.contract.UserResult
+import carefull.data.engine.scheduleIdOf
+import carefull.feature.medication.alarm.NotificationPlanner
 import carefull.platform.PersistenceFailure
 import carefull.qa.history.QaInput
 import carefull.qa.history.QaRetention
@@ -259,15 +267,16 @@ abstract class SqlQaHistorySuite {
         withStore(e) { s ->
             val snap = s.observeSnapshot().first()
             assertEquals(3, snap.meals.size, "care data survives the v4 migration")
-            assertEquals(null, snap.period)
+            assertEquals(null, snap.firstPeriod)
             assertEquals(listOf(uuid(2)), s.turns(t0).map { it.id })
             assertEquals(setOf("hypertension"), s.conditions())
             val period = MedicationPeriod(LocalDate(2026, 11, 27), LocalDate(2026, 12, 10))
-            assertIs<MutationResult.Success>(s.saveSchedule(schedule(3, snap.generation).copy(period = period)))
+            // edits the existing (original) schedule rather than adding a second one (multi-schedule)
+            assertIs<MutationResult.Success>(s.saveSchedule(schedule(3, snap.generation).copy(period = period, scheduleId = snap.schedules.single().id)))
         }
         assertEquals(
             MedicationPeriod(LocalDate(2026, 11, 27), LocalDate(2026, 12, 10)),
-            withStore(e) { it.observeSnapshot().first().period },
+            withStore(e) { it.observeSnapshot().first().firstPeriod },
             "the period is stored in the new columns and read back after reopening",
         )
     }
@@ -549,9 +558,88 @@ abstract class SqlQaHistorySuite {
         withStore(e) { s ->
             val snap = s.observeSnapshot().first()
             assertEquals(want.meals, snap.meals)
-            assertEquals(want.alarms, snap.alarms)
+            assertEquals(want.allAlarms, snap.allAlarms)
             assertEquals(emptyList(), s.pending(100))
             assertEquals(null, s.restoreSnapshot(server, emptyMap()))
+        }
+    }
+
+    // ---- v6 → v7 (multi-schedule 2026-12-11, design §4.2, AC-12) ----------------------------------------------------
+
+    private val legacyPeriod = MedicationPeriod(LocalDate(2026, 11, 27), null)
+
+    /** A store as a v6 build leaves it: the original schedule with a period, a recorded dose, an unsent outbox. */
+    private suspend fun v6Store(e: SqlNativeEnv) {
+        withStore(e) { s ->
+            assertIs<MutationResult.Success>(s.saveSchedule(schedule(1, 0).copy(period = legacyPeriod, scheduleId = ScheduleId.Legacy)))
+            val dose = s.observeSnapshot().first().occurrences.first()
+            assertIs<MutationResult.Success>(s.recordResult(RecordResultCommand(uuid(2), s.observeSnapshot().first().generation, t0, dose.recordId, UserResult.Taken)))
+        }
+        e.tamper(*V7_DROP, "UPDATE store_meta SET schema_version = 6", "PRAGMA user_version = 6")
+    }
+
+    @Test
+    fun exactV6StoreBecomesScheduleOneAndItsAlarmsGoOn() = runTest(timeout = 5.minutes) {
+        val e = env()
+        v6Store(e)
+        withStore(e) { s ->
+            val snap = s.observeSnapshot().first()
+            val one = snap.schedules.single()
+            assertEquals(ScheduleId.Legacy, one.id)
+            assertEquals(1, one.no, "the existing schedule is 일정 1")
+            assertEquals(legacyPeriod, one.period)
+            assertEquals(1, one.alarms.size)
+            assertEquals(3, snap.meals.size)
+            assertTrue(snap.occurrences.all { it.scheduleId == ScheduleId.Legacy })
+            assertEquals(UserResult.Taken, snap.occurrences.first().userResult, "the recorded dose survives")
+            assertTrue(s.pending(100).isNotEmpty(), "the unsent outbox survives")
+            assertTrue(s.pending(100).all { it.payload == null || scheduleIdOf(it.payload!!) == null }, "no schedule field is invented")
+            // the alarms go on: the next day's occurrences are created and planned
+            val later = Instant.parse("2026-11-28T20:00:00Z") // 11-29 05:00 KST
+            assertIs<MutationResult.Success>(s.refreshOccurrences(RefreshOccurrencesCommand(uuid(3), later, TimeZone.of("Asia/Seoul"), true)))
+            assertTrue(s.observeSnapshot().first().occurrences.any { it.mealDate == LocalDate(2026, 11, 29) && it.scheduleId == ScheduleId.Legacy })
+            assertTrue(NotificationPlanner.plan(s.observeSnapshot().first(), later, TimeZone.of("Asia/Seoul")).isNotEmpty())
+            // a new schedule is number 2 and is written to the new columns
+            val g = s.observeSnapshot().first().generation
+            assertIs<MutationResult.Success>(s.saveSchedule(schedule(4, g).copy(period = legacyPeriod, meals = emptyMap(), alarms = listOf(AlarmSetting.Fixed(LocalTime(21, 0))))))
+        }
+        withStore(e) { s ->
+            val schedules = s.observeSnapshot().first().schedules
+            assertEquals(listOf(1, 2), schedules.map { it.no }, "read back after reopening")
+            assertIs<ScheduleId.Id>(schedules[1].id)
+        }
+    }
+
+    @Test
+    fun aFailedV7MigrationRollsBackAndTheNextOpenMigrates() = runTest(timeout = 5.minutes) {
+        val e = env()
+        v6Store(e)
+        val failure = assertFailsWith<SqlStoreException> { e.openFixture(SqlStoreHooks(beforeCommit = { throw IllegalStateException("injected") })) }
+        assertEquals(PersistenceFailure.DatabaseReadFailed, failure.failure)
+        withStore(e) { s -> assertEquals(ScheduleId.Legacy, s.observeSnapshot().first().schedules.single().id) }
+    }
+
+    @Test
+    fun v7StrictLoadRejectsScheduleFieldsThatDoNotFit() = runTest(timeout = 5.minutes) {
+        val sid = "5c1d0a2e-7b3f-4c9a-8e21-0f6d4b8a9c10"
+        val cases = listOf(
+            "schedule_no without schedule_id" to arrayOf("UPDATE record_current SET schedule_no = 2 WHERE kind = 'medication_period'"),
+            "schedule_id on a meal time" to arrayOf("UPDATE record_current SET schedule_id = '$sid' WHERE kind = 'meal_time'"),
+            "schedule_no on an alarm" to arrayOf("UPDATE record_current SET schedule_id = '$sid', schedule_no = 2 WHERE kind = 'alarm_relative'"),
+            "key prefix differs from schedule_id" to arrayOf(
+                "UPDATE record_current SET schedule_id = '$sid' WHERE kind = 'alarm_relative'",
+                "UPDATE record_history SET schedule_id = '$sid' WHERE kind = 'alarm_relative'",
+            ),
+            "history differs from current" to arrayOf(
+                "UPDATE record_current SET schedule_id = '$sid', schedule_no = 2, logical_key = 's:$sid:period' WHERE kind = 'medication_period'",
+            ),
+        )
+        for ((name, tamper) in cases) {
+            val e = env()
+            withStore(e) { s -> assertIs<MutationResult.Success>(s.saveSchedule(schedule(1, 0).copy(period = legacyPeriod, scheduleId = ScheduleId.Legacy))) }
+            e.tamper(*tamper)
+            val failure = assertFailsWith<SqlStoreException>(name) { e.openFixture() }
+            assertEquals(PersistenceFailure.DatabaseReadFailed, failure.failure, name)
         }
     }
 
@@ -560,7 +648,7 @@ abstract class SqlQaHistorySuite {
         val e = env()
         val period = MedicationPeriod(LocalDate(2026, 11, 27), null)
         withStore(e) { assertIs<MutationResult.Success>(it.saveSchedule(schedule(1, 0).copy(period = period))) }
-        assertEquals(period, withStore(e) { it.observeSnapshot().first().period })
+        assertEquals(period, withStore(e) { it.observeSnapshot().first().firstPeriod })
     }
 
     @Test
@@ -593,8 +681,16 @@ abstract class SqlQaHistorySuite {
         assertEquals(PersistenceFailure.UnsupportedSchema, failure.failure)
     }
 
-    /** Turns a fresh v6 store back into the same store without the check-in additions (schema v6, 2026-12-07). */
+    /** Turns a fresh v7 store back into an exact v6 store (without the multi-schedule columns, 2026-12-11). */
+    private val V7_DROP = arrayOf(
+        "ALTER TABLE record_current DROP COLUMN schedule_id", "ALTER TABLE record_current DROP COLUMN schedule_no",
+        "ALTER TABLE record_history DROP COLUMN schedule_id", "ALTER TABLE record_history DROP COLUMN schedule_no",
+        "ALTER TABLE outbox DROP COLUMN schedule_id", "ALTER TABLE outbox DROP COLUMN schedule_no",
+    )
+
+    /** Turns a fresh v7 store back into the same store without the check-in and schedule additions (schema v5 shape). */
     private val V6_DROP = arrayOf(
+        *V7_DROP,
         "DROP TABLE checkin_setting", "DROP TABLE checkin_day",
         "ALTER TABLE qa_turn DROP COLUMN origin", "ALTER TABLE qa_turn DROP COLUMN prompt",
     )

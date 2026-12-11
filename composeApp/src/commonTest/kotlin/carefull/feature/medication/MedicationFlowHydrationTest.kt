@@ -117,6 +117,7 @@ class MedicationFlowHydrationTest {
         override fun observeSnapshot(): Flow<CareSnapshot> = flow { gate.await(); emitAll(inner.observeSnapshot()) }
         override suspend fun saveSchedule(command: SaveScheduleCommand): MutationResult { writes++; return inner.saveSchedule(command) }
         override suspend fun recordResult(command: RecordResultCommand): MutationResult { writes++; return inner.recordResult(command) }
+        override suspend fun deleteSchedule(command: carefull.domain.care.DeleteScheduleCommand): MutationResult { writes++; return inner.deleteSchedule(command) }
         override suspend fun deleteAll(command: DeleteAllCommand): MutationResult { writes++; return inner.deleteAll(command) }
     }
 

@@ -112,7 +112,7 @@ class SqlStateCodecPlanTest {
         )
         val update = SqlStateCodec.plan(state, withResult).first { it.table == "record_current" }.statements.single()
         assertTrue(update.sql.startsWith("UPDATE record_current SET revision = ?, kind = ?"))
-        assertEquals(18, update.args.size) // v4: start_date, end_date are bound too
+        assertEquals(20, update.args.size) // v4: start_date, end_date; v7: schedule_id, schedule_no
         assertEquals(listOf(null, null), update.args.subList(15, 17), "period dates are explicit NULLs for an occurrence")
         assertEquals("medication_result", update.args[1])
         assertEquals(listOf(null, null, null, null, null), update.args.subList(2, 7), "meal_slot..offset_minutes are explicit NULLs")

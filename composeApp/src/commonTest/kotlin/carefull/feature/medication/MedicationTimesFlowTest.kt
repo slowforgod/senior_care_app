@@ -1,5 +1,6 @@
 package carefull.feature.medication
 
+import carefull.domain.care.allAlarms
 import carefull.data.memory.InMemoryCareStore
 import carefull.fixtures.FixedAppClock
 import kotlinx.coroutines.CoroutineScope
@@ -117,6 +118,6 @@ class MedicationTimesFlowTest {
         advanceUntilIdle()
         assertEquals(UiMessage.SaveSucceeded, again.state.value.success, "error=${again.state.value.error}")
         assertEquals(listOf("08:00", "21:00"), again.timesOf())
-        assertEquals(2, again.state.value.snapshot.alarms.size)
+        assertEquals(2, again.state.value.snapshot.allAlarms.size)
     }
 }

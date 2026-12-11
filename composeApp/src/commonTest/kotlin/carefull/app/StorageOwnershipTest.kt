@@ -40,6 +40,7 @@ class StorageOwnershipTest {
             private fun guard() { if (closed) throw carefull.data.sql.StorageUnavailableException(PersistenceFailure.DatabaseReadFailed, carefull.data.sql.CommitDisposition.Unknown) }
             override suspend fun saveSchedule(command: SaveScheduleCommand): MutationResult { guard(); return inner.saveSchedule(command) }
             override suspend fun recordResult(command: RecordResultCommand): MutationResult { guard(); return inner.recordResult(command) }
+            override suspend fun deleteSchedule(command: carefull.domain.care.DeleteScheduleCommand): MutationResult { guard(); return inner.deleteSchedule(command) }
             override suspend fun deleteAll(command: DeleteAllCommand): MutationResult { guard(); return inner.deleteAll(command) }
         }
 

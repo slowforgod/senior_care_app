@@ -1,5 +1,6 @@
 package carefull.feature.medication
 
+import carefull.domain.care.allAlarms
 import carefull.app.AppContainer
 import carefull.app.GraphMode
 import carefull.app.StorageHolder
@@ -53,6 +54,7 @@ class MedicationFlowStorageStateTest {
         override fun observeSnapshot(): Flow<CareSnapshot> = inner.observeSnapshot()
         override suspend fun saveSchedule(command: SaveScheduleCommand): MutationResult { calls++; failWith?.let { throw it }; return inner.saveSchedule(command) }
         override suspend fun recordResult(command: RecordResultCommand): MutationResult { calls++; failWith?.let { throw it }; return inner.recordResult(command) }
+        override suspend fun deleteSchedule(command: carefull.domain.care.DeleteScheduleCommand): MutationResult { calls++; failWith?.let { throw it }; return inner.deleteSchedule(command) }
         override suspend fun deleteAll(command: DeleteAllCommand): MutationResult { calls++; failWith?.let { throw it }; return inner.deleteAll(command) }
     }
 
@@ -134,7 +136,7 @@ class MedicationFlowStorageStateTest {
         val vm = MedicationFlowViewModel(store, clock, Sequence(100), eager())
         assertTrue(vm.state.value.alarmReviewNeeded)
         assertEquals(mapOf(MealSlot.Breakfast to "08:00", MealSlot.Lunch to "12:30"), vm.state.value.mealInputs)
-        assertEquals(2, vm.state.value.snapshot.alarms.size)
+        assertEquals(2, vm.state.value.snapshot.allAlarms.size)
         val pendingBefore = store.pending(100)
         vm.save()
         advanceUntilIdle()

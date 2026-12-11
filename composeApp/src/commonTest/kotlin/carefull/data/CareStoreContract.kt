@@ -1,5 +1,6 @@
 package carefull.data
 
+import carefull.domain.care.allAlarms
 import carefull.contract.MealSlot
 import carefull.contract.Operation
 import carefull.contract.SyncEvent
@@ -61,7 +62,7 @@ abstract class CareStoreContract {
         val snap = s.snap()
         assertEquals(receipt.generationAfter, snap.generation)
         assertEquals(3, snap.meals.size)
-        assertEquals(1, snap.alarms.size)
+        assertEquals(1, snap.allAlarms.size)
         val occ = snap.occurrences.single()
         assertEquals(Instant.parse("2026-10-06T23:30:00Z"), occ.scheduledAt)
         assertEquals(SystemStatus.Scheduled, occ.systemStatus)
@@ -232,7 +233,7 @@ abstract class CareStoreContract {
         s.deleteAll(del).ok()
         s = reopen(s)
         val snap = s.snap()
-        assertTrue(snap.meals.isEmpty() && snap.alarms.isEmpty() && snap.occurrences.isEmpty())
+        assertTrue(snap.meals.isEmpty() && snap.allAlarms.isEmpty() && snap.occurrences.isEmpty())
         val pending = s.pending(100)
         assertTrue(pending.isNotEmpty() && pending.all { it.operation == Operation.DeleteTombstone && it.payload == null })
         // delayed upserts of the same record are rejected at any revision, even the next revision
@@ -397,7 +398,7 @@ abstract class CareStoreContract {
         s = reopen(s)
         val got = s.snap()
         assertEquals(want.meals, got.meals)
-        assertEquals(want.alarms, got.alarms)
+        assertEquals(want.allAlarms, got.allAlarms)
         assertEquals(want.occurrences, got.occurrences, "the answered dose comes back linked to its alarm")
         assertEquals(UserResult.Taken, got.occurrences.single().userResult)
         assertTrue(got.generation > 0)
@@ -450,17 +451,17 @@ abstract class CareStoreContract {
         var s = create()
         s.saveSchedule(save(1, 0)).ok() // set up on the new phone before the first sync succeeded
         val localOcc = s.snap().occurrences.single()
-        val localIds = s.snap().let { it.meals.map { m -> m.recordId } + it.alarms.map { a -> a.recordId } }
+        val localIds = s.snap().let { it.meals.map { m -> m.recordId } + it.allAlarms.map { a -> a.recordId } }
 
         assertEquals(null, s.restoreSnapshot(server, emptyMap()), "not empty: the plain restore refuses")
         assertEquals(1, s.mergeSnapshot(server, emptyMap(), t0), "only the answered dose is taken over")
         s = reopen(s)
         val snap = s.snap()
-        assertEquals(localIds.toSet(), (snap.meals.map { it.recordId } + snap.alarms.map { it.recordId }).toSet(), "one schedule: the device's")
+        assertEquals(localIds.toSet(), (snap.meals.map { it.recordId } + snap.allAlarms.map { it.recordId }).toSet(), "one schedule: the device's")
         val dose = snap.occurrences.single()
         assertEquals(UserResult.Taken, dose.userResult)
         assertEquals(server.single { it.payload is SyncPayload.MedicationResult }.recordId, dose.recordId)
-        assertEquals(snap.alarms.single().recordId, dose.alarmRecordId, "linked to the device's alarm")
+        assertEquals(snap.allAlarms.single().recordId, dose.alarmRecordId, "linked to the device's alarm")
 
         val out = s.pending(1000)
         assertTrue(out.none { it.recordId == localOcc.recordId }, "the device's unanswered copy (never sent) is gone")
