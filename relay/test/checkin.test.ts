@@ -547,7 +547,7 @@ test("retention: the daily job deletes summaries at or past 90 days, in pages, a
   assert.equal(CHECKIN_SUMMARY_RETENTION_MS, 90 * DAY);
   const logs: LogEntry[] = [];
   await runDailyPurge({ DB: d1 }, () => NOW + 2, (e) => logs.push(e));
-  assert.deepEqual(logs, [{ status: 200, latency_ms: 0, outcome: "done", credits: null, upstream_status: null, route: "cron:purge", counts: { deleted: 0, checkin_deleted: 1 } }]);
+  assert.deepEqual(logs, [{ status: 200, latency_ms: 0, outcome: "done", credits: null, upstream_status: null, route: "cron:purge", counts: { deleted: 0, checkin_deleted: 1, family_topics_deleted: 0, family_alerts_deleted: 0, family_invites_deleted: 0, family_code_counters_deleted: 0 } }]);
 });
 
 test("delete-all: DELETE /v1/conversations also deletes summaries, only up to the device's delete time", async () => {
@@ -562,7 +562,7 @@ test("delete-all: DELETE /v1/conversations also deletes summaries, only up to th
   let res = await call(`/v1/conversations?before=${NOW - 30_000 + skew}&sent_at=${NOW + skew}`);
   assert.equal(res.status, 204);
   assert.deepEqual(h.summaries().map((r) => r.local_date), ["2027-01-15"]);
-  assert.deepEqual(h.logs.at(-1)!.counts, { deleted: 0, checkin_deleted: 1 });
+  assert.deepEqual(h.logs.at(-1)!.counts, { deleted: 0, checkin_deleted: 1, family_deleted: 0 });
   res = await call("/v1/conversations");
   assert.equal(res.status, 204);
   assert.equal(h.summaries().length, 0);
@@ -656,4 +656,41 @@ test("logs: one line per request with codes only; no reply, prompt, summary, ids
 test("the bundled check-in prompt is the reviewed file (run scripts/gen-qa-rules.ts)", () => {
   assert.equal(CHECKIN_REPLY_PROMPT_FILE, readFileSync(new URL("../src/qa/checkin-reply.ko.txt", import.meta.url), "utf8"));
   assert.ok(CHECKIN_PROMPT.includes("병원") && CHECKIN_PROMPT.includes("물음표를 쓰지 않는다"));
+});
+
+// ---- family sharing: the server's own emergency alert (family-sharing design §4.4, AC-06) -------------------------------
+
+test("checkin family alert: an emergency reply while sharing records one body/mind alert under the turn id, source = slot", async () => {
+  const FAMILY = "f1f1f1f1-0000-4000-8000-000000000001";
+  const h = await harness();
+  const pushes: unknown[] = [];
+  h.deps.push = { async sendAlert(p) { pushes.push(p); return { outcome: "sent", reachedFamilies: 1 }; } };
+  h.db.raw.prepare("INSERT INTO users (id, kakao_id, nickname, created_at, role) VALUES (?, '4000000001', '딸', 0, 'family')").run(FAMILY);
+  h.db.raw.prepare("INSERT INTO family_shares (user_id, started_at, consent_version) VALUES (?, 0, '2026-12-11-draft')").run(SESSION_USER_ID);
+  h.db.raw.prepare("INSERT INTO family_links (link_id, user_id, family_id, linked_at) VALUES ('1a1a1a1a-0000-4000-8000-000000000001', ?, ?, 0)").run(SESSION_USER_ID, FAMILY);
+  h.db.raw.prepare("INSERT INTO push_tokens (user_id, token, apns_env, updated_at) VALUES (?, 'aa11', 'sandbox', 0)").run(FAMILY);
+
+  const r = await h.send({ reply: "피를 토했어요", slot: "night" });
+  assert.deepEqual(r.lines, [stopLine("emergency_blood_overdose")]);
+  const rows = h.db.raw.prepare("SELECT alert_id, kind, source, detected_at, push FROM family_alerts").all() as Record<string, unknown>[];
+  assert.deepEqual(rows.map((x) => ({ ...x })), [{ alert_id: TURN_A, kind: "body", source: "checkin_night", detected_at: NOW, push: "sent" }]);
+  assert.equal(pushes.length, 1);
+  assert.ok(!JSON.stringify(pushes).includes("피를"), "no reply words in the push");
+  assert.equal(h.logs.at(-1)!.family_alert, "sent");
+  // the same turn again (a resend): a duplicate, not a second push
+  await h.send({ reply: "피를 토했어요", slot: "night" });
+  assert.equal(pushes.length, 1);
+  assert.equal(h.logs.at(-1)!.family_alert, "duplicate:sent");
+  // an everyday reply records no alert
+  await h.send({ turn_id: TURN_B, reply: "잘 잤어요" });
+  assert.equal(h.db.count("family_alerts"), 1);
+});
+
+test("checkin: a family account's session is 403 wrong_role, no upstream call (AC-03)", async () => {
+  const h = await harness();
+  h.db.raw.prepare("UPDATE users SET role = 'family' WHERE id = ?").run(SESSION_USER_ID);
+  const r = await h.send({ reply: "잘 잤어요" });
+  assert.equal(r.status, 403);
+  assert.deepEqual(r.json, { error: { code: "wrong_role" } });
+  assert.equal(h.calls.length, 0);
 });

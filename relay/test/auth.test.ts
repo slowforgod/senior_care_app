@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FakeD1 } from "./fake-d1.ts";
-import { parseLoginRequest, REQUIRED_CONSENTS, SESSION_TTL_MS } from "../src/auth.ts";
+import { ACCEPTED_CONSENT_VERSIONS, FAMILY_CONSENT_VERSIONS, FAMILY_REQUIRED_CONSENTS, parseLoginRequest, REQUIRED_CONSENTS, SESSION_TTL_MS } from "../src/auth.ts";
 import { authenticate, handle, sha256Hex, type Deps, type Env, type LogEntry } from "../src/worker.ts";
 
 const APP_ID = "123456";
@@ -90,13 +90,14 @@ test("login: verifies the Kakao token on the server, stores only member number +
   assert.match(json.session_token, /^[A-Za-z0-9_-]{43}$/);
   assert.equal(json.expires_at, h.now() + SESSION_TTL_MS);
   assert.deepEqual(json.user, { nickname: NICK });
-  assert.deepEqual(Object.keys(json).sort(), ["account_ref", "expires_at", "session_token", "user"]);
+  assert.deepEqual(Object.keys(json).sort(), ["account_ref", "expires_at", "role", "session_token", "user"]);
+  assert.equal(json.role, "member", "no role in the body is a member login (older apps)");
 
   assert.deepEqual(h.calls.map((c) => c.url), ["https://kapi.kakao.com/v1/user/access_token_info", "https://kapi.kakao.com/v2/user/me"]);
   for (const c of h.calls) assert.equal((c.init.headers as Record<string, string>).authorization, `Bearer ${KAKAO_TOKEN}`);
 
   const user = h.db.raw.prepare("SELECT * FROM users").get() as Record<string, unknown>;
-  assert.deepEqual(Object.keys(user).sort(), ["consent_version", "consented_at", "created_at", "id", "kakao_id", "nickname"]);
+  assert.deepEqual(Object.keys(user).sort(), ["consent_version", "consented_at", "created_at", "id", "kakao_id", "nickname", "role"]);
   assert.match(String(user.id), /^[0-9a-f-]{36}$/);
   assert.equal(user.kakao_id, String(KAKAO_ID));
   assert.equal(user.nickname, NICK);
@@ -256,7 +257,7 @@ test("authenticate: live session -> user id and sha256(user id) rate key; expire
   const { json } = await login(h);
   const userId = String((h.db.raw.prepare("SELECT id FROM users").get() as { id: string }).id);
   const r = req("/v1/chat", "POST", { token: json.session_token });
-  assert.deepEqual(await authenticate(r, h.env, h.now()), { userId, rateKey: await sha256Hex(userId) });
+  assert.deepEqual(await authenticate(r, h.env, h.now()), { userId, rateKey: await sha256Hex(userId), role: "member" });
   assert.equal(await authenticate(req("/v1/chat", "POST", { token: "A".repeat(43) }), h.env, h.now()), null);
 
   h.advance(SESSION_TTL_MS);
@@ -322,7 +323,7 @@ test("GET /v1/me returns nickname and consents; logout deletes only the current 
   assert.equal(body.nickname, NICK);
   assert.deepEqual(body.consents.map((c: any) => c.item).sort(), [...REQUIRED_CONSENTS].sort());
   assert.ok(body.consents.every((c: any) => c.version === "2026-12-08-draft" && typeof c.agreed_at === "number"));
-  assert.deepEqual(Object.keys(body).sort(), ["account_ref", "consents", "nickname"]);
+  assert.deepEqual(Object.keys(body).sort(), ["account_ref", "consents", "nickname", "role"]);
   const userId = String((h.db.raw.prepare("SELECT id FROM users").get() as { id: string }).id);
   assert.match(body.account_ref, /^[0-9a-f]{64}$/);
   assert.notEqual(body.account_ref, await sha256Hex(userId), "domain-separated: not the rate-limit key");
@@ -387,4 +388,72 @@ test("logs never carry the Kakao token, session token, admin key, kakao_id, user
   for (const s of [KAKAO_TOKEN, token, ADMIN_KEY, String(KAKAO_ID), userId, NICK, await sha256Hex(token)]) {
     assert.ok(!dumped.includes(s), s);
   }
+});
+
+// ---- family sharing: roles (harness/02-architecture/family-sharing-2026-12-11/design.md §4.2, AC-03) -----------------
+
+function familyLoginBody(items: string[] = [...FAMILY_REQUIRED_CONSENTS], version = FAMILY_CONSENT_VERSIONS[0]): string {
+  return JSON.stringify({ kakao_access_token: KAKAO_TOKEN, consents: { version, items }, role: "family" });
+}
+
+test("family login: role family with the family_account consent and a family version; /v1/me says the role", async () => {
+  const h = harness();
+  const { res, json } = await login(h, familyLoginBody());
+  assert.equal(res.status, 200);
+  assert.equal(json.role, "family");
+  const user = h.db.raw.prepare("SELECT role, consent_version FROM users").get() as { role: string; consent_version: string };
+  assert.deepEqual({ ...user }, { role: "family", consent_version: FAMILY_CONSENT_VERSIONS[0] });
+  assert.deepEqual(
+    (h.db.raw.prepare("SELECT item, version FROM consents").all() as { item: string; version: string }[]).map((r) => ({ ...r })),
+    [{ item: "family_account", version: FAMILY_CONSENT_VERSIONS[0] }],
+  );
+  const me = await handle(req("/v1/me", "GET", { token: json.session_token }), h.env, h.deps);
+  assert.equal(((await me.json()) as { role: string }).role, "family");
+  assert.deepEqual(await authenticate(req("/v1/chat", "POST", { token: json.session_token }), h.env, h.now()), "wrong_role");
+});
+
+test("family login: member items, a member version, a missing item or an unknown role are refused before Kakao", async () => {
+  const cases: [string, number][] = [
+    [familyLoginBody([...REQUIRED_CONSENTS]), 400], // member items are unknown for a family account
+    [familyLoginBody([...FAMILY_REQUIRED_CONSENTS, "account"]), 400],
+    [familyLoginBody([]), 403],
+    [familyLoginBody(undefined, "2026-12-08-draft"), 409], // a member text is not a family text
+    [loginBody(["family_account"]), 400], // a member login cannot agree to the family item
+    [loginBody(undefined, { role: "guardian" }), 400],
+    [loginBody(undefined, { role: null }), 400],
+  ];
+  for (const [body, status] of cases) {
+    const h = harness();
+    const { res } = await login(h, body);
+    assert.equal(res.status, status, body);
+    assert.equal(h.calls.length, 0, "Kakao not called");
+    assert.equal(h.db.count("users"), 0);
+  }
+  // a family version is never accepted for a member, even through the env override list being unrelated
+  assert.ok(FAMILY_CONSENT_VERSIONS.every((v) => !ACCEPTED_CONSENT_VERSIONS.includes(v)));
+  const m = harness();
+  assert.equal((await login(m, JSON.stringify({ kakao_access_token: KAKAO_TOKEN, consents: { version: FAMILY_CONSENT_VERSIONS[0], items: [...REQUIRED_CONSENTS] } }))).res.status, 409);
+  assert.equal(m.db.count("users"), 0);
+});
+
+test("role conflict: a Kakao account signed up as one role is 409 role_conflict as the other, and nothing changes", async () => {
+  // member first, then family
+  let h = harness();
+  const first = await login(h);
+  assert.equal(first.res.status, 200);
+  const before = JSON.stringify([h.db.raw.prepare("SELECT * FROM users").all(), h.db.raw.prepare("SELECT * FROM consents").all()]);
+  const sessions = h.db.count("sessions");
+  const conflict = await login(h, familyLoginBody());
+  assert.equal(conflict.res.status, 409);
+  assert.deepEqual(conflict.json, { error: { code: "role_conflict" } });
+  assert.equal(JSON.stringify([h.db.raw.prepare("SELECT * FROM users").all(), h.db.raw.prepare("SELECT * FROM consents").all()]), before);
+  assert.equal(h.db.count("sessions"), sessions, "no session for the other role");
+  assert.equal(h.logs.at(-1)!.outcome, "role_conflict");
+  // family first, then member
+  h = harness();
+  assert.equal((await login(h, familyLoginBody())).res.status, 200);
+  const back = await login(h);
+  assert.equal(back.res.status, 409);
+  assert.equal((h.db.raw.prepare("SELECT role FROM users").get() as { role: string }).role, "family");
+  assert.equal(h.db.count("sessions"), 1);
 });

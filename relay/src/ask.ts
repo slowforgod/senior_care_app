@@ -42,6 +42,7 @@ import { authConfigured, authenticate, jsonError, type AuthResult, type Deps, ty
 import { consentAccepted } from "./auth.ts";
 import { healthKey } from "./crypto.ts";
 import { storeTurn, turnOutcome } from "./history.ts";
+import { ALERT_KINDS, recordAlert, storeFamilyTopic, topicLine } from "./family.ts";
 
 /**
  * PROVISIONAL (2026-12-04, keep until a reviewed refusal set exists): bge-m3 cosine threshold for the refusal
@@ -351,6 +352,8 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
   let upstreamStatus: number | null = null;
   let qa: string | undefined;
   let historyWrite: LogEntry["history_write"];
+  let familyWrite: LogEntry["family_write"];
+  let familyAlert: string | undefined;
   const finish = (status: number, outcome: LogEntry["outcome"]) =>
     deps.log({
       status,
@@ -360,6 +363,8 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
       upstream_status: upstreamStatus,
       ...(qa ? { qa } : {}),
       ...(historyWrite ? { history_write: historyWrite } : {}),
+      ...(familyWrite ? { family_write: familyWrite } : {}),
+      ...(familyAlert ? { family_alert: familyAlert } : {}),
     });
 
   if (request.method !== "POST") {
@@ -373,7 +378,7 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
     finish(503, "misconfigured");
     return jsonError(503, "upstream_error");
   }
-  let auth: AuthResult | null;
+  let auth: AuthResult | "wrong_role" | null;
   try {
     auth = await authenticate(request, env, deps.now());
   } catch {
@@ -383,6 +388,10 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
   if (auth === null) {
     finish(401, "unauthorized");
     return jsonError(401, "unauthorized");
+  }
+  if (auth === "wrong_role") {
+    finish(403, "wrong_role");
+    return jsonError(403, "wrong_role");
   }
   // Review F12: an account on a withdrawn consent text sends nothing upstream and stores nothing (same 409 as the data routes).
   if (auth.userId !== null) {
@@ -480,22 +489,51 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
   };
   // What the user is shown, kept for the turn row. Sources keep only what the source label needs (public metadata).
   const shown: Line[] = [];
+  // The lines exactly as streamed (the sources line keeps `section`): the family topic line is built from them.
+  const streamed: Line[] = [];
   const userId = auth.userId;
   const storeShownTurn = async () => {
     if (userId === null || ask.turnId === null || !env.DB) {
       historyWrite = userId === null ? undefined : "skipped";
       return;
     }
+    await recordServerAlert(env.DB, userId, ask.turnId);
     const key = await healthKey(env);
     if (key === null) {
       historyWrite = "no_key";
+      familyWrite = "no_key"; // fail closed: no topic line without the key
       return;
     }
+    let added = false;
     try {
-      const added = await storeTurn(env.DB, key, userId, ask.turnId, deps.now(), turnOutcome(qa), { question: ask.question, lines: shown });
+      added = await storeTurn(env.DB, key, userId, ask.turnId, deps.now(), turnOutcome(qa), { question: ask.question, lines: shown });
       historyWrite = added ? "stored" : "duplicate";
     } catch {
       historyWrite = "failed"; // the answer was already shown; the app keeps its own copy
+    }
+    if (!added) return;
+    // Family sharing (design §5.1): a topic line from source metadata, written only while sharing is on and a family
+    // is linked. A failure never touches the answer or the stored turn.
+    const topic = topicLine(qa, ask.question, streamed, rag.data.topics.topics);
+    if (topic === null) return;
+    try {
+      familyWrite = await storeFamilyTopic(env.DB, key, userId, ask.turnId, deps.now(), topic);
+    } catch {
+      familyWrite = "failed";
+    }
+  };
+  // The server's own emergency check stopped this question (the app's rules may differ): record and send the family
+  // alert under the turn id, so the app's own report of the same turn is a duplicate (design §4.4).
+  const recordServerAlert = async (db: D1Database, uid: string, turnId: string) => {
+    if (qa !== "emergency") return;
+    const stop = streamed.find((l) => l.t === "stop");
+    const code = (stop?.notice as { code?: unknown } | null | undefined)?.code;
+    if (typeof code !== "string" || !Object.hasOwn(ALERT_KINDS, code)) return;
+    try {
+      const result = await recordAlert(db, deps, { userId: uid, alertId: turnId, code, source: "ask", detectedAt: deps.now() });
+      familyAlert = result.duplicate ? `duplicate:${result.push}` : result.status === "sharing_off" ? "sharing_off" : result.push;
+    } catch {
+      familyAlert = "failed";
     }
   };
   const stream = new ReadableStream<Uint8Array>({
@@ -523,6 +561,7 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
         return;
       }
       const line = item.line;
+      streamed.push(line);
       shown.push(
         line.t === "sources"
           ? {

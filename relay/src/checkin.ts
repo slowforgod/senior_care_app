@@ -47,6 +47,7 @@ import { bundledQaRules, type QaRules } from "./qa/rules.ts";
 import { normalizedQuestion, type EmergencyNotice } from "./qa/types.ts";
 import { upstreamUrl } from "./upstream.ts";
 import { authConfigured, authenticate, jsonError, type AuthResult, type Deps, type Env, type LogEntry } from "./worker.ts";
+import { ALERT_KINDS, recordAlert } from "./family.ts";
 
 export const CHECKIN_PROMPT = CHECKIN_REPLY_PROMPT_FILE.replace(/\n+$/u, "");
 export const CHECKIN_PROMPT_VERSION = "checkin-reply.ko/draft-2026-12-07";
@@ -456,6 +457,7 @@ export async function handleCheckin(request: Request, env: Env, deps: Deps): Pro
   let upstreamStatus: number | null = null;
   let checkin: LogEntry["checkin"];
   let historyWrite: LogEntry["history_write"];
+  let familyAlert: string | undefined;
   const finish = (status: number, outcome: LogEntry["outcome"]) =>
     deps.log({
       status,
@@ -466,6 +468,7 @@ export async function handleCheckin(request: Request, env: Env, deps: Deps): Pro
       route: "checkin_reply",
       ...(checkin ? { checkin } : {}),
       ...(historyWrite ? { history_write: historyWrite } : {}),
+      ...(familyAlert ? { family_alert: familyAlert } : {}),
     });
   const outdated = () => {
     finish(409, "consent_version_outdated");
@@ -485,7 +488,7 @@ export async function handleCheckin(request: Request, env: Env, deps: Deps): Pro
     return jsonError(503, "upstream_error");
   }
   const db = env.DB;
-  let auth: AuthResult | null;
+  let auth: AuthResult | "wrong_role" | null;
   try {
     auth = await authenticate(request, env, deps.now());
   } catch {
@@ -493,6 +496,10 @@ export async function handleCheckin(request: Request, env: Env, deps: Deps): Pro
     return jsonError(503, "upstream_error");
   }
   // The check-in stores health data for an account: the legacy install token (no user) is not enough.
+  if (auth === "wrong_role") {
+    finish(403, "wrong_role");
+    return jsonError(403, "wrong_role");
+  }
   if (auth === null || auth.userId === null) {
     finish(401, "unauthorized");
     return jsonError(401, "unauthorized");
@@ -588,6 +595,26 @@ export async function handleCheckin(request: Request, env: Env, deps: Deps): Pro
         } catch {
           checkin.summary_write = "failed";
         }
+      }
+    }
+  }
+
+  // The server's own emergency check stopped the reply: the family alert under the turn id (design §4.4), so the app's
+  // report of the same turn is a duplicate. Recorded only while sharing is on and a family is linked.
+  if (result.intent === "emergency") {
+    const code = (result.lines[0]?.notice as { code?: unknown } | null | undefined)?.code;
+    if (typeof code === "string" && Object.hasOwn(ALERT_KINDS, code)) {
+      try {
+        const alert = await recordAlert(db, deps, {
+          userId,
+          alertId: req.turnId,
+          code,
+          source: req.slot === "morning" ? "checkin_morning" : "checkin_night",
+          detectedAt: deps.now(),
+        });
+        familyAlert = alert.duplicate ? `duplicate:${alert.push}` : alert.status === "sharing_off" ? "sharing_off" : alert.push;
+      } catch {
+        familyAlert = "failed";
       }
     }
   }

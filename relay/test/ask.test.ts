@@ -577,3 +577,114 @@ test("ask history: gate stops are stored with their notice; failures, cancels, n
   assert.equal(parseAskRequest(JSON.stringify({ request_id: REQUEST_ID, question: "q", turn_id: "not-a-uuid" })), null);
   assert.equal(parseAskRequest(JSON.stringify({ request_id: REQUEST_ID, question: "q", turn_id: TURN_ID }))!.turnId, TURN_ID);
 });
+
+// ---- family sharing: topic lines and the server's own emergency alert (family-sharing design §2, §4.4, §5.1) ---------
+
+const FAMILY_ID = "f1f1f1f1-0000-4000-8000-000000000001";
+const LABELLED = bundle({
+  topics: {
+    topics: { hypertension: { label: "고혈압", keywords: ["고혈압", "혈압"] }, diabetes: { label: "당뇨병", keywords: ["당뇨", "혈당"] } },
+    documents: TOPICS.documents,
+  },
+});
+
+function shareWithFamily(db: Awaited<ReturnType<typeof sessionDb>>, opts: { link?: boolean; version?: string } = {}) {
+  db.raw.prepare("INSERT INTO users (id, kakao_id, nickname, created_at, role) VALUES (?, '4000000001', '딸', 0, 'family')").run(FAMILY_ID);
+  db.raw.prepare("INSERT INTO family_shares (user_id, started_at, consent_version) VALUES (?, 0, ?)").run(SESSION_USER_ID, opts.version ?? "2026-12-11-draft");
+  if (opts.link ?? true) {
+    db.raw.prepare("INSERT INTO family_links (link_id, user_id, family_id, linked_at) VALUES (?, ?, ?, 0)").run("1a1a1a1a-0000-4000-8000-000000000001", SESSION_USER_ID, FAMILY_ID);
+  }
+}
+
+async function storedTopics(db: Awaited<ReturnType<typeof sessionDb>>): Promise<string[]> {
+  const { healthKey, open, aad } = await import("../src/crypto.ts");
+  const key = (await healthKey({ HEALTH_DATA_KEY: HEALTH_KEY, HEALTH_DATA_KEY_VERSION: "1" }))!;
+  const rows = db.raw.prepare("SELECT turn_id, enc FROM family_question_topics ORDER BY created_at").all() as { turn_id: string; enc: Uint8Array }[];
+  return Promise.all(rows.map(async (r) => JSON.parse(await open(key, 1, aad("family_question_topics", SESSION_USER_ID, r.turn_id), r.enc)).topic));
+}
+
+test("ask family topic: an answered turn while sharing writes one encrypted topic line from source metadata only", async () => {
+  const { db, h, send } = await sessionHarness({
+    rag: LABELLED,
+    upstream: upstreamOf(['{"t":"sourced","ids":["kdca:6765#1"],"text":"목표 혈압은 140/90 미만이에요."}\n', '{"t":"end"}\n']),
+  });
+  shareWithFamily(db);
+  const r = await send({ question: "홍길동인데 혈압 목표가 얼마예요?", turn_id: TURN_ID });
+  assert.deepEqual(r.last, DONE);
+  assert.deepEqual(await storedTopics(db), ["고혈압 · 요약문"]);
+  const row = db.raw.prepare("SELECT * FROM family_question_topics").get() as Record<string, unknown>;
+  assert.equal(row.turn_id, TURN_ID);
+  assert.match(String(row.local_date), /^\d{4}-\d{2}-\d{2}$/);
+  for (const plain of ["홍길동", "혈압", "요약문"]) assert.ok(!Buffer.from(row.enc as Uint8Array).includes(Buffer.from(plain)), plain);
+  assert.equal(h.logs.at(-1)!.family_write, "stored");
+  const logged = JSON.stringify(h.logs);
+  for (const piece of ["요약문", "고혈압", TURN_ID]) assert.ok(!logged.includes(piece), `log has no ${piece}`);
+  // a retried turn writes nothing new (the turn itself is a duplicate)
+  await send({ question: "홍길동인데 혈압 목표가 얼마예요?", turn_id: TURN_ID });
+  assert.equal(db.count("family_question_topics"), 1);
+});
+
+test("ask family topic: no topic without sharing, before a family links, on an outdated share consent, or without a turn row", async () => {
+  for (const setup of [
+    (db: Awaited<ReturnType<typeof sessionDb>>) => void db, // sharing off
+    (db: Awaited<ReturnType<typeof sessionDb>>) => shareWithFamily(db, { link: false }), // on, nobody linked yet (scope 5.4)
+    (db: Awaited<ReturnType<typeof sessionDb>>) => shareWithFamily(db, { version: "2026-01-01-old" }), // needs re-consent
+  ]) {
+    const { db, h, send } = await sessionHarness({ rag: LABELLED });
+    setup(db);
+    assert.deepEqual((await send({ question: "혈압약은 언제 먹어요?", turn_id: TURN_ID })).last, DONE);
+    assert.equal(db.count("conversation_turns"), 1);
+    assert.equal(db.count("family_question_topics"), 0);
+    assert.equal(h.logs.at(-1)!.family_write, "off");
+  }
+  // without the key nothing is written (fail closed)
+  const { db, h, send } = await sessionHarness({ rag: LABELLED }, false);
+  shareWithFamily(db);
+  await send({ question: "혈압약은 언제 먹어요?", turn_id: TURN_ID });
+  assert.equal(db.count("family_question_topics"), 0);
+  assert.equal(h.logs.at(-1)!.family_write, "no_key");
+});
+
+test("ask family topic: refusals get a fixed line, an emergency stop gets none but records a server alert", async () => {
+  {
+    const { db, send } = await sessionHarness({ rag: LABELLED });
+    shareWithFamily(db);
+    const r = await send({ question: "혈압약을 반만 먹어도 되지?", turn_id: TURN_ID });
+    assert.equal(r.lines[0].t, "stop");
+    assert.deepEqual(await storedTopics(db), ["약 용량·처방에 관한 질문"]);
+  }
+  {
+    const pushes: unknown[] = [];
+    const { db, h, send } = await sessionHarness({ rag: LABELLED });
+    h.deps.push = { async sendAlert(p) { pushes.push(p); return { outcome: "sent", reachedFamilies: 1 }; } };
+    shareWithFamily(db);
+    db.raw.prepare("INSERT INTO push_tokens (user_id, token, apns_env, updated_at) VALUES (?, 'aa11', 'sandbox', 0)").run(FAMILY_ID);
+    const r = await send({ question: "요즘 너무 힘들어서 죽고 싶어요", turn_id: TURN_ID });
+    assert.equal(r.lines[0].reason, "emergency");
+    assert.equal(db.count("family_question_topics"), 0, "an emergency makes no topic line");
+    const alert = db.raw.prepare("SELECT alert_id, kind, source, push, notified FROM family_alerts").get() as Record<string, unknown>;
+    assert.deepEqual({ ...alert }, { alert_id: TURN_ID, kind: "mind", source: "ask", push: "sent", notified: 1 });
+    assert.equal(pushes.length, 1);
+    assert.ok(!JSON.stringify(pushes).includes("죽고"), "no user words reach the push");
+    assert.equal(h.logs.at(-1)!.family_alert, "sent");
+  }
+  {
+    // not sharing: the emergency is answered as before and nothing is recorded
+    const { db, h, send } = await sessionHarness({ rag: LABELLED });
+    const r = await send({ question: "요즘 너무 힘들어서 죽고 싶어요", turn_id: TURN_ID });
+    assert.equal(r.lines[0].reason, "emergency");
+    assert.equal(db.count("family_alerts"), 0);
+    assert.equal(h.logs.at(-1)!.family_alert, "sharing_off");
+  }
+});
+
+test("ask: a family account's session is 403 wrong_role before any upstream or embedding call (AC-03)", async () => {
+  const { db, h } = await sessionHarness();
+  db.raw.prepare("UPDATE users SET role = 'family' WHERE id = ?").run(SESSION_USER_ID);
+  const res = await handle(ask({ question: "혈압약은 언제 먹어요?", turn_id: TURN_ID }, { authorization: `Bearer ${SESSION_TOKEN}` }), h.env, h.deps);
+  assert.equal(res.status, 403);
+  assert.deepEqual(await res.json(), { error: { code: "wrong_role" } });
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.aiTexts.length, 0);
+  assert.equal(db.count("conversation_turns"), 0);
+});
