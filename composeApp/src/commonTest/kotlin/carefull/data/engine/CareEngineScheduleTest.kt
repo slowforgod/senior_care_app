@@ -23,10 +23,12 @@ import carefull.domain.care.ScheduleId
 import carefull.domain.care.ScheduleView
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.test.Test
@@ -394,6 +396,47 @@ class CareEngineScheduleTest {
         val after = s.snap().occurrencesOf(two).filter { local(it.scheduledAt).date == today && local(it.scheduledAt).hour == 8 }
         assertEquals(before, after, "schedule 2 was never notified about this dose, so it gets no Responded dose")
         assertTrue(after.none { it.systemStatus == SystemStatus.Responded })
+    }
+
+    // The occurrences are stored for today and tomorrow only, so a notification three days on has no stored dose to match.
+    private val fireDay = LocalDate(2026, 12, 14)
+
+    private fun CareSnapshot.dosesOn(s: ScheduleView, date: LocalDate, hour: Int) =
+        occurrencesOf(s).filter { local(it.scheduledAt).date == date && local(it.scheduledAt).hour == hour }
+
+    @Test
+    fun aScheduleEditedAfterTheNotificationFiredStillRecordsItsButtonAnswer() = runTest {
+        val s = store()
+        s.save(listOf(fixed(8))).ok()
+        s.save(listOf(fixed(8)), period = MedicationPeriod(today, today.plus(10, DateTimeUnit.DAY))).ok()
+        // the 08:00 notification fired on fireDay for both; at 08:10 schedule 2's end date is changed
+        s.save(listOf(fixed(8)), schedule = s.snap().schedule(2).id, period = MedicationPeriod(today, today.plus(20, DateTimeUnit.DAY)), now = at(fireDay, 8, 10)).ok()
+        assertTrue(s.snap().dosesOn(s.snap().schedule(2), fireDay, 8).isEmpty(), "no stored dose to match")
+        s.recordAlarmResult(RecordAlarmResultCommand(id(), at(fireDay, 8, 20), "alarm:fixed_time:08:00", at(fireDay, 8), zone, UserResult.Taken)).ok()
+        assertEquals(UserResult.Taken, s.snap().dosesOn(s.snap().schedule(2), fireDay, 8).single().userResult)
+        assertEquals(UserResult.Taken, s.snap().dosesOn(s.snap().schedule(1), fireDay, 8).single().userResult)
+    }
+
+    @Test
+    fun aScheduleCreatedAfterTheNotificationFiredIsNotRecordedEvenOnADayWithoutStoredDoses() = runTest {
+        val s = store()
+        s.save(listOf(fixed(8))).ok()
+        s.save(listOf(fixed(8)), now = at(fireDay, 8, 10)).ok()
+        s.recordAlarmResult(RecordAlarmResultCommand(id(), at(fireDay, 8, 20), "alarm:fixed_time:08:00", at(fireDay, 8), zone, UserResult.Taken)).ok()
+        assertTrue(s.snap().dosesOn(s.snap().schedule(1), fireDay, 8).single().userResult == UserResult.Taken)
+        assertTrue(s.snap().dosesOn(s.snap().schedule(2), fireDay, 8).isEmpty())
+    }
+
+    @Test
+    fun anAlarmMovedIntoTheSlotAfterTheNotificationFiredIsNotRecorded() = runTest {
+        val s = store()
+        s.save(listOf(fixed(8))).ok()
+        s.save(listOf(fixed(9))).ok()
+        // at 08:10 schedule 2's alarm moves from 09:00 to 08:00; the 08:00 notification never covered it
+        s.save(listOf(fixed(8)), schedule = s.snap().schedule(2).id, now = at(fireDay, 8, 10)).ok()
+        s.recordAlarmResult(RecordAlarmResultCommand(id(), at(fireDay, 8, 20), "alarm:fixed_time:08:00", at(fireDay, 8), zone, UserResult.Taken)).ok()
+        assertEquals(UserResult.Taken, s.snap().dosesOn(s.snap().schedule(1), fireDay, 8).single().userResult)
+        assertTrue(s.snap().dosesOn(s.snap().schedule(2), fireDay, 8).isEmpty())
     }
 
     @Test

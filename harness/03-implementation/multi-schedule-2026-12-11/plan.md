@@ -154,3 +154,16 @@ RED(fc8be24 코드, 새 테스트만 추가한 상태): `iosX64Test --tests Noti
 전체 검증(후보 38edbd1): `ANDROID_HOME=~/Library/Android/sdk SQLCIPHER_ARCHIVE_SOURCE=build/third-party/SQLCipher.swift-4.10.0.tar.gz lockf -k /private/tmp/carefull-sim.lock ./gradlew :composeApp:iosX64Test` → 684 tests, 4 failed(알려진 환경: RealAnswerReplay, GoldenQuestions×2, RefusalTestSet), 0 skipped. `./gradlew :composeApp:compileDebugKotlinAndroid :composeApp:compileDebugUnitTestKotlinAndroid :composeApp:testDebugUnitTest` → BUILD SUCCESSFUL, 572 tests, 0 실패. UI 테스트는 알림 본문을 참조하지 않아 미실행.
 
 남은 위험: 오늘 시작 전(미래 시작)이면서 종료일 없는 일정만 있는 슬롯은 Daily가 시작 전에 울리므로 기존처럼 날짜별 one-shot이며(예산 안 최대 약 47일), 그 뒤 앱을 열지 않으면 멈춘다. 이 경우는 요청 범위 밖이라 두었다. 알림 버튼의 R2 판정은 일정 알람·기간 record가 알림 뒤 다시 저장되면(고치기) 새 회차를 만들지 않는 쪽으로 보수적이다.
+
+## 13. Attempt 3 (Code Review round 2 PASS의 잔여 P2·P3 수정, 시작 6511e9f)
+
+| finding | 변경 | 테스트 |
+|---|---|---|
+| P2(의료 안전): 같은 시각에 오늘 진행 중인 일정 A(종료일 있음)와 나중에 시작하는 종료일 없는 B가 있으면 날짜별 one-shot만 남아 앱을 안 열면 B 알람이 멈춤 | `layOut`: 오늘 진행 중인 구성원이 있고 종료일 없는 구성원(진행 중이거나 나중 시작)이 있으면 슬롯을 Daily 하나로 둔다(본문 `약 드실 시간이에요`, 번호 없음). A 종료 후 B 시작 전 공백에는 일반 문구로 울릴 수 있음(README의 대체 매일 알람과 같은 성격, README 문구 보강) | `NotificationPlannerTest`: `aRunningScheduleAndALaterOpenEndedOneSharingASlotKeepOneGenericDaily`, `theSameWithFourSuchSlotsKeepsFourGenericDailies` |
+| P3: 알림 뒤 고친 일정(종료일 변경)의 버튼 응답이 저장 회차가 없으면 버려짐 | `existedAt`: record `updatedAt` 대신 `state.history`로 판정. 알람 record에 firedAt 이전 버전이 있고 그 payload가 같은 슬롯이며, 일정 period record에도 firedAt 이전 버전이 있어야 함 | `CareEngineScheduleTest`: `aScheduleEditedAfterTheNotificationFiredStillRecordsItsButtonAnswer`(수정 후 기록됨), `aScheduleCreatedAfterTheNotificationFiredIsNotRecordedEvenOnADayWithoutStoredDoses`, `anAlarmMovedIntoTheSlotAfterTheNotificationFiredIsNotRecorded`(기록 안 됨) |
+
+RED(새 테스트만 추가): 두 클래스 60개 중 3 실패(P2 2, P3 편집 1; 나머지 둘은 보호용), 로그 scratchpad `a3-red.log`. GREEN: 같은 두 클래스 BUILD SUCCESSFUL.
+
+전체 검증: `iosX64Test`(lockf) 689 tests, 4 failed(알려진 환경: RealAnswerReplay, GoldenQuestions×2, RefusalTestSet). Android `compileDebugKotlinAndroid compileDebugUnitTestKotlinAndroid testDebugUnitTest --rerun` BUILD SUCCESSFUL.
+
+남은 위험(기존 동작 유지): 오늘 진행 중인 구성원이 없고 모든 구성원이 나중에 시작하는 슬롯은 시작 전에 Daily가 울리지 않도록 날짜별 one-shot이며, 종료일 없는 구성원이 있으면 예산 안(약 47일, 슬롯 4개면 약 12일) 뒤 앱을 열지 않으면 멈춘다. `existedAt`의 슬롯 확인은 알람 payload 기준이라 식사 시각 변경은 반영하지 않는다.

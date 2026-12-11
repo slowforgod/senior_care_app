@@ -176,6 +176,25 @@ class NotificationPlannerTest {
     }
 
     @Test
+    fun aRunningScheduleAndALaterOpenEndedOneSharingASlotKeepOneGenericDaily() {
+        val s = snapshot(listOf(schedule(1, uuid(1), MedicationPeriod(today, day(30)), time(8)), schedule(2, uuid(2), MedicationPeriod(day(10), null), time(8))))
+        val doses = plan(s).filter { !isFollowUp(it) && it.alarmKey == "alarm:fixed_time:08:00" }
+        assertEquals(1, doses.size, doses.toString())
+        assertTrue(doses.single().trigger is NotificationTrigger.Daily, "otherwise the later open-ended alarm stops after the last one-shot")
+        assertEquals(NotificationPlanner.BODY, doses.single().body)
+    }
+
+    @Test
+    fun theSameWithFourSuchSlotsKeepsFourGenericDailies() {
+        val times = (0 until 4).map { time(6 + it, 30) }.toTypedArray()
+        val s = snapshot(listOf(schedule(1, uuid(1), MedicationPeriod(today, day(30)), *times), schedule(2, uuid(2), MedicationPeriod(day(10), null), *times)))
+        val doses = plan(s).filter { !isFollowUp(it) && it.alarmKey != null }
+        assertEquals(4, doses.size)
+        assertTrue(doses.all { it.trigger is NotificationTrigger.Daily })
+        assertTrue(doses.all { it.body == NotificationPlanner.BODY })
+    }
+
+    @Test
     fun theSameHoldsWithSixSlotsAndEveryOpenEndedAlarmStaysDaily() {
         val times = (0 until 6).map { time(6 + it, 30) }.toTypedArray()
         val s = snapshot(

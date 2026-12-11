@@ -229,9 +229,13 @@ object NotificationPlanner {
                 )
             }
             if (changes.isEmpty()) return@mapNotNull null
-            // a member running today with no end date keeps a repeating request: dated one-shots would stop after the
-            // last one if the app is never opened, and a daily next to them would ring twice (R1)
-            if (slot.members.any { it.period.endDate == null && it.period.startDate <= today }) return@mapNotNull null
+            // an open-ended member (running or starting later) next to a member running today keeps one repeating request:
+            // dated one-shots would stop after the last one if the app is never opened, and a daily next to them would
+            // ring twice (R1). It may ring generically in a gap before the later member starts, like the fallback daily
+            // alarm until the app is opened. A slot whose members all start later keeps dated one-shots (it must not ring
+            // before the start).
+            val runningToday = slot.members.any { it.period.startDate <= today && (it.period.endDate?.let { e -> e >= today } ?: true) }
+            if (runningToday && slot.members.any { it.period.endDate == null }) return@mapNotNull null
             val first = slot.members.minOf { maxOf(today, it.period.startDate) }
             val ends = slot.members.map { it.period.endDate }
             val need = if (ends.all { it != null }) first.daysUntil(ends.filterNotNull().max()) + 1 else UNBOUNDED

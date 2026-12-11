@@ -327,7 +327,7 @@ object CareEngine {
                 anyAlarm = true
                 if (key in nearbyStored) continue
                 // a schedule saved or edited after the notification fired was never notified about it: no new dose (R2)
-                if (!existedAt(state, schedule.sid, key, cmd.firedAt)) continue
+                if (!existedAt(state, schedule.sid, key, cmd.firedAt, ::inSlot)) continue
                 val candidate = try {
                     listOf(fireDate.plus(-1, DateTimeUnit.DAY), fireDate, fireDate.plus(1, DateTimeUnit.DAY))
                         .flatMap { AlarmCalculator.occurrencesOn(alarm, meals, it, cmd.zone) }
@@ -425,13 +425,19 @@ object CareEngine {
         return out
     }
 
-    /** The alarm record [alarmLogicalKey] and the period of schedule [sid] were both last written at or before [at]. */
-    private fun existedAt(state: CareState, sid: String?, alarmLogicalKey: String, at: Instant): Boolean =
-        state.records.values.none { r ->
-            val p = r.payload
-            val mine = r.logicalKey == alarmLogicalKey || (p is SyncPayload.MedicationPeriod && p.scheduleId == sid)
-            mine && r.updatedAt > at
-        }
+    /**
+     * The schedule and its alarm already existed at [at], judged from the record history (a later edit of the schedule
+     * does not undo it): the alarm record [alarmLogicalKey] has a version written at or before [at] whose payload was
+     * in this slot ([inSlot]), and the period record of [sid], if there is one, has a version at or before [at].
+     */
+    private fun existedAt(state: CareState, sid: String?, alarmLogicalKey: String, at: Instant, inSlot: (AlarmSetting) -> Boolean): Boolean {
+        fun versionAt(recordId: String) = state.history.filter { it.recordId == recordId && it.at <= at }.maxByOrNull { it.revision }
+        val alarmRecords = state.records.values.filter { it.logicalKey == alarmLogicalKey }
+        val alarmThen = alarmRecords.any { r -> versionAt(r.recordId)?.payload?.let(::alarmSettingOf)?.let(inSlot) == true }
+        if (!alarmThen) return false
+        val periodRecords = state.records.values.filter { val p = it.payload; p is SyncPayload.MedicationPeriod && p.scheduleId == sid }
+        return periodRecords.all { versionAt(it.recordId) != null }
+    }
 
     private fun mealsOf(state: CareState): Map<MealSlot, LocalTime> =
         state.records.values.mapNotNull { it.payload as? SyncPayload.MealTime }.associate { it.mealSlot to LocalTime.parse(it.localTime) }
