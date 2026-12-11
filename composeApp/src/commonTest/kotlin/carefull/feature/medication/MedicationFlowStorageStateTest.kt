@@ -134,6 +134,8 @@ class MedicationFlowStorageStateTest {
         )
         assertTrue(store.saveSchedule(mixed) is MutationResult.Success)
         val vm = MedicationFlowViewModel(store, clock, Sequence(100), eager())
+        assertTrue(!vm.state.value.alarmReviewNeeded, "nothing is edited until a schedule is opened")
+        vm.editFirstSchedule()
         assertTrue(vm.state.value.alarmReviewNeeded)
         assertEquals(mapOf(MealSlot.Breakfast to "08:00", MealSlot.Lunch to "12:30"), vm.state.value.mealInputs)
         assertEquals(2, vm.state.value.snapshot.allAlarms.size)

@@ -94,6 +94,7 @@ class MedicationTimesFlowTest {
 
         val relaunched = vm(store)
         advanceUntilIdle()
+        relaunched.editFirstSchedule()
         assertEquals(2, relaunched.doseCountOf())
         assertEquals(listOf("08:00", "21:00"), relaunched.timesOf())
     }
@@ -112,6 +113,7 @@ class MedicationTimesFlowTest {
 
         val again = vm(store)
         advanceUntilIdle()
+        again.editFirstSchedule()
         assertTrue(!again.state.value.alarmReviewNeeded)
         again.onPeriodDaysChanged("7") // only the period changes
         again.save()

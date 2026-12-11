@@ -78,6 +78,7 @@ class MedicationPeriodViewModelTest {
         advanceUntilIdle()
         val second = vm(store)
         advanceUntilIdle()
+        second.editFirstSchedule()
         assertEquals(today, second.state.value.periodStart)
         assertEquals("14", second.state.value.periodDaysText)
         assertEquals(false, second.state.value.noEndDate)
