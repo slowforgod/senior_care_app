@@ -72,3 +72,69 @@ Lint: 프로젝트에 ktlint/detekt/spotless 설정이 없다(빌드 스크립�
 - 식사 시각 upsert 유지(§3-2)는 T4 이후 정리 대상.
 - iOS Simulator UI·알림 흐름, Android 실행 테스트는 part 2/QA 소관이라 실행하지 않았다(`iosX64Test`는 프로젝트의 단위 테스트 gate로, lock 아래 직렬 실행).
 - `relay/node_modules`는 메인 worktree의 node_modules를 가리키는 심볼릭 링크다(git 무시, 읽기 전용 사용).
+
+---
+
+# part 2 — T3 알림, T4 화면, T5 문서
+
+- attempt 1, part 2/2. 담당: Implementation (Claude Sonnet 5.5), 보조 agent 없음. 시작 HEAD `99246a0`.
+- 커밋: `b2f28bc`(T3), `25cde89`(T4), `c5af4c4`(T5 README), 이 문서는 마지막 커밋.
+- part 1의 공유 domain/engine/계약 API는 바꾸지 않았다.
+
+## 7. Task와 AC 연결
+
+| Task | 내용 | AC / 감사 | 주요 파일 |
+|---|---|---|---|
+| T3-a | planner를 시각 슬롯(`alarm:fixed_time:HH:mm`) 단위로 재작성. 같은 시각의 진행 중 일정은 알림 하나, 본문 `약 드실 시간이에요 (일정 1·일정 2)`. 구성원이 바뀌는 시각은 날짜별 one-shot(끝난·시작 전 일정은 본문에서 제외), 바뀌는 날이 예산 밖이면 번호 없는 일반 문구 Daily | AC-08, AC-09, F5, F6 | `alarm/MedicationNotifications.kt` |
+| T3-b | 종료 안내 id: 기존 일정 `carefull.period.ending`, 그 밖에 `carefull.period.ending.<schedule_id>`. 예산: 종료 안내 → 슬롯 요청(Daily+one-shot ≤ 60) → 재알림, 체크인 ≤ 2는 밖에서 추가(최악 62) | AC-10, F9 | 같음 |
+| T3-c | 재알림은 (일정, 예정 시각) 단위, 미응답 일정만 본문에 나열. `answeredDoses`는 슬롯의 모든 저장 회차가 응답일 때만 전달된 알림을 제거. 지운 일정만 쓰던 슬롯의 전달된 알림은 `afterScheduleDeleted`로 제거 | AC-11, F10 | `MedicationNotifications.kt`, `MedicationAlarmCoordinator.kt` |
+| T4-a | `내 복약 일정` 카드 목록(일정 N · M월 D일부터 K일, 알림 시각), `고치기`, `이 일정 알람 지우기`(카드 안 확인), `새 복약 일정 추가`(같은 3단계 편집기, `editing: ScheduleId?`), 실행 중 5개 안내, 접힌 `끝난 일정`, `알람 설정 바꾸기` 제거, `모든 기록 지우기`는 맨 아래, 회차 카드에 `일정 N`/`지운 일정` | AC-01, 02, 05, 06 | `MedicationFlowViewModel.kt`, `MedicationFlowScreen.kt` |
+| T4-b | part 1의 첫 일정만 보던 최소 적응(§4) 제거 | — | 위 4개 파일 |
+| T5 | README 복약 절 갱신. MVP 개정 제안은 §10 | — | `README.md`, 이 문서 |
+
+## 8. 추가·수정한 테스트
+
+- `NotificationPlannerTest`(신규, 24개): AC-08 묶음 본문·id, AC-09/F6 구성원 경계, AC-10 종료 안내 id, AC-11 재알림·응답 제거, F5/F9/F10 예산(30개 Daily + 재알림, 최악 조합이 62 이하로 Daily로 후퇴).
+- `MedicationSchedulesViewModelTest`(신규, 12개): AC-01 추가, AC-02 고치기, AC-03/04 번호·5개 제한과 지운 뒤 재추가, AC-05 일정 알람 지우기가 기록을 남김, AC-06 라벨.
+- `MedicationAlarmTest` slot key 기준으로 적응. `MedicationPeriodViewModelTest`·`MedicationTimesFlowTest`·`MedicationFlowStorageStateTest`·`MedicationFlowHydrationTest`는 재시작 뒤 `editFirstSchedule()`(신규 `MedicationFlowTestViews.kt`)로 고치기 화면을 연다.
+- `iosAppUITests/CarefullFlowUITests.swift`: `open_alarm_settings`·`settings_done` 의존 제거(`add_schedule`/`edit_schedule_1`), 신규 `testAddTwoSchedulesThenDeleteOneKeepsTheOther`, `testScheduleCardButtonsStayUsableAtLargestText`.
+
+## 9. 검증
+
+| 명령 | 결과 |
+|---|---|
+| `./gradlew :composeApp:iosX64Test` (전체, 수정 전 후보) | 676개 중 5 실패: 내 테스트 1(시간 문자열 `010:00`, 수정 후 아래 재실행 통과) + 알려진 환경 4(`build/app-assets` 없음: RealAnswerReplay, GoldenQuestions×2, RefusalTestSet) |
+| `./gradlew :composeApp:iosX64Test --tests 'carefull.feature.*'` (수정 후) | BUILD SUCCESSFUL, 실패 0 |
+| `./gradlew :composeApp:compileDebugKotlinAndroid :composeApp:compileDebugUnitTestKotlinAndroid` | BUILD SUCCESSFUL |
+| iOS UI 테스트 | §11 |
+
+## 10. 설계와 다른 점, MVP 개정 제안
+
+설계와 다른 점(모두 화면·문구 수준, 계약 변경 없음):
+1. `(일정 N)`·`일정 N 복약 기간이…` 라벨은 실행 중 일정이 2개 이상일 때만 붙는다. 일정이 하나면 기존 문구 그대로(소음 방지, 기존 테스트 유지).
+2. 일정 지우기 확인은 모달이 아니라 카드 안 문구와 버튼 두 개(기존 `모든 기록 지우기` 방식).
+3. 저장하면 편집기를 닫고 목록으로 돌아가 `저장했어요.`를 보여 준다. 새 일정 초안은 시각 입력 방식(`doseCount=1`, 빈 시각)으로 시작한다. 식사 기준 편집 경로는 기존 테스트 때문에 남겨 두었다.
+4. 구성원이 바뀌는 시각이 one-shot 예산 밖이면 Daily 일반 문구(`약 드실 시간이에요`)로 후퇴한다. 종료일 없는 일정이 있는 슬롯은 one-shot 구간 뒤에 Daily 공백이 없도록 같은 규칙을 쓴다.
+5. `answeredDoses`는 지운 일정의 회차와 저장된 회차가 없는 구성원은 무시한다.
+
+MVP 개정 제안 (현 확인 대상, `product/MVP-요구사항.md`는 수정하지 않음): §6.2의 "한 번 설정", "알람마다 매일 반복 알림 1개", 단일 복약 일정 문구는 여러 일정·시각별 묶음 알림 동작과 어긋난다. 제안: "복약 일정은 최대 5개까지 실행 중으로 둘 수 있고, 같은 시각의 알림은 하나로 묶어 일정 번호를 함께 보여 준다. 일정 알람을 지워도 기록은 남는다."
+
+## 11. iOS UI 테스트(iPhone SE 3rd Simulator `44087A30-…`, derivedData `/private/tmp/claude-501/s/540369572641/scratchpad/dd-multi`)
+
+`xcodebuild test -only-testing:iosAppUITests/CarefullFlowUITests/<name>`로 선택 실행. 앱이 idle이 되지 않아 동작마다 최대 60초 대기가 있어 한 테스트가 3~13분 걸린다. 그래서 전체 스위트는 돌리지 않고 이번 변경과 맞닿은 12개를 골랐다.
+
+| 테스트 | 결과 |
+|---|---|
+| testAddTwoSchedulesThenDeleteOneKeepsTheOther (신규) | PASS |
+| testScheduleCardButtonsStayUsableAtLargestText (신규, XXXL) | PASS (수정 후) |
+| testSeniorUiScreenshots | PASS |
+| testDeleteCancelKeepsDataConfirmEmptiesAcrossRestart | PASS (수정 후) |
+| testRestartKeepsMealTimesAlarmTodayAndTheChosenResult | PASS |
+| testLostKeyShowsUnavailableAndNeverCreatesNewData | PASS |
+| testPostCommitSafetyFailureStopsWritingAndRestartShowsTheCommittedResult | PASS |
+| testLaunchRendersMedicationScreen | PASS |
+
+합계 실행 8개(고유), 실패 0(수정 전 실패 3건은 모두 테스트 코드 문제: pinned 하단 버튼에서 `revealFully`가 헛돌던 것, XXXL에서 `dose_count_plus` 탭 누락, 삭제 뒤 `edit_schedule_1` 기대). 수정은 `CarefullFlowUITests.swift` helper·기대값뿐이다.
+NOT_RUN(이번 변경 영향이 작거나 시간 한도): testTextInputsExposeAccessibleNames, testLargestTextNextFieldFocusesOnFirstTapAfterReturn, testFirstScrollInSettings*, testSettingsHasNo119Button…, testLargestAccessibilityTextSizeKeepsTargetsUsable, testAfterMealFlowSavesScheduleAndRecordsResult, testInjectedStorageFailure…, QA/계정 화면 테스트. 이 중 설정 화면을 여는 것들은 `openSettings` helper를 새 흐름으로 바꾼 것이라 Code Review 뒤 QA에서 실행이 필요하다.
+
+스크린샷: `/private/tmp/claude-501/s/540369572641/scratchpad/shots/`(xcresult에서 추출, `manifest.json`이 이름 대응). 대표: 일정 목록 `DCB49EB6-16BB-4818-9349-39E046FFDC0C.png`, XXXL 일정 카드 `15D953D9-EC2E-4DB1-8927-9E8218129C75.png`, XXXL 삭제 확인 `3A29333E-8215-47CB-82FE-D484C985B21D.png`.

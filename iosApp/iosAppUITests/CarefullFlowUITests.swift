@@ -95,6 +95,8 @@ final class CarefullFlowUITests: XCTestCase {
     private func revealFully(_ app: XCUIApplication, _ e: XCUIElement) {
         guard let area = ["medication_scroll", "settings_scroll"].map({ element(app, $0) }).first(where: { $0.exists }) else { return }
         waitForStableFrame(e, timeout: 6)
+        // A pinned bottom-bar button (save, previous step) lies outside the scroll area: there is nothing to scroll.
+        if e.isHittable && !area.frame.intersects(e.frame) { return }
         for _ in 0..<30 {
             let f = e.frame, a = area.frame
             let below = f.maxY > a.maxY - 1, above = f.minY < a.minY + 1
@@ -181,10 +183,12 @@ final class CarefullFlowUITests: XCTestCase {
     /// The medication tab's first screen (docs/ux/시니어-UX-UI-지침.md): "오늘 드실 약".
     private func homeTitle(_ app: XCUIApplication) -> XCUIElement { element(app, "today_heading") }
 
-    /// Home → alarm settings, then forward to [step] (1/3 기간, 2/3 식사 시간, 3/3 알람 방식).
-    private func openSettings(_ app: XCUIApplication, step: Int = 1) {
-        let open = element(app, "open_alarm_settings")
-        XCTAssertTrue(open.waitForExistence(timeout: 20), "open_alarm_settings missing")
+    /// Home → the schedule editor (새 복약 일정 추가, or 고치기 of 일정 1 with [edit]), then forward to [step]
+    /// (1/3 기간, 2/3 하루에 몇 번, 3/3 알림받을 시간).
+    private func openSettings(_ app: XCUIApplication, step: Int = 1, edit: Bool = false) {
+        let id = edit ? "edit_schedule_1" : "add_schedule"
+        let open = element(app, id)
+        XCTAssertTrue(open.waitForExistence(timeout: 20), "\(id) missing")
         scrollTo(app, open)
         waitForStableFrame(open, timeout: 6) // a tap during the swipe's fling only stops the scroll
         open.tap()
@@ -447,8 +451,7 @@ final class CarefullFlowUITests: XCTestCase {
         save.tap()
         XCTAssertTrue(keyboardGone(app), "keyboard still shown after Save")
         XCTAssertTrue(text(app, containing: "저장했어요.").waitForExistence(timeout: 20), "save success message missing")
-        element(app, "settings_done").tap()
-        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: 10))
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: 10), "saving must return to the schedule list")
         for t in ["08:30", "12:30", "18:30"] {
             let e = text(app, containing: "\(t) 예정")
             scrollTo(app, e)
@@ -507,7 +510,7 @@ final class CarefullFlowUITests: XCTestCase {
     /// 2/3 choose the doses a day (한 번 늘리기), 3/3 add that many "알림받을 시간" with 시간 추가 and type them.
     private func enterDoseTimes(_ app: XCUIApplication, _ times: [String]) {
         goToStep(app, 2)
-        for _ in 1..<times.count { element(app, "dose_count_plus").tap() }
+        for _ in 1..<times.count { tapStable(app, element(app, "dose_count_plus")) }
         goToStep(app, 3)
         for _ in 1..<times.count { tapStable(app, element(app, "add_time")) }
         for (i, t) in times.enumerated() { typeAndCommit(app, "time_\(i)", t) } // the pinned buttons move while the keyboard goes down
@@ -518,8 +521,7 @@ final class CarefullFlowUITests: XCTestCase {
         enterDoseTimes(app, ["08:30", "12:30", "18:30"])
         tapStable(app, element(app, "save"))
         XCTAssertTrue(text(app, containing: "저장했어요.").waitForExistence(timeout: 20), "save success message missing")
-        element(app, "settings_done").tap()
-        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: 10))
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: 10), "saving must return to the schedule list")
     }
 
     private func chooseResultForFirstAlarm(_ app: XCUIApplication, _ wire: String, message: String) {
@@ -529,7 +531,7 @@ final class CarefullFlowUITests: XCTestCase {
 
     /// The three "알림받을 시간" (3/3) as the settings show them after a restart ("" when empty).
     private func savedSettings(_ app: XCUIApplication) -> [String] {
-        openSettings(app, step: 3)
+        openSettings(app, step: 3, edit: true)
         let times = (0..<3).map { element(app, "time_\($0)").exists ? fieldValue(app, "time_\($0)") : "" }
         closeSettings(app)
         return times
@@ -598,8 +600,12 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertTrue(text(app, containing: "안전하게 저장할 수 없어").waitForExistence(timeout: 20), "unavailable message missing")
         XCTAssertFalse(text(app, containing: "기록했어요.").exists, "success shown although storage became unavailable")
         XCTAssertFalse(firstResult(app, "skipped").isEnabled, "result buttons must stay disabled")
-        openSettings(app, step: 3)
-        XCTAssertFalse(element(app, "save").isEnabled, "writes must stay disabled")
+        let add = element(app, "add_schedule")
+        scrollTo(app, add)
+        XCTAssertFalse(add.isEnabled, "writes must stay disabled: no new schedule")
+        let edit = element(app, "edit_schedule_1")
+        scrollTo(app, edit)
+        XCTAssertFalse(edit.isEnabled, "writes must stay disabled: no editing")
         screenshot(app, "13-committed-unavailable")
 
         app.terminate()
@@ -620,8 +626,9 @@ final class CarefullFlowUITests: XCTestCase {
         lost.launch()
         XCTAssertTrue(text(lost, containing: "안전하게 저장할 수 없어").waitForExistence(timeout: launchTimeout), "unavailable message missing")
         XCTAssertFalse(text(lost, containing: "오늘 예정된 알람이 없어요.").exists, "an empty-state claim would be false")
-        openSettings(lost, step: 3)
-        XCTAssertFalse(element(lost, "save").isEnabled, "save must be disabled")
+        let add = element(lost, "add_schedule")
+        scrollTo(lost, add)
+        XCTAssertFalse(add.isEnabled, "adding a schedule must be disabled")
         XCTAssertFalse(text(lost, containing: "저장했어요.").exists)
         let delete = element(lost, "delete_all")
         scrollTo(lost, delete)
@@ -642,7 +649,6 @@ final class CarefullFlowUITests: XCTestCase {
         enterScheduleAndSave(app)
         chooseResultForFirstAlarm(app, "taken", message: "기록했어요.")
 
-        openSettings(app, step: 3)
         tapStable(app, element(app, "delete_all"))
         XCTAssertTrue(text(app, containing: "되돌릴 수 없어요").exists, "the confirmation must say it cannot be undone")
         tapStable(app, element(app, "cancel_delete"))
@@ -650,13 +656,15 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertTrue(text(app, containing: "08:30 약 먹음").waitForExistence(timeout: 20), "cancelled delete must keep data")
         XCTAssertEqual(savedSettings(app)[0], "08:30")
 
-        openSettings(app, step: 3)
         tapStable(app, element(app, "delete_all"))
         tapStable(app, element(app, "confirm_delete"))
         XCTAssertTrue(text(app, containing: "모든 기록을 지웠어요.").waitForExistence(timeout: 20))
         restart(app)
         XCTAssertTrue(text(app, containing: "오늘 예정된 알람이 없어요.").waitForExistence(timeout: 20), "data came back after delete+restart")
-        XCTAssertEqual(savedSettings(app)[0], "")
+        let empty = element(app, "empty_schedules")
+        scrollTo(app, empty)
+        XCTAssertTrue(empty.exists, "no schedule is left after delete+restart")
+        XCTAssertFalse(element(app, "edit_schedule_1").exists, "the deleted schedule must not come back")
         XCTAssertFalse(text(app, containing: "08:30 약").exists)
         screenshot(app, "15-after-delete-restart")
     }
@@ -812,6 +820,87 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertTrue(element(app, "account_withdraw").exists, "withdrawal not offered again after the failure")
         screenshot(app, "auth-04-withdraw-failed-kept")
     }
+    // ---- 여러 복약 일정 (multi-schedule 2026-12-11, AC-01/02/04/07) ------------------------------------------------
+
+    /// AC-01 + AC-02 + AC-04: no 알람 설정 바꾸기; empty list; add a schedule; add a second one; the list shows both; deleting
+    /// the second asks first, then removes it and keeps the first.
+    func testAddTwoSchedulesThenDeleteOneKeepsTheOther() throws {
+        let app = makeApp()
+        app.launch()
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
+        XCTAssertFalse(text(app, containing: "알람 설정 바꾸기").exists, "알람 설정 바꾸기 is replaced by the schedule list")
+        XCTAssertFalse(element(app, "open_alarm_settings").exists)
+        let empty = element(app, "empty_schedules")
+        scrollTo(app, empty)
+        XCTAssertTrue(empty.exists && text(app, containing: "아직 복약 일정이 없어요").exists, "empty list text")
+        XCTAssertTrue(element(app, "add_schedule").exists)
+        screenshot(app, "20-schedules-empty")
+
+        enterScheduleAndSave(app) // 일정 1: 08:30 12:30 18:30
+        XCTAssertTrue(text(app, containing: "저장했어요.").exists, "the list shows the saved message")
+        let first = element(app, "schedule_title_1")
+        scrollTo(app, first)
+        XCTAssertTrue(first.exists && first.label.contains("일정 1 · "), "일정 1 title '\(first.label)'")
+        XCTAssertTrue(element(app, "schedule_times_1").label.contains("08:30"), "times line")
+
+        openSettings(app)
+        XCTAssertTrue(text(app, containing: "새 복약 일정").exists, "the editor says it adds a new schedule")
+        enterDoseTimes(app, ["20:00"])
+        tapStable(app, element(app, "save"))
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: 20), "saving returns to the list")
+        let second = element(app, "schedule_title_2")
+        scrollTo(app, second)
+        XCTAssertTrue(second.waitForExistence(timeout: 10) && second.label.contains("일정 2 · "), "일정 2 title")
+        XCTAssertTrue(element(app, "schedule_card_1").exists, "the first schedule is still there")
+        XCTAssertTrue(element(app, "schedule_times_1").label.contains("12:30"), "the first schedule did not change")
+        screenshot(app, "21-schedules-two")
+
+        let delete = element(app, "delete_schedule_2")
+        tapStable(app, delete)
+        let ask = element(app, "delete_schedule_text")
+        XCTAssertTrue(ask.waitForExistence(timeout: 10), "the delete asks first")
+        XCTAssertTrue(ask.label.contains("알람이 더 이상 울리지 않아요") && ask.label.contains("복용 기록은 남아요"), "confirm text '\(ask.label)'")
+        screenshot(app, "22-schedule-delete-confirm")
+        tapStable(app, element(app, "cancel_delete_schedule"))
+        XCTAssertTrue(element(app, "schedule_card_2").exists, "cancel keeps the schedule")
+        tapStable(app, element(app, "delete_schedule_2"))
+        tapStable(app, element(app, "confirm_delete_schedule"))
+        XCTAssertTrue(text(app, containing: "일정을 지웠어요").waitForExistence(timeout: 20), "delete message")
+        XCTAssertFalse(element(app, "schedule_card_2").exists, "the deleted schedule is gone from the list")
+        XCTAssertTrue(element(app, "schedule_card_1").exists, "the other schedule stays")
+        screenshot(app, "23-schedules-after-delete")
+    }
+
+    /// AC-07: at the largest text size the schedule card's buttons are reachable and not cut off.
+    func testScheduleCardButtonsStayUsableAtLargestText() throws {
+        let app = makeApp(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        app.launch()
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
+        enterScheduleAndSave(app)
+        let edit = element(app, "edit_schedule_1")
+        scrollTo(app, edit)
+        revealFully(app, edit)
+        recordTouchTarget(edit, "edit_schedule_1_xxxl")
+        let delete = element(app, "delete_schedule_1")
+        scrollTo(app, delete)
+        revealFully(app, delete)
+        recordTouchTarget(delete, "delete_schedule_1_xxxl")
+        let screen = app.windows.firstMatch.frame
+        for (id, e) in [("edit", edit), ("delete", delete)] {
+            XCTAssertGreaterThanOrEqual(e.frame.minX, screen.minX, "\(id) cut off on the left")
+            XCTAssertLessThanOrEqual(e.frame.maxX, screen.maxX, "\(id) cut off on the right")
+        }
+        XCTAssertLessThan(edit.frame.maxY, delete.frame.minY, "buttons are stacked, the second below the first")
+        screenshot(app, "24-schedule-card-xxxl")
+        tapStable(app, delete)
+        let confirm = element(app, "confirm_delete_schedule")
+        scrollTo(app, confirm)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        revealFully(app, confirm)
+        recordTouchTarget(confirm, "confirm_delete_schedule_xxxl")
+        screenshot(app, "25-schedule-confirm-xxxl")
+    }
+
     // ---- senior UI evidence (docs/ux/시니어-UX-UI-지침.md 지침 5: smallest device, largest text) ----------------------
 
     /// Saves PNGs of the main screens to $SENIOR_UI_SHOTS (pass TEST_RUNNER_SENIOR_UI_SHOTS to xcodebuild); file names
@@ -851,15 +940,17 @@ final class CarefullFlowUITests: XCTestCase {
         typeAndCommit(app, "time_1", "12:30")
         typeAndCommit(app, "time_2", "18:30")
         save("04-settings-3-times")
-        let delete = element(app, "delete_all")
-        scrollTo(app, delete)
         save("05-settings-3-bottom")
         tapStable(app, element(app, "save"))
         XCTAssertTrue(text(app, containing: "저장했어요.").waitForExistence(timeout: 20))
-        save("06-settings-saved")
-        element(app, "settings_done").tap()
-        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: 10))
+        XCTAssertTrue(homeTitle(app).waitForExistence(timeout: 10), "saving must return to the schedule list")
+        save("06-medication-saved")
         save("07-medication-today")
+        scrollTo(app, element(app, "schedule_card_1"))
+        save("07b-medication-schedule-list")
+        scrollTo(app, element(app, "delete_all"))
+        save("07c-medication-bottom")
+        scrollUpTo(app, element(app, "today_heading"))
         tapStable(app, firstResult(app, "taken"))
         XCTAssertTrue(text(app, containing: "기록했어요.").waitForExistence(timeout: 20))
         save("08-medication-recorded")
