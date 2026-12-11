@@ -138,3 +138,19 @@ MVP 개정 제안 (현 확인 대상, `product/MVP-요구사항.md`는 수정하
 NOT_RUN(이번 변경 영향이 작거나 시간 한도): testTextInputsExposeAccessibleNames, testLargestTextNextFieldFocusesOnFirstTapAfterReturn, testFirstScrollInSettings*, testSettingsHasNo119Button…, testLargestAccessibilityTextSizeKeepsTargetsUsable, testAfterMealFlowSavesScheduleAndRecordsResult, testInjectedStorageFailure…, QA/계정 화면 테스트. 이 중 설정 화면을 여는 것들은 `openSettings` helper를 새 흐름으로 바꾼 것이라 Code Review 뒤 QA에서 실행이 필요하다.
 
 스크린샷: `/private/tmp/claude-501/s/540369572641/scratchpad/shots/`(xcresult에서 추출, `manifest.json`이 이름 대응). 대표: 일정 목록 `DCB49EB6-16BB-4818-9349-39E046FFDC0C.png`, XXXL 일정 카드 `15D953D9-EC2E-4DB1-8927-9E8218129C75.png`, XXXL 삭제 확인 `3A29333E-8215-47CB-82FE-D484C985B21D.png`.
+
+## 12. Attempt 2 (Code Review NEEDS_CHANGES 수정 라운드, 시작 fc8be24)
+
+| finding | 변경 | 테스트 |
+|---|---|---|
+| R1 필수: 종료일 없는 진행 일정 + 경계 있는 일정이 한 슬롯이면 날짜별 one-shot만 남아 앱을 안 열면 알람이 멈춤 | `layOut`: 오늘 진행 중이고 종료일 없는 구성원이 있는 슬롯은 one-shot 후보에서 제외 → 항상 `Daily` 1개(one-shot과 같이 두지 않음). 본문은 구성원이 전혀 안 바뀔 때(모두 시작됨·종료일 없음)만 번호, 아니면 `약 드실 시간이에요`. 모두 끝이 있는 슬롯은 기존 날짜별 one-shot | `NotificationPlannerTest`: `anOpenEndedScheduleSharingASlotWithAnEndingOneStillHasADailyRequest`, `theSameHoldsWithSixSlotsAnd…`, `aSlotWithoutBoundariesKeepsItsNumbers…`. F6 두 테스트는 열린 일정이 있는 슬롯이 이제 Daily 일반 문구이므로 기대값을 바꾸고(`aScheduleThatEndsNeverAppearsInAnOpenEndedSlotsDailyBody`, `…StartsLater…`), 날짜별 번호 검증은 모두 유한한 슬롯용 `finiteSlotsKeepDatedOneShots…`, `aFiniteSlotWithAFutureSchedule…`로 옮김 |
+| R2 권장: 알림 뒤 추가된 일정에 버튼이 `Responded` 회차를 만듦 | `CareEngine.recordAlarmResult`: 새 회차(`toCreate`)는 그 알람 record와 일정 period record의 `updatedAt <= firedAt`일 때만. 알림 뒤 다시 저장된 일정은 만들지 않음. 이미 저장된 회차는 종전대로 기록 | `CareEngineScheduleTest.aScheduleAddedAfterTheNotificationFiredIsNotRecordedByItsButton` |
+| 작은 수정 1 | `answeredDoses`: 슬롯의 진행 중 구성원 중 저장된 회차가 없는 일정이 있으면 응답 완료로 보지 않음 | `aRunningScheduleWithoutAStoredDoseKeepsTheDeliveredNotification` |
+| 작은 수정 2 | `withLabels`: 라벨 중복 제거(순서 유지) | `aNumberSharedByTwoSchedulesIsNotRepeatedInTheBody` |
+| 작은 수정 3 | README 복약 절: 종료 해제는 앱을 열 때 적용되고 그 전엔 대체 매일 알람이 울릴 수 있음 | — |
+
+RED(fc8be24 코드, 새 테스트만 추가한 상태): `iosX64Test --tests NotificationPlannerTest --tests CareEngineScheduleTest` → 55개 중 8 실패(R1 4 + 번호·묶음 라벨 2 + answeredDoses 1 + R2 1), 로그 scratchpad `a2-red.log`. GREEN: 같은 두 클래스와 `alarm.*`·`data.engine.*` 필터 BUILD SUCCESSFUL.
+
+전체 검증(후보 38edbd1): `ANDROID_HOME=~/Library/Android/sdk SQLCIPHER_ARCHIVE_SOURCE=build/third-party/SQLCipher.swift-4.10.0.tar.gz lockf -k /private/tmp/carefull-sim.lock ./gradlew :composeApp:iosX64Test` → 684 tests, 4 failed(알려진 환경: RealAnswerReplay, GoldenQuestions×2, RefusalTestSet), 0 skipped. `./gradlew :composeApp:compileDebugKotlinAndroid :composeApp:compileDebugUnitTestKotlinAndroid :composeApp:testDebugUnitTest` → BUILD SUCCESSFUL, 572 tests, 0 실패. UI 테스트는 알림 본문을 참조하지 않아 미실행.
+
+남은 위험: 오늘 시작 전(미래 시작)이면서 종료일 없는 일정만 있는 슬롯은 Daily가 시작 전에 울리므로 기존처럼 날짜별 one-shot이며(예산 안 최대 약 47일), 그 뒤 앱을 열지 않으면 멈춘다. 이 경우는 요청 범위 밖이라 두었다. 알림 버튼의 R2 판정은 일정 알람·기간 record가 알림 뒤 다시 저장되면(고치기) 새 회차를 만들지 않는 쪽으로 보수적이다.
