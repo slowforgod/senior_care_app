@@ -62,7 +62,7 @@ class MedicationAlarmCoordinator(
     }
 
     private suspend fun run(ask: Boolean, askForCheckin: Boolean = false): NotificationPermission = mutex.withLock {
-        val permission = if (askForCheckin || (ask && repository.observeSnapshot().first().alarms.isNotEmpty())) notifier.requestPermission() else notifier.permission()
+        val permission = if (askForCheckin || (ask && repository.observeSnapshot().first().schedules.any { it.alarms.isNotEmpty() })) notifier.requestPermission() else notifier.permission()
         val allowed = when (permission) {
             NotificationPermission.Granted -> true
             NotificationPermission.Denied -> false

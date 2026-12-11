@@ -72,6 +72,7 @@ internal class UnavailableCareRepository(private val failure: PersistenceFailure
     override fun observeSnapshot(): Flow<CareSnapshot> = flowOf(CareSnapshot.Empty)
     override suspend fun saveSchedule(command: SaveScheduleCommand): MutationResult = refuse()
     override suspend fun recordResult(command: RecordResultCommand): MutationResult = refuse()
+    override suspend fun deleteSchedule(command: carefull.domain.care.DeleteScheduleCommand): MutationResult = refuse()
     override suspend fun deleteAll(command: DeleteAllCommand): MutationResult = refuse()
     private fun refuse(): Nothing = throw StorageUnavailableException(failure, CommitDisposition.Unknown)
 }

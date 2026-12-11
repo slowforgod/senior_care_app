@@ -46,6 +46,31 @@ data class CareState(
     }
 }
 
+/** The wire `schedule_id` of a payload (null = the original schedule; meal times belong to no schedule). */
+internal fun scheduleIdOf(p: SyncPayload): String? = when (p) {
+    is SyncPayload.MedicationPeriod -> p.scheduleId
+    is SyncPayload.AlarmRelative -> p.scheduleId
+    is SyncPayload.AlarmFixed -> p.scheduleId
+    is SyncPayload.MedicationResult -> p.scheduleId
+    is SyncPayload.MealTime -> null
+}
+
+/**
+ * Local logical-key prefix of a schedule's period and alarm records (design §4.1, never on the wire): the original
+ * schedule keeps its old keys (`period`, `alarm:…`, `occ:alarm:…`), schedule `s` uses `s:<id>:period`, `s:<id>:alarm:…`
+ * and `occ:s:<id>:alarm:…`, so a v6 store needs no rewrite.
+ */
+internal fun schedulePrefix(scheduleId: String?): String = if (scheduleId == null) "" else "s:$scheduleId:"
+
+/**
+ * Whether [key] is a logical key whose schedule prefix matches [scheduleId] (period, alarm or occurrence keys only).
+ * Meal keys and keys of another schedule are not.
+ */
+internal fun keyMatchesSchedule(key: String, scheduleId: String?): Boolean {
+    val rest = key.removePrefix("occ:")
+    return if (scheduleId == null) !rest.startsWith("s:") else rest.startsWith(schedulePrefix(scheduleId))
+}
+
 /** Deterministic UUID from (operationId, label) so a retried command regenerates identical ids. */
 internal fun derivedUuid(operationId: String, label: String): String {
     val hex = Sha256.hexDigest("$operationId|$label".encodeToByteArray()).substring(0, 32).toCharArray()

@@ -214,7 +214,7 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
                     viewModel.selectResult(r)
                 }
             }
-            val noSchedule = state.snapshot.alarms.isEmpty()
+            val noSchedule = state.snapshot.schedules.none { it.alarms.isNotEmpty() }
             if (noSchedule) PrimaryButton("알람 설정하기", openSettings, Modifier.fillMaxWidth().testTag("open_alarm_settings"), enabled = state.hydrated)
             else SecondaryButton("알람 설정 바꾸기", openSettings, Modifier.fillMaxWidth().testTag("open_alarm_settings"), enabled = state.hydrated)
         }

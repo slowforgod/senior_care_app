@@ -1,6 +1,10 @@
 package carefull.data.sql
 
+import carefull.core.time.SystemAppClock
+import carefull.data.APP_ZONE
 import carefull.data.engine.CareState
+import carefull.data.todayIn
+import kotlinx.datetime.LocalDate
 import carefull.platform.PersistenceFailure
 
 class OpenedSqlStore internal constructor(val store: SqlCareStore, val cipherVersion: String)
@@ -25,7 +29,12 @@ internal object SqlStoreBootstrap {
         Pragma("secure_delete", "ON", "1"),
     )
 
-    fun open(session: SqlSession, existingDatabase: Boolean, hooks: SqlStoreHooks): OpenedSqlStore {
+    fun open(
+        session: SqlSession,
+        existingDatabase: Boolean,
+        hooks: SqlStoreHooks,
+        today: () -> LocalDate = todayIn(SystemAppClock(), APP_ZONE),
+    ): OpenedSqlStore {
         val cipherVersion = try {
             session.query("PRAGMA cipher_version") { c -> if (c.next() && c.kind("cipher_version") == SqlValueKind.Text) c.text("cipher_version") else "" }
         } catch (e: Exception) {
@@ -45,6 +54,7 @@ internal object SqlStoreBootstrap {
             if (SqlStateCodec.userVersion(session) == 3L) SqlStateCodec.migrateV3ToV4(session, hooks.beforeCommit)
             if (SqlStateCodec.userVersion(session) == 4L) SqlStateCodec.migrateV4ToV5(session, hooks.beforeCommit)
             if (SqlStateCodec.userVersion(session) == 5L) SqlStateCodec.migrateV5ToV6(session, hooks.beforeCommit)
+            if (SqlStateCodec.userVersion(session) == 6L) SqlStateCodec.migrateV6ToV7(session, hooks.beforeCommit)
             SqlStateCodec.verifyExistingSchema(session)
             state = SqlStateCodec.load(session)
             applySecurityPragmas(session)
@@ -54,7 +64,7 @@ internal object SqlStoreBootstrap {
             SqlStateCodec.createSchema(session, hooks.beforeCommit)
             state = CareState.Empty
         }
-        return OpenedSqlStore(SqlCareStore(session, state, hooks), cipherVersion)
+        return OpenedSqlStore(SqlCareStore(session, state, hooks, today), cipherVersion)
     }
 
     /** Sets each PRAGMA and reads it back; a missing or different result fails the open. */

@@ -17,6 +17,7 @@ import carefull.domain.care.PersistenceException
 import carefull.domain.care.RecordResultCommand
 import carefull.domain.care.RejectionReason
 import carefull.domain.care.SaveScheduleCommand
+import carefull.domain.care.ScheduleView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -200,7 +201,7 @@ class MedicationFlowViewModel(
     /** The saved alarms as sorted distinct `HH:mm` times (a meal-relative alarm is shown by the time it rings). */
     private fun savedTimes(snap: CareSnapshot): List<String> {
         val meals = snap.meals.associate { it.slot to it.localTime }
-        return snap.alarms.mapNotNull { a ->
+        return editedSchedule(snap)?.alarms.orEmpty().mapNotNull { a ->
             try { NotificationPlanner.timeOfDay(a.setting, meals) } catch (e: DomainValidationException) { null }
         }.map(::formatTime).distinct().sorted()
     }
@@ -218,14 +219,14 @@ class MedicationFlowViewModel(
 
     /** Saved meals as `HH:mm` and the saved alarms as the single mode/offset (or fixed time) the editor can express. */
     private fun hydrate(state: MedicationUiState, snap: CareSnapshot): MedicationUiState {
-        val period = snap.period
+        val period = editedSchedule(snap)?.period
         val withPeriod = if (period == null) state.copy(periodStart = state.today) else state.copy(
             periodStart = period.startDate,
             noEndDate = period.endDate == null,
             periodDaysText = period.endDate?.let { (period.startDate.daysUntil(it) + 1).toString() } ?: "",
         )
         val withMeals = withPeriod.copy(mealInputs = snap.meals.associate { it.slot to formatTime(it.localTime) })
-        val settings = snap.alarms.map { it.setting }
+        val settings = editedSchedule(snap)?.alarms.orEmpty().map { it.setting }
         val relative = settings.filterIsInstance<AlarmSetting.Relative>()
         val fixed = settings.filterIsInstance<AlarmSetting.Fixed>()
         return when {
@@ -242,8 +243,16 @@ class MedicationFlowViewModel(
         }
     }
 
-    private fun usesTimes(s: MedicationUiState) = s.doseCount != null || s.timeInputs != null ||
-        (s.snapshot.alarms.size > 1 && s.snapshot.alarms.all { it.setting is AlarmSetting.Fixed })
+    private fun usesTimes(s: MedicationUiState): Boolean {
+        val alarms = editedSchedule(s.snapshot)?.alarms.orEmpty()
+        return s.doseCount != null || s.timeInputs != null || (alarms.size > 1 && alarms.all { it.setting is AlarmSetting.Fixed })
+    }
+
+    /**
+     * The schedule this single editor shows and saves: the first by display number, or none (a save then creates one).
+     * Multi-schedule part 1 keeps the one-editor screen; the schedule list with per-card edit/delete replaces this.
+     */
+    private fun editedSchedule(snap: CareSnapshot): ScheduleView? = snap.schedules.firstOrNull()
 
     private fun MedicationUiState.isWritable() = hydrated && !storageUnavailable
 
@@ -438,7 +447,9 @@ class MedicationFlowViewModel(
             start.plus(days - 1, DateTimeUnit.DAY)
         }
         return Built.Ok(
-            SaveScheduleCommand(ids.newId(), s.snapshot.generation, now, today, zone, meals, alarms, MedicationPeriod(start, end)),
+            SaveScheduleCommand(
+                ids.newId(), s.snapshot.generation, now, today, zone, meals, alarms, MedicationPeriod(start, end), editedSchedule(s.snapshot)?.id,
+            ),
         )
     }
 

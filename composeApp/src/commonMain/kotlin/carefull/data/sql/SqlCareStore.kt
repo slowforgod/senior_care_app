@@ -14,6 +14,7 @@ import carefull.data.engine.CareState
 import carefull.data.engine.Transition
 import carefull.domain.care.CareSnapshot
 import carefull.domain.care.DeleteAllCommand
+import carefull.domain.care.DeleteScheduleCommand
 import carefull.domain.care.PersistenceException
 import carefull.domain.care.RecordAlarmResultCommand
 import carefull.domain.care.RecordResultCommand
@@ -71,16 +72,19 @@ class SqlCareStore internal constructor(
     private val session: SqlSession,
     initial: CareState,
     private val hooks: SqlStoreHooks = SqlStoreHooks.None,
+    /** The app zone's date: only decides which schedules the snapshot shows as ended. */
+    private val today: () -> LocalDate,
 ) : CareRepository, SyncEventStore, QaHistoryStore, CareMaintenance, CloudLocalState, CheckinStore {
     private val mutex = Mutex()
     private var state: CareState = initial
     private var blocked: StorageUnavailableException? = null
     private var closed = false
-    private val snapshot = MutableStateFlow(CareEngine.snapshot(initial))
+    private val snapshot = MutableStateFlow(CareEngine.snapshot(initial, today()))
 
     override fun observeSnapshot(): Flow<CareSnapshot> = snapshot
     override suspend fun saveSchedule(command: SaveScheduleCommand) = transact("save_schedule") { CareEngine.saveSchedule(it, command) }
     override suspend fun recordResult(command: RecordResultCommand) = transact("record_result") { CareEngine.recordResult(it, command) }
+    override suspend fun deleteSchedule(command: DeleteScheduleCommand) = transact("delete_schedule") { CareEngine.deleteSchedule(it, command) }
     override suspend fun deleteAll(command: DeleteAllCommand) =
         transact("delete_all", extra = { s ->
             // "Delete all data" also removes every Q&A conversation and the profile, atomically (spec §10.8). The server
@@ -90,8 +94,10 @@ class SqlCareStore internal constructor(
             SqlCloudCodec.queueDeleteAllTurns(s, command.occurredAt.toEpochMilliseconds())
             SqlCloudCodec.markConditionsDirty(s)
         }) { CareEngine.deleteAll(it, command) }
+    // App start / foreground: the date may have changed even when nothing is written (design §4.3, audit F14).
     override suspend fun refreshOccurrences(command: RefreshOccurrencesCommand) =
         transact("refresh_occurrences") { CareEngine.refreshOccurrences(it, command) }
+            .also { mutex.withLock { snapshot.value = CareEngine.snapshot(state, today()) } }
     override suspend fun recordAlarmResult(command: RecordAlarmResultCommand) =
         transact("record_alarm_result") { CareEngine.recordAlarmResult(it, command) }
     override suspend fun applyRemote(event: SyncEvent): ApplySyncResult = transact("apply_remote") { CareEngine.applyRemote(it, event) }
@@ -253,7 +259,7 @@ class SqlCareStore internal constructor(
         } catch (e: Exception) {
             throw PersistenceException("plan", e)
         }
-        val nextSnapshot = CareEngine.snapshot(transition.state)
+        val nextSnapshot = CareEngine.snapshot(transition.state, today())
         hooks.onCommand(kind)
         commit(plan, extra)
         state = transition.state

@@ -6,6 +6,7 @@ import carefull.domain.alarm.AlarmCalculator
 import carefull.domain.alarm.AlarmSetting
 import carefull.domain.alarm.DomainValidationException
 import carefull.domain.care.CareSnapshot
+import carefull.domain.care.ScheduleView
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -137,9 +138,10 @@ object NotificationPlanner {
     val ENDING_REMINDER_TIME = LocalTime(19, 0)
 
     fun plan(snapshot: CareSnapshot, now: Instant, zone: TimeZone): List<PlannedNotification> {
-        val period = snapshot.period ?: return emptyList()
+        val schedule = plannedSchedule(snapshot) ?: return emptyList()
+        val period = schedule.period ?: return emptyList()
         val meals: Map<MealSlot, LocalTime> = snapshot.meals.associate { it.slot to it.localTime }
-        val alarms = snapshot.alarms.map { it.setting }.filter { it !is AlarmSetting.Relative || it.mealSlot in meals }
+        val alarms = schedule.alarms.map { it.setting }.filter { it !is AlarmSetting.Relative || it.mealSlot in meals }
         if (alarms.isEmpty()) return emptyList()
         val today = now.toLocalDateTime(zone).date
         val end = period.endDate
@@ -174,12 +176,13 @@ object NotificationPlanner {
 
     /** Doses of the saved schedule that have a recorded answer (any of 약 먹음 / 약 안 먹음 / 기억이 안남). */
     fun answeredDoses(snapshot: CareSnapshot, now: Instant, zone: TimeZone): List<AnsweredDose> {
-        val period = snapshot.period ?: return emptyList()
+        val schedule = plannedSchedule(snapshot) ?: return emptyList()
+        val period = schedule.period ?: return emptyList()
         val meals = snapshot.meals.associate { it.slot to it.localTime }
         val answered = snapshot.occurrences.filter { it.systemStatus == carefull.contract.SystemStatus.Responded }.map { it.scheduledAt }.toSet()
         if (answered.isEmpty()) return emptyList()
         val today = now.toLocalDateTime(zone).date
-        return snapshot.alarms.map { it.setting }.flatMap { a ->
+        return schedule.alarms.map { it.setting }.flatMap { a ->
             (-1..FOLLOW_UP_DAYS).mapNotNull { d ->
                 val day = today.plus(d, DateTimeUnit.DAY)
                 if (day !in period) return@mapNotNull null
@@ -189,6 +192,12 @@ object NotificationPlanner {
     }
 
     private const val FOLLOW_UP_DAYS = 3
+
+    /**
+     * The one schedule planned here: the first by display number (multi-schedule part 1 keeps the single-schedule plan;
+     * the per-time-slot plan over every running schedule, design §5.1–5.2, replaces this).
+     */
+    private fun plannedSchedule(snapshot: CareSnapshot): ScheduleView? = snapshot.schedules.firstOrNull()
 
     /** Follow-up one-shots of doses not yet answered, earliest first, at most [budget]. */
     private fun followUps(

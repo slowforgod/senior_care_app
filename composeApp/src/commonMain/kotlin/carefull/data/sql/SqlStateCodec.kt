@@ -2,6 +2,7 @@ package carefull.data.sql
 
 import carefull.contract.AlarmType
 import carefull.contract.MAX_SAFE_INTEGER
+import carefull.contract.MAX_SCHEDULE_NO
 import carefull.contract.MealSlot
 import carefull.contract.Operation
 import carefull.contract.SyncEvent
@@ -17,6 +18,8 @@ import carefull.data.engine.EventReceipt
 import carefull.data.engine.HistoryEntry
 import carefull.data.engine.OccurrenceMeta
 import carefull.data.engine.RecordCurrent
+import carefull.data.engine.keyMatchesSchedule
+import carefull.data.engine.scheduleIdOf
 import carefull.domain.alarm.MAX_ALARM_OFFSET_MINUTES
 import carefull.domain.care.MutationReceipt
 import carefull.platform.PersistenceFailure
@@ -31,9 +34,11 @@ import kotlin.time.Instant
  * stores are migrated one step at a time by [SqlStateCodec.migrateV1ToV2], [SqlStateCodec.migrateV2ToV3] and
  * [SqlStateCodec.migrateV3ToV4]. v5 (2026-12-06, cloud-history) adds `cloud_state` ([SqlCloudCodec]), migrated by
  * [SqlStateCodec.migrateV4ToV5]. v6 (2026-12-07, check-in) adds `checkin_setting`, `checkin_day` and the nullable
- * `qa_turn.origin` / `qa_turn.prompt` ([SqlCheckinCodec]), migrated by [SqlStateCodec.migrateV5ToV6].
+ * `qa_turn.origin` / `qa_turn.prompt` ([SqlCheckinCodec]), migrated by [SqlStateCodec.migrateV5ToV6]. v7 (2026-12-11,
+ * multi-schedule) adds the nullable `schedule_id` / `schedule_no` payload columns to record_current, record_history and
+ * outbox ([SqlStateCodec.migrateV6ToV7]); existing rows are the original schedule and are not rewritten.
  */
-internal const val SQL_SCHEMA_VERSION = 6
+internal const val SQL_SCHEMA_VERSION = 7
 
 /** One bound statement and the number of rows it must change; a different count is a failed write. */
 internal class SqlStatement(val sql: String, val args: List<Any?>, val expectedChanges: Int)
@@ -64,6 +69,12 @@ internal object SqlStateCodec {
     private val PAYLOAD_TABLES = listOf("record_current", "record_history", "outbox")
     private val ALTER_V4 = PAYLOAD_TABLES.flatMap { t -> DATE_COLUMNS.map { c -> "ALTER TABLE $t ADD COLUMN $c TEXT" } }
 
+    /** v7: appended after the v4 columns by ALTER TABLE (also on a fresh store). */
+    private val SCHEDULE_COLUMNS = listOf("schedule_id", "schedule_no")
+    private val ALTER_V7 = PAYLOAD_TABLES.flatMap { t ->
+        listOf("ALTER TABLE $t ADD COLUMN schedule_id TEXT", "ALTER TABLE $t ADD COLUMN schedule_no INTEGER")
+    }
+
     private val CARE_COLUMNS: Map<String, List<String>> = mapOf(
         "record_current" to CURRENT_COLUMNS,
         "record_history" to HISTORY_COLUMNS,
@@ -75,7 +86,8 @@ internal object SqlStateCodec {
     )
 
     private fun expectedColumns(version: Int): Map<String, List<String>> = when {
-        version >= 6 -> expectedColumns(5).toMutableMap().also {
+        version >= 7 -> expectedColumns(6).mapValues { (t, cols) -> if (t in PAYLOAD_TABLES) cols + SCHEDULE_COLUMNS else cols }
+        version == 6 -> expectedColumns(5).toMutableMap().also {
             it["qa_turn"] = it.getValue("qa_turn") + SqlCheckinCodec.QA_TURN_V6_EXTRA
         } + SqlCheckinCodec.EXPECTED_COLUMNS_V6
         version == 5 -> expectedColumns(4) + SqlCloudCodec.EXPECTED_COLUMNS_V5
@@ -112,7 +124,7 @@ internal object SqlStateCodec {
     fun createSchema(session: SqlSession, beforeCommit: () -> Unit = {}) {
         session.begin()
         try {
-            (CREATE_CARE + SqlQaCodec.CREATE + SqlQaCodec.CREATE_V3 + ALTER_V4 + SqlCloudCodec.CREATE_V5 + SqlCheckinCodec.CREATE_V6).forEach { session.execute(it) }
+            (CREATE_CARE + SqlQaCodec.CREATE + SqlQaCodec.CREATE_V3 + ALTER_V4 + SqlCloudCodec.CREATE_V5 + SqlCheckinCodec.CREATE_V6 + ALTER_V7).forEach { session.execute(it) }
             check(session.execute("INSERT INTO store_meta(id, generation, schema_version) VALUES (1, 0, ?)", listOf(SQL_SCHEMA_VERSION.toLong())) == 1)
             session.execute("PRAGMA user_version = $SQL_SCHEMA_VERSION")
             beforeCommit() // the rollback journal exists now: file-security checks run before the schema becomes durable
@@ -233,6 +245,25 @@ internal object SqlStateCodec {
         }
     }
 
+    /**
+     * An exact v6 store gains the nullable schedule columns in one transaction. Existing rows stay as they are: without
+     * a `schedule_id` they are the original schedule ("일정 1") with their old logical keys (design §4.1–4.2).
+     */
+    fun migrateV6ToV7(session: SqlSession, beforeCommit: () -> Unit = {}) {
+        verifyExistingSchema(session, version = 6)
+        session.begin()
+        try {
+            ALTER_V7.forEach { session.execute(it) }
+            check(session.execute("UPDATE store_meta SET schema_version = 7 WHERE id = 1") == 1)
+            session.execute("PRAGMA user_version = 7")
+            beforeCommit()
+            session.commit()
+        } catch (e: Throwable) {
+            runCatching { session.rollback() }
+            throw SqlStoreException(PersistenceFailure.DatabaseReadFailed, "migrate_v7", e)
+        }
+    }
+
     // ---- load -----------------------------------------------------------------------------------------------
 
     /** Full strict decode + cross-state validation. Any problem rejects the entire store (nothing partial is exposed). */
@@ -333,6 +364,10 @@ internal object SqlStateCodec {
                 TimeZone.of(m.zoneId)
             }
             if (r.logicalKey != null && r.logicalKey.isEmpty()) corrupt("logical_key")
+            // multi-schedule (audit F3): a period/alarm/occurrence key carries its payload's schedule, and so does the link
+            val sid = scheduleIdOf(r.payload)
+            if (r.logicalKey != null && r.payload !is SyncPayload.MealTime && !keyMatchesSchedule(r.logicalKey, sid)) corrupt("schedule_key")
+            r.meta?.let { if (!keyMatchesSchedule(it.alarmKey, sid)) corrupt("schedule_key") }
             // the UI projection converts this to an Int in 1..1440; a value outside it must not reach the snapshot
             (r.payload as? SyncPayload.AlarmRelative)?.let { if (it.offsetMinutes > MAX_ALARM_OFFSET_MINUTES) corrupt("alarm_offset") }
             if (id in s.fences) corrupt("live_fenced_record")
@@ -343,6 +378,7 @@ internal object SqlStateCodec {
             requireUuid("record_id", h.recordId)
             val live = s.records[h.recordId] ?: corrupt("history_orphan")
             if (h.revision !in 1..live.revision || !seen.add(h.recordId to h.revision)) corrupt("history_revision")
+            if (scheduleIdOf(h.payload) != scheduleIdOf(live.payload)) corrupt("history_schedule")
             if (h.actor.isEmpty()) corrupt("actor")
             maxRevision[h.recordId] = maxOf(maxRevision[h.recordId] ?: 0L, h.revision)
         }
@@ -384,48 +420,56 @@ internal object SqlStateCodec {
         is SyncPayload.MedicationResult -> listOf("medication_result", null, null, null, null, null, p.scheduledAt.raw, p.systemStatus.wire, p.userResult?.wire)
     }
 
-    /** The two v4 date columns (after every other column of the row); non-null only for `medication_period`. */
+    /**
+     * The two v4 date columns then the two v7 schedule columns (after every other column of the row). Dates and
+     * `schedule_no` only for `medication_period`; `schedule_id` for every payload but `meal_time`.
+     */
     private fun dateArgs(p: SyncPayload?): List<Any?> =
-        if (p is SyncPayload.MedicationPeriod) listOf(p.startDate, p.endDate) else listOf(null, null)
+        (if (p is SyncPayload.MedicationPeriod) listOf(p.startDate, p.endDate) else listOf(null, null)) +
+            listOf(p?.let(::scheduleIdOf), (p as? SyncPayload.MedicationPeriod)?.scheduleNo?.toLong())
 
     private fun readPayload(c: SqlCursor, required: Boolean): SyncPayload? {
         val kind = c.optText("kind")
         if (kind == null) {
             if (required) corrupt("payload_missing")
-            for (col in PAYLOAD_COLUMNS + DATE_COLUMNS) if (c.kind(col) != SqlValueKind.Null) corrupt("payload_without_kind")
+            for (col in PAYLOAD_COLUMNS + DATE_COLUMNS + SCHEDULE_COLUMNS) if (c.kind(col) != SqlValueKind.Null) corrupt("payload_without_kind")
             return null
         }
         fun only(vararg used: String) {
-            for (col in PAYLOAD_COLUMNS.drop(1) + DATE_COLUMNS) {
+            for (col in PAYLOAD_COLUMNS.drop(1) + DATE_COLUMNS + SCHEDULE_COLUMNS) {
                 if (col !in used && c.kind(col) != SqlValueKind.Null) corrupt("payload_extra_column")
             }
         }
         return when (kind) {
             "medication_period" -> {
-                only("time_zone", "start_date", "end_date")
-                SyncPayload.MedicationPeriod(c.requireText("start_date"), c.optText("end_date"), c.requireText("time_zone"))
+                only("time_zone", "start_date", "end_date", "schedule_id", "schedule_no")
+                SyncPayload.MedicationPeriod(
+                    c.requireText("start_date"), c.optText("end_date"), c.requireText("time_zone"), c.optText("schedule_id"),
+                    c.optInteger("schedule_no")?.let { if (it in 1..MAX_SCHEDULE_NO.toLong()) it.toInt() else corrupt("schedule_no") },
+                )
             }
             "meal_time" -> {
                 only("meal_slot", "local_time", "time_zone")
                 SyncPayload.MealTime(MealSlot.fromWire("meal_slot", c.requireText("meal_slot")), c.requireText("local_time"), c.requireText("time_zone"))
             }
             "alarm_relative" -> {
-                only("meal_slot", "alarm_type", "offset_minutes", "time_zone")
+                only("meal_slot", "alarm_type", "offset_minutes", "time_zone", "schedule_id")
                 SyncPayload.AlarmRelative(
                     AlarmType.fromWire("alarm_type", c.requireText("alarm_type")), MealSlot.fromWire("meal_slot", c.requireText("meal_slot")),
-                    c.requireInteger("offset_minutes"), c.requireText("time_zone"),
+                    c.requireInteger("offset_minutes"), c.requireText("time_zone"), c.optText("schedule_id"),
                 )
             }
             "alarm_fixed" -> {
-                only("local_time", "time_zone")
-                SyncPayload.AlarmFixed(c.requireText("local_time"), c.requireText("time_zone"))
+                only("local_time", "time_zone", "schedule_id")
+                SyncPayload.AlarmFixed(c.requireText("local_time"), c.requireText("time_zone"), c.optText("schedule_id"))
             }
             "medication_result" -> {
-                only("scheduled_at", "system_status", "user_result")
+                only("scheduled_at", "system_status", "user_result", "schedule_id")
                 SyncPayload.MedicationResult(
                     WireTimestamp.parse("scheduled_at", c.requireText("scheduled_at")),
                     SystemStatus.fromWire("system_status", c.requireText("system_status")),
                     c.optText("user_result")?.let { UserResult.fromWire("user_result", it) },
+                    c.optText("schedule_id"),
                 )
             }
             else -> corrupt("payload_kind")
@@ -439,6 +483,12 @@ internal object SqlStateCodec {
     }
 
     private fun SqlCursor.requireText(column: String): String = optText(column) ?: corrupt("null_text")
+
+    private fun SqlCursor.optInteger(column: String): Long? = when (kind(column)) {
+        SqlValueKind.Null -> null
+        SqlValueKind.Integer -> integer(column)
+        else -> throw SqlStoreException(PersistenceFailure.DatabaseReadFailed, "column_type")
+    }
 
     private fun SqlCursor.requireInteger(column: String): Long =
         if (kind(column) == SqlValueKind.Integer) integer(column) else corrupt("column_type")
@@ -462,10 +512,10 @@ internal object SqlStateCodec {
 
     private const val CURRENT_INSERT = "INSERT INTO record_current(record_id, revision, kind, meal_slot, local_time, time_zone, alarm_type, " +
         "offset_minutes, scheduled_at, system_status, user_result, logical_key, meta_alarm_key, meta_meal_date, meta_zone, updated_at, " +
-        "start_date, end_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        "start_date, end_date, schedule_id, schedule_no) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     private const val CURRENT_UPDATE = "UPDATE record_current SET revision = ?, kind = ?, meal_slot = ?, local_time = ?, time_zone = ?, " +
         "alarm_type = ?, offset_minutes = ?, scheduled_at = ?, system_status = ?, user_result = ?, logical_key = ?, meta_alarm_key = ?, " +
-        "meta_meal_date = ?, meta_zone = ?, updated_at = ?, start_date = ?, end_date = ? WHERE record_id = ?"
+        "meta_meal_date = ?, meta_zone = ?, updated_at = ?, start_date = ?, end_date = ?, schedule_id = ?, schedule_no = ? WHERE record_id = ?"
 
     private fun currentColumns(r: RecordCurrent): List<Any?> =
         payloadArgs(r.payload) + listOf(r.logicalKey, r.meta?.alarmKey, r.meta?.mealDate?.toString(), r.meta?.zoneId, r.updatedAt.toString()) +
@@ -509,7 +559,8 @@ internal object SqlStateCodec {
                 add(
                     SqlStatement(
                         "INSERT INTO record_history(record_id, revision, kind, meal_slot, local_time, time_zone, alarm_type, offset_minutes, " +
-                            "scheduled_at, system_status, user_result, actor, at, start_date, end_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            "scheduled_at, system_status, user_result, actor, at, start_date, end_date, schedule_id, schedule_no) " +
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         listOf(h.recordId, h.revision) + payloadArgs(h.payload) + listOf(h.actor, h.at.toString()) + dateArgs(h.payload), 1,
                     ),
                 )
@@ -554,8 +605,8 @@ internal object SqlStateCodec {
                 add(
                     SqlStatement(
                         "INSERT INTO outbox(event_id, record_id, revision, operation, occurred_at, kind, meal_slot, local_time, time_zone, " +
-                            "alarm_type, offset_minutes, scheduled_at, system_status, user_result, start_date, end_date) " +
-                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            "alarm_type, offset_minutes, scheduled_at, system_status, user_result, start_date, end_date, schedule_id, schedule_no) " +
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         listOf(e.eventId, e.recordId, e.revision, e.operation.wire, e.occurredAt.raw) + payloadArgs(e.payload) + dateArgs(e.payload), 1,
                     ),
                 )
