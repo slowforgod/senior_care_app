@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
@@ -204,31 +207,25 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
                 PrimaryButton("설정 열기", viewModel::openNotificationSettings, Modifier.fillMaxWidth().testTag("open_settings"))
             }
 
-            val todays = todaysOccurrences(state.snapshot.occurrences, state.today)
+            val todays = todaysOccurrences(state.snapshot.occurrences, state.today, state.snapshot.schedules)
             if (todays.isEmpty() && editable) {
                 Text("오늘 예정된 알람이 없어요.", fontSize = CarefullSizes.Body, modifier = Modifier.testTag("empty_today"))
             }
-            // Every time of today as a compact card list (현 2026-12-07, like a medicine-list screen): time badge, status in
-            // words, one card open at a time for its result buttons (the first not yet recorded is open at the start).
-            var openId by remember { mutableStateOf<String?>(null) }
-            val shownId = openId ?: todays.firstOrNull { it.systemStatus != SystemStatus.Responded }?.recordId
-            todays.forEach { o ->
-                val label = occurrenceScheduleLabel(o, state.snapshot.schedules, todays)
-                val feedback = if (lastTapped == o.recordId) {
-                    state.success?.takeIf { it == UiMessage.ResultSucceeded }
-                        ?: state.error?.takeIf {
-                            it == UiMessage.ResultFailed || it == UiMessage.Stale || it == UiMessage.Rejected ||
-                                it == UiMessage.AlreadyTaken || it == UiMessage.AlreadySkipped || it == UiMessage.AlreadyUnsure
+            // One box per schedule with every time of today in it (현 2026-12-12). Each time has a single "복용함" check at
+            // its right end: checked records 약 먹음 and turns the row green; unchecked means 미복용 (pressing again undoes it).
+            todayGroups(todays, state.snapshot.schedules).forEach { (title, doses) ->
+                TodayScheduleBox(title) {
+                    doses.forEach { o ->
+                        val feedback = if (lastTapped == o.recordId) {
+                            state.success?.takeIf { it == UiMessage.ResultSucceeded }
+                                ?: state.error?.takeIf { it == UiMessage.ResultFailed || it == UiMessage.Stale || it == UiMessage.Rejected }
+                        } else null
+                        DoseRow(o, enabled = editable && !state.isSaving, feedback = feedback) { taken ->
+                            lastTapped = o.recordId
+                            viewModel.openOccurrence(o.recordId)
+                            viewModel.selectResult(if (taken) UserResult.Taken else UserResult.Skipped)
                         }
-                } else null
-                DoseCard(
-                    o, label, expanded = shownId == o.recordId, enabled = editable && !state.isSaving, feedback = feedback,
-                    onToggle = { openId = if (shownId == o.recordId) "" else o.recordId },
-                ) { r ->
-                    openId = o.recordId // stays open to show what was recorded
-                    lastTapped = o.recordId
-                    viewModel.openOccurrence(o.recordId)
-                    viewModel.selectResult(r)
+                    }
                 }
             }
             SchedulesSection(viewModel, state, editable, openSettings)
@@ -245,67 +242,99 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
 internal fun todaysOccurrences(all: List<OccurrenceEntry>, today: LocalDate?): List<OccurrenceEntry> =
     all.filter { it.scheduledAt.toLocalDateTime(it.zone).date == today }.sortedBy { it.scheduledAt }
 
+/**
+ * Today's list on screen: only doses of schedules that still exist (현 2026-12-12: a deleted schedule disappears from the
+ * list with its alarms). Its records already kept stay stored (history, family sharing); they are just not listed.
+ */
+@OptIn(ExperimentalTime::class)
+internal fun todaysOccurrences(all: List<OccurrenceEntry>, today: LocalDate?, schedules: List<ScheduleView>): List<OccurrenceEntry> =
+    todaysOccurrences(all, today).filter { o -> schedules.any { it.id == o.scheduleId } }
+
 /** "08:30 · 약 먹음": the line of one dose in the overview (the same words as the card and the notification buttons). */
 @OptIn(ExperimentalTime::class)
 internal fun overviewLine(o: OccurrenceEntry): String = "${formatLocalTime(o)} · ${statusLabel(o)}"
 
-/** One dose of today: time badge, status in words and a coloured edge; pressing it opens the three result buttons. */
+/**
+ * Today's doses grouped by schedule, in schedule-number order with a deleted schedule's leftovers last. The title is
+ * "일정 2" / "지운 일정", or null when there is one schedule and nothing deleted (nothing to tell apart).
+ */
+@OptIn(ExperimentalTime::class)
+internal fun todayGroups(todays: List<OccurrenceEntry>, schedules: List<ScheduleView>): List<Pair<String?, List<OccurrenceEntry>>> =
+    todays.groupBy { o -> schedules.firstOrNull { it.id == o.scheduleId }?.no }
+        .entries.sortedBy { it.key ?: Int.MAX_VALUE }
+        .map { (_, doses) -> occurrenceScheduleLabel(doses.first(), schedules, todays) to doses.sortedBy { it.scheduledAt } }
+
+@Composable
+private fun TodayScheduleBox(title: String?, content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().border(2.dp, CarefullColors.Border, RoundedCornerShape(12.dp)).padding(10.dp)
+            .testTag("today_box_${title ?: "single"}"),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        title?.let { Text(it, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() }) }
+        content()
+    }
+}
+
+/** "복용함" once 약 먹음 is recorded; anything else (no answer yet, or an answer other than 약 먹음) is 미복용. */
+internal fun doseTaken(o: OccurrenceEntry): Boolean = o.systemStatus == SystemStatus.Responded && o.userResult == UserResult.Taken
+
+/** One time inside a schedule box: time and 복용함/미복용 on the left, the 복용함 check at the right end. Green once taken. */
 @OptIn(ExperimentalTime::class)
 @Composable
-private fun DoseCard(o: OccurrenceEntry, label: String?, expanded: Boolean, enabled: Boolean, feedback: UiMessage?, onToggle: () -> Unit, onResult: (UserResult) -> Unit) {
+private fun DoseRow(o: OccurrenceEntry, enabled: Boolean, feedback: UiMessage?, onTakenChange: (Boolean) -> Unit) {
     val time = formatLocalTime(o)
-    val status = statusLabel(o)
-    val edge = when {
-        o.systemStatus == SystemStatus.Responded && o.userResult == UserResult.Taken -> CarefullColors.Success
+    val taken = doseTaken(o)
+    val status = if (taken) "복용함" else "미복용"
+    val timeColor = when {
+        taken -> CarefullColors.Success
         o.systemStatus == SystemStatus.NoResponse || o.systemStatus == SystemStatus.NotificationFailed -> CarefullColors.Danger
         else -> CarefullColors.Primary
     }
-    Row(
-        // Border first, then clip inside it: the coloured edge follows the rounded corners instead of poking out of them.
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min).border(2.dp, CarefullColors.Border, RoundedCornerShape(12.dp))
-            .padding(2.dp).clip(RoundedCornerShape(10.dp)).testTag("occurrence_${o.recordId}"),
+    Column(
+        Modifier.fillMaxWidth()
+            .background(if (taken) CarefullColors.SuccessContainer else CarefullColors.Paper, RoundedCornerShape(10.dp))
+            .border(2.dp, if (taken) CarefullColors.Success else CarefullColors.Border, RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .testTag("occurrence_${o.recordId}"),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(Modifier.width(8.dp).fillMaxHeight().background(edge))
-        Column(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = MinTouchTarget)
-                    .clickable(role = Role.Button, onClick = onToggle)
-                    .testTag("status_${o.recordId}")
-                    .semantics(mergeDescendants = true) {
-                        contentDescription = "$time $status, " + (label?.let { "$it, " } ?: "") + if (expanded) "기록 버튼 접기" else "눌러서 기록하기"
-                    },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(time, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = edge)
-                Text("$status", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text(if (expanded) "⌃" else "›", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = CarefullColors.Ink2)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f).testTag("status_${o.recordId}").semantics(mergeDescendants = true) { contentDescription = "$time $status" }) {
+                Text(time, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = timeColor)
+                Text(status, fontSize = CarefullSizes.Body, fontWeight = FontWeight.Bold, color = if (taken) CarefullColors.Success else CarefullColors.Ink2)
             }
-            label?.let { Text(it, fontSize = CarefullSizes.Small, color = CarefullColors.Ink2, modifier = Modifier.testTag("schedule_label_${o.recordId}")) }
-            if (expanded) {
-                UserResult.entries.forEach { r ->
-                    val chosen = o.systemStatus == SystemStatus.Responded && o.userResult == r
-                    val tag = Modifier.fillMaxWidth().testTag("result_${r.wire}_${o.recordId}")
-                    if (chosen) {
-                        // The recorded answer: filled, with a check and "선택됨" (지침 1); pressing it again records it again.
-                        PrimaryButton("✓ ${resultLabel(r)} · 선택됨", { onResult(r) }, tag.semantics { contentDescription = "${resultLabel(r)}, 선택됨" }, enabled = enabled)
-                    } else {
-                        SecondaryButton(resultLabel(r), { onResult(r) }, tag, enabled = enabled, fontSize = CarefullSizes.Body)
-                    }
-                }
-            }
-            feedback?.let {
-                val ok = it == UiMessage.ResultSucceeded
-                val already = it == UiMessage.AlreadyTaken || it == UiMessage.AlreadySkipped || it == UiMessage.AlreadyUnsure
-                Text(
-                    messageText(it),
-                    color = if (ok) CarefullColors.Success else if (already) CarefullColors.Ink else CarefullColors.Danger,
-                    fontSize = CarefullSizes.Body,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.testTag(if (ok) "success" else if (already) "already_recorded" else "error"),
-                )
-            }
+            TakenCheck(taken, enabled, Modifier.testTag("taken_check_${o.recordId}").semantics { contentDescription = "복용함 체크 ($time)" }) { onTakenChange(!taken) }
         }
+        feedback?.let {
+            val ok = it == UiMessage.ResultSucceeded
+            Text(
+                messageText(it), color = if (ok) CarefullColors.Success else CarefullColors.Danger,
+                fontSize = CarefullSizes.Small, fontWeight = FontWeight.Bold, modifier = Modifier.testTag(if (ok) "success" else "error"),
+            )
+        }
+    }
+}
+
+/** The "복용함" check: an empty box when not taken, a filled green box with ✓ when taken. Reads as a checkbox. */
+@Composable
+private fun TakenCheck(checked: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier.heightIn(min = MinTouchTarget).clip(shape)
+            .background(if (checked) CarefullColors.Success else CarefullColors.Paper)
+            .border(2.dp, if (!enabled) CarefullColors.Ink2 else if (checked) CarefullColors.Success else CarefullColors.Primary, shape)
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = { onClick() })
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            Modifier.size(26.dp).background(CarefullColors.Paper, RoundedCornerShape(6.dp))
+                .border(2.dp, if (checked) CarefullColors.Paper else CarefullColors.Primary, RoundedCornerShape(6.dp)),
+            contentAlignment = Alignment.Center,
+        ) { if (checked) Text("✓", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = CarefullColors.Success) }
+        Text("복용함", fontSize = CarefullSizes.Body, fontWeight = FontWeight.Bold, color = if (checked) CarefullColors.Paper else CarefullColors.Primary)
     }
 }
 
@@ -562,12 +591,28 @@ private fun PeriodStep(viewModel: MedicationFlowViewModel, state: MedicationUiSt
 private fun DoseCountStep(viewModel: MedicationFlowViewModel, state: MedicationUiState, editable: Boolean) {
     val count = viewModel.doseCountOf(state)
     StepHeading("하루에 약을 몇 번 드세요")
-    Text("$count 번", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = CarefullColors.Primary, modifier = Modifier.testTag("dose_count_value").semantics { contentDescription = "하루 ${count}번" })
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
-        SecondaryButton("한 번 줄이기", { viewModel.onDoseCountChanged(count - 1) }, Modifier.weight(1f).testTag("dose_count_minus"), enabled = editable && count > 1)
-        SecondaryButton("한 번 늘리기", { viewModel.onDoseCountChanged(count + 1) }, Modifier.weight(1f).testTag("dose_count_plus"), enabled = editable && count < MAX_DOSES_PER_DAY)
+    // ▲ / ▼ around the number (현 2026-12-12) instead of two word buttons.
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ArrowButton("▲", "한 번 늘리기", editable && count < MAX_DOSES_PER_DAY, Modifier.testTag("dose_count_plus")) { viewModel.onDoseCountChanged(count + 1) }
+            ArrowButton("▼", "한 번 줄이기", editable && count > 1, Modifier.testTag("dose_count_minus")) { viewModel.onDoseCountChanged(count - 1) }
+        }
+        Text("$count 번", fontSize = 48.sp, fontWeight = FontWeight.Bold, color = CarefullColors.Primary, modifier = Modifier.testTag("dose_count_value").semantics { contentDescription = "하루 ${count}번" })
     }
     Example("하루 최대 ${MAX_DOSES_PER_DAY}번까지 고를 수 있어요. 다음 단계에서 알림받을 시간을 정해요.", "dose_count_example")
+}
+
+@Composable
+private fun ArrowButton(arrow: String, description: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier.size(width = 88.dp, height = 64.dp).clip(shape)
+            .background(if (enabled) CarefullColors.Paper else CarefullColors.Quiet)
+            .border(2.dp, if (enabled) CarefullColors.Primary else CarefullColors.Ink2, shape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) { Text(arrow, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = if (enabled) CarefullColors.Primary else CarefullColors.Ink2) }
 }
 
 @Composable
@@ -590,7 +635,7 @@ private fun TimesStep(viewModel: MedicationFlowViewModel, state: MedicationUiSta
     if (times.size < count) {
         SecondaryButton("＋ 시간 추가", { viewModel.onAddTime() }, Modifier.fillMaxWidth().testTag("add_time"), enabled = editable)
     }
-    Text("약 먹음·약 안 먹음·기억이 안남 중 하나를 누르기 전까지 10분마다 다시 알려 드려요.", fontSize = CarefullSizes.Small, color = CarefullColors.Ink2, modifier = Modifier.testTag("repeat_note"))
+    Text("알림에서 약 먹음·약 안 먹음·기억이 안남 중 하나를 누르거나 앱에서 복용함을 체크하기 전까지 10분마다 다시 알려 드려요.", fontSize = CarefullSizes.Small, color = CarefullColors.Ink2, modifier = Modifier.testTag("repeat_note"))
 }
 
 private fun dismissKeyboard(focusManager: FocusManager, keyboard: SoftwareKeyboardController?) {

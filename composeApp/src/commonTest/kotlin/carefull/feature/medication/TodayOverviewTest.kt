@@ -3,6 +3,10 @@ package carefull.feature.medication
 import carefull.contract.SystemStatus
 import carefull.contract.UserResult
 import carefull.domain.care.OccurrenceEntry
+import carefull.domain.care.ScheduleId
+import carefull.domain.care.ScheduleView
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
@@ -47,5 +51,57 @@ class TodayOverviewTest {
         assertEquals("08:30 · 예정", overviewLine(occ("a", at(8, 30))))
         assertEquals("13:00 · 약 먹음", overviewLine(occ("b", at(13, 0), SystemStatus.Responded, UserResult.Taken)))
         assertEquals("21:00 · 아직 기록 안 함", overviewLine(occ("c", at(21, 0), SystemStatus.NoResponse)))
+    }
+
+    private fun occIn(id: String, scheduledAt: Instant, sid: ScheduleId, status: SystemStatus = SystemStatus.Scheduled, result: UserResult? = null) =
+        OccurrenceEntry(id, scheduledAt, seoul, status, result, 1, null, null, sid)
+
+    private fun schedule(uuid: String, no: Int) = ScheduleView(ScheduleId.Id(uuid), no, null, emptyList(), ended = false)
+
+    /** 현 2026-12-12: one box per schedule holding all of its times, in schedule-number order, a deleted schedule last. */
+    @Test
+    fun todaysTimesAreGroupedOneBoxPerSchedule() {
+        val one = ScheduleId.Id("11111111-1111-4111-8111-111111111111")
+        val two = ScheduleId.Id("22222222-2222-4222-8222-222222222222")
+        val gone = ScheduleId.Id("33333333-3333-4333-8333-333333333333")
+        val todays = listOf(
+            occIn("a", at(8, 30), one), occIn("x", at(9, 0), gone), occIn("b", at(12, 30), one),
+            occIn("c", at(18, 30), one), occIn("d", at(21, 0), two),
+        )
+        val groups = todayGroups(todays, listOf(schedule("22222222-2222-4222-8222-222222222222", 2), schedule("11111111-1111-4111-8111-111111111111", 1)))
+        assertEquals(listOf("일정 1", "일정 2", "지운 일정"), groups.map { it.first })
+        assertEquals(listOf(listOf("a", "b", "c"), listOf("d"), listOf("x")), groups.map { g -> g.second.map { it.recordId } })
+    }
+
+    @Test
+    fun aSingleScheduleBoxHasNoTitle() {
+        val one = ScheduleId.Id("11111111-1111-4111-8111-111111111111")
+        val groups = todayGroups(listOf(occIn("a", at(8, 30), one), occIn("b", at(12, 30), one)), listOf(schedule("11111111-1111-4111-8111-111111111111", 1)))
+        assertEquals(1, groups.size)
+        assertNull(groups.single().first)
+    }
+
+    /** Only 약 먹음 checks 복용함; no answer, 약 안 먹음 and 기억이 안남 all read as 미복용. */
+    @Test
+    fun onlyTakenCountsAsChecked() {
+        assertTrue(doseTaken(occ("t", at(8, 30), SystemStatus.Responded, UserResult.Taken)))
+        assertFalse(doseTaken(occ("s", at(8, 30), SystemStatus.Responded, UserResult.Skipped)))
+        assertFalse(doseTaken(occ("u", at(8, 30), SystemStatus.Responded, UserResult.Unsure)))
+        assertFalse(doseTaken(occ("n", at(8, 30), SystemStatus.NoResponse)))
+        assertFalse(doseTaken(occ("p", at(8, 30))))
+    }
+
+    /** 현 2026-12-12: a deleted schedule's doses leave today's list (its records stay stored). */
+    @Test
+    fun aDeletedSchedulesDosesAreNotListed() {
+        val one = ScheduleId.Id("11111111-1111-4111-8111-111111111111")
+        val gone = ScheduleId.Id("33333333-3333-4333-8333-333333333333")
+        val all = listOf(
+            occIn("a", at(8, 30), one),
+            occIn("x", at(21, 0), gone, SystemStatus.Responded, UserResult.Taken),
+            occIn("y", at(23, 0), gone),
+        )
+        assertEquals(listOf("a"), todaysOccurrences(all, today, listOf(schedule("11111111-1111-4111-8111-111111111111", 1))).map { it.recordId })
+        assertEquals(emptyList(), todaysOccurrences(all, today, emptyList()).map { it.recordId })
     }
 }

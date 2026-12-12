@@ -225,9 +225,10 @@ final class CarefullFlowUITests: XCTestCase {
         }
     }
 
-    /// The result button of the first (earliest) dose card for a stored value (taken / skipped / unsure).
-    private func firstResult(_ app: XCUIApplication, _ wire: String) -> XCUIElement {
-        firstElement(app, prefix: "result_\(wire)_")
+    /// The "복용함" check of the first (earliest) dose of today (현 2026-12-12: the only record control in the app).
+    /// Checking it records 약 먹음; unchecking a checked one records 약 안 먹음 (shown as 미복용).
+    private func firstTakenCheck(_ app: XCUIApplication) -> XCUIElement {
+        firstElement(app, prefix: "taken_check_")
     }
 
     /// Regression guard for the launch crash (missing CADisableMinimumFrameDurationOnPhone): the app must come up
@@ -453,30 +454,27 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertTrue(text(app, containing: "저장했어요.").waitForExistence(timeout: 20), "save success message missing")
         XCTAssertTrue(homeTitle(app).waitForExistence(timeout: 10), "saving must return to the schedule list")
         for t in ["08:30", "12:30", "18:30"] {
-            let e = text(app, containing: "\(t) 예정")
+            let e = text(app, containing: "\(t) 미복용")
             scrollTo(app, e)
             XCTAssertTrue(e.waitForExistence(timeout: 10), "occurrence \(t) not scheduled")
         }
         screenshot(app, "03-saved-today")
 
-        for wire in ["taken", "skipped", "unsure"] {
-            let b = firstResult(app, wire)
-            scrollTo(app, b)
-            XCTAssertTrue(b.waitForExistence(timeout: 10), "\(wire) button missing on the card")
-            revealFully(app, b)
-            recordTouchTarget(b, "result_\(wire)", min: 56)
-        }
-        XCTAssertTrue(text(app, containing: "약 안 먹음").exists && text(app, containing: "기억이 안남").exists, "result words")
-        XCTAssertFalse(text(app, containing: "08:30 약 먹음").exists, "showing the card recorded something")
+        let check = firstTakenCheck(app)
+        scrollTo(app, check)
+        XCTAssertTrue(check.waitForExistence(timeout: 10), "복용함 check missing")
+        revealFully(app, check)
+        recordTouchTarget(check, "taken_check", min: 56)
+        XCTAssertFalse(text(app, containing: "약 안 먹음").exists || text(app, containing: "기억이 안남").exists, "the old three result buttons are gone")
+        XCTAssertFalse(text(app, containing: "08:30 복용함").exists, "showing the list recorded something")
         screenshot(app, "04-result-choices")
 
-        tapStable(app, firstResult(app, "taken"))
+        tapStable(app, firstTakenCheck(app))
         XCTAssertTrue(text(app, containing: "기록했어요.").waitForExistence(timeout: 20), "result success message missing")
-        let responded = text(app, containing: "08:30 약 먹음")
+        let responded = text(app, containing: "08:30 복용함")
         scrollTo(app, responded)
-        XCTAssertTrue(responded.exists, "08:30 not shown as 약 먹음")
-        XCTAssertTrue(text(app, containing: "선택됨").exists, "the recorded answer must say 선택됨")
-        XCTAssertTrue(text(app, containing: "12:30 예정").exists, "other occurrences must stay scheduled")
+        XCTAssertTrue(responded.exists, "08:30 not shown as 복용함")
+        XCTAssertTrue(text(app, containing: "12:30 미복용").exists, "other doses must stay 미복용")
         screenshot(app, "05-result-recorded")
     }
 
@@ -507,7 +505,7 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout), "relaunch did not render")
     }
 
-    /// 2/3 choose the doses a day (한 번 늘리기), 3/3 add that many "알림받을 시간" with 시간 추가 and type them.
+    /// 2/3 choose the doses a day (▲), 3/3 add that many "알림받을 시간" with 시간 추가 and type them.
     private func enterDoseTimes(_ app: XCUIApplication, _ times: [String]) {
         goToStep(app, 2)
         for _ in 1..<times.count { tapStable(app, element(app, "dose_count_plus")) }
@@ -524,8 +522,8 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertTrue(homeTitle(app).waitForExistence(timeout: 10), "saving must return to the schedule list")
     }
 
-    private func chooseResultForFirstAlarm(_ app: XCUIApplication, _ wire: String, message: String) {
-        tapStable(app, firstResult(app, wire))
+    private func checkFirstDoseTaken(_ app: XCUIApplication, message: String) {
+        tapStable(app, firstTakenCheck(app))
         XCTAssertTrue(text(app, containing: message).waitForExistence(timeout: 20), "'\(message)' missing")
     }
 
@@ -542,30 +540,28 @@ final class CarefullFlowUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
         enterScheduleAndSave(app)
-        chooseResultForFirstAlarm(app, "taken", message: "기록했어요.")
-        XCTAssertTrue(text(app, containing: "08:30 약 먹음").exists)
+        checkFirstDoseTaken(app, message: "기록했어요.")
+        XCTAssertTrue(text(app, containing: "08:30 복용함").exists)
         screenshot(app, "10-before-restart")
 
         restart(app)
         XCTAssertEqual(savedSettings(app), ["08:30", "12:30", "18:30"])
-        let responded = text(app, containing: "08:30 약 먹음")
+        let responded = text(app, containing: "08:30 복용함")
         scrollTo(app, responded)
         XCTAssertTrue(responded.waitForExistence(timeout: 20), "taken result lost after restart")
         for t in ["12:30", "18:30"] {
-            let e = text(app, containing: "\(t) 예정")
+            let e = text(app, containing: "\(t) 미복용")
             scrollTo(app, e)
             XCTAssertTrue(e.exists, "unanswered occurrence \(t) must stay scheduled")
         }
-        XCTAssertFalse(text(app, containing: "12:30 약").exists)
+        XCTAssertFalse(text(app, containing: "12:30 복용함").exists)
         screenshot(app, "11-after-restart")
 
-        // change the same occurrence's result, restart again: the latest value wins. After a restart the first
-        // unrecorded dose (12:30) is the open card, so open the 08:30 card first.
-        tapStable(app, responded)
-        tapStable(app, firstResult(app, "skipped"))
+        // uncheck the same dose (records 약 안 먹음), restart again: the latest value wins.
+        tapStable(app, firstTakenCheck(app))
         XCTAssertTrue(text(app, containing: "기록했어요.").waitForExistence(timeout: 20))
         restart(app)
-        let changed = text(app, containing: "08:30 약 안 먹음")
+        let changed = text(app, containing: "08:30 미복용")
         scrollTo(app, changed)
         XCTAssertTrue(changed.waitForExistence(timeout: 20), "skipped result lost after restart")
     }
@@ -575,10 +571,10 @@ final class CarefullFlowUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
         enterScheduleAndSave(app) // the armed fault only matches a result write, so saving works
-        tapStable(app, firstResult(app, "taken"))
+        tapStable(app, firstTakenCheck(app))
         XCTAssertTrue(text(app, containing: "기록하지 못했어요.").waitForExistence(timeout: 20), "failure message missing")
         XCTAssertFalse(text(app, containing: "기록했어요.").exists, "success shown for a failed write")
-        XCTAssertFalse(text(app, containing: "08:30 약 먹음").exists, "result shown although the write failed")
+        XCTAssertFalse(text(app, containing: "08:30 복용함").exists, "result shown although the write failed")
         screenshot(app, "12-injected-failure")
 
         // the app (new process, no fault armed) still shows the previous value; the same action then works
@@ -586,9 +582,9 @@ final class CarefullFlowUITests: XCTestCase {
         let again = makeApp()
         again.launch()
         XCTAssertTrue(homeTitle(again).waitForExistence(timeout: launchTimeout))
-        XCTAssertTrue(text(again, containing: "08:30 예정").waitForExistence(timeout: 20), "previous value lost")
-        XCTAssertFalse(text(again, containing: "08:30 약 먹음").exists)
-        chooseResultForFirstAlarm(again, "taken", message: "기록했어요.")
+        XCTAssertTrue(text(again, containing: "08:30 미복용").waitForExistence(timeout: 20), "previous value lost")
+        XCTAssertFalse(text(again, containing: "08:30 복용함").exists)
+        checkFirstDoseTaken(again, message: "기록했어요.")
     }
 
     func testPostCommitSafetyFailureStopsWritingAndRestartShowsTheCommittedResult() throws {
@@ -596,10 +592,10 @@ final class CarefullFlowUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
         enterScheduleAndSave(app)
-        tapStable(app, firstResult(app, "taken"))
+        tapStable(app, firstTakenCheck(app))
         XCTAssertTrue(text(app, containing: "안전하게 저장할 수 없어").waitForExistence(timeout: 20), "unavailable message missing")
         XCTAssertFalse(text(app, containing: "기록했어요.").exists, "success shown although storage became unavailable")
-        XCTAssertFalse(firstResult(app, "skipped").isEnabled, "result buttons must stay disabled")
+        XCTAssertFalse(firstTakenCheck(app).isEnabled, "the 복용함 check must stay disabled")
         let add = element(app, "add_schedule")
         scrollTo(app, add)
         XCTAssertFalse(add.isEnabled, "writes must stay disabled: no new schedule")
@@ -611,7 +607,7 @@ final class CarefullFlowUITests: XCTestCase {
         app.terminate()
         let again = makeApp()
         again.launch()
-        let responded = text(again, containing: "08:30 약 먹음")
+        let responded = text(again, containing: "08:30 복용함")
         XCTAssertTrue(responded.waitForExistence(timeout: launchTimeout), "the committed action must be durable after restart")
     }
 
@@ -647,13 +643,13 @@ final class CarefullFlowUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(homeTitle(app).waitForExistence(timeout: launchTimeout))
         enterScheduleAndSave(app)
-        chooseResultForFirstAlarm(app, "taken", message: "기록했어요.")
+        checkFirstDoseTaken(app, message: "기록했어요.")
 
         tapStable(app, element(app, "delete_all"))
         XCTAssertTrue(text(app, containing: "되돌릴 수 없어요").exists, "the confirmation must say it cannot be undone")
         tapStable(app, element(app, "cancel_delete"))
         restart(app)
-        XCTAssertTrue(text(app, containing: "08:30 약 먹음").waitForExistence(timeout: 20), "cancelled delete must keep data")
+        XCTAssertTrue(text(app, containing: "08:30 복용함").waitForExistence(timeout: 20), "cancelled delete must keep data")
         XCTAssertEqual(savedSettings(app)[0], "08:30")
 
         tapStable(app, element(app, "delete_all"))
@@ -951,7 +947,7 @@ final class CarefullFlowUITests: XCTestCase {
         scrollTo(app, element(app, "delete_all"))
         save("07c-medication-bottom")
         scrollUpTo(app, element(app, "today_heading"))
-        tapStable(app, firstResult(app, "taken"))
+        tapStable(app, firstTakenCheck(app))
         XCTAssertTrue(text(app, containing: "기록했어요.").waitForExistence(timeout: 20))
         save("08-medication-recorded")
         XCTAssertTrue(selectTab(app, "tab_qa", until: "qa_conditions"), "건강 질문 tab did not open")
