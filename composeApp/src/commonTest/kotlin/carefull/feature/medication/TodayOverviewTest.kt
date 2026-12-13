@@ -46,19 +46,12 @@ class TodayOverviewTest {
         assertTrue(todaysOccurrences(listOf(occ("a", at(8, 30))), null).isEmpty())
     }
 
-    @Test
-    fun overviewLineHasTimeAndStatusInWords() {
-        assertEquals("08:30 · 예정", overviewLine(occ("a", at(8, 30))))
-        assertEquals("13:00 · 약 먹음", overviewLine(occ("b", at(13, 0), SystemStatus.Responded, UserResult.Taken)))
-        assertEquals("21:00 · 아직 기록 안 함", overviewLine(occ("c", at(21, 0), SystemStatus.NoResponse)))
-    }
-
     private fun occIn(id: String, scheduledAt: Instant, sid: ScheduleId, status: SystemStatus = SystemStatus.Scheduled, result: UserResult? = null) =
         OccurrenceEntry(id, scheduledAt, seoul, status, result, 1, null, null, sid)
 
     private fun schedule(uuid: String, no: Int) = ScheduleView(ScheduleId.Id(uuid), no, null, emptyList(), ended = false)
 
-    /** 현 2026-12-12: one box per schedule holding all of its times, in schedule-number order, a deleted schedule last. */
+    /** 현 2026-12-12: one box per schedule holding all of its times, in schedule order; a deleted schedule has no box. */
     @Test
     fun todaysTimesAreGroupedOneBoxPerSchedule() {
         val one = ScheduleId.Id("11111111-1111-4111-8111-111111111111")
@@ -68,9 +61,21 @@ class TodayOverviewTest {
             occIn("a", at(8, 30), one), occIn("x", at(9, 0), gone), occIn("b", at(12, 30), one),
             occIn("c", at(18, 30), one), occIn("d", at(21, 0), two),
         )
-        val groups = todayGroups(todays, listOf(schedule("22222222-2222-4222-8222-222222222222", 2), schedule("11111111-1111-4111-8111-111111111111", 1)))
-        assertEquals(listOf("일정 1", "일정 2", "지운 일정"), groups.map { it.first })
-        assertEquals(listOf(listOf("a", "b", "c"), listOf("d"), listOf("x")), groups.map { g -> g.second.map { it.recordId } })
+        val groups = todayGroups(todays, listOf(schedule("11111111-1111-4111-8111-111111111111", 1), schedule("22222222-2222-4222-8222-222222222222", 2)))
+        assertEquals(listOf("일정 1", "일정 2"), groups.map { it.first })
+        assertEquals(listOf(listOf("a", "b", "c"), listOf("d")), groups.map { g -> g.second.map { it.recordId } })
+    }
+
+    /** Review P2-1: two schedules sharing a number after a merge stay in two boxes (grouped by identity, not number). */
+    @Test
+    fun schedulesSharingANumberStayApart() {
+        val a = ScheduleId.Id("11111111-1111-4111-8111-111111111111")
+        val b = ScheduleId.Id("22222222-2222-4222-8222-222222222222")
+        val groups = todayGroups(
+            listOf(occIn("a1", at(8, 0), a), occIn("b1", at(9, 0), b), occIn("a2", at(20, 0), a)),
+            listOf(schedule("11111111-1111-4111-8111-111111111111", 1), schedule("22222222-2222-4222-8222-222222222222", 1)),
+        )
+        assertEquals(listOf(listOf("a1", "a2"), listOf("b1")), groups.map { g -> g.second.map { it.recordId } })
     }
 
     @Test

@@ -10,6 +10,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
@@ -106,7 +109,7 @@ fun messageText(m: UiMessage): String = when (m) {
     UiMessage.TimesIncomplete -> "먹는 횟수만큼 알림받을 시간을 모두 적어 주세요. '시간 추가'를 누르면 칸이 늘어요."
     UiMessage.TimesDuplicate -> "같은 시간이 두 번 들어 있어요. 시간을 서로 다르게 적어 주세요."
     UiMessage.ScheduleLimit -> "일정은 ${MAX_RUNNING_SCHEDULES}개까지 만들 수 있어요. 끝난 일정이나 안 쓰는 일정을 지워 주세요."
-    UiMessage.ScheduleDeleted -> "일정을 지웠어요. 지금까지 남긴 복용 기록은 남아 있어요."
+    UiMessage.ScheduleDeleted -> "일정을 지웠어요. 오늘 목록에서도 사라졌어요. 남긴 복용 기록은 앱 안에 저장돼 있어요."
     UiMessage.ScheduleDeleteFailed -> "일정을 지우지 못했어요. 목록을 확인하고 다시 해 주세요."
     UiMessage.PeriodDaysInvalid -> "며칠 동안 드시는지 1부터 $MAX_PERIOD_DAYS 사이 숫자로 적거나 '끝나는 날 없이 계속 먹어요'를 골라 주세요."
 }
@@ -138,12 +141,16 @@ fun mealLabel(s: MealSlot) = when (s) {
     MealSlot.Dinner -> "저녁"
 }
 
+/**
+ * The words under a dose's time (현 2026-12-12): "복용함" once 약 먹음 is recorded, otherwise "미복용", with the reason in
+ * words when the time has passed without an answer or the alarm could not be shown (never by colour alone).
+ */
 @OptIn(ExperimentalTime::class)
-fun statusLabel(o: OccurrenceEntry): String = when (o.systemStatus) {
-    SystemStatus.Scheduled -> "예정"
-    SystemStatus.Responded -> o.userResult?.let(::resultLabel) ?: "기록함"
-    SystemStatus.NoResponse -> "아직 기록 안 함"
-    SystemStatus.NotificationFailed -> "알림 실패"
+fun doseStatusText(o: OccurrenceEntry): String = when {
+    doseTaken(o) -> "복용함"
+    o.systemStatus == SystemStatus.NoResponse -> "미복용 · 시간이 지났어요"
+    o.systemStatus == SystemStatus.NotificationFailed -> "미복용 · 알림 실패"
+    else -> "미복용"
 }
 
 /** Medication tab with its own settings sub-screen state (used where there are no tabs). */
@@ -213,18 +220,32 @@ private fun TodayScreen(viewModel: MedicationFlowViewModel, state: MedicationUiS
             }
             // One box per schedule with every time of today in it (현 2026-12-12). Each time has a single "복용함" check at
             // its right end: checked records 약 먹음 and turns the row green; unchecked means 미복용 (pressing again undoes it).
+            // Unchecking asks once first (현 2026-12-12, 가): it records 약 안 먹음 and stops the 10-minute reminders.
+            var confirmingUncheck by remember { mutableStateOf<String?>(null) }
             todayGroups(todays, state.snapshot.schedules).forEach { (title, doses) ->
                 TodayScheduleBox(title) {
                     doses.forEach { o ->
                         val feedback = if (lastTapped == o.recordId) {
                             state.success?.takeIf { it == UiMessage.ResultSucceeded }
-                                ?: state.error?.takeIf { it == UiMessage.ResultFailed || it == UiMessage.Stale || it == UiMessage.Rejected }
+                                ?: state.error?.takeIf {
+                                    it == UiMessage.ResultFailed || it == UiMessage.Stale || it == UiMessage.Rejected ||
+                                        it == UiMessage.AlreadyTaken || it == UiMessage.AlreadySkipped
+                                }
                         } else null
-                        DoseRow(o, enabled = editable && !state.isSaving, feedback = feedback) { taken ->
+                        fun record(r: UserResult) {
+                            confirmingUncheck = null
                             lastTapped = o.recordId
                             viewModel.openOccurrence(o.recordId)
-                            viewModel.selectResult(if (taken) UserResult.Taken else UserResult.Skipped)
+                            viewModel.selectResult(r)
                         }
+                        DoseRow(
+                            o, enabled = editable && !state.isSaving, feedback = feedback,
+                            confirmingUncheck = confirmingUncheck == o.recordId,
+                            onCheck = { record(UserResult.Taken) },
+                            onAskUncheck = { confirmingUncheck = o.recordId; lastTapped = null },
+                            onConfirmUncheck = { record(UserResult.Skipped) },
+                            onCancelUncheck = { confirmingUncheck = null },
+                        )
                     }
                 }
             }
@@ -250,25 +271,23 @@ internal fun todaysOccurrences(all: List<OccurrenceEntry>, today: LocalDate?): L
 internal fun todaysOccurrences(all: List<OccurrenceEntry>, today: LocalDate?, schedules: List<ScheduleView>): List<OccurrenceEntry> =
     todaysOccurrences(all, today).filter { o -> schedules.any { it.id == o.scheduleId } }
 
-/** "08:30 · 약 먹음": the line of one dose in the overview (the same words as the card and the notification buttons). */
-@OptIn(ExperimentalTime::class)
-internal fun overviewLine(o: OccurrenceEntry): String = "${formatLocalTime(o)} · ${statusLabel(o)}"
-
 /**
- * Today's doses grouped by schedule, in schedule-number order with a deleted schedule's leftovers last. The title is
- * "일정 2" / "지운 일정", or null when there is one schedule and nothing deleted (nothing to tell apart).
+ * Today's doses, one group per schedule in [schedules] order (by number, then id), each in time order. Grouped by the
+ * schedule's identity, never by its number: two schedules can share a number after a merge. A dose of a schedule not in
+ * [schedules] (deleted) is left out. The title is "일정 N", or null when there is one schedule (nothing to tell apart).
  */
 @OptIn(ExperimentalTime::class)
 internal fun todayGroups(todays: List<OccurrenceEntry>, schedules: List<ScheduleView>): List<Pair<String?, List<OccurrenceEntry>>> =
-    todays.groupBy { o -> schedules.firstOrNull { it.id == o.scheduleId }?.no }
-        .entries.sortedBy { it.key ?: Int.MAX_VALUE }
-        .map { (_, doses) -> occurrenceScheduleLabel(doses.first(), schedules, todays) to doses.sortedBy { it.scheduledAt } }
+    schedules.mapNotNull { s ->
+        val doses = todays.filter { it.scheduleId == s.id }.sortedBy { it.scheduledAt }
+        if (doses.isEmpty()) null else (if (schedules.size >= 2) "일정 ${s.no}" else null) to doses
+    }
 
 @Composable
 private fun TodayScheduleBox(title: String?, content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().border(2.dp, CarefullColors.Border, RoundedCornerShape(12.dp)).padding(10.dp)
-            .testTag("today_box_${title ?: "single"}"),
+            .testTag("today_box"),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         title?.let { Text(it, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() }) }
@@ -279,38 +298,79 @@ private fun TodayScheduleBox(title: String?, content: @Composable () -> Unit) {
 /** "복용함" once 약 먹음 is recorded; anything else (no answer yet, or an answer other than 약 먹음) is 미복용. */
 internal fun doseTaken(o: OccurrenceEntry): Boolean = o.systemStatus == SystemStatus.Responded && o.userResult == UserResult.Taken
 
-/** One time inside a schedule box: time and 복용함/미복용 on the left, the 복용함 check at the right end. Green once taken. */
+/**
+ * One time inside a schedule box: time and 복용함/미복용 on the left, the 복용함 check at the right end (below the time at
+ * the largest text sizes, so nothing is squeezed). Green once taken. Unchecking asks first, inside the row.
+ */
 @OptIn(ExperimentalTime::class)
 @Composable
-private fun DoseRow(o: OccurrenceEntry, enabled: Boolean, feedback: UiMessage?, onTakenChange: (Boolean) -> Unit) {
+private fun DoseRow(
+    o: OccurrenceEntry,
+    enabled: Boolean,
+    feedback: UiMessage?,
+    confirmingUncheck: Boolean,
+    onCheck: () -> Unit,
+    onAskUncheck: () -> Unit,
+    onConfirmUncheck: () -> Unit,
+    onCancelUncheck: () -> Unit,
+) {
     val time = formatLocalTime(o)
     val taken = doseTaken(o)
-    val status = if (taken) "복용함" else "미복용"
+    val status = doseStatusText(o)
     val timeColor = when {
         taken -> CarefullColors.Success
         o.systemStatus == SystemStatus.NoResponse || o.systemStatus == SystemStatus.NotificationFailed -> CarefullColors.Danger
         else -> CarefullColors.Primary
     }
+    val stacked = LocalDensity.current.fontScale >= 1.5f
+    // The question only makes sense while the dose is 복용함: if it stops being so while open (sync, a restore), close it so
+    // "체크 풀기" can never record 약 안 먹음 on a dose that was not taken (re-review P3-1).
+    LaunchedEffect(taken) { if (!taken && confirmingUncheck) onCancelUncheck() }
+    val asking = confirmingUncheck && taken
     Column(
         Modifier.fillMaxWidth()
             .background(if (taken) CarefullColors.SuccessContainer else CarefullColors.Paper, RoundedCornerShape(10.dp))
             .border(2.dp, if (taken) CarefullColors.Success else CarefullColors.Border, RoundedCornerShape(10.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .testTag("occurrence_${o.recordId}"),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f).testTag("status_${o.recordId}").semantics(mergeDescendants = true) { contentDescription = "$time $status" }) {
+        val label = @Composable { m: Modifier ->
+            Column(m.testTag("status_${o.recordId}").semantics(mergeDescendants = true) { contentDescription = "$time $status" }) {
                 Text(time, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = timeColor)
                 Text(status, fontSize = CarefullSizes.Body, fontWeight = FontWeight.Bold, color = if (taken) CarefullColors.Success else CarefullColors.Ink2)
             }
-            TakenCheck(taken, enabled, Modifier.testTag("taken_check_${o.recordId}").semantics { contentDescription = "복용함 체크 ($time)" }) { onTakenChange(!taken) }
+        }
+        val check = @Composable { m: Modifier ->
+            TakenCheck(taken, enabled && !asking, m.testTag("taken_check_${o.recordId}").semantics { contentDescription = "복용함 체크 ($time)" }) {
+                if (taken) onAskUncheck() else onCheck()
+            }
+        }
+        if (stacked) {
+            label(Modifier.fillMaxWidth())
+            check(Modifier.fillMaxWidth())
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                label(Modifier.weight(1f))
+                check(Modifier)
+            }
+        }
+        if (asking) {
+            Text(
+                "체크를 풀면 '${resultLabel(UserResult.Skipped)}'으로 기록되고, 이 시간의 다시 알림도 멈춰요. 체크를 풀까요?",
+                fontSize = CarefullSizes.Body, color = CarefullColors.Danger,
+                modifier = Modifier.testTag("uncheck_confirm_text").semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            DangerButton("체크 풀기", onConfirmUncheck, Modifier.fillMaxWidth().testTag("confirm_uncheck"), enabled = enabled, filled = true)
+            SecondaryButton("그대로 두기", onCancelUncheck, Modifier.fillMaxWidth().testTag("cancel_uncheck"))
         }
         feedback?.let {
             val ok = it == UiMessage.ResultSucceeded
+            val already = it == UiMessage.AlreadyTaken || it == UiMessage.AlreadySkipped
             Text(
-                messageText(it), color = if (ok) CarefullColors.Success else CarefullColors.Danger,
-                fontSize = CarefullSizes.Small, fontWeight = FontWeight.Bold, modifier = Modifier.testTag(if (ok) "success" else "error"),
+                messageText(it), color = if (ok) CarefullColors.Success else if (already) CarefullColors.Ink else CarefullColors.Danger,
+                fontSize = CarefullSizes.Small, fontWeight = FontWeight.Bold,
+                modifier = Modifier.testTag(if (ok) "success" else if (already) "already_recorded" else "error"),
             )
         }
     }
@@ -327,7 +387,7 @@ private fun TakenCheck(checked: Boolean, enabled: Boolean, modifier: Modifier, o
             .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = { onClick() })
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
         Box(
             Modifier.size(26.dp).background(CarefullColors.Paper, RoundedCornerShape(6.dp))
@@ -336,14 +396,6 @@ private fun TakenCheck(checked: Boolean, enabled: Boolean, modifier: Modifier, o
         ) { if (checked) Text("✓", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = CarefullColors.Success) }
         Text("복용함", fontSize = CarefullSizes.Body, fontWeight = FontWeight.Bold, color = if (checked) CarefullColors.Paper else CarefullColors.Primary)
     }
-}
-
-/** "일정 2" / "지운 일정" on a dose card; null when there is a single schedule and nothing deleted (nothing to tell apart). */
-@OptIn(ExperimentalTime::class)
-internal fun occurrenceScheduleLabel(o: OccurrenceEntry, schedules: List<ScheduleView>, todays: List<OccurrenceEntry>): String? {
-    val view = schedules.firstOrNull { it.id == o.scheduleId } ?: return "지운 일정"
-    val anyDeleted = todays.any { t -> schedules.none { it.id == t.scheduleId } }
-    return if (schedules.size >= 2 || anyDeleted) "일정 ${view.no}" else null
 }
 
 /** "일정 2 · 12월 11일부터 5일" or "일정 2 · 12월 11일부터 (종료일 없음)". */
@@ -423,7 +475,7 @@ private fun ScheduleCard(
             fontSize = CarefullSizes.Body, modifier = Modifier.testTag("schedule_times_${s.no}"),
         )
         if (confirming) {
-            Text("이 일정의 알람이 더 이상 울리지 않아요. 지금까지 남긴 복용 기록은 남아요.", fontSize = CarefullSizes.Body, color = CarefullColors.Danger, modifier = Modifier.testTag("delete_schedule_text"))
+            Text("이 일정의 알람이 더 이상 울리지 않아요. 오늘 목록에서도 사라지고, 지금까지 남긴 복용 기록은 앱 안에 저장돼요.", fontSize = CarefullSizes.Body, color = CarefullColors.Danger, modifier = Modifier.testTag("delete_schedule_text"))
             DangerButton("지우기", onConfirmDelete, Modifier.fillMaxWidth().testTag("confirm_delete_schedule"), enabled = enabled, filled = true)
             SecondaryButton("취소", onCancelDelete, Modifier.fillMaxWidth().testTag("cancel_delete_schedule"))
         } else {

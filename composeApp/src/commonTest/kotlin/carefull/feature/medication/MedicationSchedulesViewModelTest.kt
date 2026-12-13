@@ -184,8 +184,9 @@ class MedicationSchedulesViewModelTest {
         val kept = vm.state.value.snapshot.occurrences.single { it.recordId == doseOfOne.recordId }
         assertEquals(SystemStatus.Responded, kept.systemStatus)
         assertEquals(UserResult.Taken, kept.userResult)
-        assertEquals("지운 일정", occurrenceScheduleLabel(kept, vm.state.value.snapshot.schedules, listOf(kept)))
-        assertEquals("일정 2", occurrenceScheduleLabel(vm.state.value.snapshot.occurrences.first { it.scheduleId == two.id }, vm.state.value.snapshot.schedules, listOf(kept)))
+        // 현 2026-12-12: the kept record stays stored but has no box in today's list any more.
+        val after = vm.state.value.snapshot
+        assertTrue(todayGroups(after.occurrences, after.schedules).none { g -> g.second.any { it.recordId == kept.recordId } })
     }
 
     @Test
@@ -282,12 +283,9 @@ class MedicationSchedulesViewModelTest {
         advanceUntilIdle()
         addSchedule(vm, "08:00")
         val s1 = vm.state.value.snapshot
-        assertNull(occurrenceScheduleLabel(s1.occurrences.first(), s1.schedules, s1.occurrences))
+        assertNull(todayGroups(s1.occurrences, s1.schedules).first().first)
         addSchedule(vm, "09:00")
         val s2 = vm.state.value.snapshot
-        assertEquals(
-            listOf("일정 1", "일정 2"),
-            s2.occurrences.sortedBy { it.scheduledAt }.take(2).map { occurrenceScheduleLabel(it, s2.schedules, s2.occurrences) },
-        )
+        assertEquals(listOf("일정 1", "일정 2"), todayGroups(s2.occurrences, s2.schedules).map { it.first })
     }
 }

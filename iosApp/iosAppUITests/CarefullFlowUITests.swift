@@ -465,7 +465,7 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertTrue(check.waitForExistence(timeout: 10), "복용함 check missing")
         revealFully(app, check)
         recordTouchTarget(check, "taken_check", min: 56)
-        XCTAssertFalse(text(app, containing: "약 안 먹음").exists || text(app, containing: "기억이 안남").exists, "the old three result buttons are gone")
+        XCTAssertFalse(firstElement(app, prefix: "result_").exists, "the old three result buttons are gone")
         XCTAssertFalse(text(app, containing: "08:30 복용함").exists, "showing the list recorded something")
         screenshot(app, "04-result-choices")
 
@@ -557,8 +557,13 @@ final class CarefullFlowUITests: XCTestCase {
         XCTAssertFalse(text(app, containing: "12:30 복용함").exists)
         screenshot(app, "11-after-restart")
 
-        // uncheck the same dose (records 약 안 먹음), restart again: the latest value wins.
+        // uncheck the same dose: it asks first; 그대로 두기 keeps it, 체크 풀기 records 약 안 먹음. Restart: the latest value wins.
         tapStable(app, firstTakenCheck(app))
+        XCTAssertTrue(element(app, "uncheck_confirm_text").waitForExistence(timeout: 10), "unchecking must ask first")
+        tapStable(app, element(app, "cancel_uncheck"))
+        XCTAssertTrue(text(app, containing: "08:30 복용함").exists, "그대로 두기 must keep 복용함")
+        tapStable(app, firstTakenCheck(app))
+        tapStable(app, element(app, "confirm_uncheck"))
         XCTAssertTrue(text(app, containing: "기록했어요.").waitForExistence(timeout: 20))
         restart(app)
         let changed = text(app, containing: "08:30 미복용")
@@ -855,7 +860,7 @@ final class CarefullFlowUITests: XCTestCase {
         tapStable(app, delete)
         let ask = element(app, "delete_schedule_text")
         XCTAssertTrue(ask.waitForExistence(timeout: 10), "the delete asks first")
-        XCTAssertTrue(ask.label.contains("알람이 더 이상 울리지 않아요") && ask.label.contains("복용 기록은 남아요"), "confirm text '\(ask.label)'")
+        XCTAssertTrue(ask.label.contains("알람이 더 이상 울리지 않아요") && ask.label.contains("오늘 목록에서도 사라지고"), "confirm text '\(ask.label)'")
         screenshot(app, "22-schedule-delete-confirm")
         tapStable(app, element(app, "cancel_delete_schedule"))
         XCTAssertTrue(element(app, "schedule_card_2").exists, "cancel keeps the schedule")
