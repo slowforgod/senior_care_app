@@ -118,7 +118,7 @@ def _units(text, max_chars):
 
 
 def chunk_text(text, max_chars=600):
-    """Group paragraphs (and whole Q&A pairs) into chunks of about ``max_chars``."""
+    """Group paragraphs into chunks of about ``max_chars``; each FAQ Q&A pair is a chunk of its own."""
     if max_chars < 50:
         raise ValueError('max_chars must be at least 50')
     chunks, current = [], ''
@@ -129,8 +129,15 @@ def chunk_text(text, max_chars=600):
                 current = ''
             chunks.extend(_split_long(unit.replace('\n\n', ' '), max_chars))
             continue
+        if _QUESTION.match(unit):
+            # One FAQ Q&A pair per chunk: packing two pairs together blurs both in retrieval.
+            if current:
+                chunks.append(current)
+            chunks.append(unit)
+            current = ''
+            continue
         candidate = f'{current}\n\n{unit}' if current else unit
-        if len(candidate) > max(limit, max_chars) or (current and len(candidate) > max_chars):
+        if len(candidate) > max_chars:
             chunks.append(current)
             current = unit
         else:

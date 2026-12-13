@@ -58,6 +58,12 @@ class QaAndBm25Test(unittest.TestCase):
                 self.assertIn('A. ', chunk)
         self.assertEqual(sum(c.count('Q.') for c in chunks), 3)
 
+    def test_each_faq_pair_is_its_own_chunk(self):
+        intro = '자주하는 질문을 모았습니다.'
+        one = 'Q. 운동은 언제 하는 것이 좋나요?\n\nA. 잠들기 최소 1~3시간 전에 운동을 끝내는 것이 좋습니다.'
+        two = 'Q. 운동 전에 준비 운동을 꼭 해야 하나요?\n\nA. 준비 운동은 다치는 것을 막아주므로 꼭 필요합니다.'
+        self.assertEqual(text.chunk_text(f'{intro}\n\n{one}\n\n{two}'), [intro, one, two])
+
     def test_tokenizer_bigrams_hangul_and_keeps_latin(self):
         self.assertEqual(bm25.tokenize('혈압을 DASH 5g'), ['혈압', '압을', 'dash', '5g'])
 
