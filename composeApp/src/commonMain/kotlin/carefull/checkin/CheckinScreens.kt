@@ -56,6 +56,10 @@ fun checkinMessageText(m: CheckinMessage): String = when (m) {
     CheckinMessage.SaveFailed -> "저장하지 못했어요. 다시 해 주세요."
     CheckinMessage.Busy -> "지금은 보낼 수 없어요. 잠시 뒤에 다시 눌러 주세요."
     CheckinMessage.TooLong -> "1000자까지 쓸 수 있어요. 조금 줄여 주세요."
+    CheckinMessage.Offline -> "인터넷에 연결되지 않아 말씀을 알아듣지 못해요. 글자로 적어 주세요."
+    CheckinMessage.MicDenied -> "마이크를 쓸 수 없어요. 글자로 적어 주세요."
+    CheckinMessage.SayAgain -> "잘 알아듣지 못했어요. 다시 말씀해 주세요."
+    CheckinMessage.VoiceUnavailable -> "지금은 말씀을 글자로 바꿀 수 없어요. 글자로 적어 주세요."
 }
 
 private fun twoDigits(n: Int) = n.toString().padStart(2, '0')
@@ -176,6 +180,18 @@ fun CheckinPopup(vm: CheckinController, modifier: Modifier = Modifier) {
                     due.slot.prompt, fontSize = CarefullSizes.Title, fontWeight = FontWeight.Bold,
                     modifier = Modifier.focusRequester(promptFocus).focusable().semantics { heading() }.testTag("checkin_prompt"),
                 )
+                if (s.voiceAvailable) {
+                    when (s.voice) {
+                        CheckinVoicePhase.Recording -> {
+                            Text("듣고 있어요…", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = CarefullColors.Danger, modifier = Modifier.testTag("checkin_listening"))
+                            PrimaryButton("말하기 끝", vm::onMicTapped, Modifier.fillMaxWidth().testTag("checkin_mic"))
+                        }
+                        CheckinVoicePhase.Transcribing ->
+                            Text("말씀을 글자로 바꾸고 있어요…", fontSize = CarefullSizes.Body, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("checkin_transcribing"))
+                        CheckinVoicePhase.Idle ->
+                            SecondaryButton("🎤 말로 답하기", vm::onMicTapped, Modifier.fillMaxWidth().testTag("checkin_mic"))
+                    }
+                }
                 OutlinedTextField(
                     value = s.draft,
                     onValueChange = vm::onDraftChanged,
@@ -191,7 +207,7 @@ fun CheckinPopup(vm: CheckinController, modifier: Modifier = Modifier) {
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("checkin_popup_message"),
                     )
                 }
-                PrimaryButton("보내기", vm::send, Modifier.fillMaxWidth().testTag("checkin_send"), enabled = s.draft.isNotBlank())
+                PrimaryButton("보내기", vm::send, Modifier.fillMaxWidth().testTag("checkin_send"), enabled = s.draft.isNotBlank() && s.voice == CheckinVoicePhase.Idle)
                 Row(horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
                     SecondaryButton("나중에", vm::later, Modifier.weight(1f).testTag("checkin_later"))
                     SecondaryButton("오늘은 건너뛰기", vm::skip, Modifier.weight(1f).testTag("checkin_skip"))

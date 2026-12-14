@@ -179,6 +179,8 @@ fun App(
                 store, clock, s, consented = { signedIn() }, alarms = container.alarms,
                 // the answer goes through the Q&A view model; false (busy, not wired) keeps the popup and the text
                 answer = { due, prompt, reply -> qa?.qa?.submitCheckinReply(due.slot, due.localDate, prompt, reply) ?: false },
+                // 말로 답하기: the same recording and speech recognition as the Q&A; the text lands in the answer field
+                voice = qa?.voice, isOnline = qa?.online ?: { true },
             )
         }
         // A check-in reply cancelled while it was sent goes back to the check-in as its draft, never into the question field.
