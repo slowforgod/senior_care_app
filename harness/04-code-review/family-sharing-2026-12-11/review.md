@@ -142,3 +142,35 @@ Status: NEEDS_CHANGES
 - **F7:** `POST /v1/family/alerts`는 가족 공유 동의만 확인한다. 기본 동의 버전이 갱신되어도 응급 알림을 버리지 않는다.
 - **F8:** 체크인 요약은 판단어 gate 없이 그대로 보낸다. 건너뛴(skip) 실패 테스트는 지웠다.
 - **수정 라운드 1·2:** 구현 agent(Sonnet 5.5)가 처리했다. 처리 내용은 `harness/03-implementation/family-sharing-2026-12-11/plan.md`에 있다. 수정된 후보는 새 컨텍스트에서 Code Review를 다시 받아야 하며, 이 리뷰의 판정을 새 후보에 쓰지 않는다.
+
+## 재검토 (2026-12-14, 후보 a715ff4)
+
+- **검토자:** Opus 5.5, 새 컨텍스트, 읽기 전용. 대상은 4a93f29..a715ff4 전체이고, 수정분은 301bd5a..a715ff4다.
+- **Status: PASS.** 차단 결함은 없다.
+- **finding별 결과:**
+  - F1·F2·F4·F5(checkin)·F7은 고쳐졌다.
+  - F3 주제 줄 제거는 완료됐다(grep 0건, 삭제 경로 테스트 통과).
+  - F6·F8은 현 결정대로 바꾸지 않았다.
+- **N1 (P3)** `family.ts:337-349`
+  - **결함:** rate_limited 행의 `notified_links`를 지금 토큰을 가진 링크 전원으로 채운다. 제한의 원인이 된 행이 실제로 도달한 링크가 아니다.
+  - **영향:** 받지 못한 가족이 "알렸어요"에 나올 수 있다(좁은 조건).
+  - **Fix:** 원인 행의 `notified_links`를 복사한다. 그 행이 `sending`이면 `[]`로 둔다.
+  - T5 전에 고치기를 권한다.
+- **조사 항목 (T5·T6에서 확인):**
+  - `waitUntil` 안에서 발송이 실패하면 행이 `sending`으로 남는다. 재시도 cron은 아직 연결되지 않았다.
+  - 그렇게 남은 `sending` 행이 1시간 동안 같은 종류 알림을 막는다.
+  - 발송이 미뤄지는 동안 앱이 같은 응급을 보고하면 `pending`, `families: []`를 받는다.
+  - D1 문법(`UPSERT…RETURNING` 등)은 FakeD1(node:sqlite)에서만 검증했다.
+- **Checks:**
+  - `npm test` exit 0. 215건 중 pass 207, skip 8(RAG golden).
+  - `tsc` exit 0.
+- **Coverage gaps:**
+  - design.md 본문은 상단 노트로만 무효화돼 있다. 본문 갱신은 Architecture 몫이다.
+  - 실제 Workers의 `waitUntil`과 D1 동작은 검증하지 않았다.
+- **다음 단계 Basic QA:** `wrangler dev --local`에서 로컬 D1을 새로 만들고 아래 흐름을 확인한다.
+  - 공유 → 초대 → 연결 → 소식
+  - needs_reconsent 상태에서 소식이 비어 있음
+  - 기본 동의가 낡은 상태에서 alerts가 200
+  - 틀린 코드 10회 뒤 429
+  - 끊기·끄기·탈퇴와 대화 단건·전체 삭제 뒤 `family_alerts`가 0행
+  - checkin 응급 응답이 바로 옴
