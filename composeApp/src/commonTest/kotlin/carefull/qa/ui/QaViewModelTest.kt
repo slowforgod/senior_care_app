@@ -5,9 +5,9 @@ import carefull.fixtures.FixedAppClock
 import carefull.qa.history.InMemoryQaHistoryStore
 import carefull.qa.history.QaHistoryStore
 import carefull.qa.history.QaInput
-import carefull.qa.history.QaProfile
 import carefull.qa.history.QaTurn
 import carefull.qa.history.StoredSegment
+import carefull.sync.SyncingQaHistoryStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -471,17 +471,96 @@ class QaViewModelTest {
         assertNull(f.vm.state.value.message)
     }
 
+    // ---- 대화 기록 모두 지우기 (현 2026-12-14) ----------------------------------------------------------------
+
+    /** Counts deletes; wrapped in the production SyncingQaHistoryStore so the sync request is the real one. */
+    private class CountingStore(private val inner: InMemoryQaHistoryStore = InMemoryQaHistoryStore()) : QaHistoryStore by inner {
+        val deleteAllAt = mutableListOf<Instant>()
+        var fail = false
+        override suspend fun deleteAllTurns(now: Instant) {
+            if (fail) throw IllegalStateException("disk")
+            deleteAllAt += now
+            inner.deleteAllTurns(now)
+        }
+    }
+
     @Test
-    fun historyViewModelShowsCurrentNoticeWordingAndDeletes() = runTest {
-        val store = InMemoryQaHistoryStore()
-        store.saveTurn(QaTurn("t1", now, "q", QaInput.TEXT, listOf(StoredSegment.Fixed("dose_change")), "refused", "r", "s"), listOf("약 일반"))
-        val vm = QaHistoryViewModel(store, { code -> "새 문구:$code" }, clock, CoroutineScope(UnconfinedTestDispatcher(testScheduler) + SupervisorJob()))
-        vm.refresh(); advanceUntilIdle()
-        assertEquals(listOf("새 문구:dose_change"), vm.state.value.turns.single().lines.map { it.text })
-        vm.askDeleteAll(); vm.confirmDeleteAll(); advanceUntilIdle()
-        assertTrue(vm.state.value.turns.isEmpty())
-        assertEquals(listOf("약 일반"), vm.state.value.profile.topics.map { it.topic }, "profile survives deleting conversations")
-        vm.clearProfile(); advanceUntilIdle()
-        assertEquals(QaProfile.Empty, vm.state.value.profile)
+    fun deleteAllAsksFirstThenDeletesEveryTurnUpToNowAndRequestsASync() = runTest {
+        val store = CountingStore()
+        var syncRequests = 0
+        val f = fixture(SyncingQaHistoryStore(store) { syncRequests++ })
+        f.engine.events = { flowOf(QaEvent.Append(general), QaEvent.Finished("completed")) }
+        f.vm.onDraftChanged("a"); f.vm.onSubmit(); advanceUntilIdle()
+        f.vm.onDraftChanged("b"); f.vm.onSubmit(); advanceUntilIdle()
+        assertEquals(2, store.turns(now).size)
+
+        f.vm.askDeleteAll()
+        assertTrue(f.vm.state.value.confirmingDeleteAll)
+        assertTrue(store.deleteAllAt.isEmpty() && syncRequests == 0, "nothing is deleted before 지우기")
+        f.vm.confirmDeleteAll(); advanceUntilIdle()
+
+        assertEquals(listOf(now), store.deleteAllAt, "one delete-all with the clock's now (the server cutoff)")
+        assertEquals(1, syncRequests, "CloudSync is asked to send the server delete")
+        assertTrue(store.turns(now).isEmpty())
+        val s = f.vm.state.value
+        assertFalse(s.confirmingDeleteAll)
+        assertEquals(DeleteAllResult.Deleted, s.deleteAllResult)
+        assertTrue(s.thread.isEmpty() && s.question == null && s.lines.isEmpty(), "the screen shows no conversation")
+        f.vm.onDraftChanged("c"); f.vm.onSubmit(); advanceUntilIdle()
+        assertEquals(emptyList(), f.engine.asked.last().second, "deleted turns are not sent as context")
+        assertNull(f.vm.state.value.deleteAllResult, "the result goes with the next question")
+    }
+
+    @Test
+    fun cancelDeletesNothing() = runTest {
+        val store = CountingStore()
+        val f = fixture(store)
+        f.engine.events = { flowOf(QaEvent.Append(general), QaEvent.Finished("completed")) }
+        f.vm.onDraftChanged("a"); f.vm.onSubmit(); advanceUntilIdle()
+        f.vm.askDeleteAll()
+        f.vm.cancelDeleteAll(); advanceUntilIdle()
+        f.vm.confirmDeleteAll(); advanceUntilIdle() // a stray press after 취소 does nothing
+        assertTrue(store.deleteAllAt.isEmpty())
+        assertEquals(1, store.turns(now).size)
+        assertFalse(f.vm.state.value.confirmingDeleteAll)
+        assertNull(f.vm.state.value.deleteAllResult)
+        assertEquals("a", f.vm.state.value.question)
+    }
+
+    @Test
+    fun deleteAllIsNotOfferedWhileRecordingOrReadingAloud() = runTest {
+        val store = CountingStore()
+        val f = fixture(store)
+        f.vm.onMicTapped()
+        assertEquals(QaPhase.Recording, f.vm.state.value.phase)
+        f.vm.askDeleteAll()
+        assertFalse(f.vm.state.value.confirmingDeleteAll, "recording: not offered")
+        f.vm.onMicTapped(); advanceUntilIdle()
+
+        f.readouts.speakingAtCreate = true
+        f.engine.events = { flowOf(QaEvent.Append(general), QaEvent.Finished("completed")) }
+        f.vm.onDraftChanged("q"); f.vm.onSubmit(); runCurrent()
+        f.vm.askDeleteAll()
+        assertFalse(f.vm.state.value.confirmingDeleteAll, "reading aloud: not offered")
+        assertTrue(store.deleteAllAt.isEmpty())
+    }
+
+    @Test
+    fun aFailedDeleteAllIsReportedAndKeepsTheConversation() = runTest {
+        val store = CountingStore().apply { fail = true }
+        val f = fixture(store)
+        f.engine.events = { flowOf(QaEvent.Append(general), QaEvent.Finished("completed")) }
+        f.vm.onDraftChanged("a"); f.vm.onSubmit(); advanceUntilIdle()
+        f.vm.askDeleteAll(); f.vm.confirmDeleteAll(); advanceUntilIdle()
+        assertEquals(DeleteAllResult.Failed, f.vm.state.value.deleteAllResult)
+        assertEquals("a", f.vm.state.value.question)
+        assertEquals(1, store.turns(now).size)
+    }
+
+    @Test
+    fun deleteAllWordingIsFixed() {
+        assertEquals("건강 질문 대화 기록을 모두 지울까요? 지운 기록은 되돌릴 수 없어요.", DELETE_ALL_CONFIRM_TEXT)
+        assertEquals("대화 기록을 모두 지웠어요.", deleteAllResultText(DeleteAllResult.Deleted))
+        assertEquals("지우지 못했어요. 다시 눌러 주세요.", deleteAllResultText(DeleteAllResult.Failed))
     }
 }

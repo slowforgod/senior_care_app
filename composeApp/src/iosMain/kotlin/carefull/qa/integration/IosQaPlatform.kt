@@ -31,7 +31,6 @@ import carefull.qa.platform.SpeechToText
 import carefull.qa.rag.IosRagBundle
 import carefull.qa.rag.RagBundleException
 import carefull.qa.rules.QaRules
-import carefull.qa.ui.RegisteredConditions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -63,7 +62,6 @@ object IosQaPlatform {
     fun create(relay: RelayConfig?, onDeviceRag: Boolean = false): QaPlatform {
         val rules = QaRules.bundled()
         val net = network // start watching the network path now, before the first question
-        val conditions = RegisteredConditions()
         val started = TimeSource.Monotonic.markNow()
         val client = relay?.let { RelayClient(it, KtorRelayTransport(relayHttpClient()), { NSUUID().UUIDString.lowercase() }) }
         val pipeline: Deferred<QuestionPipeline> = if (!onDeviceRag) {
@@ -77,7 +75,7 @@ object IosQaPlatform {
                 ?: throw RagBundleException("e5-emb16.mlmodelc.sha256 missing from the app")
             CoreMlIntegrity.verify(modelUrl.path ?: throw RagBundleException("bad model path"), digest)
             val embedder = CoreMlTextEmbedder.load(modelUrl)
-            QaPipelineFactory.create(bundle, embedder, client, userConditions = { conditions.codes }, rules = rules)
+            QaPipelineFactory.create(bundle, embedder, client, rules = rules)
                 .also { bundleSha = bundle.manifestSha256 }
         }
         // Status only (never question text, paths or keys), so a device run shows whether Q&A came up and how fast.
@@ -98,7 +96,6 @@ object IosQaPlatform {
             capture = IosAudioCapture(),
             stt = { stt },
             tts = answerVoice(relay),
-            conditions = conditions,
             checkinReply = client?.let(::CheckinReplyClient),
         )
     }

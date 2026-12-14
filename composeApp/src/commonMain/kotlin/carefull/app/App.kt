@@ -37,8 +37,6 @@ import carefull.checkin.CheckinStore
 import carefull.checkin.planSource
 import carefull.qa.integration.QaFeature
 import carefull.qa.integration.QaPlatform
-import carefull.qa.ui.ConditionsScreen
-import carefull.qa.ui.QaHistoryScreen
 import carefull.qa.ui.QaScreen
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -99,7 +97,7 @@ private sealed interface AppPhase {
     ) : AppPhase
 }
 
-private enum class Tab { Medication, Qa, QaHistory, Conditions, Account, Checkin }
+private enum class Tab { Medication, Qa, Account, Checkin }
 
 /**
  * The installed app. [openStorage] is the platform's encrypted-store opener; it is awaited once and its outcome is the
@@ -125,7 +123,7 @@ fun App(
      * no consent, no use); a stored session opens the main screens without network.
      */
     authViewModel: ((CoroutineScope, DeviceData) -> AuthViewModel)? = null,
-    /** Cloud sync of records, conditions and conversation deletes; null where login is not wired (and in UI tests). */
+    /** Cloud sync of records and conversation deletes; null where login is not wired (and in UI tests). */
     cloud: CloudWiring? = null,
     /**
      * The morning/evening check-in (docs/checkin-plan.md): its notifications, in-app question and settings. Off for a
@@ -148,19 +146,18 @@ fun App(
         val s = phaseScope()
         val events = result.repository as? SyncEventStore
         val local = result.repository as? CloudLocalState
-        var qa: QaFeature? = null
         val sync = if (cloud != null && events != null && local != null) {
             CloudSync(
                 cloud.backend, cloud.token, cloud.blocked, cloud.onRejected, events, local, result.qaHistory, clock::now, s,
-                // restored records: alarms are planned again and the conditions screen reloads
-                onRestored = { MedicationSignals.appBecameActive(); qa?.conditions?.load() },
+                // restored records: alarms are planned again
+                onRestored = { MedicationSignals.appBecameActive() },
                 log = log,
                 onConsentOutdated = cloud.onConsentOutdated,
             )
         } else null
         val history = if (sync != null) SyncingQaHistoryStore(result.qaHistory) { sync.request() } else result.qaHistory
         val checkinStore = (result.repository as? CheckinStore)?.takeIf { checkinEnabled }
-        qa = platformOnce.value?.let { QaFeature(it, history, clock, ids, s, checkinStore) }
+        val qa = platformOnce.value?.let { QaFeature(it, history, clock, ids, s, checkinStore) }
         if (sync != null) {
             // at start, after each local change of the care records, and when the app returns to the foreground
             s.launch { result.repository.observeSnapshot().drop(1).collect { sync.request() } }
@@ -355,14 +352,14 @@ private fun RunningScreen(p: AppPhase.Running, auth: AuthViewModel?) {
         // After an answer starts, the conversation is shown.
         LaunchedEffect(checkin) { checkin.sent.collect { tab = Tab.Qa } }
     }
-    // Main screens are reached through the fixed bottom tabs (지침 8); sub-screens (settings, 지난 대화, 내 질환) hide
+    // Main screens are reached through the fixed bottom tabs (지침 8); sub-screens (settings, 몸 상태 물어보기) hide
     // them and offer "돌아가기" at the top left instead.
     // While the keyboard is up the tab bar steps aside so the answer area keeps its room (small phones).
     val imeUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val showTabs = !imeUp && when (tab) {
         Tab.Medication -> !medicationSettings
         Tab.Qa, Tab.Account -> true
-        Tab.QaHistory, Tab.Conditions, Tab.Checkin -> false
+        Tab.Checkin -> false
     }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
@@ -373,11 +370,7 @@ private fun RunningScreen(p: AppPhase.Running, auth: AuthViewModel?) {
                     settingsOpen = medicationSettings,
                     onSettingsOpenChange = { medicationSettings = it },
                 )
-                Tab.Qa -> if (qa != null) QaScreen(
-                    qa.qa, onOpenHistory = { tab = Tab.QaHistory }, onOpenConditions = { tab = Tab.Conditions },
-                )
-                Tab.QaHistory -> if (qa != null) QaHistoryScreen(qa.history, onBack = { tab = Tab.Qa })
-                Tab.Conditions -> if (qa != null) ConditionsScreen(qa.conditions, onBack = { tab = Tab.Qa })
+                Tab.Qa -> if (qa != null) QaScreen(qa.qa)
                 Tab.Account -> if (auth != null) AccountScreen(auth, onBack = null, onOpenCheckin = if (checkin != null) ({ tab = Tab.Checkin }) else null)
                 Tab.Checkin -> if (checkin != null) CheckinSettingsScreen(checkin, onBack = { tab = Tab.Account })
             }

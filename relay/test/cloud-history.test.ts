@@ -1,5 +1,6 @@
 // cloud-history (harness/02-architecture/carefull-cloud-history-2026-12-06/design.md): encryption, conversation routes,
-// the daily purge, sync-event apply rules over the contract fixtures, restore, conditions, withdrawal, limits and logs.
+// the daily purge, sync-event apply rules over the contract fixtures, restore, the ignored conditions route, withdrawal,
+// limits and logs.
 // FakeD1 applies the real migrations (0001 + 0002).
 
 import { test } from "node:test";
@@ -353,7 +354,7 @@ test("sync apply: statuses follow CareEngine.applyRemote (duplicate, conflict, s
   assert.deepEqual(other.body.results, [{ event_id: EV(1), status: "applied" }]);
 });
 
-test("sync apply: content is encrypted per record revision; restore returns current records, fences and conditions", async () => {
+test("sync apply: content is encrypted per record revision; restore returns current records and fences (conditions always [])", async () => {
   const s = await setup();
   await s.call("POST", "/v1/sync/events", { events: [event(1, 1, 1, TAKEN), event(2, 1, 2, SKIPPED), event(3, 2, 1, MEAL), event(4, 3, 1, MEAL), event(5, 3, 2, null)] });
   for (const table of ["care_records", "care_record_history"]) {
@@ -362,12 +363,13 @@ test("sync apply: content is encrypted per record revision; restore returns curr
       for (const plain of ["taken", "skipped", "breakfast", "08:00", "scheduled_at", EV(1)]) assert.ok(!raw.includes(Buffer.from(plain)), `${table} ${plain}`);
     }
   }
+  // an older build's conditions push is accepted and dropped; restore still carries the empty field it reads
   await s.call("PUT", "/v1/me/conditions", { codes: ["hypertension"] });
   const r = await s.call("GET", "/v1/sync/records");
   assert.equal(r.status, 200);
   assert.deepEqual(r.body.records, [event(2, 1, 2, SKIPPED), event(3, 2, 1, MEAL)], "current revisions only, as the app encodes them");
   assert.deepEqual(r.body.tombstones, [{ record_id: REC(3), last_revision: 2 }]);
-  assert.deepEqual(r.body.conditions, ["hypertension"]);
+  assert.deepEqual(r.body.conditions, []);
   const other = await s.call("GET", "/v1/sync/records", undefined, OTHER_TOKEN);
   assert.deepEqual(other.body, { records: [], tombstones: [], conditions: [] });
 
@@ -426,7 +428,6 @@ test("key version: rows under another version are skipped and counted; lists and
   const k = await key();
   await storeTurn(s.db.asD1(), k, SESSION_USER_ID, TURN_A, NOW - DAY, "answered", { question: "q", lines: [] });
   await s.call("POST", "/v1/sync/events", { events: [event(1, 1, 1, TAKEN), event(2, 2, 1, MEAL)] });
-  await s.call("PUT", "/v1/me/conditions", { codes: ["hypertension"] });
   // one damaged turn next to a good one
   await storeTurn(s.db.asD1(), k, SESSION_USER_ID, TURN_B, NOW, "answered", { question: "좋은 질문", lines: [] });
   s.db.raw.exec(`UPDATE conversation_turns SET enc = x'01000000000000000000000000000000000000000000000000000000' WHERE turn_id = '${TURN_A}'`);
@@ -440,10 +441,7 @@ test("key version: rows under another version are skipped and counted; lists and
   r = await s.call("GET", "/v1/sync/records");
   assert.equal(r.status, 200);
   assert.deepEqual(r.body, { records: [], tombstones: [], conditions: [] });
-  assert.deepEqual(s.logs.at(-1)!.counts, { records: 0, tombstones: 0, unreadable: 3 });
-  r = await s.call("GET", "/v1/me/conditions");
-  assert.deepEqual([r.status, r.body], [200, { codes: [] }]);
-  assert.deepEqual(s.logs.at(-1)!.counts, { unreadable: 1 });
+  assert.deepEqual(s.logs.at(-1)!.counts, { records: 0, tombstones: 0, unreadable: 2 });
   assert.equal((await s.call("GET", "/v1/conversations")).body.turns.length, 0);
 });
 
@@ -547,22 +545,18 @@ test("sync request: body shape, size and count limits; invalid events are answer
   assert.ok(pulled <= 8, `read ${pulled} chunks`);
 });
 
-// ---- conditions (AC-C01) -----------------------------------------------------------------------------------------
+// ---- conditions: removed (현 2026-12-14) ---------------------------------------------------------------------------
 
-test("conditions: PUT replaces the encrypted set, GET returns it; shape and count are checked", async () => {
+test("conditions: the table is gone; PUT from an older build is answered 204 and stores nothing; GET is not a route", async () => {
   const s = await setup();
-  assert.deepEqual((await s.call("GET", "/v1/me/conditions")).body, { codes: [] });
-  let r = await s.call("PUT", "/v1/me/conditions", { codes: ["hypertension", "diabetes"] });
-  assert.deepEqual(r.body, { codes: ["diabetes", "hypertension"] });
-  const raw = Buffer.from((s.db.raw.prepare("SELECT enc FROM user_conditions").get() as { enc: Uint8Array }).enc);
-  assert.ok(!raw.includes(Buffer.from("hypertension")));
-  r = await s.call("PUT", "/v1/me/conditions", { codes: [] });
-  assert.deepEqual((await s.call("GET", "/v1/me/conditions")).body, { codes: [] });
-  for (const bad of [{ codes: ["고혈압"] }, { codes: ["a", "a"] }, { codes: "hypertension" }, { codes: [], x: 1 }, { codes: Array.from({ length: 11 }, (_, i) => `c${i}`) }]) {
-    assert.equal((await s.call("PUT", "/v1/me/conditions", bad)).status, 400, JSON.stringify(bad));
+  const tables = (s.db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name);
+  assert.ok(!tables.includes("user_conditions"), "migrations/0005 drops user_conditions");
+  for (const body of [{ codes: ["hypertension", "diabetes"] }, { codes: [] }, { codes: ["고혈압"] }, { codes: "x", x: 1 }, JSON.stringify({ codes: ["a".repeat(2000)] })]) {
+    const r = await s.call("PUT", "/v1/me/conditions", body);
+    assert.equal(r.status, 204, JSON.stringify(body).slice(0, 40));
+    assert.equal(r.body, null, "no body");
   }
-  assert.equal((await s.call("PUT", "/v1/me/conditions", JSON.stringify({ codes: ["a".repeat(2000)] }))).status, 413);
-  assert.deepEqual((await s.call("GET", "/v1/me/conditions", undefined, OTHER_TOKEN)).body, { codes: [] });
+  assert.equal((await s.call("GET", "/v1/me/conditions")).status, 405);
   // /v1/me itself is still the auth route
   assert.equal((await s.call("GET", "/v1/me")).status, 200);
 });
@@ -575,7 +569,6 @@ const ROUTES: [string, string, unknown?][] = [
   ["DELETE", `/v1/conversations/${TURN_A}`],
   ["POST", "/v1/sync/events", { events: [event(1, 1, 1, TAKEN)] }],
   ["GET", "/v1/sync/records"],
-  ["GET", "/v1/me/conditions"],
   ["PUT", "/v1/me/conditions", { codes: ["hypertension"] }],
 ];
 
@@ -588,7 +581,7 @@ test("data routes: install token and no token are 401; no key, no limiter or no 
     for (const env of [{ HEALTH_DATA_KEY: undefined }, { HEALTH_DATA_KEY_VERSION: "x" }, { DATA_RATE_LIMITER: undefined }, { DB: undefined }]) {
       const n = await setup({ env });
       assert.equal((await n.call(method, path, body)).status, 503, `${method} ${path} ${JSON.stringify(env)}`);
-      assert.equal(n.db.count("care_records") + n.db.count("user_conditions"), 0);
+      assert.equal(n.db.count("care_records"), 0);
     }
     const limited = await setup({ allow: false });
     const r = await limited.call(method, path, body);
@@ -634,7 +627,6 @@ test("consent: data routes read or write health data only at an accepted consent
     for (const [method, path, body] of [
       ["GET", "/v1/conversations"],
       ["GET", "/v1/sync/records"],
-      ["GET", "/v1/me/conditions"],
       ["PUT", "/v1/me/conditions", { codes: ["hypertension"] }],
       ["POST", "/v1/sync/events", { events: [] }],
     ] as [string, string, unknown?][]) {
@@ -643,17 +635,16 @@ test("consent: data routes read or write health data only at an accepted consent
       assert.equal(r.body.error.code, "consent_version_outdated");
     }
   }
-  assert.equal((s.db.raw.prepare("SELECT COUNT(*) AS n FROM user_conditions").get() as { n: number }).n, 0, "nothing written");
   // deletes still work for an outdated consent
   assert.equal((await s.call("DELETE", `/v1/conversations/${TURN_A}`)).status, 204);
   assert.equal((await s.call("DELETE", "/v1/conversations")).status, 204);
   // the server's list decides (ACCEPTED_CONSENT_VERSIONS overrides the default)
   s.db.raw.prepare("UPDATE users SET consent_version = ? WHERE id = ?").run("2025-01-01-old", SESSION_USER_ID);
   s.env.ACCEPTED_CONSENT_VERSIONS = "2025-01-01-old";
-  assert.equal((await s.call("GET", "/v1/me/conditions")).status, 200);
+  assert.equal((await s.call("GET", "/v1/sync/records")).status, 200);
   // the other user (current version) is unaffected by the caller's state
   s.env.ACCEPTED_CONSENT_VERSIONS = undefined;
-  assert.equal((await s.call("GET", "/v1/me/conditions", undefined, OTHER_TOKEN)).status, 200);
+  assert.equal((await s.call("GET", "/v1/sync/records", undefined, OTHER_TOKEN)).status, 200);
 });
 
 test("withdrawal: every table with a user column is in USER_DATA_TABLES and DELETE /v1/me empties it for that user only", async () => {
@@ -667,7 +658,6 @@ test("withdrawal: every table with a user column is in USER_DATA_TABLES and DELE
   for (const [token, userId] of [[SESSION_TOKEN, SESSION_USER_ID], [OTHER_TOKEN, OTHER_USER]] as const) {
     await storeTurn(s.db.asD1(), k, userId, TURN_A, NOW, "answered", { question: "q", lines: [] });
     await s.call("POST", "/v1/sync/events", { events: [event(1, 1, 1, TAKEN), event(2, 1, 2, SKIPPED), event(3, 2, 1, null)] }, token);
-    await s.call("PUT", "/v1/me/conditions", { codes: ["hypertension"] }, token);
     s.db.raw.prepare("INSERT INTO consents (user_id, item, version, agreed_at) VALUES (?, 'account', 'v', 0)").run(userId);
     await storeCheckinSummary(s.db.asD1(), k, userId, { localDate: "2027-01-15", slot: "morning", turnId: TURN_A, createdAt: NOW, state: "good" }, { summary: "s", symptoms: [] });
   }

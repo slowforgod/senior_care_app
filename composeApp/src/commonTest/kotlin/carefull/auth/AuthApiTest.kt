@@ -28,6 +28,7 @@ import carefull.contract.SyncEvent
 import carefull.contract.SyncEventCodec
 import carefull.contract.SyncPayload
 import carefull.contract.WireTimestamp
+import carefull.sync.CloudRecords
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
@@ -179,17 +180,17 @@ class CloudApiTest {
         val r = api(HttpStatusCode.OK, body, seen).records("sess")
         assertEquals(listOf(meal), r.records)
         assertEquals(mapOf("33333333-3333-4333-8333-333333333333" to 4L), r.tombstones)
-        assertEquals(setOf("hypertension"), r.conditions)
         assertEquals(HttpMethod.Get to "/v1/sync/records", seen.single().method to seen.single().path)
+        // "내 질환" removed (현 2026-12-14): the relay's `conditions` field is not read, and a relay without it still restores
+        val without = """{"records":[],"tombstones":[]}"""
+        assertEquals(CloudRecords(emptyList(), emptyMap()), api(HttpStatusCode.OK, without).records("sess"))
         val e = assertFailsWith<AuthException> { api(HttpStatusCode.OK, """{"records":[{"bad":1}],"tombstones":[],"conditions":[]}""").records("sess") }
         assertEquals(AuthFailure.PROTOCOL, e.reason)
     }
 
     @Test
-    fun conditionsAndConversationRoutes(): TestResult = realTime {
+    fun conversationRoutes(): TestResult = realTime {
         val seen = mutableListOf<Seen>()
-        api(HttpStatusCode.OK, """{"codes":["diabetes","hypertension"]}""", seen).putConditions("sess", setOf("hypertension", "diabetes"))
-        assertEquals("""{"codes":["diabetes","hypertension"]}""", seen.last().body)
         val turns = api(HttpStatusCode.OK, """{"turns":[{"turn_id":"t","created_at":1,"outcome":"answered","question":"q","lines":[]}]}""", seen).conversations("sess")
         assertEquals(1, turns.size)
         api(HttpStatusCode.NoContent, "", seen).deleteConversation("sess", "44444444-4444-4444-8444-444444444444")
@@ -198,7 +199,7 @@ class CloudApiTest {
         api(HttpStatusCode.NoContent, "", seen).deleteAllConversations("sess", Instant.fromEpochMilliseconds(1_500), Instant.fromEpochMilliseconds(2_000))
         assertEquals(
             listOf(
-                HttpMethod.Put to "/v1/me/conditions", HttpMethod.Get to "/v1/conversations",
+                HttpMethod.Get to "/v1/conversations",
                 HttpMethod.Delete to "/v1/conversations/44444444-4444-4444-8444-444444444444",
                 HttpMethod.Delete to "/v1/conversations/44444444-4444-4444-8444-444444444444", HttpMethod.Delete to "/v1/conversations",
                 HttpMethod.Delete to "/v1/conversations?before=1500&sent_at=2000",

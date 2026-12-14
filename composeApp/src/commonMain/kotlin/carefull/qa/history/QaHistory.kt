@@ -107,8 +107,4 @@ interface QaHistoryStore {
     suspend fun deleteTopic(topic: String)
     suspend fun deleteCitedChunk(chunkId: String)
     suspend fun clearProfile()
-
-    /** Registered condition codes (e.g. "hypertension"); device only, never sent (T-LLM-1). */
-    suspend fun conditions(): Set<String>
-    suspend fun setConditions(codes: Set<String>, now: Instant)
 }

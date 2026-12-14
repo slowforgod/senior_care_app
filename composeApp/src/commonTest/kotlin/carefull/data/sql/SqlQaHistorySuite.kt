@@ -99,6 +99,21 @@ abstract class SqlQaHistorySuite {
         }
     }
 
+    /** Rows "내 질환" left behind (qa_condition + the cloud push marker), read through the bootstrap's own open. */
+    private fun conditionRows(e: SqlNativeEnv, hooks: SqlStoreHooks = SqlStoreHooks.None): Long {
+        val f = e.openFixture(hooks)
+        try {
+            return SqlQaCodec.retiredConditionRows(f.session)
+        } finally {
+            f.close()
+        }
+    }
+
+    private val SEED_OLD_CONDITIONS = arrayOf(
+        "INSERT INTO qa_condition(code, registered_ms) VALUES ('hypertension', 0)",
+        "INSERT INTO cloud_state(kind, item) VALUES ('conditions', '3')",
+    )
+
     @Test
     fun savedTurnRoundTripsAfterReopenWithSegmentsInOrder() = runTest(timeout = 5.minutes) {
         val e = env()
@@ -175,12 +190,10 @@ abstract class SqlQaHistorySuite {
         withStore(e) { s ->
             s.saveSchedule(schedule(1, 0))
             s.saveTurn(turn(2, t0), listOf("식이"))
-            s.setConditions(setOf("hypertension"), t0)
             val gen = s.observeSnapshot().first().generation
             assertIs<MutationResult.Success>(s.deleteAll(DeleteAllCommand(uuid(3), gen, t0)))
         }
         withStore(e) { s ->
-            assertEquals(emptySet(), s.conditions())
             assertEquals(emptyList(), s.turns(t0 + 1.hours))
             assertEquals(0, s.profile().topics.size + s.profile().chunks.size)
         }
@@ -230,7 +243,7 @@ abstract class SqlQaHistorySuite {
     }
 
     @Test
-    fun exactV2StoreGainsConditionsKeepingTurns() = runTest(timeout = 5.minutes) {
+    fun exactV2StoreGainsTheConditionTableKeepingTurns() = runTest(timeout = 5.minutes) {
         val e = env()
         withStore(e) { it.saveTurn(turn(1, t0), emptyList()) }
         e.tamper(
@@ -242,10 +255,8 @@ abstract class SqlQaHistorySuite {
         )
         withStore(e) { s ->
             assertEquals(listOf(uuid(1)), s.turns(t0).map { it.id }, "turns survive the v3 migration")
-            assertEquals(emptySet(), s.conditions())
-            s.setConditions(setOf("hypertension"), t0)
         }
-        assertEquals(setOf("hypertension"), withStore(e) { it.conditions() })
+        assertEquals(0L, conditionRows(e), "the table exists (schema shape) and stays empty")
     }
 
     @Test
@@ -254,22 +265,21 @@ abstract class SqlQaHistorySuite {
         withStore(e) { s ->
             s.saveSchedule(schedule(1, 0))
             s.saveTurn(turn(2, t0), emptyList())
-            s.setConditions(setOf("hypertension"), t0)
         }
-        // Turn the fresh v4 store back into an exact v3 store (the version 현's iPhone has).
+        // Turn the fresh v4 store back into an exact v3 store (the version 현's iPhone has), with a registered condition.
         e.tamper(
             *V6_DROP,
             "ALTER TABLE record_current DROP COLUMN start_date", "ALTER TABLE record_current DROP COLUMN end_date",
             "ALTER TABLE record_history DROP COLUMN start_date", "ALTER TABLE record_history DROP COLUMN end_date",
             "ALTER TABLE outbox DROP COLUMN start_date", "ALTER TABLE outbox DROP COLUMN end_date",
             "DROP TABLE cloud_state", "UPDATE store_meta SET schema_version = 3", "PRAGMA user_version = 3",
+            "INSERT INTO qa_condition(code, registered_ms) VALUES ('hypertension', 0)",
         )
         withStore(e) { s ->
             val snap = s.observeSnapshot().first()
             assertEquals(3, snap.meals.size, "care data survives the v4 migration")
             assertEquals(null, snap.firstPeriod)
             assertEquals(listOf(uuid(2)), s.turns(t0).map { it.id })
-            assertEquals(setOf("hypertension"), s.conditions())
             val period = MedicationPeriod(LocalDate(2026, 11, 27), LocalDate(2026, 12, 10))
             // edits the existing (original) schedule rather than adding a second one (multi-schedule)
             assertIs<MutationResult.Success>(s.saveSchedule(schedule(3, snap.generation).copy(period = period, scheduleId = snap.schedules.single().id)))
@@ -279,6 +289,7 @@ abstract class SqlQaHistorySuite {
             withStore(e) { it.observeSnapshot().first().firstPeriod },
             "the period is stored in the new columns and read back after reopening",
         )
+        assertEquals(0L, conditionRows(e), "the old registered condition is gone (\"내 질환\" removed)")
     }
 
     @Test
@@ -287,7 +298,6 @@ abstract class SqlQaHistorySuite {
         withStore(e) { s ->
             s.saveSchedule(schedule(1, 0))
             s.saveTurn(turn(2, t0), emptyList())
-            s.setConditions(setOf("hypertension"), t0)
         }
         // Turn the fresh v5 store back into an exact v4 store (the version before cloud-history).
         e.tamper(*V6_DROP, "DROP TABLE cloud_state", "UPDATE store_meta SET schema_version = 4", "PRAGMA user_version = 4")
@@ -296,9 +306,7 @@ abstract class SqlQaHistorySuite {
             assertEquals(3, snap.meals.size, "care data survives the v5 migration")
             assertTrue(s.pending(100).isNotEmpty(), "the outbox written before the migration is still there to send")
             assertEquals(listOf(uuid(2)), s.turns(t0).map { it.id })
-            assertEquals(setOf("hypertension"), s.conditions())
             assertEquals(emptyList(), s.pendingTurnDeletes())
-            assertEquals(null, s.conditionsMarker(), "a migrated store has no pending condition push")
             assertEquals(null, s.owner())
             s.deleteTurn(uuid(2))
         }
@@ -311,7 +319,6 @@ abstract class SqlQaHistorySuite {
         withStore(e) { s ->
             s.saveSchedule(schedule(1, 0))
             s.saveTurn(turn(2, t0), emptyList())
-            s.setConditions(setOf("hypertension"), t0)
         }
         // Turn the fresh v6 store back into an exact v5 store (the version before the check-in).
         e.tamper(*V6_DROP, "UPDATE store_meta SET schema_version = 5", "PRAGMA user_version = 5")
@@ -321,7 +328,6 @@ abstract class SqlQaHistorySuite {
             assertEquals(uuid(2), old.id)
             assertNull(old.origin, "a row from before the migration is an ordinary turn")
             assertNull(old.prompt)
-            assertEquals(setOf("hypertension"), s.conditions())
             assertNull(s.settings(), "nothing saved yet: the defaults apply")
             assertEquals(CheckinDayState.None, s.dayState(LocalDate(2026, 12, 8), CheckinSlot.MORNING))
         }
@@ -372,7 +378,7 @@ abstract class SqlQaHistorySuite {
     }
 
     @Test
-    fun cloudStateQueuesDeletesConditionsAndOwnerInTheSameTransaction() = runTest(timeout = 5.minutes) {
+    fun cloudStateQueuesDeletesAndOwnerInTheSameTransaction() = runTest(timeout = 5.minutes) {
         val e = env()
         withStore(e) { s ->
             s.saveTurn(turn(1, t0), emptyList())
@@ -389,20 +395,6 @@ abstract class SqlQaHistorySuite {
             s.clearTurnDelete(s.pendingTurnDeletes().single())
             assertEquals(emptyList(), s.pendingTurnDeletes())
 
-            s.setConditions(setOf("hypertension"), t0)
-            val first = s.conditionsMarker()
-            s.setConditions(setOf("hypertension", "diabetes"), t0)
-            val second = s.conditionsMarker()
-            assertTrue(first != null && second != null && first != second, "each change gets a new marker")
-            s.clearConditionsMarker(first!!)
-            assertEquals(second, s.conditionsMarker(), "clearing an old marker keeps the newer change pending")
-            s.clearConditionsMarker(second!!)
-            assertEquals(null, s.conditionsMarker())
-
-            s.restoreConditions(setOf("diabetes"), t0)
-            assertEquals(setOf("diabetes"), s.conditions())
-            assertEquals(null, s.conditionsMarker(), "a restored set is not pushed back")
-
             assertEquals(false, s.restorePending())
             s.bindOwner("a".repeat(64))
             assertEquals(true, s.restorePending(), "binding marks the restore as pending")
@@ -418,12 +410,10 @@ abstract class SqlQaHistorySuite {
             assertEquals(true, s.restorePending(), "the pending restore survives a restart")
             s.saveSchedule(schedule(4, 0))
             s.deleteAllTurns(t0)
-            s.setConditions(setOf("hypertension"), t0)
             assertTrue(s.pending(100).isNotEmpty())
             s.forgetCloud()
             assertEquals(emptyList(), s.pending(100), "withdrawal drops unsent events")
             assertEquals(emptyList(), s.pendingTurnDeletes())
-            assertEquals(null, s.conditionsMarker())
             assertEquals(null, s.owner())
             assertEquals(false, s.restorePending())
             assertEquals(3, s.observeSnapshot().first().meals.size, "forgetCloud touches no records (the eraser deletes them)")
@@ -442,8 +432,7 @@ abstract class SqlQaHistorySuite {
             calls += "events:" + events.joinToString { it.operation.name }
             return events.map { "applied" }
         }
-        override suspend fun records(token: String) = CloudRecords(emptyList(), emptyMap(), emptySet()).also { calls += "records" }
-        override suspend fun putConditions(token: String, codes: Set<String>) { calls += "conditions" }
+        override suspend fun records(token: String) = CloudRecords(emptyList(), emptyMap()).also { calls += "records" }
         override suspend fun conversations(token: String): List<JsonValue.JObject> = emptyList<JsonValue.JObject>().also { calls += "conversations" }
         override suspend fun deleteConversation(token: String, turnId: String) { calls += "delete:$turnId" }
         override suspend fun deleteAllConversations(token: String, before: Instant?, sentAt: Instant) { calls += "delete:*" }
@@ -464,11 +453,9 @@ abstract class SqlQaHistorySuite {
             s.saveSchedule(schedule(1, 0))
             s.acknowledge(s.pending(100).map { it.eventId }.toSet()) // already on A's server
             s.saveTurn(turn(2, t0), emptyList())
-            s.setConditions(setOf("hypertension"), t0)
             // DeviceDataEraser's first writes, then the kill
             s.beginErase()
             assertEquals(emptyList(), s.pending(100))
-            assertEquals(null, s.conditionsMarker(), "beginErase drops the queued work with the marker")
             val r = s.deleteAll(DeleteAllCommand(uuid(3), s.observeSnapshot().first().generation, t0))
             assertTrue(r is MutationResult.Success)
             assertTrue(s.pending(100).isNotEmpty(), "the medication step queued A's tombstones")
@@ -498,8 +485,7 @@ abstract class SqlQaHistorySuite {
             assertEquals(a, s.owner())
             assertEquals(emptyList(), s.pending(100))
             assertEquals(emptyList(), s.pendingTurnDeletes())
-            assertEquals(null, s.conditionsMarker())
-            assertTrue(s.observeSnapshot().first().meals.isEmpty() && s.turns(t0).isEmpty() && s.conditions().isEmpty(), "erase finished")
+            assertTrue(s.observeSnapshot().first().meals.isEmpty() && s.turns(t0).isEmpty(), "erase finished")
 
             assertEquals(CloudSync.Outcome.Done, sync.runOnce())
             assertEquals(listOf("me", "records", "conversations"), backend.calls, "only A's restore: no delete or tombstone sent")
@@ -528,21 +514,18 @@ abstract class SqlQaHistorySuite {
     }
 
     @Test
-    fun deleteAllDataQueuesTheServerDeleteAndAnEmptyConditionsPush() = runTest(timeout = 5.minutes) {
+    fun deleteAllDataQueuesTheServerDelete() = runTest(timeout = 5.minutes) {
         val e = env()
         withStore(e) { s ->
             s.saveSchedule(schedule(1, 0))
             s.saveTurn(turn(2, t0), emptyList())
-            s.setConditions(setOf("hypertension"), t0)
-            s.clearConditionsMarker(s.conditionsMarker()!!)
             val gen = s.observeSnapshot().first().generation
             assertIs<MutationResult.Success>(s.deleteAll(DeleteAllCommand(uuid(9), gen, t0)))
         }
         withStore(e) { s ->
             assertEquals(listOf("*:${t0.toEpochMilliseconds()}"), s.pendingTurnDeletes(), "up to the delete-all command's time")
-            assertTrue(s.conditionsMarker() != null)
-            assertEquals(emptySet(), s.conditions())
         }
+        assertEquals(0L, conditionRows(e), "no conditions push is queued any more")
     }
 
     @Test
@@ -652,15 +635,22 @@ abstract class SqlQaHistorySuite {
     }
 
     @Test
-    fun conditionsAreReplacedAndValidated() = runTest(timeout = 5.minutes) {
+    fun conditionsLeftByAnOlderBuildAreRemovedAtOpenKeepingEverythingElse() = runTest(timeout = 5.minutes) {
         val e = env()
         withStore(e) { s ->
-            s.setConditions(setOf("hypertension", "diabetes"), t0)
-            s.setConditions(setOf("hypertension"), t0)
-            assertEquals(setOf("hypertension"), s.conditions())
-            s.setConditions(emptySet(), t0)
-            assertEquals(emptySet(), s.conditions())
-            assertFailsWith<Exception> { s.setConditions(setOf("Robert'); DROP"), t0) }
+            s.saveTurn(turn(1, t0), emptyList())
+            s.bindOwner("a".repeat(64))
+            s.deleteTurn(uuid(2))
+        }
+        e.tamper(*SEED_OLD_CONDITIONS)
+        // a failed removal leaves the store usable and is tried again at the next open
+        assertEquals(2L, conditionRows(e, SqlStoreHooks(beforeCommit = { throw IllegalStateException("injected") })))
+        assertEquals(0L, conditionRows(e), "\"내 질환\" removed (현 2026-12-14): codes and push marker are gone")
+        withStore(e) { s ->
+            assertEquals(listOf(uuid(1)), s.turns(t0).map { it.id })
+            assertEquals("a".repeat(64), s.owner())
+            assertEquals(true, s.restorePending())
+            assertEquals(listOf(uuid(2)), s.pendingTurnDeletes(), "other cloud work stays queued")
         }
     }
 

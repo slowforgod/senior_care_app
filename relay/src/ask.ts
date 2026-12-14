@@ -9,7 +9,8 @@
 //    text or raw model output) is stored only encrypted in conversation_turns for 7 days (src/history.ts), and only
 //    when the answer stream ended normally; without HEALTH_DATA_KEY nothing is stored
 //  - the upstream LLM receives only the PromptBuilder messages: de-identified question/history and public chunks;
-//    `conditions` is accepted but no longer narrows retrieval, and is never put into the prompt; no request_id, token or user id leaves
+//    `conditions` (older installed builds; "내 질환" removed 현 2026-12-14) is shape-checked and dropped, never used or
+//    put into the prompt; no request_id, token or user id leaves
 //  - Workers AI (Cloudflare, the same provider as this Worker) receives the S4 question text for its embedding, and
 //    only after the emergency check has passed
 //
@@ -71,14 +72,13 @@ export const ASK_LIMITS = {
 export interface AskRequest {
   question: string;
   history: HistoryTurn[];
-  /** The user's registered condition codes: narrow retrieval only (MVP §7.1), never sent upstream. */
-  conditions: string[];
   symptomFollowUp: boolean;
   /** The app's turn id: with a session, the finished turn is stored under it (first write wins). */
   turnId: string | null;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// `conditions` stays an allowed key so older installed builds are not refused; its value is checked and dropped.
 const ASK_KEYS: ReadonlySet<string> = new Set(["request_id", "turn_id", "question", "history", "conditions", "symptom_follow_up"]);
 const isStr = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
 
@@ -111,17 +111,14 @@ export function parseAskRequest(raw: string): AskRequest | null {
       history.push({ question: turn.question, answerSentences: turn.answer as string[] });
     }
   }
-  let conditions: string[] = [];
   if (o.conditions !== undefined) {
     if (!Array.isArray(o.conditions) || o.conditions.length > ASK_LIMITS.maxConditions) return null;
     if (!o.conditions.every((c) => isStr(c, 40))) return null;
-    conditions = o.conditions as string[];
   }
   if (o.symptom_follow_up !== undefined && typeof o.symptom_follow_up !== "boolean") return null;
   return {
     question: o.question,
     history,
-    conditions,
     symptomFollowUp: o.symptom_follow_up === true,
     turnId: typeof o.turn_id === "string" ? o.turn_id : null,
   };
@@ -223,8 +220,8 @@ export async function* answer(
 
   let chunks: Retrieved[];
   try {
-    // The user's own conditions no longer narrow retrieval: a question naming a condition searches that condition's
-    // documents (the user's or not), and a question naming none searches every document in the bundle.
+    // No user conditions narrow retrieval: a question naming a condition searches that condition's documents, and a
+    // question naming none searches every document in the bundle.
     chunks = rag.search(gated.question.text, [], await queryVector(gated.question.text), mode);
   } catch {
     report("retrieval_failed");

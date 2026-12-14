@@ -6,7 +6,8 @@ package carefull.data.sql
  * - `turn_delete` / <turn id>, or `*:<epoch ms>` for "every turn up to that device time" (`*` alone, from builds before
  *   round 2: every turn): a Q&A delete the server has not confirmed yet (written in the same transaction as the local
  *   delete)
- * - `conditions` / <change counter>: the registered conditions changed and are not on the server yet
+ * - `conditions` / <change counter>: written by builds before 현 2026-12-14 ("내 질환" removed) when the registered
+ *   conditions changed; never written now and removed at open ([SqlQaCodec.RETIRE_CONDITIONS])
  * - `owner` / <account ref>: the account (GET /v1/me `account_ref`) this store syncs with; set at login or first sync,
  *   cleared only by an erase (withdrawal, or erasing another account's records before a new login)
  * - `restore` / `pending`: set with the owner; the server's records have not been merged in yet, so nothing of this
@@ -17,7 +18,7 @@ package carefull.data.sql
  */
 internal object SqlCloudCodec {
     const val TURN_DELETE = "turn_delete"
-    const val CONDITIONS = "conditions"
+    const val RETIRED_CONDITIONS = "conditions"
     const val OWNER = "owner"
     const val RESTORE = "restore"
     const val ERASE = "erase"
@@ -39,13 +40,6 @@ internal object SqlCloudCodec {
     fun queueDeleteAllTurns(session: SqlSession, atMs: Long) {
         session.execute("DELETE FROM cloud_state WHERE kind = ?", listOf(TURN_DELETE))
         session.execute("INSERT INTO cloud_state(kind, item) VALUES (?, ?)", listOf(TURN_DELETE, "$ALL_TURNS:$atMs"))
-    }
-
-    /** Replaces the conditions marker with the next counter value (a push in flight clears only the value it read). */
-    fun markConditionsDirty(session: SqlSession) {
-        val next = (items(session, CONDITIONS).mapNotNull { it.toLongOrNull() }.maxOrNull() ?: 0L) + 1
-        session.execute("DELETE FROM cloud_state WHERE kind = ?", listOf(CONDITIONS))
-        session.execute("INSERT INTO cloud_state(kind, item) VALUES (?, ?)", listOf(CONDITIONS, next.toString()))
     }
 
     fun clear(session: SqlSession, kind: String, item: String) {

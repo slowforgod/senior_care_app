@@ -34,6 +34,9 @@ enum class QaPhase {
 /** Message kinds; the screen maps them to Korean text. */
 enum class QaMessage { Offline, MicDenied, SayAgain, VoiceUnavailable, HistorySaveFailed }
 
+/** Result of "대화 기록 모두 지우기" (현 2026-12-14); the screen maps it to Korean text. */
+enum class DeleteAllResult { Deleted, Failed }
+
 data class ShownLine(val text: String, val label: String?, val kind: Kind) {
     enum class Kind { Sourced, General, Notice }
 }
@@ -59,8 +62,14 @@ data class QaUiState(
     val thread: List<ChatMessage> = emptyList(),
     /** The check-in question the on-screen turn answers (shown as the app's bubble above [question]); null for an ordinary question. */
     val prompt: String? = null,
+    /** "대화 기록 모두 지우기" was pressed and waits for 지우기 / 취소 (asks once more, 지침 9). */
+    val confirmingDeleteAll: Boolean = false,
+    val deleteAllResult: DeleteAllResult? = null,
 ) {
     val busy: Boolean get() = phase in BUSY
+
+    /** Delete-all is offered only while nothing is being recorded, asked, answered or read aloud. */
+    val canDeleteAll: Boolean get() = !busy && !speaking
     val finished: Boolean get() = phase in FINISHED
 
     companion object {
@@ -115,8 +124,8 @@ class QaViewModel(
     }
 
     /**
-     * Loads the conversation shown above the newest turn from the history store (also after the user deleted turns on
-     * the history screen). The turn on screen is left out; a load failure leaves the thread as it was.
+     * Loads the conversation shown above the newest turn from the history store (also after the user deleted the
+     * conversations, [confirmDeleteAll]). The turn on screen is left out; a load failure leaves the thread as it was.
      */
     fun refresh() {
         scope.launch {
@@ -473,6 +482,39 @@ class QaViewModel(
         speakingWatch = scope.launch {
             while (r.isSpeaking) delay(SPEAKING_POLL_MS)
             mutable.update { it.copy(speaking = false) }
+        }
+    }
+
+    // ---- delete all conversations (현 2026-12-14; was on the removed "지난 대화" screen) ---------------------------
+
+    fun askDeleteAll() {
+        if (!mutable.value.canDeleteAll) return
+        mutable.update { it.copy(confirmingDeleteAll = true, deleteAllResult = null) }
+    }
+
+    fun cancelDeleteAll() = mutable.update { it.copy(confirmingDeleteAll = false) }
+
+    /**
+     * The same delete as the removed history screen: every stored turn up to now ([QaHistoryStore.deleteAllTurns] with
+     * the clock's now; the store queues the server delete up to that time and the syncing store asks CloudSync to send
+     * it). The profile and medication records are not touched. The screen then reloads the (now empty) conversation.
+     */
+    fun confirmDeleteAll() {
+        val s = mutable.value
+        if (!s.confirmingDeleteAll) return
+        mutable.update { it.copy(confirmingDeleteAll = false) }
+        if (!s.canDeleteAll) return
+        scope.launch {
+            val result = try {
+                history.deleteAllTurns(clock.now())
+                DeleteAllResult.Deleted
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                DeleteAllResult.Failed
+            }
+            mutable.update { it.copy(deleteAllResult = result) }
+            if (result == DeleteAllResult.Deleted) refresh()
         }
     }
 

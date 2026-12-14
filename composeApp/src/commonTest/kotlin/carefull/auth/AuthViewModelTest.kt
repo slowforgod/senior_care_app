@@ -312,8 +312,10 @@ class AuthViewModelTest {
     fun confirmationNamesWhatIsDeletedWhere() {
         // review F10: every server item that DELETE /v1/me removes, the 30-day backup sentence of the consent, the device
         val (server, device) = WITHDRAW_CONFIRM_TEXT.lines().let { l -> l.single { it.startsWith("• 서버:") } to l.single { it.startsWith("• 이 기기:") } }
-        listOf("계정·동의 기록", "질문과 답변 기록(7일)", "복약 일정·기록", "등록한 질병").forEach { assertTrue(it in server, it) }
-        listOf("등록한 질병", "복약 일정·기록", "질문과 답변 기록", "복약 알림").forEach { assertTrue(it in device, it) }
+        listOf("계정·동의 기록", "질문과 답변 기록(7일)", "복약 일정·기록").forEach { assertTrue(it in server, it) }
+        listOf("복약 일정·기록", "질문과 답변 기록", "복약 알림").forEach { assertTrue(it in device, it) }
+        // "내 질환" removed (현 2026-12-14): conditions are no longer kept anywhere, so neither line names them
+        assertTrue("질병" !in WITHDRAW_CONFIRM_TEXT && "질환" !in WITHDRAW_CONFIRM_TEXT && "질환" !in OTHER_ACCOUNT_TEXT)
         assertTrue("백업에서는 30일 안에 완전히 지워져요" in WITHDRAW_CONFIRM_TEXT)
         assertTrue("백업에서 30일 안에 완전히 지워져요" in ConsentItem.HEALTH_DATA.explanation, "consent says the same")
         assertTrue("카카오 연결" in WITHDRAW_CONFIRM_TEXT)

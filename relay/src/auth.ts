@@ -66,7 +66,6 @@ export const USER_DATA_TABLES: ReadonlyArray<{ table: string; column: string }> 
   { table: "care_record_history", column: "user_id" },
   { table: "care_event_receipts", column: "user_id" },
   { table: "care_tombstones", column: "user_id" },
-  { table: "user_conditions", column: "user_id" },
   // check-in (migrations/0003_checkin_summaries.sql)
   { table: "checkin_summaries", column: "user_id" },
 ];

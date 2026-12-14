@@ -69,12 +69,11 @@ class DeviceDataEraserTest {
         )
         val qa = InMemoryQaHistoryStore()
         qa.saveTurn(QaTurn("t1", now, "혈압약 언제 먹어요?", QaInput.TEXT, listOf(StoredSegment.Fixed("dose_change")), "refused", "r", "s"), listOf("고혈압"))
-        qa.setConditions(setOf("hypertension"), now)
         return care to qa
     }
 
     @Test
-    fun erasesMedicationQaHistoryProfileConditionsAndNotifications() = runTest {
+    fun erasesMedicationQaHistoryProfileAndNotifications() = runTest {
         val (care, qa) = filled()
         assertTrue(care.observeSnapshot().first().allAlarms.isNotEmpty())
         val notifier = RecordingNotifier()
@@ -85,7 +84,6 @@ class DeviceDataEraserTest {
         assertTrue(snapshot.meals.isEmpty() && snapshot.allAlarms.isEmpty() && snapshot.occurrences.isEmpty() && snapshot.firstPeriod == null)
         assertTrue(qa.turns(now).isEmpty())
         assertEquals(QaProfile.Empty, qa.profile())
-        assertTrue(qa.conditions().isEmpty())
         assertEquals(listOf(emptyList()), notifier.replaced, "every pending dose notification removed")
         assertEquals(1, notifier.deliveredRemoved, "delivered dose notifications removed from Notification Center")
     }
@@ -103,7 +101,6 @@ class DeviceDataEraserTest {
         assertEquals(listOf("qa_history"), e.steps)
         assertTrue(care.observeSnapshot().first().allAlarms.isEmpty())
         assertEquals(listOf(emptyList()), notifier.replaced)
-        assertTrue(qa.conditions().isEmpty())
         assertEquals(QaProfile.Empty, qa.profile())
     }
 
@@ -116,7 +113,7 @@ class DeviceDataEraserTest {
 
         assertEquals(listOf("delivered_notifications"), e.steps)
         assertEquals(1, notifier.deliveredRemoved)
-        assertTrue(qa.turns(now).isEmpty() && qa.conditions().isEmpty())
+        assertTrue(qa.turns(now).isEmpty())
         assertTrue(care.observeSnapshot().first().allAlarms.isEmpty())
     }
 
@@ -141,16 +138,13 @@ class DeviceDataEraserTest {
         }
         override suspend fun pendingTurnDeletes(): List<String> = emptyList()
         override suspend fun clearTurnDelete(item: String) = Unit
-        override suspend fun conditionsMarker(): String? = null
-        override suspend fun clearConditionsMarker(marker: String) = Unit
         override suspend fun owner(): String? = null
         override suspend fun bindOwner(ref: String) = Unit
         override suspend fun restorePending(): Boolean = false
         override suspend fun restoreDone() = Unit
-        override suspend fun restoreConditions(codes: Set<String>, now: Instant) = Unit
         override suspend fun forgetCloud() {
             calls += "forget"
-            forgotAfterHistoryEmpty = qa.turns(Instant.parse("2026-12-05T01:00:00Z")).isEmpty() && qa.conditions().isEmpty()
+            forgotAfterHistoryEmpty = qa.turns(Instant.parse("2026-12-05T01:00:00Z")).isEmpty()
             if (fail) throw IllegalStateException("disk")
         }
     }

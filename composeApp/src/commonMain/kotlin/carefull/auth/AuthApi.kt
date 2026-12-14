@@ -211,16 +211,11 @@ class CloudApi(
                     val m = (it as JsonValue.JObject).members
                     (m["record_id"] as JsonValue.JString).value to (m["last_revision"] as JsonValue.JNumber).lexeme.toLong()
                 },
-                conditions = (obj["conditions"] as JsonValue.JArray).items.map { (it as JsonValue.JString).value }.toSet(),
+                // `conditions` (always [] since "내 질환" was removed, 현 2026-12-14) is left unread
             )
         } catch (e: Exception) {
             throw AuthException(AuthFailure.PROTOCOL, e)
         }
-    }
-
-    override suspend fun putConditions(token: String, codes: Set<String>) {
-        val body = StrictJson.write(JsonValue.JObject(linkedMapOf("codes" to JsonValue.JArray(codes.sorted().map(JsonValue::JString)))))
-        call(HttpMethod.Put, "/v1/me/conditions", token, body)
     }
 
     override suspend fun conversations(token: String): List<JsonValue.JObject> {

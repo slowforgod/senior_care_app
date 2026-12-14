@@ -392,6 +392,9 @@ test("ask: request parsing is strict", () => {
     assert.equal(parseAskRequest(JSON.stringify({ request_id: REQUEST_ID, ...bad })), null, JSON.stringify(bad));
   }
   assert.equal(parseAskRequest(JSON.stringify({ request_id: "1", question: "q" })), null);
+  // "내 질환" removed (현 2026-12-14): an older build's `conditions` is accepted and dropped; the current app sends none
+  assert.ok(!("conditions" in ok!));
+  assert.deepEqual(parseAskRequest(JSON.stringify({ request_id: REQUEST_ID, question: "혈압?" })), parseAskRequest(JSON.stringify({ request_id: REQUEST_ID, question: "혈압?", conditions: ["hypertension"] })));
 });
 
 test("ask: log lines never carry question, history or answer text", async () => {

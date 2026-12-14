@@ -88,11 +88,10 @@ class SqlCareStore internal constructor(
     override suspend fun deleteAll(command: DeleteAllCommand) =
         transact("delete_all", extra = { s ->
             // "Delete all data" also removes every Q&A conversation and the profile, atomically (spec §10.8). The server
-            // copies follow: every conversation up to now is deleted there and the (now empty) conditions are sent.
+            // copies follow: every conversation up to now is deleted there.
             SqlQaCodec.WIPE_ALL.forEach { sql -> s.execute(sql) }
             SqlCheckinCodec.WIPE.forEach { sql -> s.execute(sql) } // check-in settings and answered/skipped days (device only)
             SqlCloudCodec.queueDeleteAllTurns(s, command.occurredAt.toEpochMilliseconds())
-            SqlCloudCodec.markConditionsDirty(s)
         }) { CareEngine.deleteAll(it, command) }
     // App start / foreground: the date may have changed even when nothing is written (design §4.3, audit F14).
     override suspend fun refreshOccurrences(command: RefreshOccurrencesCommand) =
@@ -119,14 +118,10 @@ class SqlCareStore internal constructor(
 
     override suspend fun pendingTurnDeletes(): List<String> = qaRead { SqlCloudCodec.items(it, SqlCloudCodec.TURN_DELETE) }
     override suspend fun clearTurnDelete(item: String) = qaWrite("cloud_clear") { SqlCloudCodec.clear(it, SqlCloudCodec.TURN_DELETE, item) }
-    override suspend fun conditionsMarker(): String? = qaRead { SqlCloudCodec.items(it, SqlCloudCodec.CONDITIONS).firstOrNull() }
-    override suspend fun clearConditionsMarker(marker: String) = qaWrite("cloud_clear") { SqlCloudCodec.clear(it, SqlCloudCodec.CONDITIONS, marker) }
     override suspend fun owner(): String? = qaRead { SqlCloudCodec.items(it, SqlCloudCodec.OWNER).firstOrNull() }
     override suspend fun bindOwner(ref: String) = qaWrite("cloud_bind") { SqlCloudCodec.bindOwner(it, ref) }
     override suspend fun restorePending(): Boolean = qaRead { SqlCloudCodec.items(it, SqlCloudCodec.RESTORE).isNotEmpty() }
     override suspend fun restoreDone() = qaWrite("cloud_restore_done") { it.execute("DELETE FROM cloud_state WHERE kind = ?", listOf(SqlCloudCodec.RESTORE)); Unit }
-    override suspend fun restoreConditions(codes: Set<String>, now: Instant) =
-        qaWrite("cloud_restore_conditions") { SqlQaCodec.setConditions(it, codes, now.toEpochMilliseconds()) }
 
     override suspend fun forgetCloud() = dropOutboxWith("cloud_forget") { it.execute(SqlCloudCodec.FORGET) }
     override suspend fun beginErase() = dropOutboxWith("cloud_begin_erase") { SqlCloudCodec.beginErase(it) }
@@ -162,12 +157,6 @@ class SqlCareStore internal constructor(
     override suspend fun profile(): QaProfile = qaRead { SqlQaCodec.profile(it) }
     override suspend fun deleteTopic(topic: String) = qaWrite("qa_delete_topic") { it.execute("DELETE FROM qa_topic WHERE topic = ?", listOf(topic)); Unit }
     override suspend fun deleteCitedChunk(chunkId: String) = qaWrite("qa_delete_chunk") { it.execute("DELETE FROM qa_chunk WHERE chunk_id = ?", listOf(chunkId)); Unit }
-    override suspend fun conditions(): Set<String> = qaRead { SqlQaCodec.conditions(it) }
-    override suspend fun setConditions(codes: Set<String>, now: Instant) =
-        qaWrite("qa_set_conditions") {
-            SqlQaCodec.setConditions(it, codes, now.toEpochMilliseconds())
-            SqlCloudCodec.markConditionsDirty(it)
-        }
     override suspend fun clearProfile() = qaWrite("qa_clear_profile") { s -> listOf("DELETE FROM qa_topic", "DELETE FROM qa_chunk").forEach { s.execute(it) } }
 
     // ---- check-in (schema v6, device only) ------------------------------------------------------------------------

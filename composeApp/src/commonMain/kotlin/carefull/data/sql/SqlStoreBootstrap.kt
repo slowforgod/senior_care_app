@@ -58,6 +58,7 @@ internal object SqlStoreBootstrap {
             SqlStateCodec.verifyExistingSchema(session)
             state = SqlStateCodec.load(session)
             applySecurityPragmas(session)
+            retireConditions(session, hooks.beforeCommit)
         } else {
             if (objects != 0L) throw SqlStoreException(PersistenceFailure.UnsupportedSchema, "fresh_not_empty")
             applySecurityPragmas(session)
@@ -65,6 +66,28 @@ internal object SqlStoreBootstrap {
             state = CareState.Empty
         }
         return OpenedSqlStore(SqlCareStore(session, state, hooks, today), cipherVersion)
+    }
+
+    /**
+     * "내 질환" was removed (현 2026-12-14): a store written by an older build loses its registered conditions here, once,
+     * after secure_delete is on (so the freed pages are overwritten). Nothing is written when there is nothing to remove.
+     * A failure leaves the store usable (nothing reads those rows) and the next open tries again.
+     */
+    fun retireConditions(session: SqlSession, beforeCommit: () -> Unit = {}) {
+        try {
+            if (SqlQaCodec.retiredConditionRows(session) == 0L) return
+            session.begin()
+            try {
+                SqlQaCodec.RETIRE_CONDITIONS.forEach { session.execute(it) }
+                beforeCommit()
+                session.commit()
+            } catch (e: Throwable) {
+                runCatching { session.rollback() }
+                throw e
+            }
+        } catch (_: Exception) {
+            // retried at the next open
+        }
     }
 
     /** Sets each PRAGMA and reads it back; a missing or different result fails the open. */
