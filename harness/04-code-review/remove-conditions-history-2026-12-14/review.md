@@ -66,3 +66,15 @@ Status: NEEDS_CHANGES
 4. 인접 흐름을 확인한다. 탈퇴, 다른 계정 지우기, 복원, 복약 '모든 기록 지우기'를 본다.
 5. 옛 빌드와 새 Worker 조합을 확인한다.
 6. 배포 순서는 현 승인 뒤 Worker 배포 → migration 적용이다.
+
+## 재검토 (2026-12-14, 후보 964f0ea)
+
+- **검토자:** Sonnet 5.5. 새 컨텍스트, 읽기 전용이다. 이번 델타가 테스트 문구와 문서뿐이라 Sonnet에 맡겼다.
+- **Status:** PASS. 새 finding은 없다.
+- **델타:** c3cf670..964f0ea는 4개 파일이다. 앱·relay 소스는 바뀌지 않았다.
+- **P2-1:** 탈퇴 테스트의 기대 문구가 `WITHDRAW_CONFIRM_TEXT`와 글자 단위로 일치한다. 남은 언급은 주석과 부재 확인뿐이다.
+- **P2-2:** 가족 공유 브랜치와 미리 합친 트리에서 확인했다.
+  - README대로 고치기 전에는 relay 테스트에서 실패 1건이 났다.
+  - README대로 고친 뒤에는 pass 207, fail 0, skip 8이었고 tsc는 exit 0이었다.
+- **P3-1:** multi-schedule 브랜치와는 `DeviceDataEraserTest.kt` 한 파일에서만 충돌한다.
+- **한계:** Swift UI 테스트와 iOS `SqlQaHistorySuite`는 실행하지 않았다. 실기기 업그레이드는 Basic QA에서 확인한다.
