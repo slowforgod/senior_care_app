@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>건강 질문 흐름</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;   /* white-smoke */
+      --color-ink:     #2d3142;   /* jet-black */
+      --color-muted:   #4f5d75;   /* blue-slate */
+      --color-accent:  #bf4520;   /* burnt-tangerine */
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1320px; width: 100%; }
+    /* The SVG holds its readable width (min-width == the viewBox width, so the
+       type ramp is never silently scaled down). This wrapper lets a narrow
+       screen scroll the diagram instead of the whole page. */
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1280px; display: block; }
+    /* Paper has no scrollbar, so the local scroller would clip instead of
+       scroll. Let the diagram scale down to the sheet: smaller but whole
+       beats sharp but cut off. Must come after the svg rule above - a media
+       query adds no specificity, so a later plain rule would win. */
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Architecture · Carefull</p>
+    <h1>건강 질문 흐름</h1>
+
+    <!-- Replace health-question-flow with a unique slug for this diagram before export. -->
+    <div class="diagram-container">
+      <svg viewBox="0 60 1280 580" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="health-question-flow-title health-question-flow-desc">
+        <title id="health-question-flow-title">건강 질문 흐름</title>
+        <desc id="health-question-flow-desc">음성 질문이 기기에서 응급 여부를 먼저 확인한 뒤 서버의 음성 인식·질문 규칙·공공자료 검색·OpenAI 답 생성·답 검사를 거쳐 검사를 통과한 한 문장만 화면과 소리로 전달되는 흐름.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+
+          <!-- OPTIONAL: dot-pattern background. Uncomment the <pattern> and the second <rect> below if you want the dotted paper look. -->
+          <!--
+          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="0.9" fill="rgba(45,49,66,0.10)"/>
+          </pattern>
+          -->
+        </defs>
+
+        <rect y="60" width="100%" height="100%" fill="#f5f5f5"/>
+        <!-- <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/> -->
+
+        <rect x="24" y="88" width="976" height="124" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+<rect x="36" y="92" width="116" height="16" rx="2" fill="#f5f5f5"/>
+<text x="94.0" y="104.5" fill="#5a6580" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif" text-anchor="middle">기기 안 (iPhone)</text>
+<rect x="24" y="268" width="1232" height="124" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+<rect x="412" y="272" width="192" height="16" rx="2" fill="#f5f5f5"/>
+<text x="508.0" y="284.5" fill="#5a6580" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif" text-anchor="middle">우리 서버 (Cloudflare relay)</text>
+<path d="M 128,192 V 300" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="136" y="232" width="64" height="16" rx="2" fill="#f5f5f5"/>
+<text x="168.0" y="244.5" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif" text-anchor="middle">녹음 WAV</text>
+<path d="M 216,336 H 248 Q 256,336 256,328 V 164 Q 256,156 264,156 H 296" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="264" y="232" width="68" height="16" rx="2" fill="#f5f5f5"/>
+<text x="298.0" y="244.5" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif" text-anchor="middle">질문 글자</text>
+<path d="M 384,192 V 300" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="392" y="232" width="68" height="16" rx="2" fill="#f5f5f5"/>
+<text x="426.0" y="244.5" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif" text-anchor="middle">응급 아님</text>
+<path d="M 472,156 H 808" fill="none" stroke="#bf4520" stroke-width="1.2" marker-end="url(#arrow-accent)"/>
+<rect x="532.0" y="134" width="216" height="16" rx="2" fill="#f5f5f5"/>
+<text x="640.0" y="146.5" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif" text-anchor="middle">응급이면 고정 안내 (서버 안 거침)</text>
+<path d="M 472,336 H 552" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 128,372 V 480" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+<rect x="136" y="428" width="36" height="16" rx="2" fill="#f5f5f5"/>
+<text x="154.0" y="440.5" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif" text-anchor="middle">음성</text>
+<path d="M 640,372 V 480" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+<rect x="648" y="428" width="148" height="16" rx="2" fill="#f5f5f5"/>
+<text x="722.0" y="440.5" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif" text-anchor="middle">비식별 질문 + 자료 3개</text>
+<path d="M 896,480 V 372" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+<rect x="904" y="428" width="56" height="16" rx="2" fill="#f5f5f5"/>
+<text x="932.0" y="440.5" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif" text-anchor="middle">답 초안</text>
+<path d="M 896,300 V 192" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="904" y="232" width="100" height="16" rx="2" fill="#f5f5f5"/>
+<text x="954.0" y="244.5" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif" text-anchor="middle">검사 통과한 줄</text>
+<path d="M 984,336 H 1064" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+<rect x="40" y="120" width="176" height="72" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="120" width="176" height="72" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+<text x="52" y="146" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">음성 질문</text>
+<text x="52" y="166" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">버튼 누르고 말하기</text>
+<text x="52" y="181" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.02em">AudioCapture</text>
+<rect x="296" y="120" width="176" height="72" rx="6" fill="#f5f5f5"/>
+<rect x="296" y="120" width="176" height="72" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.4"/>
+<text x="308" y="146" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">응급·빈 질문 확인</text>
+<text x="308" y="166" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">응급이면 바로 안내</text>
+<text x="308" y="181" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.02em">EmergencyDetector</text>
+<rect x="808" y="120" width="176" height="72" rx="6" fill="#f5f5f5"/>
+<rect x="808" y="120" width="176" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="820" y="146" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">답 보여주기·읽기</text>
+<text x="820" y="166" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">한 문장 · 출처 라벨</text>
+<text x="820" y="181" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.02em">AnswerReadout</text>
+<rect x="40" y="300" width="176" height="72" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="300" width="176" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="52" y="326" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">음성 인식</text>
+<text x="52" y="346" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">녹음은 저장 안 함</text>
+<text x="52" y="361" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.02em">/v1/transcribe</text>
+<rect x="296" y="300" width="176" height="72" rx="6" fill="#f5f5f5"/>
+<rect x="296" y="300" width="176" height="72" rx="6" fill="rgba(191,69,32,0.05)" stroke="rgba(191,69,32,0.50)" stroke-width="1" stroke-dasharray="4,4"/>
+<text x="308" y="326" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">질문 규칙</text>
+<text x="308" y="346" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">거절 · 범위 · 비식별화</text>
+<text x="308" y="361" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.02em">/v1/ask · S6–S9</text>
+<rect x="552" y="300" width="176" height="72" rx="6" fill="#f5f5f5"/>
+<rect x="552" y="300" width="176" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="564" y="326" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">공공자료 검색</text>
+<text x="564" y="346" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">bge-m3 의미 검색 상위 3</text>
+<text x="564" y="361" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.02em">S8 · dense · Workers AI</text>
+<rect x="808" y="300" width="176" height="72" rx="6" fill="#f5f5f5"/>
+<rect x="808" y="300" width="176" height="72" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.4"/>
+<text x="820" y="326" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">답 검사</text>
+<text x="820" y="346" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">통과한 줄만 내보냄</text>
+<text x="820" y="361" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.02em">S12 output checks</text>
+<rect x="1064" y="300" width="176" height="72" rx="6" fill="#f5f5f5"/>
+<rect x="1064" y="300" width="176" height="72" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+<text x="1076" y="326" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">대화 기록</text>
+<text x="1076" y="346" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">암호화 · 7일 보관</text>
+<text x="1076" y="361" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.02em">D1 conversation_turns</text>
+<rect x="40" y="480" width="944" height="72" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="480" width="944" height="72" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+<text x="52" y="506" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">OpenAI (외부)</text>
+<text x="52" y="526" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">음성 인식 · 답 만들기. 사용자 ID·토큰은 보내지 않음</text>
+<text x="52" y="541" fill="#5a6580" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.02em">api.openai.com</text>
+<text x="1064" y="504" fill="#2d3142" font-size="15" font-style="italic" font-family="'Instrument Serif', 'Noto Serif KR', serif">질문과 답은 서버 로그에</text>
+<text x="1064" y="524" fill="#2d3142" font-size="15" font-style="italic" font-family="'Instrument Serif', 'Noto Serif KR', serif">남기지 않아요</text>
+<line x1="40" y1="580" x2="1240" y2="580" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+<rect x="40" y="593" width="20" height="14" rx="3" fill="rgba(79,93,117,0.10)" stroke="#5a6580"/>
+<text x="68" y="604" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">입력</text>
+<rect x="116" y="593" width="20" height="14" rx="3" fill="rgba(191,69,32,0.08)" stroke="#bf4520"/>
+<text x="144" y="604" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">안전 관문</text>
+<rect x="224" y="593" width="20" height="14" rx="3" fill="rgba(191,69,32,0.05)" stroke="rgba(191,69,32,0.50)" stroke-dasharray="4,4"/>
+<text x="252" y="604" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">질문 규칙</text>
+<rect x="332" y="593" width="20" height="14" rx="3" fill="#ffffff" stroke="#2d3142"/>
+<text x="360" y="604" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">처리</text>
+<rect x="408" y="593" width="20" height="14" rx="3" fill="rgba(45,49,66,0.05)" stroke="#4f5d75"/>
+<text x="436" y="604" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">저장</text>
+<rect x="484" y="593" width="20" height="14" rx="3" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)"/>
+<text x="512" y="604" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">외부</text>
+<path d="M 560,600 H 588" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="596" y="604" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">앱·서버 안</text>
+<path d="M 684,600 H 712" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+<text x="720" y="604" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">외부 호출</text>
+<path d="M 800,600 H 828" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+<text x="836" y="604" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif">기록 저장</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

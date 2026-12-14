@@ -47,6 +47,8 @@ flowchart TD
 
 핵심 원칙: **모델이 의학 지식을 지어내지 않습니다.** 답은 검색으로 찾은 KDCA 문서 문단만 근거로 만들고, 문장마다 출처를 붙이며, 검사를 통과한 문장만 사용자에게 나갑니다(실패하면 닫는 방식, fail-closed).
 
+![건강 질문 처리 흐름](docs/diagrams/health-question-flow.png)
+
 ```mermaid
 flowchart TD
     M["마이크 녹음"] --> STT["POST /v1/transcribe<br/>OpenAI gpt-4o-mini-transcribe<br/>원음은 변환 직후 폐기"]
@@ -75,6 +77,20 @@ flowchart TD
 ---
 
 ## 3. 전체 파이프라인
+
+### 기술 구성
+
+![기술 구성(계층)](docs/diagrams/tech-stack.png)
+
+### 검색 자료가 만들어지는 과정
+
+![RAG 자료 처리 과정](docs/diagrams/rag-data-pipeline.png)
+
+### 검색 자료의 구조
+
+![RAG 자료 구조](docs/diagrams/rag-data-model.png)
+
+### 요청 흐름
 
 ```mermaid
 flowchart LR
