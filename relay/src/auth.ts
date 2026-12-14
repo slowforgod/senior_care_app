@@ -88,7 +88,6 @@ export const USER_DATA_TABLES: ReadonlyArray<{ table: string; column: string }> 
   { table: "family_code_attempts", column: "family_id" },
   { table: "push_tokens", column: "user_id" },
   { table: "family_alerts", column: "user_id" },
-  { table: "family_question_topics", column: "user_id" },
   { table: "family_links", column: "user_id" },
   { table: "family_links", column: "family_id" },
   { table: "family_invites", column: "user_id" },

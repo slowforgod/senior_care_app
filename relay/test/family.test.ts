@@ -9,14 +9,11 @@ import { runDailyPurge, storeCheckinSummary, storeTurn } from "../src/history.ts
 import {
   ALERT_MAX_ATTEMPTS,
   FAMILY_RETENTION_MS,
-  GENERAL_TOPIC,
   purgeFamilyData,
   recordAlert,
   runAlertRetry,
   seoulDate,
   seoulDayStart,
-  storeFamilyTopic,
-  topicLine,
   type FamilyAlertPush,
   type FamilyPushResult,
 } from "../src/family.ts";
@@ -86,8 +83,8 @@ async function setup(opts: { push?: boolean } = {}) {
             async sendAlert(p: FamilyAlertPush): Promise<FamilyPushResult> {
               pushFake.calls.push(p);
               const outcome = pushFake.outcomes.shift() ?? "sent";
-              if (outcome !== "sent") return { outcome, reachedFamilies: 0 };
-              return { outcome, reachedFamilies: new Set(p.targets.map((x) => x.familyId)).size };
+              if (outcome !== "sent") return { outcome, reachedFamilyIds: [] };
+              return { outcome, reachedFamilyIds: [...new Set(p.targets.map((x) => x.familyId))] };
             },
           },
         }),
@@ -277,6 +274,28 @@ test("AC-02: code guessing is capped at 10 failures per family account and 200 o
   assert.equal(r.status, 200);
 });
 
+test("AC-02/review F2: concurrent wrong codes never exceed the per-family cap of 10 or the global cap of 200", async () => {
+  const s = await setup();
+  await s.shareOn();
+  const code = await s.invite();
+  const wrong = code === "999999" ? "999998" : "999999";
+  const rs = await Promise.all(Array.from({ length: 30 }, () => s.call("POST", "/v1/family/link", { code: wrong }, "f1")));
+  assert.equal(rs.filter((r) => r.status === 404).length, 10, "exactly the cap is answered as a wrong code");
+  assert.equal(rs.filter((r) => r.status === 429).length, 20);
+  // a right code still works in the same day for another family account, and a success is not counted as a failure
+  const before = Number((s.db.raw.prepare("SELECT failures FROM family_code_global").get() as { failures: number }).failures);
+  assert.equal((await s.call("POST", "/v1/family/link", { code }, "f2")).status, 200);
+  assert.equal(Number((s.db.raw.prepare("SELECT failures FROM family_code_global").get() as { failures: number }).failures), before, "success leaves the counters as they were");
+  assert.equal(Number((s.db.raw.prepare("SELECT failures FROM family_code_attempts WHERE family_id = ?").get(ACCOUNTS.f2.id) as { failures: number } | undefined)?.failures ?? 0), 0);
+  // global cap under concurrency
+  const g = await setup();
+  await g.shareOn();
+  g.db.raw.prepare("INSERT INTO family_code_global (day, failures) VALUES (?, 195)").run(new Date(g.now()).toISOString().slice(0, 10));
+  const gr = await Promise.all((["f1", "f2", "f3"] as const).flatMap((w) => Array.from({ length: 4 }, () => g.call("POST", "/v1/family/link", { code: "123456" }, w))));
+  assert.equal(gr.filter((r) => r.status === 404).length, 5, "195 + 5 = 200, never above");
+  assert.ok(Number((g.db.raw.prepare("SELECT failures FROM family_code_global").get() as { failures: number }).failures) >= 200);
+});
+
 // ---- AC-03: role boundaries ----------------------------------------------------------------------------------------
 
 test("AC-03: a family session is 403 wrong_role on every member route; a member session on every family route", async () => {
@@ -347,20 +366,18 @@ test("AC-03: a family session is 403 wrong_role on every member route; a member 
 
 // ---- AC-05: the feed -----------------------------------------------------------------------------------------------
 
-test("AC-05: the feed shows summaries, topic lines and alerts in the §4.5 shape, never symptom words or state codes", async () => {
+test("AC-05: the feed shows summaries and alerts in the §4.5 shape (no question topics), never symptom words or state codes", async () => {
   const s = await setup();
   const k = await key();
   const db = s.db.asD1();
   await s.shareOn("m1", true);
-  // before the link: a summary and a topic exist but are not shown (scope 5.4)
+  // before the link: a summary exists but are not shown (scope 5.4)
   await storeCheckinSummary(db, k, ACCOUNTS.m1.id, { localDate: TODAY, slot: "morning", turnId: TURN_A, createdAt: s.now(), state: "bad" }, { summary: "연결 전 요약", symptoms: ["어지럼"] });
   s.advance(MIN);
   const linkId = await s.link("f1");
   s.advance(MIN);
   await storeCheckinSummary(db, k, ACCOUNTS.m1.id, { localDate: TODAY, slot: "night", turnId: TURN_B, createdAt: s.now(), state: "bad" }, { summary: "저녁에 머리가 조금 아프다고 하셨어요", symptoms: ["두통"] });
-  assert.equal(await storeFamilyTopic(db, k, ACCOUNTS.m1.id, TURN_B, s.now(), "고혈압 · 약물 치료"), "stored");
   s.advance(MIN);
-  assert.equal(await storeFamilyTopic(db, k, ACCOUNTS.m1.id, TURN_C, s.now(), GENERAL_TOPIC), "stored");
   let r = await s.call("GET", feedPath(linkId), undefined, "f1");
   assert.equal(r.status, 200);
   assert.deepEqual(r.body, {
@@ -372,10 +389,10 @@ test("AC-05: the feed shows summaries, topic lines and alerts in the §4.5 shape
       { slot: "night", state: "answered", summary: "저녁에 머리가 조금 아프다고 하셨어요" },
     ],
     checkin_enabled: true,
-    questions: ["고혈압 · 약물 치료", GENERAL_TOPIC],
     alerts: [],
     unreadable: 0,
   });
+  assert.deepEqual(Object.keys(r.body).sort(), ["alerts", "checkin_enabled", "checkins", "date", "nickname", "unreadable"], "no questions key");
   const text = JSON.stringify(r.body);
   for (const hidden of ["두통", "bad", "symptoms", "state\":\"bad", "연결 전", TURN_B, ACCOUNTS.m1.id]) assert.ok(!text.includes(hidden), hidden);
 
@@ -394,18 +411,17 @@ test("AC-05: the feed shows summaries, topic lines and alerts in the §4.5 shape
     nickname: ACCOUNTS.m1.nick,
     checkins: [{ slot: "morning", state: "no_answer" }, { slot: "night", state: "no_answer" }],
     checkin_enabled: false,
-    questions: [],
     alerts: [],
     unreadable: 0,
   });
   // a day before the link: empty with before_link
   r = await s.call("GET", feedPath(linkId, "2027-01-14"), undefined, "f1");
   assert.equal(r.body.before_link, true);
-  assert.deepEqual([r.body.questions, r.body.alerts], [[], []]);
-  // a row that does not decrypt is skipped and counted
-  s.db.raw.prepare("UPDATE family_question_topics SET enc = ? WHERE turn_id = ?").run(new Uint8Array(40), TURN_C);
+  assert.deepEqual(r.body.alerts, []);
+  // a summary that does not decrypt is skipped and counted
+  s.db.raw.prepare("UPDATE checkin_summaries SET enc = ? WHERE slot = 'night'").run(new Uint8Array(40));
   r = await s.call("GET", feedPath(linkId), undefined, "f1");
-  assert.deepEqual([r.body.questions, r.body.unreadable], [["고혈압 · 약물 치료"], 1]);
+  assert.deepEqual([r.body.checkins[1], r.body.unreadable], [{ slot: "night", state: "no_answer" }, 1]);
   // another family's link, an unknown link and bad parameters
   await s.shareOn("m2");
   const other = await s.link("f2", "m2");
@@ -416,39 +432,47 @@ test("AC-05: the feed shows summaries, topic lines and alerts in the §4.5 shape
   }
 });
 
-test("AC-05: a second family linked later does not see what came before its own link", async () => {
+test("AC-05/review F1: a share on an outdated consent text exposes nothing in the feed (summaries, alerts)", async () => {
   const s = await setup();
   const k = await key();
+  const db = s.db.asD1();
+  await s.shareOn("m1", true);
+  const linkId = await s.link("f1");
+  s.addToken("f1");
+  s.advance(MIN);
+  await storeCheckinSummary(db, k, ACCOUNTS.m1.id, { localDate: TODAY, slot: "night", turnId: TURN_B, createdAt: s.now(), state: "good" }, { summary: "저녁에 산책하셨다고 하셨어요", symptoms: [] });
+  await s.call("POST", "/v1/family/alerts", s.alertReport({ alert_id: TURN_A, source: "checkin_morning" }));
+  let r = await s.call("GET", feedPath(linkId), undefined, "f1");
+  assert.equal(r.body.checkins[1].summary, "저녁에 산책하셨다고 하셨어요", "consent valid: shown");
+  // the consent text is no longer accepted: needs_reconsent, and the family sees nothing
+  s.db.raw.prepare("UPDATE family_shares SET consent_version = 'old'").run();
+  assert.equal((await s.call("GET", "/v1/family/share")).body.needs_reconsent, true);
+  r = await s.call("GET", feedPath(linkId), undefined, "f1");
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.alerts, []);
+  assert.ok(r.body.checkins.every((c: { state: string; summary?: string }) => c.state === "no_answer" && c.summary === undefined));
+  const text = JSON.stringify(r.body);
+  for (const leak of ["산책", "mind", "body"]) assert.ok(!text.includes(leak), leak);
+  // a link that does not exist is still link_gone
+  assert.equal((await s.call("GET", feedPath("44444444-0000-4000-8000-000000000001"), undefined, "f1")).status, 404);
+  // re-consent shows it again
+  await s.shareOn();
+  r = await s.call("GET", feedPath(linkId), undefined, "f1");
+  assert.equal(r.body.checkins[1].summary, "저녁에 산책하셨다고 하셨어요");
+});
+
+test("AC-05: a second family linked later does not see what came before its own link", async () => {
+  const s = await setup();
   await s.shareOn();
   const first = await s.link("f1");
   s.advance(MIN);
-  await storeFamilyTopic(s.db.asD1(), k, ACCOUNTS.m1.id, TURN_A, s.now(), "이전 주제");
+  await s.call("POST", "/v1/family/alerts", s.alertReport({ alert_id: TURN_A, detected_at: s.now() - 1 }));
   s.advance(MIN);
   const second = await s.link("f2");
   s.advance(MIN);
-  await storeFamilyTopic(s.db.asD1(), k, ACCOUNTS.m1.id, TURN_B, s.now(), "이후 주제");
-  assert.deepEqual((await s.call("GET", feedPath(first), undefined, "f1")).body.questions, ["이전 주제", "이후 주제"]);
-  assert.deepEqual((await s.call("GET", feedPath(second), undefined, "f2")).body.questions, ["이후 주제"]);
-});
-
-test("topic line: field from the first cited chunk, condition label only when the question names exactly one", () => {
-  const conditions = {
-    hypertension: { label: "고혈압", keywords: ["고혈압", "혈압"] },
-    diabetes: { label: "당뇨병", keywords: ["당뇨", "혈당"] },
-  };
-  const sources = { t: "sources", chunks: [{ id: "a#1", section: "약물 치료" }, { id: "b#1", section: "식사" }] };
-  const answered = [sources, { t: "sourced", ids: ["a#1"], text: "x" }, { t: "end" }];
-  assert.equal(topicLine("completed", "혈압약은 언제 먹어요?", answered, conditions), "고혈압 · 약물 치료");
-  assert.equal(topicLine("completed", "이 약은 언제 먹어요?", answered, conditions), "약물 치료에 관한 질문", "no condition named: no disease shown (F10)");
-  assert.equal(topicLine("completed", "혈압이랑 혈당 둘 다", answered, conditions), "약물 치료에 관한 질문", "two named: no label");
-  assert.equal(topicLine("completed", "혈압", [{ t: "sources", chunks: [{ id: "a#1", section: null }] }, { t: "sourced", ids: ["a#1"], text: "x" }], conditions), "고혈압에 관한 질문");
-  assert.equal(topicLine("completed", "아무거나", [sources, { t: "general", text: "x" }], conditions), GENERAL_TOPIC);
-  assert.equal(topicLine("refused:dose_change", "혈압약 반만", [], conditions), "약 용량·처방에 관한 질문");
-  assert.equal(topicLine("refused:constructor", "x", [], conditions), GENERAL_TOPIC);
-  assert.equal(topicLine("refused", "x", [sources, { t: "refuse", type: "diagnosis" }], conditions), "증상·검사 수치에 관한 질문");
-  for (const qa of ["emergency", "empty", "out_of_scope", undefined]) assert.equal(topicLine(qa, "혈압", answered, conditions), null, String(qa));
-  // nothing of the question is ever copied
-  assert.ok(!String(topicLine("completed", "홍길동 혈압약", answered, conditions)).includes("홍길동"));
+  await s.call("POST", "/v1/family/alerts", s.alertReport({ alert_id: TURN_B, code: "emergency_self_harm", detected_at: s.now() - 1 }));
+  assert.equal((await s.call("GET", feedPath(first), undefined, "f1")).body.alerts.length, 2);
+  assert.equal((await s.call("GET", feedPath(second), undefined, "f2")).body.alerts.length, 1);
 });
 
 // ---- AC-06 / AC-07: alerts -------------------------------------------------------------------------------------------
@@ -469,7 +493,7 @@ test("AC-07: the device time is moved to the server clock; 30 min sent, 5 h late
     const before = s.pushFake.calls.length;
     const r = await s.call("POST", "/v1/family/alerts", s.alertReport({ alert_id: id, code: id === TURN_B ? "emergency_self_harm" : "emergency", detected_at: s.now() + skew - ago, sent_at: s.now() + skew }));
     assert.equal(r.status, 200);
-    assert.deepEqual(r.body, { status, duplicate: false, families: [ACCOUNTS.f1.nick] });
+    assert.deepEqual(r.body, { status, duplicate: false, families: push === "too_late" ? [] : [ACCOUNTS.f1.nick] }, "too late: nobody was notified");
     const row = s.db.raw.prepare("SELECT detected_at, push, local_date FROM family_alerts WHERE alert_id = ?").get(id) as Record<string, unknown>;
     assert.deepEqual({ ...row }, { detected_at: s.now() - ago, push, local_date: seoulDate(s.now() - ago) });
     if (late === null) assert.equal(s.pushFake.calls.length, before, "no push after 24 h");
@@ -624,7 +648,7 @@ test("AC-06/08: no linked family or sharing off → sharing_off and nothing stor
   assert.equal(s.rows("family_alerts"), 0);
   await s.link("f1");
   r = await s.call("POST", "/v1/family/alerts", s.alertReport());
-  assert.deepEqual(r.body, { status: "recorded", duplicate: false, families: [ACCOUNTS.f1.nick] }, "the family has no device token");
+  assert.deepEqual(r.body, { status: "recorded", duplicate: false, families: [] }, "the family has no device token: nobody was notified (review F4)");
   assert.equal(s.pushFake.calls.length, 0);
   // without a push sender (APNs not set up yet, T0): recorded, never "notified"
   const n = await setup({ push: false });
@@ -645,6 +669,57 @@ test("AC-06/08: no linked family or sharing off → sharing_off and nothing stor
   assert.equal((await e.call("POST", "/v1/family/alerts", e.alertReport())).body.status, "pending");
 });
 
+test("AC-08/review F4: families lists only the families that received the push; a duplicate answers the same", async () => {
+  const s = await setup();
+  await s.shareOn();
+  await s.link("f1");
+  await s.link("f2");
+  s.addToken("f1"); // f2 has no device token
+  let r = await s.call("POST", "/v1/family/alerts", s.alertReport({ alert_id: TURN_A }));
+  assert.deepEqual(r.body, { status: "notified", duplicate: false, families: [ACCOUNTS.f1.nick] });
+  assert.equal((s.db.raw.prepare("SELECT notified FROM family_alerts").get() as { notified: number }).notified, 1);
+  r = await s.call("POST", "/v1/family/alerts", s.alertReport({ alert_id: TURN_A }));
+  assert.deepEqual(r.body, { status: "notified", duplicate: true, families: [ACCOUNTS.f1.nick] });
+  // nothing was delivered: nobody is listed
+  const n = await setup();
+  await n.shareOn();
+  await n.link("f1");
+  n.addToken("f1");
+  n.pushFake.outcomes.push("failed", "failed");
+  r = await n.call("POST", "/v1/family/alerts", n.alertReport({ alert_id: TURN_A }));
+  assert.deepEqual(r.body, { status: "pending", duplicate: false, families: [] });
+});
+
+test("AC-08/review F4: a duplicate keeps the first result even when another family registers a token later (notified_links)", async () => {
+  const s = await setup();
+  await s.shareOn();
+  await s.link("f1");
+  await s.link("f2");
+  s.addToken("f1");
+  await s.call("POST", "/v1/family/alerts", s.alertReport({ alert_id: TURN_A }));
+  s.addToken("f2");
+  const r = await s.call("POST", "/v1/family/alerts", s.alertReport({ alert_id: TURN_A }));
+  assert.deepEqual(r.body.families, [ACCOUNTS.f1.nick]);
+  assert.equal(JSON.parse((s.db.raw.prepare("SELECT notified_links FROM family_alerts").get() as { notified_links: string }).notified_links).length, 1);
+});
+
+test("AC-06/review F7: an outdated base consent never drops an emergency; other member routes still answer 409", async () => {
+  const s = await setup();
+  await s.shareOn();
+  await s.link("f1");
+  s.addToken("f1");
+  s.db.raw.prepare("UPDATE users SET consent_version = '2025-01-01-old' WHERE id = ?").run(ACCOUNTS.m1.id);
+  const r = await s.call("POST", "/v1/family/alerts", s.alertReport({ alert_id: TURN_A }));
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, { status: "notified", duplicate: false, families: [ACCOUNTS.f1.nick] });
+  assert.equal(s.rows("family_alerts"), 1);
+  assert.equal((await s.call("GET", "/v1/family/share")).status, 409);
+  assert.equal((await s.call("POST", "/v1/family/invites")).status, 409);
+  // an outdated sharing consent still records nothing (sharing_off)
+  s.db.raw.prepare("UPDATE family_shares SET consent_version = 'old'").run();
+  assert.equal((await s.call("POST", "/v1/family/alerts", s.alertReport({ alert_id: TURN_B }))).body.status, "sharing_off");
+});
+
 // ---- AC-09: turning off and unlinking --------------------------------------------------------------------------------
 
 async function populated() {
@@ -653,7 +728,6 @@ async function populated() {
   await s.shareOn();
   const l1 = await s.link("f1");
   s.addToken("f1");
-  await storeFamilyTopic(s.db.asD1(), k, ACCOUNTS.m1.id, TURN_A, s.now(), "주제");
   await s.call("POST", "/v1/family/alerts", s.alertReport({ alert_id: TURN_B }));
   s.pushFake.outcomes.push("failed", "failed");
   await s.call("POST", "/v1/family/alerts", s.alertReport({ alert_id: TURN_C, code: "emergency_self_harm" })); // waiting for retry
@@ -661,7 +735,7 @@ async function populated() {
   return { s, k, l1 };
 }
 
-const SHARED = ["family_alerts", "family_question_topics", "family_links", "family_invites", "family_shares"];
+const SHARED = ["family_alerts", "family_links", "family_invites", "family_shares"];
 
 test("AC-09: turning sharing off deletes every shared row at once; the family sees link_gone; nothing is retried", async () => {
   const { s, l1 } = await populated();
@@ -687,7 +761,7 @@ test("AC-09: turning sharing off deletes every shared row at once; the family se
   await s.shareOn();
   const l2 = await s.link("f1");
   const feed = (await s.call("GET", feedPath(l2), undefined, "f1")).body;
-  assert.deepEqual([feed.questions, feed.alerts], [[], []]);
+  assert.deepEqual(feed.alerts, []);
 });
 
 test("AC-09: the last family leaving (either side) equals turning off; one of two leaving keeps sharing", async () => {
@@ -712,7 +786,7 @@ test("AC-09: the last family leaving (either side) equals turning off; one of tw
   assert.equal(s.rows("push_tokens", "user_id = ?", ACCOUNTS.f2.id), 0);
   assert.equal((await s.call("GET", feedPath(l2), undefined, "f2")).status, 404);
   assert.equal(s.rows("family_shares", "user_id = ?", ACCOUNTS.m1.id), 1, "sharing stays on");
-  assert.ok(s.rows("family_alerts") > 0 && s.rows("family_question_topics") > 0);
+  assert.ok(s.rows("family_alerts") > 0);
   await s.call("DELETE", `/v1/family/links/${l1}`);
   assert.equal(s.rows("push_tokens", "user_id = ?", ACCOUNTS.f1.id), 1, "f1 still receives from m2");
   // someone else's link is not found, and a family cannot remove another family's link
@@ -729,7 +803,6 @@ test("AC-09: writes racing with turning off leave no row (both orders)", async (
     const { s, k } = await populated();
     const code = await s.invite();
     await s.call("DELETE", "/v1/family/share");
-    assert.equal(await storeFamilyTopic(s.db.asD1(), k, ACCOUNTS.m1.id, "44444444-0000-4000-8000-000000000001", s.now(), "주제"), "off");
     const alert = await recordAlert(s.db.asD1(), s.deps, { userId: ACCOUNTS.m1.id, alertId: "44444444-0000-4000-8000-000000000002", code: "emergency", source: "ask", detectedAt: s.now() });
     assert.equal(alert.status, "sharing_off");
     assert.equal((await s.call("POST", "/v1/family/link", { code }, "f2")).status, 404, "the invite went with the share");
@@ -754,30 +827,21 @@ test("AC-09: writes racing with turning off leave no row (both orders)", async (
 
 // ---- AC-10 / AC-13: deletion and withdrawal --------------------------------------------------------------------------
 
-test("AC-10: deleting one conversation removes its topic and alert even without a turn row; delete-all uses the cutoff", async () => {
-  const { s, k } = await populated();
-  // TURN_A has a topic (no turn row: older than 7 days or never stored); TURN_B an alert from a device detection
-  assert.equal((await s.call("DELETE", `/v1/conversations/${TURN_A}`)).status, 204);
-  assert.equal(s.rows("family_question_topics"), 0);
+test("AC-10: deleting one conversation removes its alert even without a turn row; delete-all uses the cutoff", async () => {
+  const { s } = await populated();
+  // TURN_B is an alert from a device detection (no turn row)
   assert.equal((await s.call("DELETE", `/v1/conversations/${TURN_B}`)).status, 204);
   assert.equal(s.rows("family_alerts", "alert_id = ?", TURN_B), 0);
   assert.equal((await s.call("DELETE", `/v1/conversations/${TURN_B}`)).status, 404, "nothing left: 404 as before");
-  // a turn row and its topic together
-  await storeTurn(s.db.asD1(), k, ACCOUNTS.m1.id, TURN_B, s.now(), "answered", { question: "q", lines: [] });
-  await storeFamilyTopic(s.db.asD1(), k, ACCOUNTS.m1.id, TURN_B, s.now(), "주제");
-  assert.equal((await s.call("DELETE", `/v1/conversations/${TURN_B.toUpperCase()}`)).status, 204);
-  assert.equal(s.rows("conversation_turns") + s.rows("family_question_topics"), 0);
 
-  // delete-all queued on the device at T: topics created after T and alerts detected after T stay; an alert detected
-  // before T that reached the server after T goes (review F5)
+  // delete-all queued on the device at T: alerts detected after T stay; an alert detected before T that reached the
+  // server after T goes (review F5)
   const t = await setup();
   await t.shareOn();
   await t.link("f1");
   const T = t.now();
   await t.call("POST", "/v1/family/alerts", t.alertReport({ alert_id: TURN_A, detected_at: T - MIN, sent_at: T }));
-  await storeFamilyTopic(t.db.asD1(), k, ACCOUNTS.m1.id, TURN_A, T - MIN, "이전");
   t.advance(10 * MIN);
-  await storeFamilyTopic(t.db.asD1(), k, ACCOUNTS.m1.id, TURN_B, t.now(), "이후");
   // TURN_B: detected 2 min before T, arriving only now (late); TURN_C: detected 9 min after T
   await t.call("POST", "/v1/family/alerts", t.alertReport({ alert_id: TURN_B, code: "emergency_self_harm", detected_at: 1000, sent_at: 1000 + 12 * MIN }));
   await t.call("POST", "/v1/family/alerts", t.alertReport({ alert_id: TURN_C, code: "emergency_self_harm", detected_at: 1000, sent_at: 1000 + MIN }));
@@ -785,12 +849,11 @@ test("AC-10: deleting one conversation removes its topic and alert even without 
   const r = await t.call("DELETE", `/v1/conversations?before=5000&sent_at=${5000 + 10 * MIN}`);
   assert.equal(r.status, 204);
   const left = (table: string, col: string) => (t.db.raw.prepare(`SELECT ${col} AS id FROM ${table} ORDER BY ${col}`).all() as { id: string }[]).map((x) => x.id);
-  assert.deepEqual(left("family_question_topics", "turn_id"), [TURN_B]);
   assert.deepEqual(left("family_alerts", "alert_id"), [TURN_C]);
-  assert.equal(t.logs.at(-1)!.counts?.family_deleted, 3);
+  assert.equal(t.logs.at(-1)!.counts?.family_deleted, 2);
   // without a cutoff: everything
   await t.call("DELETE", "/v1/conversations");
-  assert.equal(t.rows("family_question_topics") + t.rows("family_alerts"), 0);
+  assert.equal(t.rows("family_alerts"), 0);
 });
 
 test("AC-10: member withdrawal deletes every shared row; the family app gets link_gone and loses its token", async () => {
@@ -832,33 +895,32 @@ test("AC-11: nothing older than 90 days is returned, and the daily job deletes i
   const start = s.now();
   await s.shareOn();
   const l1 = await s.link("f1");
-  await storeFamilyTopic(s.db.asD1(), k, ACCOUNTS.m1.id, TURN_A, start, "오래된 주제");
-  await s.call("POST", "/v1/family/alerts", s.alertReport({ alert_id: TURN_A }));
+  await s.call("POST", "/v1/family/alerts", s.alertReport({ alert_id: TURN_A, detected_at: start }));
   s.db.raw.prepare("INSERT INTO family_code_attempts (family_id, day, failures) VALUES (?, '2026-01-01', 3)").run(ACCOUNTS.f2.id);
   s.db.raw.prepare("INSERT INTO family_code_global (day, failures) VALUES ('2026-01-01', 3)").run();
   await s.invite();
   // day 89: still there
   s.setNow(start + 89 * DAY);
-  assert.deepEqual((await s.call("GET", feedPath(l1), undefined, "f1")).body.questions, ["오래된 주제"]);
+  assert.equal((await s.call("GET", feedPath(l1), undefined, "f1")).body.alerts.length, 1);
   // day 90: no longer returned even before the job runs
   s.setNow(start + FAMILY_RETENTION_MS);
   let feed = (await s.call("GET", feedPath(l1), undefined, "f1")).body;
-  assert.deepEqual([feed.questions, feed.alerts], [[], []]);
+  assert.deepEqual(feed.alerts, []);
   // a day wholly past 90 days is out of range
   assert.equal((await s.call("GET", feedPath(l1, seoulDate(start - DAY)), undefined, "f1")).body.before_link, true);
-  // the job deletes topics and alerts at or past 90 days, expired invites and counters older than two days
-  await storeFamilyTopic(s.db.asD1(), k, ACCOUNTS.m1.id, TURN_B, s.now(), "최근 주제");
+  // the job deletes alerts at or past 90 days, expired invites and counters older than two days
+  await s.call("POST", "/v1/family/alerts", s.alertReport({ alert_id: TURN_B, code: "emergency_self_harm", detected_at: s.now() - MIN }));
   await runDailyPurge(s.env, s.now, s.deps.log);
   const line = s.logs.at(-1)!;
   assert.equal(line.route, "cron:purge");
   assert.deepEqual(
-    { a: line.counts!.family_topics_deleted, b: line.counts!.family_alerts_deleted, c: line.counts!.family_invites_deleted, d: line.counts!.family_code_counters_deleted },
-    { a: 1, b: 1, c: 1, d: 2 },
+    { b: line.counts!.family_alerts_deleted, c: line.counts!.family_invites_deleted, d: line.counts!.family_code_counters_deleted },
+    { b: 1, c: 1, d: 2 },
   );
-  assert.equal(s.rows("family_question_topics"), 1, "the recent topic stays");
-  assert.deepEqual(await purgeFamilyData(s.db.asD1(), s.now()), { family_topics_deleted: 0, family_alerts_deleted: 0, family_invites_deleted: 0, family_code_counters_deleted: 0 });
+  assert.equal(s.rows("family_alerts"), 1, "the recent alert stays");
+  assert.deepEqual(await purgeFamilyData(s.db.asD1(), s.now()), { family_alerts_deleted: 0, family_invites_deleted: 0, family_code_counters_deleted: 0 });
   feed = (await s.call("GET", feedPath(l1, seoulDate(s.now())), undefined, "f1")).body;
-  assert.deepEqual(feed.questions, ["최근 주제"]);
+  assert.equal(feed.alerts.length, 1);
 });
 
 test("time: Asia/Seoul dates and day starts", () => {
@@ -870,7 +932,7 @@ test("time: Asia/Seoul dates and day starts", () => {
 
 // ---- AC-12: logs -----------------------------------------------------------------------------------------------------
 
-test("AC-12: family route and job logs carry route, status and counts only — no codes, ids, nicknames, topics or summaries", async () => {
+test("AC-12: family route and job logs carry route, status and counts only — no codes, ids, nicknames or summaries", async () => {
   const s = await setup();
   const k = await key();
   await s.shareOn();
@@ -879,7 +941,6 @@ test("AC-12: family route and job logs carry route, status and counts only — n
   const linkId = linkResp.body.link_id;
   s.addToken("f1", "apns-device-token-abcdef");
   await storeCheckinSummary(s.db.asD1(), k, ACCOUNTS.m1.id, { localDate: TODAY, slot: "morning", turnId: TURN_A, createdAt: s.now(), state: "good" }, { summary: "잘 주무셨다고 하셨어요", symptoms: ["불면"] });
-  await storeFamilyTopic(s.db.asD1(), k, ACCOUNTS.m1.id, TURN_B, s.now(), "고혈압 · 약물 치료");
   await s.call("POST", "/v1/family/alerts", s.alertReport({ alert_id: TURN_C }));
   await s.call("GET", feedPath(linkId), undefined, "f1");
   await s.call("GET", "/v1/family/members", undefined, "f1");

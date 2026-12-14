@@ -189,7 +189,7 @@ test("purge: the daily job deletes turns at or past 7 days in pages and logs onl
 
   const logs: LogEntry[] = [];
   await runDailyPurge({ DB: d1 }, () => NOW + 2, (e) => logs.push(e));
-  assert.deepEqual(logs, [{ status: 200, latency_ms: 0, outcome: "done", credits: null, upstream_status: null, route: "cron:purge", counts: { deleted: 1, checkin_deleted: 0, family_topics_deleted: 0, family_alerts_deleted: 0, family_invites_deleted: 0, family_code_counters_deleted: 0 } }]);
+  assert.deepEqual(logs, [{ status: 200, latency_ms: 0, outcome: "done", credits: null, upstream_status: null, route: "cron:purge", counts: { deleted: 1, checkin_deleted: 0, family_alerts_deleted: 0, family_invites_deleted: 0, family_code_counters_deleted: 0 } }]);
   db.failing = true;
   await runDailyPurge({ DB: d1 }, () => NOW, (e) => logs.push(e));
   assert.equal(logs.at(-1)!.outcome, "upstream_error");
@@ -624,7 +624,6 @@ test("withdrawal: every (table, column) referencing users is in USER_DATA_TABLES
     raw("INSERT INTO family_links (link_id, user_id, family_id, linked_at) VALUES (?, ?, ?, 0)", `link-a-${userId}`, userId, FAMILY);
     // the same table with the user in its second user column (as if the user also received from the family account)
     raw("INSERT INTO family_links (link_id, user_id, family_id, linked_at) VALUES (?, ?, ?, 0)", `link-b-${userId}`, FAMILY, userId);
-    raw("INSERT INTO family_question_topics (user_id, turn_id, local_date, created_at, key_version, enc) VALUES (?, ?, '2027-01-15', 0, 1, ?)", userId, TURN_A, new Uint8Array(1));
     raw("INSERT INTO family_alerts (user_id, alert_id, kind, source, detected_at, received_at, push, local_date) VALUES (?, ?, 'body', 'ask', 0, 0, 'sent', '2027-01-15')", userId, TURN_A);
     raw("INSERT INTO push_tokens (user_id, token, apns_env, updated_at) VALUES (?, ?, 'sandbox', 0)", userId, `tok-${userId}`);
     raw("INSERT INTO family_code_attempts (family_id, day, failures) VALUES (?, '2027-01-15', 1)", userId);

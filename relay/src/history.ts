@@ -210,7 +210,7 @@ export async function purgeExpiredCheckinSummaries(db: D1Database, now: number):
 
 /**
  * The scheduled handler's body: one log line with the deleted counts only (turns 7 days, check-in summaries 90 days,
- * family topic lines and alerts 90 days, expired invites and old code-attempt counters); a D1 failure is logged, not thrown.
+ * family alerts 90 days, expired invites and old code-attempt counters); a D1 failure is logged, not thrown.
  */
 export async function runDailyPurge(env: Pick<Env, "DB">, now: () => number, log: (entry: LogEntry) => void): Promise<void> {
   const started = now();

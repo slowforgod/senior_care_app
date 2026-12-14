@@ -1,5 +1,5 @@
 // Family sharing (harness/02-architecture/family-sharing-2026-12-11/design.md §4-§5): a member shares a short daily
-// report (check-in summaries, question topic lines, emergency alerts) with up to two family accounts.
+// report (check-in summaries and emergency alerts; never the health questions) with up to two family accounts.
 //
 // Member routes (a family session is 403 wrong_role):
 //   GET    /v1/family/share              sharing state, linked families, live invite expiry
@@ -16,17 +16,16 @@
 //
 // Privacy rules (reviewers check this file):
 //  - a family app only ever sees a random link_id, never the member's user id; every query is scoped by the session
-//  - topic lines and alerts are written only while sharing is on (allowed consent version) and a family is linked, by
+//  - alerts are written only while sharing is on (allowed consent version) and a family is linked, by
 //    one conditional INSERT, so turning sharing off at the same moment leaves no row (review F3, F4)
-//  - topic lines are built from public source metadata (chunk field, condition label) only, never the user's words
 //  - a family sees nothing from before max(share start, link time) and nothing older than 90 days
 //  - invite codes are stored only as a keyed MAC; guessing is capped per family account and globally per day
 //  - removing a link and turning sharing off run as one D1 batch with conditional deletes (no read-then-delete race)
-//  - log lines are LogEntry with the route, status and counts only: no bodies, codes, ids, nicknames or topic text
+//  - log lines are LogEntry with the route, status and counts only: no bodies, codes, ids, nicknames or summaries
 //  - push sending is behind the FamilyPush interface (APNs in push.ts after the T0 probe); without it alerts are
 //    recorded and nothing is sent
 
-import { aad, blobParam, healthKey, mac, open, seal, type HealthKey } from "./crypto.ts";
+import { aad, healthKey, mac, open, type HealthKey } from "./crypto.ts";
 import { consentAccepted, familyConsentAccepted, findSession } from "./auth.ts";
 import { readJsonBody } from "./data.ts";
 import { CHECKIN_SUMMARY_PURPOSE, checkinSummaryRow, type CheckinSlot } from "./history.ts";
@@ -46,8 +45,6 @@ export const ALERT_TOO_LATE_MS = 24 * 60 * 60 * 1000;
 export const ALERT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 export const ALERT_STALE_SENDING_MS = 3 * 60 * 1000;
 export const ALERT_MAX_ATTEMPTS = 6;
-export const TOPIC_PURPOSE = "family_question_topics";
-export const GENERAL_TOPIC = "그 밖의 건강 질문";
 const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000; // Asia/Seoul, no daylight saving
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RETRY_AFTER_SECONDS = 60;
@@ -81,7 +78,7 @@ const placeholders = (n: number) => Array.from({ length: n }, () => "?").join(",
 
 /**
  * "Sharing is on for this user and at least one family is linked" as an SQL condition, with its bind values.
- * Topic and alert writes are conditional on it inside the INSERT itself (review F3, F4).
+ * Alert writes are conditional on it inside the INSERT itself (review F3, F4).
  */
 function sharingActive(userId: string): { sql: string; binds: unknown[] } {
   return {
@@ -115,7 +112,7 @@ export function linkRemovalStatements(
         )
         .bind(now, m, m),
     );
-    for (const table of ["family_alerts", "family_question_topics", "family_invites", "family_shares"]) {
+    for (const table of ["family_alerts", "family_invites", "family_shares"]) {
       out.push(db.prepare(`DELETE FROM ${table} WHERE user_id = ? AND ${noLink}`).bind(m, m));
     }
   }
@@ -125,7 +122,7 @@ export function linkRemovalStatements(
   return out;
 }
 
-/** Turning sharing off (design §5.2): one batch, alerts → topics → links → invites → share, consent withdrawal kept. */
+/** Turning sharing off (design §5.2): one batch, alerts → links → invites → share, consent withdrawal kept. */
 async function turnSharingOff(db: D1Database, userId: string, now: number): Promise<void> {
   const { results } = await db.prepare("SELECT family_id FROM family_links WHERE user_id = ?").bind(userId).all<{ family_id: string }>();
   await db.batch([
@@ -136,7 +133,7 @@ async function turnSharingOff(db: D1Database, userId: string, now: number): Prom
          ON CONFLICT(user_id, item, version) DO UPDATE SET agreed_at = excluded.agreed_at`,
       )
       .bind(now, userId),
-    ...["family_alerts", "family_question_topics", "family_links", "family_invites", "family_shares"].map((t) =>
+    ...["family_alerts", "family_links", "family_invites", "family_shares"].map((t) =>
       db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(userId),
     ),
     ...linkRemovalStatements(db, { members: [], families: results.map((r) => r.family_id) }, now),
@@ -152,136 +149,47 @@ async function removeLink(db: D1Database, link: { link_id: string; user_id: stri
 
 // ---- deletion and retention (design §5.2) ------------------------------------------------------------------------
 
-/** DELETE /v1/conversations/{turn_id}: the topic line and the alert of that turn. Returns how many rows went. */
+/** DELETE /v1/conversations/{turn_id}: the alert of that turn. Returns how many rows went. */
 export async function deleteFamilyRecordsForTurn(db: D1Database, userId: string, turnId: string): Promise<number> {
   const id = turnId.toLowerCase();
   const res = await db.batch([
-    db.prepare("DELETE FROM family_question_topics WHERE user_id = ? AND turn_id = ?").bind(userId, id),
     db.prepare("DELETE FROM family_alerts WHERE user_id = ? AND alert_id = ?").bind(userId, id),
   ]);
   return changes(res);
 }
 
 /**
- * DELETE /v1/conversations: topic lines created up to [cutoff] and alerts detected up to it (an alert that arrived late
+ * DELETE /v1/conversations: alerts detected up to [cutoff] (an alert that arrived late
  * but was detected before the delete is included, review F5). No cutoff: all of them.
  */
 export async function deleteFamilyRecordsUpTo(db: D1Database, userId: string, cutoff?: number): Promise<number> {
   const res =
     cutoff === undefined
       ? await db.batch([
-          db.prepare("DELETE FROM family_question_topics WHERE user_id = ?").bind(userId),
           db.prepare("DELETE FROM family_alerts WHERE user_id = ?").bind(userId),
         ])
       : await db.batch([
-          db.prepare("DELETE FROM family_question_topics WHERE user_id = ? AND created_at <= ?").bind(userId, cutoff),
           db.prepare("DELETE FROM family_alerts WHERE user_id = ? AND detected_at <= ?").bind(userId, cutoff),
         ]);
   return changes(res);
 }
 
-/** The daily job (AC-11): 90-day topics and alerts, expired invites, code-attempt counters older than two days. */
+/** The daily job (AC-11): 90-day alerts, expired invites, code-attempt counters older than two days. */
 export async function purgeFamilyData(db: D1Database, now: number): Promise<Record<string, number>> {
   const cutoff = now - FAMILY_RETENTION_MS;
   const oldDay = utcDay(now - 2 * DAY_MS);
   const res = await db.batch([
-    db.prepare("DELETE FROM family_question_topics WHERE created_at <= ?").bind(cutoff),
     db.prepare("DELETE FROM family_alerts WHERE detected_at <= ?").bind(cutoff),
     db.prepare("DELETE FROM family_invites WHERE expires_at <= ?").bind(now),
     db.prepare("DELETE FROM family_code_attempts WHERE day < ?").bind(oldDay),
     db.prepare("DELETE FROM family_code_global WHERE day < ?").bind(oldDay),
   ]);
   const n = (i: number) => (res[i] as { meta?: { changes?: number } }).meta?.changes ?? 0;
-  return { family_topics_deleted: n(0), family_alerts_deleted: n(1), family_invites_deleted: n(2), family_code_counters_deleted: n(3) + n(4) };
+  return { family_alerts_deleted: n(0), family_invites_deleted: n(1), family_code_counters_deleted: n(2) + n(3) };
 }
 
 function changes(res: unknown[]): number {
   return res.reduce<number>((sum, r) => sum + ((r as { meta?: { changes?: number } }).meta?.changes ?? 0), 0);
-}
-
-// ---- topic lines (design §2, §5.1) ---------------------------------------------------------------------------------
-
-/** Fixed topic text per refusal type (gate or model). Unknown types fall back to the general line. */
-export const REFUSAL_TOPICS: Readonly<Record<string, string>> = {
-  dose_change: "약 용량·처방에 관한 질문",
-  doctor_judgment: "진료·처방에 관한 질문",
-  diagnosis: "증상·검사 수치에 관한 질문",
-  personal_deficiency: "영양 섭취에 관한 질문",
-};
-
-function refusalTopic(type: string): string {
-  return Object.hasOwn(REFUSAL_TOPICS, type) ? REFUSAL_TOPICS[type] : GENERAL_TOPIC;
-}
-
-export interface TopicCondition {
-  /** rag-data.json topics.topics[*].label, e.g. "고혈압" (absent → no condition prefix). */
-  readonly label?: string;
-  readonly keywords: readonly string[];
-}
-
-/**
- * The topic line for one finished /v1/ask turn, or null when none is written:
- *  - emergency (an alert stands in for it), empty and out_of_scope questions → null
- *  - a refusal (gate `refused:<type>` or a model refuse line) → its fixed text
- *  - an answer with a sourced sentence → the first cited chunk's field ("약물 치료"), prefixed with a condition label
- *    only when the question itself names exactly one condition's keyword (review F10: retrieval searches every
- *    document, so the chunk's condition alone could show a disease the user never asked about)
- *  - any other answer → "그 밖의 건강 질문"
- * [lines] are the lines as streamed (the sources line still carries `section`). Nothing of the question is copied.
- */
-export function topicLine(
-  qa: string | undefined,
-  question: string,
-  lines: readonly Record<string, unknown>[],
-  conditions: Readonly<Record<string, TopicCondition>>,
-): string | null {
-  if (qa === undefined || qa === "emergency" || qa === "empty" || qa === "out_of_scope") return null;
-  if (qa.startsWith("refused:")) return refusalTopic(qa.slice("refused:".length));
-  if (qa === "deidentification_failed") return GENERAL_TOPIC;
-  const refuse = lines.find((l) => l.t === "refuse");
-  if (refuse !== undefined) return refusalTopic(String(refuse.type));
-  const sourced = lines.find((l) => l.t === "sourced" && Array.isArray(l.ids) && l.ids.length > 0);
-  if (sourced === undefined) return GENERAL_TOPIC;
-  const firstId = (sourced.ids as unknown[])[0];
-  let field: string | null = null;
-  for (const l of lines) {
-    if (l.t !== "sources" || !Array.isArray(l.chunks)) continue;
-    const chunk = (l.chunks as Record<string, unknown>[]).find((c) => c.id === firstId);
-    if (chunk !== undefined && typeof chunk.section === "string" && chunk.section.length > 0) field = chunk.section;
-  }
-  const text = question.normalize("NFC"); // as the retrieval keyword stage (rag/retrieval.ts mentioned)
-  const named = Object.values(conditions).filter((c) => c.keywords.some((k) => k.length > 0 && text.includes(k)));
-  const label = named.length === 1 && typeof named[0].label === "string" && named[0].label.length > 0 ? named[0].label : null;
-  if (field === null) return label === null ? GENERAL_TOPIC : `${label}에 관한 질문`;
-  return label === null ? `${field}에 관한 질문` : `${label} · ${field}`;
-}
-
-/**
- * Writes the topic line of a stored turn when sharing is on and a family is linked (one conditional INSERT, first
- * write wins per turn). "off" when nothing was written because sharing is off or nobody is linked.
- */
-export async function storeFamilyTopic(
-  db: D1Database,
-  key: HealthKey,
-  userId: string,
-  turnId: string,
-  now: number,
-  topic: string,
-): Promise<"stored" | "duplicate" | "off"> {
-  const id = turnId.toLowerCase();
-  const enc = await seal(key, aad(TOPIC_PURPOSE, userId, id), JSON.stringify({ topic }));
-  const active = sharingActive(userId);
-  const res = await db
-    .prepare(
-      `INSERT INTO family_question_topics (user_id, turn_id, local_date, created_at, key_version, enc)
-       SELECT ?, ?, ?, ?, ?, ? WHERE ${active.sql}
-       ON CONFLICT(user_id, turn_id) DO NOTHING`,
-    )
-    .bind(userId, id, seoulDate(now), now, key.version, blobParam(enc), ...active.binds)
-    .run();
-  if ((res.meta?.changes ?? 0) > 0) return "stored";
-  const existing = await db.prepare("SELECT 1 AS x FROM family_question_topics WHERE user_id = ? AND turn_id = ?").bind(userId, id).first();
-  return existing === null ? "off" : "duplicate";
 }
 
 // ---- emergency alerts (design §4.4) ------------------------------------------------------------------------------
@@ -316,8 +224,8 @@ export interface FamilyAlertPush {
 export interface FamilyPushResult {
   /** sent: at least one family's device accepted it; failed: none did (retried); no_config: push is not set up. */
   outcome: "sent" | "failed" | "no_config";
-  /** Families with at least one device that accepted the push. */
-  reachedFamilies: number;
+  /** Ids of the families with at least one device that accepted the push (empty unless outcome is sent). */
+  reachedFamilyIds: readonly string[];
 }
 
 /** The push sender (APNs in src/push.ts once the Workers → APNs probe passes; tests inject a fake). */
@@ -327,7 +235,7 @@ export interface FamilyPush {
 
 export const NO_PUSH: FamilyPush = {
   async sendAlert() {
-    return { outcome: "no_config", reachedFamilies: 0 };
+    return { outcome: "no_config", reachedFamilyIds: [] };
   },
 };
 
@@ -355,8 +263,8 @@ export function alertStatus(push: string): AlertStatus {
  */
 export async function recordAlert(
   db: D1Database,
-  deps: Pick<Deps, "now" | "push">,
-  input: { userId: string; alertId: string; code: string; source: AlertSource; detectedAt: number },
+  deps: Pick<Deps, "now" | "push" | "waitUntil">,
+  input: { userId: string; alertId: string; code: string; source: AlertSource; detectedAt: number; deferDelivery?: boolean },
 ): Promise<AlertResult> {
   if (!Object.hasOwn(ALERT_KINDS, input.code)) throw new Error("unknown alert code");
   const kind = ALERT_KINDS[input.code];
@@ -372,17 +280,25 @@ export async function recordAlert(
     )
     .bind(input.userId, alertId, kind, input.source, input.detectedAt, now, initial, seoulDate(input.detectedAt), ...active.binds)
     .run();
-  const families = await familyNicknames(db, input.userId);
   if ((res.meta?.changes ?? 0) === 0) {
     const row = await db
-      .prepare("SELECT push FROM family_alerts WHERE user_id = ? AND alert_id = ?")
+      .prepare("SELECT push, notified_links FROM family_alerts WHERE user_id = ? AND alert_id = ?")
       .bind(input.userId, alertId)
-      .first<{ push: string }>();
+      .first<{ push: string; notified_links: string }>();
     if (row === null) return { status: "sharing_off", duplicate: false, push: "none", families: [] };
+    // a duplicate answers with the first result (review F4); `sending` has no result yet
+    const families = await familyNicknames(db, input.userId, JSON.parse(row.notified_links) as string[]);
     return { status: alertStatus(row.push), duplicate: true, push: row.push, families };
   }
-  if (initial === "too_late") return { status: "recorded", duplicate: false, push: initial, families };
-  const push = await deliverAlert(db, deps, input.userId, alertId, true);
+  if (initial === "too_late") return { status: "recorded", duplicate: false, push: initial, families: [] };
+  if (input.deferDelivery === true && deps.waitUntil !== undefined) {
+    // The row is recorded (same turn id = duplicate from now on); the push runs after the response (review F5). If the
+    // Worker stops first, the row stays `sending` and the retry job picks it up.
+    deps.waitUntil(deliverAlert(db, deps, input.userId, alertId, true).catch(() => undefined));
+    return { status: "pending", duplicate: false, push: "sending", families: [] };
+  }
+  const { push, reached } = await deliverAlert(db, deps, input.userId, alertId, true);
+  const families = await familyNicknames(db, input.userId, reached);
   return { status: alertStatus(push), duplicate: false, push, families };
 }
 
@@ -390,7 +306,8 @@ export async function recordAlert(
  * Sends one alert row that is in state `sending`: the one-hour limit first (same user and kind, detection times less
  * than an hour apart, another row already sent or an earlier row still sending — so of two simultaneous reports only
  * one is sent, review F6), then every linked family's tokens. [immediateRetry]: one more try at once when the first
- * fails (inside the request; the retry job makes one try per run). Returns the new push state.
+ * fails (inside the request; the retry job makes one try per run). Returns the new push state and the ids of the
+ * families the push reached.
  */
 async function deliverAlert(
   db: D1Database,
@@ -398,12 +315,12 @@ async function deliverAlert(
   userId: string,
   alertId: string,
   immediateRetry: boolean,
-): Promise<string> {
+): Promise<{ push: string; reached: readonly string[] /* link ids */ }> {
   const row = await db
     .prepare("SELECT rowid AS rid, kind, detected_at FROM family_alerts WHERE user_id = ? AND alert_id = ? AND push = 'sending'")
     .bind(userId, alertId)
     .first<{ rid: number; kind: "body" | "mind"; detected_at: number }>();
-  if (row === null) return "none"; // deleted meanwhile (sharing off, conversation deleted)
+  if (row === null) return { push: "none", reached: [] }; // deleted meanwhile (sharing off, conversation deleted)
   const limited = await db
     .prepare(
       `SELECT 1 AS x FROM family_alerts WHERE user_id = ? AND kind = ? AND alert_id <> ? AND ABS(detected_at - ?) < ?
@@ -411,14 +328,24 @@ async function deliverAlert(
     )
     .bind(userId, row.kind, alertId, row.detected_at, ALERT_RATE_WINDOW_MS, row.rid)
     .first();
-  const update = (push: string, attempts: number, notified: number) =>
+  // [links]: the link ids the first result reached; a duplicate answers with them (review F4)
+  const update = (push: string, attempts: number, links: readonly string[]) =>
     db
-      .prepare("UPDATE family_alerts SET push = ?, attempts = attempts + ?, notified = ? WHERE user_id = ? AND alert_id = ? AND push = 'sending'")
-      .bind(push, attempts, notified, userId, alertId)
+      .prepare("UPDATE family_alerts SET push = ?, attempts = attempts + ?, notified = ?, notified_links = ? WHERE user_id = ? AND alert_id = ? AND push = 'sending'")
+      .bind(push, attempts, links.length, JSON.stringify(links), userId, alertId)
       .run();
   if (limited !== null) {
-    await update("rate_limited", 0, 0);
-    return "rate_limited";
+    // the alert of the hour already reached them: this one lists the linked families that hold a device token
+    const { results: holders } = await db
+      .prepare(
+        `SELECT l.link_id AS link_id FROM family_links l WHERE l.user_id = ?
+           AND EXISTS (SELECT 1 FROM push_tokens t WHERE t.user_id = l.family_id) ORDER BY l.linked_at`,
+      )
+      .bind(userId)
+      .all<{ link_id: string }>();
+    const links = holders.map((h) => h.link_id);
+    await update("rate_limited", 0, links);
+    return { push: "rate_limited", reached: links };
   }
   const { results: targets } = await db
     .prepare(
@@ -428,8 +355,8 @@ async function deliverAlert(
     .bind(userId)
     .all<{ link_id: string; family_id: string; token: string; apns_env: string }>();
   if (targets.length === 0) {
-    await update("no_token", 0, 0);
-    return "no_token";
+    await update("no_token", 0, []);
+    return { push: "no_token", reached: [] };
   }
   const nickname = await db.prepare("SELECT nickname FROM users WHERE id = ?").bind(userId).first<{ nickname: string | null }>();
   const message: FamilyAlertPush = {
@@ -448,24 +375,28 @@ async function deliverAlert(
   }
   // no_config: recorded only (no push set up yet, design §4.6 / §9-D1); stored as no_token so no retry runs.
   const push = result.outcome === "sent" ? (message.late ? "late_sent" : "sent") : result.outcome === "failed" ? "failed" : "no_token";
-  await update(push, result.outcome === "no_config" ? 0 : attempts, result.outcome === "sent" ? result.reachedFamilies : 0);
-  return push;
+  const reachedFamilies = new Set(result.outcome === "sent" ? result.reachedFamilyIds : []);
+  const reached = [...new Set(message.targets.filter((t) => reachedFamilies.has(t.familyId)).map((t) => t.linkId))];
+  await update(push, result.outcome === "no_config" ? 0 : attempts, reached);
+  return { push, reached };
 }
 
 async function sendSafely(sender: FamilyPush, message: FamilyAlertPush): Promise<FamilyPushResult> {
   try {
     return await sender.sendAlert(message);
   } catch {
-    return { outcome: "failed", reachedFamilies: 0 };
+    return { outcome: "failed", reachedFamilyIds: [] };
   }
 }
 
-async function familyNicknames(db: D1Database, userId: string): Promise<(string | null)[]> {
+/** Nicknames of the linked families with these link ids, in link order (a link removed since is left out). */
+async function familyNicknames(db: D1Database, userId: string, linkIds: readonly string[]): Promise<(string | null)[]> {
+  if (linkIds.length === 0) return [];
   const { results } = await db
-    .prepare("SELECT u.nickname AS nickname FROM family_links l JOIN users u ON u.id = l.family_id WHERE l.user_id = ? ORDER BY l.linked_at")
+    .prepare("SELECT l.link_id AS link_id, u.nickname AS nickname FROM family_links l JOIN users u ON u.id = l.family_id WHERE l.user_id = ? ORDER BY l.linked_at")
     .bind(userId)
-    .all<{ nickname: string | null }>();
-  return results.map((r) => r.nickname);
+    .all<{ link_id: string; nickname: string | null }>();
+  return results.filter((r) => linkIds.includes(r.link_id)).map((r) => r.nickname);
 }
 
 /**
@@ -498,7 +429,7 @@ export async function runAlertRetry(env: Pick<Env, "DB">, deps: Pick<Deps, "now"
         .bind(r.user_id, r.alert_id, r.push, r.attempts)
         .run();
       if ((claim.meta?.changes ?? 0) === 0) continue;
-      const push = await deliverAlert(db, deps, r.user_id, r.alert_id, false);
+      const { push } = await deliverAlert(db, deps, r.user_id, r.alert_id, false);
       counts[push] = (counts[push] ?? 0) + 1;
     }
     line(200, "done");
@@ -605,7 +536,8 @@ export async function handleFamilyRoute(request: Request, env: Env, deps: Deps, 
     const userId = session.userId;
     const { success } = await env.DATA_RATE_LIMITER.limit({ key: await sha256Hex(userId) });
     if (!success) return fail(429, "rate_limited");
-    if (request.method !== "DELETE") {
+    // POST /v1/family/alerts looks only at the sharing consent (inside recordAlert): an outdated base consent never drops an emergency (review F7)
+    if (request.method !== "DELETE" && target.route !== "family_alerts") {
       const accepted = target.role === "member" ? await consentAccepted(db, env, userId) : await familyConsentAccepted(db, userId);
       if (!accepted) return fail(409, "consent_version_outdated");
     }
@@ -730,7 +662,6 @@ export async function handleFamilyRoute(request: Request, env: Env, deps: Deps, 
         const feed = await readFeed(db, key, userId, params.linkId, params.date, now);
         if (feed === null) return fail(404, "link_gone");
         counts.checkins = feed.checkins.filter((c) => c.state === "answered").length;
-        counts.questions = feed.questions.length;
         counts.alerts = feed.alerts.length;
         if (feed.unreadable > 0) counts.unreadable = feed.unreadable;
         return ok(feed);
@@ -792,31 +723,41 @@ async function linkWithCode(
   r: { ok: (b: unknown) => Response; fail: (s: number, c: FamilyErrorCode) => Response; counts: Record<string, number> },
 ): Promise<Response> {
   const day = utcDay(now);
-  const mine = await db.prepare("SELECT failures FROM family_code_attempts WHERE family_id = ? AND day = ?").bind(familyId, day).first<{ failures: number }>();
-  const all = await db.prepare("SELECT failures FROM family_code_global WHERE day = ?").bind(day).first<{ failures: number }>();
-  if (Number(mine?.failures ?? 0) >= CODE_FAILURES_PER_FAMILY || Number(all?.failures ?? 0) >= CODE_FAILURES_GLOBAL) {
+  // Count the attempt first, one statement per counter (read-then-check-then-increment let concurrent requests pass
+  // the cap, review F2). The attempt is taken back below unless the code turns out wrong; blocked attempts stay counted.
+  const bump = async (sql: string, ...binds: unknown[]) => Number((await db.prepare(sql).bind(...binds).first<{ failures: number }>())?.failures ?? 0);
+  const mine = await bump(
+    `INSERT INTO family_code_attempts (family_id, day, failures) VALUES (?, ?, 1)
+     ON CONFLICT(family_id, day) DO UPDATE SET failures = failures + 1 RETURNING failures`,
+    familyId,
+    day,
+  );
+  if (mine > CODE_FAILURES_PER_FAMILY) return r.fail(429, "rate_limited");
+  const all = await bump(
+    "INSERT INTO family_code_global (day, failures) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET failures = failures + 1 RETURNING failures",
+    day,
+  );
+  const decrementFamily = db.prepare("UPDATE family_code_attempts SET failures = failures - 1 WHERE family_id = ? AND day = ?").bind(familyId, day);
+  if (all > CODE_FAILURES_GLOBAL) {
+    await db.batch([decrementFamily, db.prepare("DELETE FROM family_code_attempts WHERE family_id = ? AND day = ? AND failures <= 0").bind(familyId, day)]);
     return r.fail(429, "rate_limited");
   }
+  // Not a wrong code after all (linked, already linked, member full): the attempt is not a failure.
+  const uncount = () =>
+    db.batch([
+      decrementFamily,
+      db.prepare("UPDATE family_code_global SET failures = failures - 1 WHERE day = ?").bind(day),
+      db.prepare("DELETE FROM family_code_attempts WHERE family_id = ? AND day = ? AND failures <= 0").bind(familyId, day),
+      db.prepare("DELETE FROM family_code_global WHERE day = ? AND failures <= 0").bind(day),
+    ]);
   const codeMac = await inviteMac(key, code);
   const invite = await db
     .prepare("SELECT user_id FROM family_invites WHERE code_mac = ? AND expires_at > ?")
     .bind(codeMac, now)
     .first<{ user_id: string }>();
-  const countFailure = async () => {
-    await db.batch([
-      db
-        .prepare(
-          `INSERT INTO family_code_attempts (family_id, day, failures) VALUES (?, ?, 1)
-           ON CONFLICT(family_id, day) DO UPDATE SET failures = failures + 1`,
-        )
-        .bind(familyId, day),
-      db.prepare("INSERT INTO family_code_global (day, failures) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET failures = failures + 1").bind(day),
-    ]);
-    r.counts.code_failures = 1;
-  };
   if (invite === null) {
     // wrong and expired codes are answered the same (no hint which one)
-    await countFailure();
+    r.counts.code_failures = 1;
     return r.fail(404, "code_invalid");
   }
   const memberId = invite.user_id;
@@ -847,11 +788,15 @@ async function linkWithCode(
     ]);
     if (((res[0] as { meta?: { changes?: number } }).meta?.changes ?? 0) === 0) {
       const linked = await db.prepare("SELECT COUNT(*) AS n FROM family_links WHERE user_id = ?").bind(memberId).first<{ n: number }>();
-      if (Number(linked?.n ?? 0) >= MAX_FAMILIES) return r.fail(403, "family_full");
-      await countFailure();
+      if (Number(linked?.n ?? 0) >= MAX_FAMILIES) {
+        await uncount();
+        return r.fail(403, "family_full");
+      }
+      r.counts.code_failures = 1;
       return r.fail(404, "code_invalid");
     }
   }
+  await uncount();
   const member = await db.prepare("SELECT nickname FROM users WHERE id = ?").bind(memberId).first<{ nickname: string | null }>();
   return r.ok({ link_id: linkId, nickname: member?.nickname ?? null });
 }
@@ -869,7 +814,6 @@ export interface Feed {
   nickname: string | null;
   checkins: FeedCheckin[];
   checkin_enabled: boolean;
-  questions: string[];
   alerts: { kind: string; at: number }[];
   unreadable: number;
   before_link?: true;
@@ -877,19 +821,19 @@ export interface Feed {
 
 /**
  * One day's report for a family, assembled at read time: check-in summaries (the summary sentence only — no symptom
- * words or state code), topic lines and alerts, all after max(share start, link time) and within 90 days. Null when
+ * words or state code), and alerts, all after max(share start, link time) and within 90 days. Null when
  * the link does not exist or is not this family's (404 link_gone). A row that does not decrypt is skipped and counted.
  */
 export async function readFeed(db: D1Database, key: HealthKey, familyId: string, linkId: string, date: string, now: number): Promise<Feed | null> {
   const link = await db
     .prepare(
       `SELECT l.user_id AS user_id, l.linked_at AS linked_at, s.started_at AS started_at, s.checkin_enabled AS checkin_enabled,
-              u.nickname AS nickname
+              s.consent_version AS consent_version, u.nickname AS nickname
        FROM family_links l JOIN family_shares s ON s.user_id = l.user_id JOIN users u ON u.id = l.user_id
        WHERE l.link_id = ? AND l.family_id = ?`,
     )
     .bind(linkId.toLowerCase(), familyId)
-    .first<{ user_id: string; linked_at: number; started_at: number; checkin_enabled: number; nickname: string | null }>();
+    .first<{ user_id: string; linked_at: number; started_at: number; checkin_enabled: number; consent_version: string; nickname: string | null }>();
   if (link === null) return null;
   const userId = link.user_id;
   const visibleFrom = Math.max(link.started_at, link.linked_at);
@@ -900,10 +844,14 @@ export async function readFeed(db: D1Database, key: HealthKey, familyId: string,
     nickname: link.nickname,
     checkins: [],
     checkin_enabled: link.checkin_enabled === 1,
-    questions: [],
     alerts: [],
     unreadable: 0,
   };
+  // The share's consent text is no longer accepted (needs_reconsent): the link stays, but nothing is shown (review F1).
+  if (!FAMILY_SHARING_CONSENT_VERSIONS.includes(link.consent_version)) {
+    feed.checkins = (["morning", "night"] as const).map((slot) => ({ slot, state: "no_answer" }));
+    return feed;
+  }
   if (dayStart + DAY_MS <= visibleFrom || dayStart + DAY_MS <= retention) {
     feed.checkins = (["morning", "night"] as const).map((slot) => ({ slot, state: "no_answer" }));
     feed.before_link = true;
@@ -943,22 +891,6 @@ export async function readFeed(db: D1Database, key: HealthKey, familyId: string,
     else feed.checkins.push({ slot, state: "no_answer" });
   }
 
-  const { results: topics } = await db
-    .prepare(
-      `SELECT turn_id, key_version, enc FROM family_question_topics
-       WHERE user_id = ? AND local_date = ? AND created_at >= ? AND created_at > ? ORDER BY created_at, turn_id`,
-    )
-    .bind(userId, date, visibleFrom, retention)
-    .all<{ turn_id: string; key_version: number; enc: unknown }>();
-  for (const t of topics) {
-    try {
-      const parsed = JSON.parse(await open(key, t.key_version, aad(TOPIC_PURPOSE, userId, t.turn_id), t.enc));
-      if (typeof parsed?.topic === "string") feed.questions.push(parsed.topic);
-      else feed.unreadable++;
-    } catch {
-      feed.unreadable++;
-    }
-  }
   return feed;
 }
 

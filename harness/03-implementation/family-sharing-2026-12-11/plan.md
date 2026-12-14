@@ -94,3 +94,57 @@ Remaining risks: §4의 1·3·7·9, 실제 D1에서 새 쿼리 미실행, 재시
 Review focus: auth.ts 역할 가드와 role_conflict 무변경, linkRemovalStatements의 NOT EXISTS 조건과 batch 순서, recordAlert 조건부 INSERT·1h 판정(rowid), 소식 범위 필터, 로그 내용.
 Basic QA targets: wrangler dev --local(로컬 D1)에서 공유 켜기→초대→연결→소식→끊기/끄기→탈퇴 흐름(푸시 제외).
 ```
+
+## 수정 라운드 1 (2026-12-14)
+
+대상: Code Review(`harness/04-code-review/family-sharing-2026-12-11/review.md`, 후보 301bd5a) F1·F2·F4·F5·F8. 범위 밖(F3·F6·F7, P3)은 건드리지 않았다. 미커밋 변경이며 HEAD는 301bd5a.
+
+| finding | 변경 파일 | 테스트 | 결과 |
+|---|---|---|---|
+| F1 (P1) readFeed 동의 버전 | `relay/src/family.ts` readFeed: 링크 조회에서 `consent_version`을 읽고 `FAMILY_SHARING_CONSENT_VERSIONS`(sharingActive·needs_reconsent와 같은 목록)에 없으면 요약·주제·알림 없는 빈 소식을 돌려준다. 없는 링크는 그대로 `link_gone`. | `family.test.ts` "AC-05/review F1: …" | 수정 전 RED(요약·주제·알림 노출) → GREEN. 재동의하면 다시 보인다. |
+| F2 (P2) 초대 코드 실패 상한 | `family.ts` linkWithCode: 시도를 먼저 `INSERT … ON CONFLICT DO UPDATE … RETURNING failures`로 센 뒤 상한(가족 10, 전체 200) 초과면 429. 전체 상한에 걸리면 가족 카운트를 되돌린다. 성공·이미 연결·`family_full`이면 batch로 되돌리고 0 이하 행은 지운다(purge 카운트 유지). 틀린 코드는 그대로 센다. | `family.test.ts` "AC-02/review F2: concurrent wrong codes …" (Promise.all 30건 → 404 정확히 10, 429 20 / 전체 상한 195에서 12건 → 404 5) | 수정 전 RED → GREEN. 성공은 실패로 세지 않음을 확인. |
+| F4 (P2) `families` | `FamilyPushResult.reachedFamilies:number` → `reachedFamilyIds:readonly string[]`. `deliverAlert`는 `{push, reached}`를 돌려주고 `notified` 열에는 도달한 가족 수를 쓴다. `recordAlert` 응답 `families`는 도달한 가족만(발송 실패·토큰 없음·too_late는 `[]`, rate_limited는 토큰 보유 가족). fake 3곳 갱신. | `family.test.ts` "AC-08/review F4: families lists only …", 기존 AC-07·AC-06/08 기대값 갱신(토큰 없는 가족·too_late는 `[]`) | 수정 전 RED → GREEN. **부분 수정(아래 편차).** |
+| F5 (P2) 119 안내 지연 | `worker.ts` Deps에 `waitUntil?` 추가, `index.ts` fetch가 `ctx.waitUntil`을 연결. `recordAlert`에 `deferDelivery` 옵션: 행은 동기로 기록(같은 turn id는 이후 중복)하고 발송은 `waitUntil`로 돌린다. `checkin.ts`가 이 옵션을 쓴다. `waitUntil`이 없으면 이전처럼 기다린다. | `checkin.test.ts` "checkin family alert (review F5): …" (게이트에 걸린 fake push에서 응답이 먼저 끝나고, 해제 뒤 `sent`, 재전송은 중복) | 수정 전 RED(500ms 초과) → GREEN. |
+| F8 (P2) 판단어 테스트 | `checkin.test.ts` "review F8: …" 추가, `{skip}`. | 요약 `혈압이 높아 위험해 보이고 당뇨가 의심돼요`가 체크인 → 저장 → `readFeed`로 그대로 나온다. skip을 풀고 실행하면 `judgment word reached the family: 위험`으로 실패(확인함). | **결함 확인, 필터 미구현.** 요약의 유일한 방어는 프롬프트 규칙("판단·추측·조언을 쓰지 않는다")이고 서버 필터가 없다. gate 문구(단어 목록·정규식·요약 폐기 등)는 현이 결정. |
+
+### 편차·남은 결정
+
+- **F4 중복 응답의 "첫 결과 영속"은 못 했다.** 스키마에 도달한 가족을 담을 열이 없다(`notified`는 개수). 마이그레이션 0005가 필요해 지시대로 멈췄다. 임시 동작: 중복은 `sent`·`late_sent`·`rate_limited`일 때 지금 토큰을 가진 연결 가족을, 그 밖의 상태는 `[]`를 돌려준다. 첫 발송 뒤 다른 가족이 토큰을 등록하면 중복 응답에 그 가족이 나온다. 이 경우를 `family.test.ts`에 skip 테스트로 남겼다. 결정 필요: 열 추가(예: `notified_links TEXT`)로 첫 결과를 저장할지.
+- F5: ask.ts의 서버 응급 기록도 `done` 전에 await하지만(정지 줄은 이미 스트림됨) 이번 finding 범위(checkin.ts) 밖이라 바꾸지 않았다. T5에서 같은 `deferDelivery`를 쓸 수 있다.
+- F5: 연기된 발송 중 Worker가 멈추면 행이 `sending`으로 남아 5분 재시도 job(T5 cron 연결 후)이 집는다. 로그의 `family_alert`는 연기된 경우 `sending`이다.
+- Deps에 `waitUntil`을 추가했다(설계에 없던 가산 필드).
+
+### Self-Check
+
+```text
+cd relay && npx tsc --noEmit  → exit 0
+cd relay && npm test          → exit 0, tests 217 / pass 207 / fail 0 / skipped 10
+  skipped 10 = 기존 rag golden 8 + F8 gate 1 + F4 첫 결과 영속 1
+git diff --check              → 출력 없음
+```
+
+다음: Code Review부터 다시(F3·F6·F7 결정과 F4·F8 gate 결정 후).
+
+## 수정 라운드 2 (2026-12-14)
+
+현의 결정: F3 질문 주제 줄 기능 전체 제거, F7 alerts는 공유 동의만 확인, F4 첫 결과 영속(0004 직접 수정), F6 변경 없음(fail-safe 응급도 가족에게 전달), F8은 gate 결정 전까지 skip 유지. 미커밋, HEAD 301bd5a.
+
+| 항목 | 변경 | 테스트 | 결과 |
+|---|---|---|---|
+| F3 제거 | `family.ts`: `topicLine`·`storeFamilyTopic`·`REFUSAL_TOPICS`·`GENERAL_TOPIC`·`TOPIC_PURPOSE`, 피드의 `questions`, 공유 끄기·링크 제거·대화 삭제·90일 purge의 토픽 삭제, purge 카운트 `family_topics_deleted` 삭제. `ask.ts`: 토픽 기록과 `family_write` 로그 삭제(서버 응급 알림은 유지). `worker.ts` LogEntry `family_write` 삭제. `auth.ts` USER_DATA_TABLES에서 `family_question_topics` 삭제. `rag/retrieval.ts` `label?` 타입 삭제(topicLine 전용이었고 데이터 파일은 그대로). `migrations/0004`: 테이블·인덱스 삭제. | `ask.test.ts` "ask family: an answered or refused question … leaves nothing", `family.test.ts` 피드 shape(`questions` 키 없음)·삭제·purge·로그 사례 갱신, topicLine 단위 테스트 삭제. 대화 단건/전체 삭제가 가족 알림을 지우는 사례 유지. | GREEN |
+| F7 | `family.ts` 라우트 가드: `family_alerts`는 기본 동의 검사를 건너뛴다(공유 동의는 `recordAlert`의 조건부 INSERT가 확인). 다른 member 라우트는 그대로 409. | `family.test.ts` "review F7": 기본 동의 낡음 + 공유 동의 유효 → 기록·알림, 다른 라우트 409, 공유 동의가 낡으면 `sharing_off` | 가드 되돌리면 RED → GREEN |
+| F4 나머지 | `migrations/0004`: `family_alerts.notified_links TEXT NOT NULL DEFAULT '[]'`(도달한 link_id JSON). `deliverAlert`가 link id를 돌려주고 저장(rate_limited는 토큰 보유 링크). `families`는 저장된 link id로 닉네임을 만든다(그 뒤 끊어진 링크는 제외). 중복은 저장된 첫 결과. | 건너뛰었던 "duplicate keeps the first result …"를 활성화하고 `notified_links` 확인 | GREEN |
+| F6·F8 | 변경 없음 | F8 skip 유지 | — |
+
+### 알림
+- **로컬 개발 D1은 다시 만들어야 한다.** 0004를 제자리에서 고쳤으므로(원격 미배포) 이미 0004를 적용한 로컬 DB는 `family_question_topics`가 남고 `notified_links`가 없다. 지우고 `wrangler d1 migrations apply carefull --local`을 다시 실행한다.
+- `design.md`(§2·§4.5·§5.1·§5.2 등)에는 주제 줄 설명이 남아 있다. Architecture 담당이 갱신해야 한다. 앱(T6·T7)은 피드 응답에 `questions`가 없다고 가정한다.
+- `ask.ts`의 `streamed` 배열은 서버 응급 정지 알림용으로 남겼다.
+
+### Self-Check
+```text
+cd relay && npx tsc --noEmit  → exit 0
+cd relay && npm test          → exit 0, tests 216 / pass 207 / fail 0 / skipped 9 (기존 rag golden 8 + F8 gate 1)
+git diff --check              → 출력 없음
+```
+다음: Code Review부터 다시.

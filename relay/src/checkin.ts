@@ -611,6 +611,7 @@ export async function handleCheckin(request: Request, env: Env, deps: Deps): Pro
           code,
           source: req.slot === "morning" ? "checkin_morning" : "checkin_night",
           detectedAt: deps.now(),
+          deferDelivery: true, // the user's 119 notice never waits for the push (review F5)
         });
         familyAlert = alert.duplicate ? `duplicate:${alert.push}` : alert.status === "sharing_off" ? "sharing_off" : alert.push;
       } catch {

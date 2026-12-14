@@ -16,8 +16,7 @@ export type Ranked = readonly (readonly [chunkId: string, score: number])[];
 // ---- scope.py ----
 
 export interface Topics {
-  /** `label` (e.g. "고혈압") names the condition in the family topic line (src/family.ts topicLine). */
-  readonly topics: Readonly<Record<string, { readonly keywords: readonly string[]; readonly label?: string }>>;
+  readonly topics: Readonly<Record<string, { readonly keywords: readonly string[] }>>;
   readonly documents: Readonly<Record<string, readonly string[]>>;
 }
 

@@ -1,5 +1,7 @@
 # 가족에게 하루 소식 전하기 — Architecture
 
+> **2026-12-14 현 결정 (Code Review 반영, 이 절이 아래 본문보다 우선):** Q&A 질문 주제 줄은 없앤다. 가족 소식에는 체크인 요약과 응급 알림만 들어가고, 건강 질문 기록은 가족에게 보내지 않는다. 아래의 주제 줄·`family_question_topics` 서술은 폐기됐다. 체크인 요약은 판단어 gate 없이 그대로 보낸다(F8). 감지기 예외로 생긴 fail-safe 응급도 가족에게 보낸다(F6). `POST /v1/family/alerts`는 가족 공유 동의만 확인한다(F7). 근거: `harness/04-code-review/family-sharing-2026-12-11/review.md`.
+
 ```text
 Task / Scope reference: family-sharing-2026-12-11 / harness/01-planning/family-sharing-2026-12-11/scope.md (728b08d, 현 승인 2026-12-11)
 Base: voice-qa-m0 7573950 (cloud-history·checkin 병합 상태)

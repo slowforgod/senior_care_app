@@ -12,7 +12,7 @@
 // Privacy rules (reviewers check this file):
 //  - a live session is required; the legacy install token has no user and is refused (401)
 //  - member accounts only: a family account's session is 403 wrong_role (family-sharing design §4.2, AC-03)
-//  - deleting conversations also deletes the matching family topic lines and alerts (design §5.2, AC-10)
+//  - deleting conversations also deletes the matching family alerts (design §5.2, AC-10)
 //  - every query is scoped by the session's user id
 //  - health data is read or written only for an account whose consent version the server still accepts
 //    (acceptedConsentVersions, as at login): otherwise 409 consent_version_outdated (review F11). Deletes stay allowed,
@@ -117,7 +117,7 @@ export async function handleDataRoute(request: Request, env: Env, deps: Deps, ta
           counts.deleted = await deleteAllTurns(db, userId, cutoff);
           // docs/checkin-plan.md Q4: "delete all" also takes the check-in summaries, up to the same cutoff
           counts.checkin_deleted = await deleteAllCheckinSummaries(db, userId, cutoff);
-          // family sharing: topic lines up to the cutoff and alerts detected up to it (late arrivals included)
+          // family sharing: alerts detected up to the cutoff (late arrivals included)
           counts.family_deleted = await deleteFamilyRecordsUpTo(db, userId, cutoff);
           return ok(204, null);
         }

@@ -42,7 +42,7 @@ import { authConfigured, authenticate, jsonError, type AuthResult, type Deps, ty
 import { consentAccepted } from "./auth.ts";
 import { healthKey } from "./crypto.ts";
 import { storeTurn, turnOutcome } from "./history.ts";
-import { ALERT_KINDS, recordAlert, storeFamilyTopic, topicLine } from "./family.ts";
+import { ALERT_KINDS, recordAlert } from "./family.ts";
 
 /**
  * PROVISIONAL (2026-12-04, keep until a reviewed refusal set exists): bge-m3 cosine threshold for the refusal
@@ -352,7 +352,6 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
   let upstreamStatus: number | null = null;
   let qa: string | undefined;
   let historyWrite: LogEntry["history_write"];
-  let familyWrite: LogEntry["family_write"];
   let familyAlert: string | undefined;
   const finish = (status: number, outcome: LogEntry["outcome"]) =>
     deps.log({
@@ -363,7 +362,6 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
       upstream_status: upstreamStatus,
       ...(qa ? { qa } : {}),
       ...(historyWrite ? { history_write: historyWrite } : {}),
-      ...(familyWrite ? { family_write: familyWrite } : {}),
       ...(familyAlert ? { family_alert: familyAlert } : {}),
     });
 
@@ -489,7 +487,7 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
   };
   // What the user is shown, kept for the turn row. Sources keep only what the source label needs (public metadata).
   const shown: Line[] = [];
-  // The lines exactly as streamed (the sources line keeps `section`): the family topic line is built from them.
+  // The lines exactly as streamed (the sources line keeps `section`): the server's own emergency stop reads its notice from them.
   const streamed: Line[] = [];
   const userId = auth.userId;
   const storeShownTurn = async () => {
@@ -501,25 +499,13 @@ export async function handleAsk(request: Request, env: Env, deps: Deps): Promise
     const key = await healthKey(env);
     if (key === null) {
       historyWrite = "no_key";
-      familyWrite = "no_key"; // fail closed: no topic line without the key
       return;
     }
-    let added = false;
     try {
-      added = await storeTurn(env.DB, key, userId, ask.turnId, deps.now(), turnOutcome(qa), { question: ask.question, lines: shown });
+      const added = await storeTurn(env.DB, key, userId, ask.turnId, deps.now(), turnOutcome(qa), { question: ask.question, lines: shown });
       historyWrite = added ? "stored" : "duplicate";
     } catch {
       historyWrite = "failed"; // the answer was already shown; the app keeps its own copy
-    }
-    if (!added) return;
-    // Family sharing (design §5.1): a topic line from source metadata, written only while sharing is on and a family
-    // is linked. A failure never touches the answer or the stored turn.
-    const topic = topicLine(qa, ask.question, streamed, rag.data.topics.topics);
-    if (topic === null) return;
-    try {
-      familyWrite = await storeFamilyTopic(env.DB, key, userId, ask.turnId, deps.now(), topic);
-    } catch {
-      familyWrite = "failed";
     }
   };
   // The server's own emergency check stopped this question (the app's rules may differ): record and send the family

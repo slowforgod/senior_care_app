@@ -24,13 +24,14 @@ function ragBundle(): RagBundle | null {
 const log = (entry: LogEntry) => console.log(JSON.stringify(entry));
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     return handle(request, env, {
       fetch: (input, init) => fetch(input, init),
       now: () => Date.now(),
       log,
       upstreamTimeoutMs: DEFAULT_UPSTREAM_TIMEOUT_MS,
       rag: ragBundle,
+      waitUntil: (work) => ctx.waitUntil(work),
     });
   },
 

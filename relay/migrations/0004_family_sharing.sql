@@ -35,18 +35,6 @@ CREATE TABLE family_links (
 CREATE INDEX family_links_user ON family_links(user_id);
 CREATE INDEX family_links_family ON family_links(family_id);
 
--- One topic line per answered question, written only while sharing is on and a family is linked. Kept 90 days.
-CREATE TABLE family_question_topics (
-  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  turn_id     TEXT NOT NULL,
-  local_date  TEXT NOT NULL,                    -- Asia/Seoul date computed by the server
-  created_at  INTEGER NOT NULL,
-  key_version INTEGER NOT NULL,
-  enc         BLOB NOT NULL,                    -- {"topic":"고혈압 · 약물 치료"}, AAD purpose family_question_topics, row turn_id
-  PRIMARY KEY (user_id, turn_id)
-);
-CREATE INDEX family_question_topics_created ON family_question_topics(created_at);
-
 -- Emergency alerts: kind and time only, no content. Written only while sharing is on and a family is linked. 90 days.
 CREATE TABLE family_alerts (
   user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -57,7 +45,8 @@ CREATE TABLE family_alerts (
   received_at INTEGER NOT NULL,
   push        TEXT NOT NULL,                    -- sending | sent | late_sent | rate_limited | too_late | no_token | failed
   attempts    INTEGER NOT NULL DEFAULT 0,
-  notified    INTEGER NOT NULL DEFAULT 0,       -- families the first send reached (returned again for a duplicate)
+  notified    INTEGER NOT NULL DEFAULT 0,       -- number of families the first send reached
+  notified_links TEXT NOT NULL DEFAULT '[]',    -- JSON array of the link ids the first send reached (a duplicate answers with these)
   local_date  TEXT NOT NULL,
   PRIMARY KEY (user_id, alert_id)
 );

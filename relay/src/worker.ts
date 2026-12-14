@@ -113,8 +113,6 @@ export interface LogEntry {
     reply?: "model" | "fallback";
     summary_write?: "stored" | "duplicate" | "failed" | "no_key" | "none";
   };
-  /** /v1/ask with a session: whether a family topic line was written (family-sharing design §5.1). Codes only. */
-  family_write?: "stored" | "duplicate" | "failed" | "off" | "no_key";
   /** /v1/ask and /v1/checkin/reply when the server itself stopped on emergency words: the alert result code. */
   family_alert?: string;
 }
@@ -129,6 +127,8 @@ export interface Deps {
   rag?: () => RagBundle | null;
   /** Family push sender (src/family.ts FamilyPush). Missing: alerts are recorded, nothing is sent (no_config). */
   push?: FamilyPush;
+  /** Keeps work running after the response (Workers ExecutionContext.waitUntil). Missing: such work is awaited in the request. */
+  waitUntil?: (work: Promise<unknown>) => void;
 }
 
 export const DEFAULT_UPSTREAM_TIMEOUT_MS = 30_000;
