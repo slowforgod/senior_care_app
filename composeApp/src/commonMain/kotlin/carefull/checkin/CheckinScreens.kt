@@ -117,8 +117,9 @@ private fun SlotBlock(slot: CheckinSlot, setting: CheckinSlotSetting, vm: Checki
         // Stacked, not side by side: a half-width row wraps "켜기" letter by letter next to "선택됨".
         ChoiceRow("켜기", setting.enabled, { vm.setEnabled(slot, true) }, Modifier.testTag("checkin_${tag}_on"))
         ChoiceRow("끄기", !setting.enabled, { vm.setEnabled(slot, false) }, Modifier.testTag("checkin_${tag}_off"))
-        if (setting.enabled) {
-            Text("물어볼 시각", fontSize = CarefullSizes.Body)
+        // The time is always shown (also while the question is off), so it can be set before turning it on.
+        run {
+            Text(if (setting.enabled) "물어볼 시각" else "물어볼 시각 (끄기 상태)", fontSize = CarefullSizes.Body)
             Text(
                 checkinTimeText(setting.time), fontSize = 40.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth().testTag("checkin_${tag}_time").semantics { contentDescription = "$name ${setting.time.hour}시 ${setting.time.minute}분" },

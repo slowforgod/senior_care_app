@@ -85,14 +85,11 @@ class SqlCareStore internal constructor(
     override suspend fun saveSchedule(command: SaveScheduleCommand) = transact("save_schedule") { CareEngine.saveSchedule(it, command) }
     override suspend fun recordResult(command: RecordResultCommand) = transact("record_result") { CareEngine.recordResult(it, command) }
     override suspend fun deleteSchedule(command: DeleteScheduleCommand) = transact("delete_schedule") { CareEngine.deleteSchedule(it, command) }
+    // "모든 기록 지우기" on the medication screen erases medication records only (schedules, doses, alarms). Health Q&A
+    // conversations, conditions and the check-in settings stay; withdrawal erases them in DeviceDataEraser.
     override suspend fun deleteAll(command: DeleteAllCommand) =
-        transact("delete_all", extra = { s ->
-            // "Delete all data" also removes every Q&A conversation and the profile, atomically (spec §10.8). The server
-            // copies follow: every conversation up to now is deleted there.
-            SqlQaCodec.WIPE_ALL.forEach { sql -> s.execute(sql) }
-            SqlCheckinCodec.WIPE.forEach { sql -> s.execute(sql) } // check-in settings and answered/skipped days (device only)
-            SqlCloudCodec.queueDeleteAllTurns(s, command.occurredAt.toEpochMilliseconds())
-        }) { CareEngine.deleteAll(it, command) }
+        transact("delete_all") { CareEngine.deleteAll(it, command) }
+    override suspend fun clearAll() = qaWrite("checkin_clear") { s -> SqlCheckinCodec.WIPE.forEach { sql -> s.execute(sql) } }
     // App start / foreground: the date may have changed even when nothing is written (design §4.3, audit F14).
     override suspend fun refreshOccurrences(command: RefreshOccurrencesCommand) =
         transact("refresh_occurrences") { CareEngine.refreshOccurrences(it, command) }

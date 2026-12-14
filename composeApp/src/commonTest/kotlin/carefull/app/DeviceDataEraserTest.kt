@@ -2,6 +2,8 @@ package carefull.app
 
 import carefull.domain.care.allAlarms
 import carefull.domain.care.firstPeriod
+import carefull.checkin.CheckinSettings
+import carefull.checkin.InMemoryCheckinStore
 import carefull.contract.AlarmType
 import carefull.contract.MealSlot
 import carefull.data.CareRepository
@@ -77,9 +79,11 @@ class DeviceDataEraserTest {
         val (care, qa) = filled()
         assertTrue(care.observeSnapshot().first().allAlarms.isNotEmpty())
         val notifier = RecordingNotifier()
+        val checkin = InMemoryCheckinStore().also { it.saveSettings(CheckinSettings.defaults(true)) }
 
-        DeviceDataEraser(care, qa, notifier, clock, ids).erase()
+        DeviceDataEraser(care, qa, notifier, clock, ids, checkin = checkin).erase()
 
+        assertEquals(CheckinSettings.defaults(false), checkin.settings(), "withdrawal turns the check-ins off")
         val snapshot = care.observeSnapshot().first()
         assertTrue(snapshot.meals.isEmpty() && snapshot.allAlarms.isEmpty() && snapshot.occurrences.isEmpty() && snapshot.firstPeriod == null)
         assertTrue(qa.turns(now).isEmpty())

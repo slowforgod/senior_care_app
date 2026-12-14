@@ -185,7 +185,7 @@ abstract class SqlQaHistorySuite {
     }
 
     @Test
-    fun deleteAllDataWipesQaInTheSameTransaction() = runTest(timeout = 5.minutes) {
+    fun medicationDeleteAllKeepsQaHistoryAndProfile() = runTest(timeout = 5.minutes) {
         val e = env()
         withStore(e) { s ->
             s.saveSchedule(schedule(1, 0))
@@ -194,23 +194,9 @@ abstract class SqlQaHistorySuite {
             assertIs<MutationResult.Success>(s.deleteAll(DeleteAllCommand(uuid(3), gen, t0)))
         }
         withStore(e) { s ->
-            assertEquals(emptyList(), s.turns(t0 + 1.hours))
-            assertEquals(0, s.profile().topics.size + s.profile().chunks.size)
+            assertEquals(listOf(uuid(2)), s.turns(t0 + 1.hours).map { it.id }, "the alarm records go; the conversations stay")
+            assertTrue(s.profile().topics.isNotEmpty() || s.profile().chunks.isNotEmpty())
         }
-    }
-
-    @Test
-    fun failedDeleteAllRollsBackQaToo() = runTest(timeout = 5.minutes) {
-        val e = env()
-        withStore(e) { it.saveTurn(turn(1, t0), listOf("식이")) }
-        val f = e.openFixture(SqlStoreHooks(beforeCommit = { throw IllegalStateException("injected") }))
-        try {
-            val gen = f.store.observeSnapshot().first().generation
-            assertFailsWith<Exception> { f.store.deleteAll(DeleteAllCommand(uuid(9), gen, t0)) }
-        } finally {
-            f.close()
-        }
-        assertEquals(listOf(uuid(1)), withStore(e) { it.turns(t0 + 1.hours).map { t -> t.id } })
     }
 
     @Test
@@ -350,7 +336,7 @@ abstract class SqlQaHistorySuite {
     }
 
     @Test
-    fun checkinSettingsAndDaysAreStoredOncePerSlotAndDayAndWipedByDeleteAll() = runTest(timeout = 5.minutes) {
+    fun checkinSettingsAndDaysAreStoredOncePerSlotAndDayAndWipedByClearAll() = runTest(timeout = 5.minutes) {
         val e = env()
         val mine = CheckinSettings(CheckinSlotSetting(true, LocalTime(7, 30)), CheckinSlotSetting(false, LocalTime(22, 5)))
         val d = LocalDate(2026, 12, 8)
@@ -372,7 +358,9 @@ abstract class SqlQaHistorySuite {
             assertEquals(CheckinDayState.None, s.dayState(d, CheckinSlot.MORNING))
             val current = s.observeSnapshot().first()
             assertIs<MutationResult.Success>(s.deleteAll(DeleteAllCommand(uuid(30), current.generation, t0)))
-            assertEquals(CheckinSettings.defaults(false), s.settings(), "delete all data wipes the settings to the defaults with both slots off (never back on by itself)")
+            assertEquals(mine, s.settings(), "the medication delete-all leaves the check-in settings alone")
+            s.clearAll()
+            assertEquals(CheckinSettings.defaults(false), s.settings(), "withdrawal wipes the settings to the defaults with both slots off (never back on by itself)")
             assertEquals(CheckinDayState.None, s.dayState(d.plus(40, DateTimeUnit.DAY), CheckinSlot.MORNING))
         }
     }
@@ -459,7 +447,6 @@ abstract class SqlQaHistorySuite {
             val r = s.deleteAll(DeleteAllCommand(uuid(3), s.observeSnapshot().first().generation, t0))
             assertTrue(r is MutationResult.Success)
             assertTrue(s.pending(100).isNotEmpty(), "the medication step queued A's tombstones")
-            assertTrue(s.pendingTurnDeletes().isNotEmpty(), "and A's delete-all")
         }
         withStore(e) { s ->
             assertTrue(s.erasePending(), "the marker survived the kill")
@@ -514,7 +501,7 @@ abstract class SqlQaHistorySuite {
     }
 
     @Test
-    fun deleteAllDataQueuesTheServerDelete() = runTest(timeout = 5.minutes) {
+    fun medicationDeleteAllQueuesNoServerDelete() = runTest(timeout = 5.minutes) {
         val e = env()
         withStore(e) { s ->
             s.saveSchedule(schedule(1, 0))
@@ -523,7 +510,7 @@ abstract class SqlQaHistorySuite {
             assertIs<MutationResult.Success>(s.deleteAll(DeleteAllCommand(uuid(9), gen, t0)))
         }
         withStore(e) { s ->
-            assertEquals(listOf("*:${t0.toEpochMilliseconds()}"), s.pendingTurnDeletes(), "up to the delete-all command's time")
+            assertEquals(emptyList(), s.pendingTurnDeletes())
         }
         assertEquals(0L, conditionRows(e), "no conditions push is queued any more")
     }

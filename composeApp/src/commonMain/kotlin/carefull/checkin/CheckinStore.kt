@@ -17,6 +17,9 @@ interface CheckinStore {
 
     /** One record per slot and day: writes only when there is none yet. True when this call wrote it. */
     suspend fun markDay(date: LocalDate, slot: CheckinSlot, state: CheckinDayState): Boolean
+
+    /** Withdrawal: the answered/skipped days go and the settings become the default times with both slots off. */
+    suspend fun clearAll()
 }
 
 /** What the notification planner reads: the saved settings, or everything off. */
@@ -43,8 +46,8 @@ class InMemoryCheckinStore : CheckinStore {
         if ((date to slot) in days) false else { days[date to slot] = state; true }
     }
 
-    /** What "delete all data" does: the days go, the settings become the defaults with both slots off (never silently on again). */
-    suspend fun wipeAll() = lock.withLock { saved = CheckinSettings.defaults(false); days.clear() }
+    /** What withdrawal does: the days go, the settings become the defaults with both slots off (never silently on again). */
+    override suspend fun clearAll() = lock.withLock { saved = CheckinSettings.defaults(false); days.clear() }
 }
 
 /** Behind a failed store open: nothing is kept, every call refuses. */
@@ -54,4 +57,5 @@ object UnavailableCheckinStore : CheckinStore {
     override suspend fun saveSettings(settings: CheckinSettings) = refuse()
     override suspend fun dayState(date: LocalDate, slot: CheckinSlot): CheckinDayState = refuse()
     override suspend fun markDay(date: LocalDate, slot: CheckinSlot, state: CheckinDayState): Boolean = refuse()
+    override suspend fun clearAll() = refuse()
 }

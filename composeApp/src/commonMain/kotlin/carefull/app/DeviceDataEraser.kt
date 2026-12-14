@@ -1,5 +1,6 @@
 package carefull.app
 
+import carefull.checkin.CheckinStore
 import carefull.core.time.AppClock
 import carefull.data.CareRepository
 import carefull.domain.care.DeleteAllCommand
@@ -31,6 +32,8 @@ class DeviceDataEraser(
     private val ids: IdGenerator,
     /** Cloud-sync state of the store (cloud-history): unsent events, pending server work, the account binding. */
     private val cloud: CloudLocalState? = null,
+    /** Check-in settings and answered days (device only); erased with withdrawal, not by the medication delete-all. */
+    private val checkin: CheckinStore? = null,
 ) {
     suspend fun erase() {
         if (cloud != null) {
@@ -57,6 +60,7 @@ class DeviceDataEraser(
         step("delivered_notifications") { notifier.removeDelivered() }
         step("qa_history") { qaHistory.deleteAllTurns(clock.now()) }
         step("qa_profile") { qaHistory.clearProfile() }
+        step("checkin") { checkin?.clearAll() }
         // the steps above queued server work (deletes) and tombstones that must never be sent: neither to the
         // next account nor to the erased one (its server records stay as they are; after withdrawal they are gone)
         if (cloud != null) {
