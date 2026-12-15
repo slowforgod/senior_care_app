@@ -564,13 +564,14 @@ class MedicationFlowViewModel(
             ),
         )
     }
+}
 
-    private fun parseTime(text: String): LocalTime? {
-        val m = Regex("^([0-9]{1,2}):([0-9]{2})$").matchEntire(text.trim()) ?: return null
-        val h = m.groupValues[1].toInt()
-        val min = m.groupValues[2].toInt()
-        return if (h in 0..23 && min in 0..59) LocalTime(h, min) else null
-    }
+/** `H:mm` / `HH:mm` (what the time fields hold) as a time; null when it is not one. */
+internal fun parseTime(text: String): LocalTime? {
+    val m = Regex("^([0-9]{1,2}):([0-9]{2})$").matchEntire(text.trim()) ?: return null
+    val h = m.groupValues[1].toInt()
+    val min = m.groupValues[2].toInt()
+    return if (h in 0..23 && min in 0..59) LocalTime(h, min) else null
 }
 
 /** The schedule's alarms as sorted distinct `HH:mm` times (a meal-relative alarm is shown by the time it rings). */
