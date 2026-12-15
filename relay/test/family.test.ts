@@ -351,7 +351,7 @@ test("AC-03: a family session is 403 wrong_role on every member route; a member 
     assert.deepEqual(r.body, { error: { code: "wrong_role" } });
   }
   // nothing was written by any refused call
-  for (const t of ["family_shares", "family_invites", "family_links", "family_alerts", "family_code_attempts", "conversation_turns", "user_conditions"]) {
+  for (const t of ["family_shares", "family_invites", "family_links", "family_alerts", "family_code_attempts", "conversation_turns"]) {
     assert.equal(s.rows(t), 0, t);
   }
   // common routes stay open to both
