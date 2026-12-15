@@ -72,6 +72,7 @@ fun qaMessageText(m: QaMessage): String = when (m) {
 }
 
 fun qaPhaseText(p: QaPhase): String? = when (p) {
+    QaPhase.Asking -> "질문을 들려 드리고 있어요…"
     QaPhase.Recording -> "다 말씀하시면 아래 '말하기 끝'을 누르세요."
     QaPhase.Transcribing -> "말씀을 글자로 바꾸고 있어요…"
     QaPhase.Checking, QaPhase.Retrieving -> "질문을 확인하고 있어요…"
@@ -103,7 +104,7 @@ fun QaScreen(
     // Open the screen on the newest message, and keep the newest sentence in view while an answer streams in.
     LaunchedEffect(s.thread.size, s.question, s.lines.size, s.phase, s.message) {
         // Counted from the state, not from the last layout pass, which can lag behind it.
-        val last = s.thread.size + (if (s.prompt != null && s.question != null) 1 else 0) + (if (s.question != null) 1 else 0) + (if (s.lines.isNotEmpty()) 1 else 0) +
+        val last = s.thread.size + (if (s.prompt != null) 1 else 0) + (if (s.question != null) 1 else 0) + (if (s.lines.isNotEmpty()) 1 else 0) +
             (if (qaPhaseText(s.phase) != null) 1 else 0) + (if (s.message != null) 1 else 0) - 1
         if (last >= 0) {
             listState.scrollToItem(last)
@@ -133,7 +134,7 @@ fun QaScreen(
 
             when (s.phase) {
                 QaPhase.Recording -> MicButton("말하기 끝", recording = true, compact = compact, onClick = vm::onMicTapped)
-                QaPhase.Transcribing, QaPhase.Checking, QaPhase.Retrieving, QaPhase.Waiting -> CancelButton(vm)
+                QaPhase.Asking, QaPhase.Transcribing, QaPhase.Checking, QaPhase.Retrieving, QaPhase.Waiting -> CancelButton(vm)
                 QaPhase.Answering -> CancelButton(vm)
                 // Finished but still reading aloud: 취소 stops only the reading (현 2026-12-07).
                 else -> if (s.speaking) BigOutlined("취소", Modifier.fillMaxWidth().testTag("qa_cancel"), vm::onStopReading)
@@ -165,7 +166,7 @@ private fun ChatList(s: QaUiState, modifier: Modifier, listState: LazyListState)
             }
             ChatBubble(m, zone, Modifier.testTag("chat_msg_${m.id}"))
         }
-        s.prompt?.takeIf { s.question != null }?.let { p ->
+        s.prompt?.let { p ->
             item(key = "current-prompt") { SystemPromptBubble(p, null, Modifier.testTag("qa_checkin_prompt")) }
         }
         s.question?.let { q ->

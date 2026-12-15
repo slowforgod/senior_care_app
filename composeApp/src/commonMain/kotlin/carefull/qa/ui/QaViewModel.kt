@@ -25,6 +25,8 @@ import kotlin.time.Instant
 
 /** Spec §11 states. */
 enum class QaPhase {
+    /** The app is saying the check-in question aloud; recording starts when it has finished. */
+    Asking,
     Idle, Recording, Transcribing, Checking,
     Refused, Emergency, OutOfScope,
     Retrieving, Waiting, Answering,
@@ -64,7 +66,7 @@ data class QaUiState(
     val finished: Boolean get() = phase in FINISHED
 
     companion object {
-        private val BUSY = setOf(QaPhase.Recording, QaPhase.Transcribing, QaPhase.Checking, QaPhase.Retrieving, QaPhase.Waiting, QaPhase.Answering)
+        private val BUSY = setOf(QaPhase.Asking, QaPhase.Recording, QaPhase.Transcribing, QaPhase.Checking, QaPhase.Retrieving, QaPhase.Waiting, QaPhase.Answering)
         private val FINISHED = setOf(QaPhase.Refused, QaPhase.Emergency, QaPhase.OutOfScope, QaPhase.Done, QaPhase.Blocked, QaPhase.Error)
     }
 }
@@ -107,6 +109,9 @@ class QaViewModel(
      * the ordinary question field (it would become a `/v1/ask` question) nor lost; the check-in keeps it as its draft.
      */
     var onCheckinCancelled: ((CheckinSlot, LocalDate, String) -> Unit)? = null
+
+    /** The spoken check-in question got no answer (microphone refused, nothing heard, recognition unreachable). */
+    var onCheckinVoiceFailed: ((CheckinSlot, LocalDate) -> Unit)? = null
     /** Turns whose save to the history store has finished. */
     private val savedTurnIds = mutableSetOf<String>()
 
@@ -378,11 +383,71 @@ class QaViewModel(
         val port = checkin ?: return false
         val text = reply.trim()
         if (text.isEmpty() || mutable.value.busy) return false
+        sendCheckin(port, CheckinContext(slot, localDate, prompt), text, QaInput.TEXT)
+        return true
+    }
+
+    /**
+     * A tapped check-in notification (spoken question): the app shows the question as its chat bubble and says it
+     * aloud (when there is a Korean voice and reading is on), then records until 말하기 끝, the relay turns the speech
+     * into text, and the text goes on as the check-in answer ([submitCheckinReply]'s path, read aloud as a voice
+     * question's answer is). The audio is wiped on every path. Microphone refused, nothing heard or recognition
+     * unreachable: [onCheckinVoiceFailed] (the written question opens). False when nothing was started (not wired,
+     * busy, or offline, where recognition cannot work): the caller opens the written question.
+     */
+    fun startVoiceCheckin(slot: CheckinSlot, localDate: LocalDate, prompt: String): Boolean {
+        val port = checkin ?: return false
+        if (mutable.value.busy || !engine.isOnline()) return false
         stopActive()
-        val r = readouts.create(QaInput.TEXT, mutable.value.readingEnabled)
+        val r = readouts.create(QaInput.VOICE, mutable.value.readingEnabled)
+        readout = r
+        val ctx = CheckinContext(slot, localDate, prompt)
+        mutable.update { fresh(it, QaPhase.Asking, prompt = prompt) }
+        currentCheckin = ctx
+        job = scope.launch {
+            if (!voice.requestPermission()) {
+                voiceCheckinFailed(ctx, textOnly = true)
+                return@launch
+            }
+            r.acceptFixed(prompt, replaceAll = true)
+            // Listen only after the question has been said, so the recording does not pick up the app's own voice.
+            while (r.isSpeaking) delay(SPEAKING_POLL_MS)
+            phase(QaPhase.Recording)
+            val text = try {
+                val audio = voice.record().also { pendingAudio = it }
+                phase(QaPhase.Transcribing)
+                voice.transcribe(audio).trim().ifEmpty { null }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } finally {
+                pendingAudio?.wipe()
+                pendingAudio = null
+            }
+            if (text == null) {
+                voiceCheckinFailed(ctx, textOnly = false)
+                return@launch
+            }
+            // This coroutine ends here; sendCheckin() starts its own job, so drop the handle first (as the voice path does).
+            job = null
+            sendCheckin(port, ctx, text, QaInput.VOICE)
+        }
+        return true
+    }
+
+    private fun voiceCheckinFailed(ctx: CheckinContext, textOnly: Boolean) {
+        currentCheckin = null
+        mutable.update { it.copy(phase = QaPhase.Idle, prompt = null, textOnly = it.textOnly || textOnly) }
+        onCheckinVoiceFailed?.invoke(ctx.slot, ctx.localDate)
+    }
+
+    private fun sendCheckin(port: QaCheckinPort, ctx: CheckinContext, text: String, input: QaInput) {
+        val (slot, localDate, prompt) = ctx
+        stopActive()
+        val r = readouts.create(input, mutable.value.readingEnabled)
         readout = r
         val turnId = ids.newId()
-        val ctx = CheckinContext(slot, localDate, prompt)
         mutable.update { fresh(it, QaPhase.Checking, text, r.canRead, prompt) }
         currentTurnId = turnId
         currentCheckin = ctx
@@ -390,18 +455,18 @@ class QaViewModel(
             try {
                 port.emergencyNotice(text)?.let { n ->
                     r.acceptFixed(n.text, replaceAll = true)
-                    finish(turnId, text, QaInput.TEXT, emptyList(), listOf(n), QaPhase.Emergency, "emergency")
+                    finish(turnId, text, input, emptyList(), listOf(n), QaPhase.Emergency, "emergency")
                     return@launch
                 }
                 if (!engine.isOnline()) {
-                    finishLocalCheckin(turnId, text)
+                    finishLocalCheckin(turnId, text, input)
                     return@launch
                 }
                 when (val result = port.reply(CheckinReplyRequest(turnId, slot.wire, localDate.toString(), prompt, text))) {
                     is CheckinReplyResult.Emergency -> {
                         val n = AnswerLine.Notice(result.notice.code, result.notice.text)
                         r.acceptFixed(n.text, replaceAll = true)
-                        finish(turnId, text, QaInput.TEXT, emptyList(), listOf(n), QaPhase.Emergency, "emergency")
+                        finish(turnId, text, input, emptyList(), listOf(n), QaPhase.Emergency, "emergency")
                     }
                     CheckinReplyResult.Empty -> {
                         currentCheckin = null
@@ -411,28 +476,34 @@ class QaViewModel(
                     CheckinReplyResult.RouteToAsk -> {
                         // This coroutine ends here; ask() starts its own job, so drop the handle first (as the voice path does).
                         job = null
-                        ask(text, QaInput.TEXT, ctx, turnIdOverride = turnId)
+                        ask(text, input, ctx, turnIdOverride = turnId)
                     }
-                    is CheckinReplyResult.Everyday -> finish(
-                        turnId, text, QaInput.TEXT, emptyList(), result.lines.map { AnswerLine.General(it, preface = false) },
-                        QaPhase.Done, QaTurn.CHECKIN_OUTCOME, plain = true,
-                    )
-                    is CheckinReplyResult.Failed -> finishLocalCheckin(turnId, text)
+                    is CheckinReplyResult.Everyday -> {
+                        // Read aloud after a spoken answer (a written one is read only with the read button).
+                        result.lines.forEach { r.acceptFixed(it, replaceAll = false) }
+                        finish(
+                            turnId, text, input, emptyList(), result.lines.map { AnswerLine.General(it, preface = false) },
+                            QaPhase.Done, QaTurn.CHECKIN_OUTCOME, plain = true,
+                        )
+                    }
+                    is CheckinReplyResult.Failed -> finishLocalCheckin(turnId, text, input)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                finishLocalCheckin(turnId, text)
+                finishLocalCheckin(turnId, text, input)
             }
         }
-        return true
     }
 
     /** Nothing could be sent: the fixed reply, the text stored on the device (no summary queue, plan §3). */
-    private fun finishLocalCheckin(turnId: String, text: String) = finish(
-        turnId, text, QaInput.TEXT, emptyList(), listOf(AnswerLine.General(CheckinTexts.LOCAL_REPLY, preface = false)),
-        QaPhase.Done, QaTurn.CHECKIN_OUTCOME, plain = true,
-    )
+    private fun finishLocalCheckin(turnId: String, text: String, input: QaInput) {
+        readout?.acceptFixed(CheckinTexts.LOCAL_REPLY, replaceAll = false)
+        finish(
+            turnId, text, input, emptyList(), listOf(AnswerLine.General(CheckinTexts.LOCAL_REPLY, preface = false)),
+            QaPhase.Done, QaTurn.CHECKIN_OUTCOME, plain = true,
+        )
+    }
 
     // ---- reading / cancel -----------------------------------------------------------------------------------
 
@@ -447,7 +518,8 @@ class QaViewModel(
         stopActive()
         // A check-in reply that was still being sent is handed back to the check-in (never the ordinary question field).
         val ctx = currentCheckin
-        val unsent = if (ctx != null && !mutable.value.finished) mutable.value.question else null
+        // A spoken question cancelled before anything was heard has no text yet: the slot is still handed back (empty).
+        val unsent = if (ctx != null && !mutable.value.finished) mutable.value.question.orEmpty() else null
         mutable.update { fresh(it, QaPhase.Idle) }
         if (ctx != null && unsent != null) onCheckinCancelled?.invoke(ctx.slot, ctx.localDate, unsent)
     }

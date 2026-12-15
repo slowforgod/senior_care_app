@@ -19,6 +19,8 @@ Kotlin Multiplatform(Compose)으로 iOS·Android를 함께 만들고, 서버는 
 
 복약 탭에서 사용자가 직접 입력합니다. 한 화면에 한 가지만 묻는 3단계입니다. 알람은 시간 정보만 가지며 약 이름·용량은 저장하지 않습니다.
 
+![복약 알람 구조](docs/diagrams/medication-alarm-structure.png)
+
 ```mermaid
 flowchart TD
     A["복약 탭"] --> B["1/3 약 먹는 기간<br/>시작일 · 며칠 동안 또는 종료일 없음"]
@@ -37,6 +39,8 @@ flowchart TD
 ## 2. 건강 질문에서 정보를 제공하는 방법
 
 핵심 원칙: **모델이 의학 지식을 지어내지 않습니다.** 답은 검색으로 찾은 KDCA 문서 문단만 근거로 만들고, 문장마다 출처를 붙이며, 검사를 통과한 문장만 사용자에게 나갑니다(실패하면 닫는 방식, fail-closed).
+
+![건강 질문 처리 흐름](docs/diagrams/health-question-flow.png)
 
 ```mermaid
 flowchart TD
@@ -66,6 +70,20 @@ flowchart TD
 ---
 
 ## 3. 전체 파이프라인
+
+### 기술 구성
+
+![기술 구성(계층)](docs/diagrams/tech-stack.png)
+
+### 검색 자료가 만들어지는 과정
+
+![RAG 자료 처리 과정](docs/diagrams/rag-data-pipeline.png)
+
+### 검색 자료의 구조
+
+![RAG 자료 구조](docs/diagrams/rag-data-model.png)
+
+### 요청 흐름
 
 ```mermaid
 flowchart LR

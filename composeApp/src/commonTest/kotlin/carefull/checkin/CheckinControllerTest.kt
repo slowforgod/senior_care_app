@@ -3,6 +3,7 @@ package carefull.checkin
 import carefull.fixtures.FixedAppClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -33,13 +34,17 @@ class CheckinControllerTest {
         var accept: Boolean = true,
     )
 
-    private fun TestScope.fixture(now: Instant, consented: Boolean = true, store: InMemoryCheckinStore = InMemoryCheckinStore()): Fixture {
+    private fun TestScope.fixture(
+        now: Instant, consented: Boolean = true, store: InMemoryCheckinStore = InMemoryCheckinStore(),
+        listen: (DueCheckin, String) -> Boolean = { _, _ -> false },
+    ): Fixture {
         val clock = FixedAppClock(now)
         val answers = mutableListOf<Triple<DueCheckin, String, String>>()
         lateinit var f: Fixture
         val controller = CheckinController(
             store, clock, CoroutineScope(UnconfinedTestDispatcher(testScheduler) + SupervisorJob()), consented = { consented }, alarms = null,
             answer = { due, prompt, reply -> answers += Triple(due, prompt, reply); f.accept },
+            listen = listen,
         )
         f = Fixture(store, clock, controller, answers)
         return f
@@ -265,11 +270,43 @@ class CheckinControllerTest {
         assertEquals(emptyList(), CheckinSignals.openCheckin.replayCache, "a stale tap must not open the question after the next login")
     }
 
+
     @Test
-    fun stepperNeverCrossesMidnight() {
-        assertEquals(LocalTime(23, 55), shift(LocalTime(23, 55), 5))
-        assertEquals(LocalTime(0, 0), shift(LocalTime(0, 0), -60))
-        assertEquals(LocalTime(9, 0), shift(LocalTime(8, 0), 60))
-        assertEquals(LocalTime(8, 5), shift(LocalTime(8, 0), 5))
+    fun aTappedNotificationAsksAloudAndNoPopupOpensMeanwhile() = runTest {
+        val heard = mutableListOf<Pair<DueCheckin, String>>()
+        val f = fixture(at(8, 9), listen = { due, prompt -> heard += due to prompt; true })
+        val sent = mutableListOf<Unit>()
+        val watch = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { f.controller.sent.collect { sent += it } }
+        assertTrue(f.controller.openSlot(CheckinSlot.MORNING))
+        assertEquals(listOf(DueCheckin(CheckinSlot.MORNING, day8) to CheckinSlot.MORNING.prompt), heard)
+        assertNull(f.controller.state.value.popup, "the question is spoken in the conversation, not the popup")
+        assertEquals(1, sent.size, "the conversation is shown")
+        f.controller.onForeground()
+        assertNull(f.controller.state.value.popup, "a return to the foreground does not open the popup over the spoken question")
+        watch.cancel()
+    }
+
+    @Test
+    fun whenTheSpokenQuestionCannotStartThePopupOpens() = runTest {
+        val f = fixture(at(8, 9), listen = { _, _ -> false })
+        assertTrue(f.controller.openSlot(CheckinSlot.MORNING))
+        assertEquals(CheckinSlot.MORNING, f.controller.state.value.popup?.slot)
+        assertNull(f.controller.state.value.message)
+    }
+
+    @Test
+    fun aSpokenQuestionWithNoAnswerOpensTheWrittenOneAndACancelledOneAsksAgainLater() = runTest {
+        val f = fixture(at(8, 9), listen = { _, _ -> true })
+        f.controller.openSlot(CheckinSlot.MORNING)
+        f.controller.onVoiceFailed(CheckinSlot.MORNING, day8)
+        assertEquals(DueCheckin(CheckinSlot.MORNING, day8), f.controller.state.value.popup)
+        assertEquals(CheckinMessage.VoiceFailed, f.controller.state.value.message)
+
+        val g = fixture(at(8, 9), listen = { _, _ -> true })
+        g.controller.openSlot(CheckinSlot.MORNING)
+        g.controller.onReplyCancelled(CheckinSlot.MORNING, day8, "")
+        g.controller.onForeground()
+        assertEquals(CheckinSlot.MORNING, g.controller.state.value.popup?.slot, "cancelled before an answer: asked again at the next foreground")
+        assertEquals("", g.controller.state.value.draft)
     }
 }

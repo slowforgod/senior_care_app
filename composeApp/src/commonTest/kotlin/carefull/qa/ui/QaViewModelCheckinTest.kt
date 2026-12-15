@@ -13,6 +13,7 @@ import carefull.qa.llm.CheckinReplyRequest
 import carefull.qa.llm.CheckinReplyResult
 import carefull.qa.llm.LlmFailureReason
 import carefull.qa.llm.StopNotice
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
@@ -371,5 +372,110 @@ class QaViewModelCheckinTest {
         f.vm.refresh()
         assertEquals(2, f.vm.state.value.thread.size, "no prompt bubble")
         assertEquals("출처 없음 · AI가 만든 설명", (f.vm.state.value.thread[1] as ChatMessage.AssistantAnswer).lines.single().label)
+    }
+
+    // ---- spoken question (tapped notification) ------------------------------------------------------------------
+
+    private class ScriptedVoice(var permitted: Boolean = true, var heard: String = "잘 잤어요") : QaVoiceInput {
+        private var recording: CompletableDeferred<Unit>? = null
+        var wiped = 0
+        override suspend fun requestPermission() = permitted
+        override suspend fun record(): RecordedAudio {
+            CompletableDeferred<Unit>().also { recording = it }.await()
+            return object : RecordedAudio { override fun wipe() { wiped++ } }
+        }
+        /** Like the real one: no effect when nothing is recording. */
+        override fun stopRecording() { recording?.complete(Unit); recording = null }
+        override suspend fun transcribe(audio: RecordedAudio): String { audio.wipe(); return heard }
+    }
+
+    private class SpeakingReadout(val input: QaInput, val said: MutableList<Pair<QaInput, String>>) : QaReadout {
+        override val readsAutomatically = input == QaInput.VOICE
+        override val canRead = true
+        override val isSpeaking = false
+        override fun accept(line: AnswerLine) = ""
+        override fun acceptFixed(text: String, replaceAll: Boolean): String { said += input to text; return text }
+        override fun readAll() = true
+        override fun stop() = Unit
+    }
+
+    private class VoiceFixture(val vm: QaViewModel, val voice: ScriptedVoice, val engine: FakeEngine, val port: FakePort, val history: InMemoryQaHistoryStore, val said: MutableList<Pair<QaInput, String>>)
+
+    private fun TestScope.voiceFixture(voice: ScriptedVoice = ScriptedVoice()): VoiceFixture {
+        val engine = FakeEngine()
+        val port = FakePort()
+        val history = InMemoryQaHistoryStore()
+        val said = mutableListOf<Pair<QaInput, String>>()
+        val vm = QaViewModel(
+            voice, engine, QaReadoutFactory { input, _ -> SpeakingReadout(input, said) }, history, clock, Ids(),
+            CoroutineScope(UnconfinedTestDispatcher(testScheduler) + SupervisorJob()), checkin = port,
+        )
+        return VoiceFixture(vm, voice, engine, port, history, said)
+    }
+
+    @Test
+    fun aSpokenQuestionIsSaidThenHeardAndTheAnswerGoesOnAsTheCheckinReply() = runTest {
+        val f = voiceFixture()
+        assertTrue(f.vm.startVoiceCheckin(slot, day, prompt))
+        assertEquals(QaPhase.Recording, f.vm.state.value.phase)
+        assertEquals(prompt, f.vm.state.value.prompt, "the question is on screen while the user answers")
+        assertNull(f.vm.state.value.question)
+        assertEquals(listOf(QaInput.VOICE to prompt), f.said, "the question is said aloud first")
+
+        f.vm.onMicTapped() // 말하기 끝
+        val s = f.vm.state.value
+        assertEquals(QaPhase.Done, s.phase)
+        assertEquals("잘 잤어요", s.question)
+        assertEquals(prompt, s.prompt)
+        assertTrue(f.voice.wiped >= 1, "the audio is wiped")
+        assertEquals("잘 잤어요", f.port.requests.single().reply)
+        assertEquals(QaInput.VOICE to "말씀해 주셔서 고마워요.", f.said.last(), "the reply is read aloud")
+        val turn = f.history.turns(now).single()
+        assertEquals(QaInput.VOICE, turn.input)
+        assertEquals("checkin_morning", turn.origin)
+        assertEquals(listOf(slot to day), f.port.answered)
+    }
+
+    @Test
+    fun noMicrophoneOrNothingHeardHandsTheQuestionBackAsWritten() = runTest {
+        val denied = voiceFixture(ScriptedVoice(permitted = false))
+        val failed = mutableListOf<Pair<CheckinSlot, LocalDate>>()
+        denied.vm.onCheckinVoiceFailed = { a, b -> failed += a to b }
+        assertTrue(denied.vm.startVoiceCheckin(slot, day, prompt))
+        assertEquals(listOf(slot to day), failed)
+        assertEquals(QaPhase.Idle, denied.vm.state.value.phase)
+        assertNull(denied.vm.state.value.prompt)
+        assertTrue(denied.vm.state.value.textOnly)
+        assertTrue(denied.said.isEmpty(), "nothing is said when the answer cannot be heard")
+
+        val silent = voiceFixture(ScriptedVoice(heard = "  "))
+        val failed2 = mutableListOf<Pair<CheckinSlot, LocalDate>>()
+        silent.vm.onCheckinVoiceFailed = { a, b -> failed2 += a to b }
+        silent.vm.startVoiceCheckin(slot, day, prompt)
+        silent.vm.onMicTapped()
+        assertEquals(listOf(slot to day), failed2)
+        assertTrue(silent.voice.wiped >= 1)
+        assertTrue(silent.port.requests.isEmpty())
+        assertTrue(silent.history.turns(now).isEmpty(), "nothing is saved")
+    }
+
+    @Test
+    fun offlineTheSpokenQuestionDoesNotStart() = runTest {
+        val f = voiceFixture()
+        f.engine.online = false
+        assertFalse(f.vm.startVoiceCheckin(slot, day, prompt), "speech recognition needs the network: the written question opens")
+        assertEquals(QaPhase.Idle, f.vm.state.value.phase)
+    }
+
+    @Test
+    fun cancelWhileListeningHandsTheSlotBackWithNoText() = runTest {
+        val f = voiceFixture()
+        val back = mutableListOf<Triple<CheckinSlot, LocalDate, String>>()
+        f.vm.onCheckinCancelled = { a, b, c -> back += Triple(a, b, c) }
+        f.vm.startVoiceCheckin(slot, day, prompt)
+        f.vm.onCancel()
+        assertEquals(listOf(Triple(slot, day, "")), back)
+        assertEquals(QaPhase.Idle, f.vm.state.value.phase)
+        assertTrue(f.port.requests.isEmpty())
     }
 }

@@ -179,10 +179,14 @@ fun App(
                 store, clock, s, consented = { signedIn() }, alarms = container.alarms,
                 // the answer goes through the Q&A view model; false (busy, not wired) keeps the popup and the text
                 answer = { due, prompt, reply -> qa?.qa?.submitCheckinReply(due.slot, due.localDate, prompt, reply) ?: false },
+                // a tapped notification: the app says the question and listens; false (busy, offline, not wired) opens the popup
+                listen = { due, prompt -> qa?.qa?.startVoiceCheckin(due.slot, due.localDate, prompt) ?: false },
             )
         }
         // A check-in reply cancelled while it was sent goes back to the check-in as its draft, never into the question field.
         if (checkin != null) qa?.qa?.onCheckinCancelled = checkin::onReplyCancelled
+        // A spoken question that got no answer opens the written one.
+        if (checkin != null) qa?.qa?.onCheckinVoiceFailed = checkin::onVoiceFailed
         return AppPhase.Running(container, qa, result, s, sync, checkin)
     }
     // Kakao login must start on the main thread (IosKakaoLoginProvider), so the view model runs on Dispatchers.Main.
@@ -347,7 +351,8 @@ private fun RunningScreen(p: AppPhase.Running, auth: AuthViewModel?) {
         }
         LaunchedEffect(checkin) {
             CheckinSignals.openCheckin.collect { slot ->
-                // The question is open: the popup. Otherwise (answered, skipped, window over): the conversation.
+                // The question is open: said aloud in the conversation (or the popup when it cannot be). Otherwise
+                // (answered, skipped, window over): the conversation.
                 if (qa != null && !checkin.openSlot(slot)) tab = Tab.Qa
                 CheckinSignals.consumeOpenCheckin()
             }

@@ -30,7 +30,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -39,7 +38,6 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import carefull.feature.medication.alarm.NotificationPermission
@@ -49,24 +47,21 @@ import carefull.ui.ChoiceRow
 import carefull.ui.PrimaryButton
 import carefull.ui.ScreenHeader
 import carefull.ui.SecondaryButton
-import kotlinx.datetime.LocalTime
+import carefull.ui.TimeSelect
 
 fun checkinMessageText(m: CheckinMessage): String = when (m) {
     CheckinMessage.TimeOrder -> "아침 시각은 저녁 시각보다 빨라야 해요. 아침은 오전 4시 이후로 정해 주세요."
     CheckinMessage.SaveFailed -> "저장하지 못했어요. 다시 해 주세요."
     CheckinMessage.Busy -> "지금은 보낼 수 없어요. 잠시 뒤에 다시 눌러 주세요."
     CheckinMessage.TooLong -> "1000자까지 쓸 수 있어요. 조금 줄여 주세요."
+    CheckinMessage.VoiceFailed -> "말씀을 듣지 못했어요. 글로 적어 주세요."
 }
-
-private fun twoDigits(n: Int) = n.toString().padStart(2, '0')
-
-fun checkinTimeText(t: LocalTime) = "${twoDigits(t.hour)}:${twoDigits(t.minute)}"
 
 private fun slotName(slot: CheckinSlot) = if (slot == CheckinSlot.MORNING) "아침" else "저녁"
 
 /**
- * 내 정보 > 몸 상태 물어보기 (docs/checkin-plan.md §1). Two blocks, 아침 and 저녁: a 켜기/끄기 choice and, when on, the time with
- * big − / + buttons (hours by 1, minutes by 5). Settings stay on this device.
+ * 내 정보 > 몸 상태 물어보기 (docs/checkin-plan.md §1). Two blocks, 아침 and 저녁: a 켜기/끄기 choice and, when on, the time as
+ * 시 / 분 select fields (minutes by 5). Settings stay on this device.
  */
 @Composable
 fun CheckinSettingsScreen(vm: CheckinController, onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -118,29 +113,8 @@ private fun SlotBlock(slot: CheckinSlot, setting: CheckinSlotSetting, vm: Checki
         ChoiceRow("켜기", setting.enabled, { vm.setEnabled(slot, true) }, Modifier.testTag("checkin_${tag}_on"))
         ChoiceRow("끄기", !setting.enabled, { vm.setEnabled(slot, false) }, Modifier.testTag("checkin_${tag}_off"))
         if (setting.enabled) {
-            Text("물어볼 시각", fontSize = CarefullSizes.Body)
-            Text(
-                checkinTimeText(setting.time), fontSize = 40.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.fillMaxWidth().testTag("checkin_${tag}_time").semantics { contentDescription = "$name ${setting.time.hour}시 ${setting.time.minute}분" },
-                textAlign = TextAlign.Center,
-            )
-            Stepper("시", Modifier.testTag("checkin_${tag}_hour"), { vm.setTime(slot, shift(setting.time, -60)) }, { vm.setTime(slot, shift(setting.time, 60)) }, "checkin_${tag}_hour")
-            Stepper("분", Modifier.testTag("checkin_${tag}_minute"), { vm.setTime(slot, shift(setting.time, -5)) }, { vm.setTime(slot, shift(setting.time, 5)) }, "checkin_${tag}_minute")
+            TimeSelect("$name 물어볼 시각", setting.time, { vm.setTime(slot, it) }, tag = "checkin_${tag}_time")
         }
-    }
-}
-
-/** Moves [t] by [minutes] but never across midnight (the check-in day does not wrap). */
-internal fun shift(t: LocalTime, minutes: Int): LocalTime {
-    val total = (t.hour * 60 + t.minute + minutes).coerceIn(0, 23 * 60 + 55)
-    return LocalTime(total / 60, total % 60)
-}
-
-@Composable
-private fun Stepper(unit: String, modifier: Modifier, less: () -> Unit, more: () -> Unit, tag: String) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap), verticalAlignment = Alignment.CenterVertically) {
-        SecondaryButton("$unit 줄이기", less, Modifier.weight(1f).testTag("${tag}_less"), fontSize = 20.sp)
-        SecondaryButton("$unit 늘리기", more, Modifier.weight(1f).testTag("${tag}_more"), fontSize = 20.sp)
     }
 }
 

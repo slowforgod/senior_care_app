@@ -18,7 +18,7 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlin.time.ExperimentalTime
 
-enum class CheckinMessage { TimeOrder, SaveFailed, Busy, TooLong }
+enum class CheckinMessage { TimeOrder, SaveFailed, Busy, TooLong, VoiceFailed }
 
 data class CheckinUiState(
     val settings: CheckinSettings = CheckinSettings.defaults(false),
@@ -34,6 +34,8 @@ data class CheckinUiState(
  * Check-in settings and the in-app question (docs/checkin-plan.md §1-§2). Device only. [consented]: the account is on
  * the consent version that covers the check-in; the defaults (08:00, 21:00, both on) are written once that is true and
  * nothing was saved, and never before. [answer] starts the reply flow (the Q&A view model) and says whether it took it.
+ * [listen] starts the spoken question for a tapped notification (the app says the question, then listens) and says
+ * whether it started; when it did not, the written question opens instead.
  */
 @OptIn(ExperimentalTime::class)
 class CheckinController(
@@ -43,6 +45,7 @@ class CheckinController(
     private val consented: () -> Boolean,
     private val alarms: MedicationAlarmCoordinator?,
     private val answer: (DueCheckin, prompt: String, reply: String) -> Boolean = { _, _, _ -> false },
+    private val listen: (DueCheckin, prompt: String) -> Boolean = { _, _ -> false },
     private val zone: TimeZone = CheckinWindow.SEOUL,
 ) {
     private val mutable = MutableStateFlow(CheckinUiState())
@@ -85,19 +88,40 @@ class CheckinController(
         scope.launch {
             loadNow()
             val due = dueNow() ?: return@launch
-            mutable.update { if (it.popup == null) it.copy(popup = due, draft = retainedFor(due), message = null) else it }
+            // not while a tapped notification's spoken question for the same slot is going on
+            val asking = (due.localDate to due.slot) in inFlight
+            mutable.update { if (it.popup == null && !asking) it.copy(popup = due, draft = retainedFor(due), message = null) else it }
         }
     }
 
     /**
-     * A check-in notification was tapped. True: the question is open (popup). False: nothing to ask for that slot
-     * (answered, skipped, or its window is over): the caller shows the conversation instead.
+     * A check-in notification was tapped. True: the question is being asked aloud (the conversation shows it, [sent]
+     * emits) or, when the spoken question could not start, it is open as the written popup. False: nothing to ask for
+     * that slot (answered, skipped, or its window is over): the caller shows the conversation instead.
      */
     suspend fun openSlot(slot: CheckinSlot): Boolean {
         loadNow()
         val due = CheckinWindow.openFor(slot, clock.now(), mutable.value.settings, zone)?.takeIf { isOpen(it) } ?: return false
+        val key = due.localDate to due.slot
+        inFlight += key
+        if (listen(due, due.slot.prompt)) {
+            mutable.update { it.copy(popup = null, draft = "", message = null) }
+            sentFlow.tryEmit(Unit)
+            return true
+        }
+        inFlight -= key
         mutable.update { it.copy(popup = due, draft = retainedFor(due), message = null) }
         return true
+    }
+
+    /**
+     * The spoken question got no answer (microphone refused, nothing heard, speech recognition unreachable): the written
+     * question opens for the same slot and day, so the user can type, wait (나중에) or skip.
+     */
+    fun onVoiceFailed(slot: CheckinSlot, localDate: LocalDate) {
+        inFlight.remove(localDate to slot)
+        val due = DueCheckin(slot, localDate)
+        mutable.update { it.copy(popup = due, draft = retainedFor(due), message = CheckinMessage.VoiceFailed) }
     }
 
     private suspend fun dueNow(): DueCheckin? =
@@ -129,7 +153,8 @@ class CheckinController(
      */
     fun onReplyCancelled(slot: CheckinSlot, localDate: LocalDate, text: String) {
         inFlight.remove(localDate to slot)
-        retained = Triple(localDate, slot, text)
+        // A spoken question cancelled before anything was heard has no text: keep any earlier typed draft.
+        if (text.isNotBlank()) retained = Triple(localDate, slot, text)
     }
 
     /**

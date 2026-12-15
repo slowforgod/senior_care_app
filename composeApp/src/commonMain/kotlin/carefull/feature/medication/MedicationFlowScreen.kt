@@ -28,6 +28,7 @@ import carefull.ui.MoreBelowHint
 import carefull.ui.PrimaryButton
 import carefull.ui.ScreenHeader
 import carefull.ui.SecondaryButton
+import carefull.ui.TimeSelect
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -89,7 +90,7 @@ fun messageText(m: UiMessage): String = when (m) {
     UiMessage.MealTimeInvalid -> "식사 시간을 08:00처럼 시와 분으로 적어 주세요."
     UiMessage.MealTimeMissing -> "식사 시간을 먼저 적어 주세요."
     UiMessage.OffsetInvalid -> "알람 간격은 1분부터 1440분 사이 숫자로 적어 주세요."
-    UiMessage.FixedTimeInvalid -> "알람 시각을 21:00처럼 시와 분으로 적어 주세요."
+    UiMessage.FixedTimeInvalid -> "알람 시각을 시와 분으로 골라 주세요."
     UiMessage.Stale -> "화면 정보가 바뀌었어요. 다시 확인하고 눌러 주세요."
     UiMessage.Rejected -> "요청을 처리하지 못했어요."
     UiMessage.StorageUnavailable -> "이 기기에서 기록을 안전하게 저장할 수 없어 사용을 멈췄어요. 앱을 완전히 끄고 다시 열어 주세요."
@@ -97,8 +98,8 @@ fun messageText(m: UiMessage): String = when (m) {
     UiMessage.AlreadyTaken -> "이미 '${resultLabel(UserResult.Taken)}'으로 기록했어요."
     UiMessage.AlreadySkipped -> "이미 '${resultLabel(UserResult.Skipped)}'으로 기록했어요."
     UiMessage.AlreadyUnsure -> "이미 '${resultLabel(UserResult.Unsure)}'으로 기록했어요."
-    UiMessage.TimesIncomplete -> "먹는 횟수만큼 알림받을 시간을 모두 적어 주세요. '시간 추가'를 누르면 칸이 늘어요."
-    UiMessage.TimesDuplicate -> "같은 시간이 두 번 들어 있어요. 시간을 서로 다르게 적어 주세요."
+    UiMessage.TimesIncomplete -> "먹는 횟수만큼 알림받을 시간을 모두 골라 주세요. '시간 추가'를 누르면 칸이 늘어요."
+    UiMessage.TimesDuplicate -> "같은 시간이 두 번 들어 있어요. 시간을 서로 다르게 골라 주세요."
     UiMessage.PeriodDaysInvalid -> "며칠 동안 드시는지 1부터 $MAX_PERIOD_DAYS 사이 숫자로 적거나 '끝나는 날 없이 계속 먹어요'를 골라 주세요."
 }
 
@@ -322,7 +323,7 @@ private fun AlarmSettingsScreen(viewModel: MedicationFlowViewModel, state: Medic
             when (step) {
                 1 -> PeriodStep(viewModel, state, editable, focusManager, keyboard)
                 2 -> DoseCountStep(viewModel, state, editable)
-                else -> TimesStep(viewModel, state, editable, focusManager, keyboard)
+                else -> TimesStep(viewModel, state, editable)
             }
         }
         MoreBelowHint(scroll)
@@ -428,19 +429,17 @@ private fun DoseCountStep(viewModel: MedicationFlowViewModel, state: MedicationU
 }
 
 @Composable
-private fun TimesStep(viewModel: MedicationFlowViewModel, state: MedicationUiState, editable: Boolean, focusManager: FocusManager, keyboard: SoftwareKeyboardController?) {
+private fun TimesStep(viewModel: MedicationFlowViewModel, state: MedicationUiState, editable: Boolean) {
     val count = viewModel.doseCountOf(state)
     val times = viewModel.timesOf(state)
     Text("하루 ${count}번 드시니 알림받을 시간을 ${count}개 정해 주세요.", fontSize = CarefullSizes.Body, modifier = Modifier.testTag("times_summary"))
-    Example("예시: 아침 8시는 08:00, 밤 9시는 21:00", "times_example")
+    Example("시와 분을 눌러 골라 주세요. 예: 아침 8시는 08시 00분, 밤 9시는 21시 00분", "times_example")
     times.forEachIndexed { i, value ->
-        LabeledField(
+        TimeSelect(
             label = "알림받을 시간 ${i + 1}",
+            time = parseTime(value),
+            onChange = { t -> viewModel.onTimeChanged(i, t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0')) },
             tag = "time_$i",
-            value = value,
-            onValueChange = { viewModel.onTimeChanged(i, it) },
-            focusManager = focusManager,
-            keyboard = keyboard,
             enabled = editable,
         )
     }
