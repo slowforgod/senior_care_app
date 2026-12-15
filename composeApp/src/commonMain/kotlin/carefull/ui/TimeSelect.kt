@@ -46,7 +46,7 @@ fun TimeSelect(label: String, time: LocalTime?, onChange: (LocalTime) -> Unit, t
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
             SelectField(
                 shown = time?.let { "${twoDigits(it.hour)}시" },
-                placeholder = "시 고르기",
+                placeholder = "시",
                 description = "$label, 시" + (time?.let { ", ${it.hour}시" } ?: ", 고르지 않음"),
                 options = (0..23).toList(),
                 optionText = { "${twoDigits(it)}시" },
