@@ -49,6 +49,7 @@ import carefull.ui.ChoiceRow
 import carefull.ui.PrimaryButton
 import carefull.ui.ScreenHeader
 import carefull.ui.SecondaryButton
+import carefull.ui.TimeSelect
 import kotlinx.datetime.LocalTime
 
 fun checkinMessageText(m: CheckinMessage): String = when (m) {
@@ -122,16 +123,7 @@ private fun SlotBlock(slot: CheckinSlot, setting: CheckinSlotSetting, vm: Checki
         ChoiceRow("켜기", setting.enabled, { vm.setEnabled(slot, true) }, Modifier.testTag("checkin_${tag}_on"))
         ChoiceRow("끄기", !setting.enabled, { vm.setEnabled(slot, false) }, Modifier.testTag("checkin_${tag}_off"))
         // The time is always shown (also while the question is off), so it can be set before turning it on.
-        run {
-            Text(if (setting.enabled) "물어볼 시각" else "물어볼 시각 (끄기 상태)", fontSize = CarefullSizes.Body)
-            Text(
-                checkinTimeText(setting.time), fontSize = 40.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.fillMaxWidth().testTag("checkin_${tag}_time").semantics { contentDescription = "$name ${setting.time.hour}시 ${setting.time.minute}분" },
-                textAlign = TextAlign.Center,
-            )
-            Stepper("시", Modifier.testTag("checkin_${tag}_hour"), { vm.setTime(slot, shift(setting.time, -60)) }, { vm.setTime(slot, shift(setting.time, 60)) }, "checkin_${tag}_hour")
-            Stepper("분", Modifier.testTag("checkin_${tag}_minute"), { vm.setTime(slot, shift(setting.time, -5)) }, { vm.setTime(slot, shift(setting.time, 5)) }, "checkin_${tag}_minute")
-        }
+        TimeSelect(if (setting.enabled) "$name 물어볼 시각" else "$name 물어볼 시각 (끄기 상태)", setting.time, { vm.setTime(slot, it) }, tag = "checkin_${tag}_time")
     }
 }
 
