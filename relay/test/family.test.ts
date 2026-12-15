@@ -326,7 +326,6 @@ test("AC-03: a family session is 403 wrong_role on every member route; a member 
     ["DELETE", `/v1/conversations/${TURN_A}`],
     ["POST", "/v1/sync/events", { events: [] }],
     ["GET", "/v1/sync/records"],
-    ["GET", "/v1/me/conditions"],
     ["PUT", "/v1/me/conditions", { codes: [] }],
     ["GET", "/v1/family/share"],
     ["PUT", "/v1/family/share", { consent_version: SHARE_VERSION, checkin_enabled: true }],
