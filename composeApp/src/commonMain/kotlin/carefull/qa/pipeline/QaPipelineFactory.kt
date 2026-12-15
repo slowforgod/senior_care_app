@@ -32,7 +32,6 @@ object QaPipelineFactory {
         bundle: RagBundle,
         embedder: TextEmbedder,
         relay: RelayClient?,
-        userConditions: () -> Collection<String>,
         rules: QaRules = QaRules.bundled(),
         classifierThreshold: Float = DEFAULT_CLASSIFIER_THRESHOLD,
         enabledTopics: Set<String> = Retriever.V1_ENABLED_TOPICS,
@@ -48,11 +47,10 @@ object QaPipelineFactory {
         return QaPipeline(
             rules = rules,
             gate = gate,
-            retriever = { q, c -> retriever.search(q, c) },
+            // no user conditions narrow retrieval ("내 질환" removed, 현 2026-12-14): the same search as with none registered
+            retriever = { q -> retriever.search(q, emptyList()) },
             prompts = PromptBuilder({ deidentifier.deidentify(it).text }),
             answerer = relay?.let { LlmAnswerer(it, maxSentences = ANSWER_SENTENCES) },
-            userConditions = userConditions,
-            knownConditions = bundle.topics.keywords.keys,
         )
     }
 

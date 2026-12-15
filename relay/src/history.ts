@@ -4,6 +4,7 @@
 
 import { aad, blobParam, open, seal, type HealthKey } from "./crypto.ts";
 import type { Env, LogEntry } from "./worker.ts";
+import { purgeFamilyData } from "./family.ts";
 
 export const TURN_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 export const TURN_PURPOSE = "conversation_turns";
@@ -207,7 +208,10 @@ export async function purgeExpiredCheckinSummaries(db: D1Database, now: number):
   }
 }
 
-/** The scheduled handler's body: one log line with the deleted counts only (turns 7 days, check-in summaries 90 days); a D1 failure is logged, not thrown. */
+/**
+ * The scheduled handler's body: one log line with the deleted counts only (turns 7 days, check-in summaries 90 days,
+ * family alerts 90 days, expired invites and old code-attempt counters); a D1 failure is logged, not thrown.
+ */
 export async function runDailyPurge(env: Pick<Env, "DB">, now: () => number, log: (entry: LogEntry) => void): Promise<void> {
   const started = now();
   const line = (status: number, outcome: LogEntry["outcome"], counts?: Record<string, number>) =>
@@ -224,7 +228,8 @@ export async function runDailyPurge(env: Pick<Env, "DB">, now: () => number, log
   try {
     const deleted = await purgeExpiredTurns(env.DB, started);
     const checkinDeleted = await purgeExpiredCheckinSummaries(env.DB, started);
-    line(200, "done", { deleted, checkin_deleted: checkinDeleted });
+    const family = await purgeFamilyData(env.DB, started);
+    line(200, "done", { deleted, checkin_deleted: checkinDeleted, ...family });
   } catch {
     line(503, "upstream_error");
   }

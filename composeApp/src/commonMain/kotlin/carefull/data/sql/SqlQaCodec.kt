@@ -25,7 +25,11 @@ internal object SqlQaCodec {
         "qa_chunk" to listOf("chunk_id", "count", "last_ms"),
     )
 
-    /** Schema v3 (2026-11-30): the user's registered conditions, which only narrow retrieval on the device. */
+    /**
+     * Schema v3 (2026-11-30): the user's registered conditions. Retired with "내 질환" (현 2026-12-14): nothing reads or
+     * writes it any more and [RETIRE_CONDITIONS] empties it at every open; the table itself stays in the v3–v6 schema
+     * shape until the next schema version drops it.
+     */
     val EXPECTED_COLUMNS_V3: Map<String, List<String>> = mapOf("qa_condition" to listOf("code", "registered_ms"))
 
     val CREATE_V3 = listOf("CREATE TABLE qa_condition(code TEXT PRIMARY KEY, registered_ms INTEGER NOT NULL)")
@@ -45,19 +49,17 @@ internal object SqlQaCodec {
         "DELETE FROM qa_segment", "DELETE FROM qa_turn", "DELETE FROM qa_topic", "DELETE FROM qa_chunk", "DELETE FROM qa_condition",
     )
 
-    private val CONDITION_CODE = Regex("^[a-z_]{1,40}$")
+    /**
+     * Removes what "내 질환" left in a store written by an older build (현 2026-12-14): the registered condition codes
+     * and the cloud marker of a conditions push that will never be sent.
+     */
+    val RETIRE_CONDITIONS = listOf("DELETE FROM qa_condition", "DELETE FROM cloud_state WHERE kind = '${SqlCloudCodec.RETIRED_CONDITIONS}'")
 
-    fun conditions(session: SqlSession): Set<String> =
-        session.query("SELECT code FROM qa_condition ORDER BY code") { c -> buildSet { while (c.next()) add(c.text("code")) } }
-
-    /** Replaces the registered conditions (run inside the caller's transaction). */
-    fun setConditions(session: SqlSession, codes: Set<String>, nowMs: Long) {
-        require(codes.all { CONDITION_CODE.matches(it) }) { "bad condition code" }
-        session.execute("DELETE FROM qa_condition")
-        for (code in codes.sorted()) {
-            check(session.execute("INSERT INTO qa_condition(code, registered_ms) VALUES (?, ?)", listOf(code, nowMs)) == 1)
-        }
-    }
+    /** Rows [RETIRE_CONDITIONS] would remove (0 on a store that never had any, so the open writes nothing). */
+    fun retiredConditionRows(session: SqlSession): Long =
+        session.query(
+            "SELECT (SELECT count(*) FROM qa_condition) + (SELECT count(*) FROM cloud_state WHERE kind = '${SqlCloudCodec.RETIRED_CONDITIONS}') AS n",
+        ) { c -> if (c.next()) c.integer("n") else 0L }
 
     private const val SEP = ","
 

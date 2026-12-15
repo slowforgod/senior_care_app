@@ -16,12 +16,15 @@ export const RECORD_PURPOSE = "care_record";
 
 export type Kind = "meal_time" | "alarm_setting" | "medication_period" | "medication_result";
 
+// schedule_id (period, alarms, results) and schedule_no (period only) are the additive optional v1.0 fields of
+// multi-schedule (2026-12-11). They must survive validation → encodeEvent → storage → snapshot unchanged: a dropped
+// schedule_id would restore the record into the original schedule (design F2). Absent = the original schedule.
 export type Payload =
   | { type: "meal_time"; meal_slot: string; local_time: string; time_zone: string }
-  | { type: "alarm_setting"; alarm_type: "before_meal" | "after_meal"; meal_slot: string; offset_minutes: number; time_zone: string }
-  | { type: "alarm_setting"; alarm_type: "fixed_time"; local_time: string; time_zone: string }
-  | { type: "medication_period"; start_date: string; end_date?: string; time_zone: string }
-  | { type: "medication_result"; scheduled_at: string; system_status: string; user_result?: string };
+  | { type: "alarm_setting"; alarm_type: "before_meal" | "after_meal"; meal_slot: string; offset_minutes: number; time_zone: string; schedule_id?: string }
+  | { type: "alarm_setting"; alarm_type: "fixed_time"; local_time: string; time_zone: string; schedule_id?: string }
+  | { type: "medication_period"; start_date: string; end_date?: string; time_zone: string; schedule_id?: string; schedule_no?: number }
+  | { type: "medication_result"; scheduled_at: string; system_status: string; user_result?: string; schedule_id?: string };
 
 export interface SyncEvent {
   eventId: string;
@@ -49,6 +52,9 @@ const LOCAL_DATE = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
 const LOCAL_TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const ZONE = /^(UTC|[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+)+)$/;
 const INTEGER = /^-?(0|[1-9][0-9]*)$/;
+/** Lowercase only (the app's SyncEvent.kt scheduleIdShape): one schedule never has two spellings. */
+const SCHEDULE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const MAX_SCHEDULE_NO = 999;
 const MEAL_SLOTS = new Set(["breakfast", "lunch", "dinner"]);
 const ENVELOPE_KEYS = ["schema_version", "event_id", "record_id", "revision", "operation", "occurred_at", "payload"];
 
@@ -123,6 +129,13 @@ function localDate(raw: string): string {
   return m !== null && validDate(Number(m[1]), Number(m[2]), Number(m[3])) ? raw : invalid();
 }
 
+/** The optional schedule_id as `{ schedule_id }` (spread into the payload), or `{}` when absent. */
+function scheduleId(m: Map<string, JValue>): { schedule_id?: string } {
+  if (!m.has("schedule_id")) return {};
+  const id = str(m, "schedule_id");
+  return SCHEDULE_ID.test(id) ? { schedule_id: id } : invalid();
+}
+
 function payloadOf(v: JValue): Payload {
   if (v.k !== "obj" || v.duplicateKey) invalid();
   const f = (v as { members: Map<string, JValue> }).members;
@@ -137,39 +150,58 @@ function payloadOf(v: JValue): Payload {
     case "alarm_setting": {
       const alarmType = str(f, "alarm_type");
       if (alarmType === "fixed_time") {
-        exactKeys(f, ["type", "alarm_type", "local_time", "time_zone"]);
+        const keys = ["type", "alarm_type", "local_time", "time_zone"];
+        exactKeys(f, keys, [...keys, "schedule_id"]);
         const time = str(f, "local_time");
         if (!LOCAL_TIME.test(time)) invalid();
-        return { type: "alarm_setting", alarm_type: "fixed_time", local_time: time, time_zone: zone(f) };
+        return { type: "alarm_setting", alarm_type: "fixed_time", local_time: time, time_zone: zone(f), ...scheduleId(f) };
       }
       if (alarmType !== "before_meal" && alarmType !== "after_meal") invalid();
-      exactKeys(f, ["type", "alarm_type", "meal_slot", "offset_minutes", "time_zone"]);
+      const keys = ["type", "alarm_type", "meal_slot", "offset_minutes", "time_zone"];
+      exactKeys(f, keys, [...keys, "schedule_id"]);
       const slot = str(f, "meal_slot");
       const offset = int(f, "offset_minutes");
       if (!MEAL_SLOTS.has(slot) || offset < 1 || offset > MAX_SAFE_INTEGER) invalid();
-      return { type: "alarm_setting", alarm_type: alarmType as "before_meal" | "after_meal", meal_slot: slot, offset_minutes: offset, time_zone: zone(f) };
+      return {
+        type: "alarm_setting",
+        alarm_type: alarmType as "before_meal" | "after_meal",
+        meal_slot: slot,
+        offset_minutes: offset,
+        time_zone: zone(f),
+        ...scheduleId(f),
+      };
     }
     case "medication_period": {
-      exactKeys(f, ["type", "start_date", "time_zone"], ["type", "start_date", "end_date", "time_zone"]);
+      exactKeys(f, ["type", "start_date", "time_zone"], ["type", "start_date", "end_date", "time_zone", "schedule_id", "schedule_no"]);
       const start = localDate(str(f, "start_date"));
       const end = f.has("end_date") ? localDate(str(f, "end_date")) : undefined;
       if (end !== undefined && end < start) invalid();
       const tz = zone(f);
-      return end === undefined
-        ? { type: "medication_period", start_date: start, time_zone: tz }
-        : { type: "medication_period", start_date: start, end_date: end, time_zone: tz };
+      // schedule_id and schedule_no come together or not at all
+      if (f.has("schedule_id") !== f.has("schedule_no")) invalid();
+      const sid = scheduleId(f);
+      const no = f.has("schedule_no") ? int(f, "schedule_no") : undefined;
+      if (no !== undefined && (no < 1 || no > MAX_SCHEDULE_NO)) invalid();
+      return {
+        type: "medication_period",
+        start_date: start,
+        ...(end === undefined ? {} : { end_date: end }),
+        time_zone: tz,
+        ...sid,
+        ...(no === undefined ? {} : { schedule_no: no }),
+      };
     }
     case "medication_result": {
       const status = str(f, "system_status");
       if (!["scheduled", "responded", "no_response", "notification_failed"].includes(status)) invalid();
       const keys = ["type", "scheduled_at", "system_status", ...(status === "responded" ? ["user_result"] : [])];
-      exactKeys(f, keys);
+      exactKeys(f, keys, [...keys, "schedule_id"]);
       const scheduledAt = str(f, "scheduled_at");
       if (parseTimestamp(scheduledAt) === null) invalid();
-      if (status !== "responded") return { type: "medication_result", scheduled_at: scheduledAt, system_status: status };
+      if (status !== "responded") return { type: "medication_result", scheduled_at: scheduledAt, system_status: status, ...scheduleId(f) };
       const result = str(f, "user_result");
       if (!["taken", "skipped", "unsure"].includes(result)) invalid();
-      return { type: "medication_result", scheduled_at: scheduledAt, system_status: status, user_result: result };
+      return { type: "medication_result", scheduled_at: scheduledAt, system_status: status, user_result: result, ...scheduleId(f) };
     }
     default:
       return invalid();
@@ -230,6 +262,8 @@ export function canonicalBody(e: SyncEvent): string {
     "{" + pairs.sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => `${q(k)}:${v}`).join(",") + "}";
   let payload = "null";
   const p = e.payload;
+  // present only for a schedule other than the original one, so older bodies (and receipts) stay byte-identical
+  const sid = (id: string | undefined): [string, string][] => (id !== undefined ? [["schedule_id", q(id)]] : []);
   if (p !== null) {
     switch (p.type) {
       case "medication_period":
@@ -238,6 +272,8 @@ export function canonicalBody(e: SyncEvent): string {
           ["start_date", q(p.start_date)],
           ["time_zone", q(p.time_zone)],
           ["type", q("medication_period")],
+          ...sid(p.schedule_id),
+          ...(p.schedule_no !== undefined ? [["schedule_no", String(p.schedule_no)] as [string, string]] : []),
         ]);
         break;
       case "meal_time":
@@ -246,13 +282,20 @@ export function canonicalBody(e: SyncEvent): string {
       case "alarm_setting":
         payload =
           p.alarm_type === "fixed_time"
-            ? obj([["alarm_type", q("fixed_time")], ["local_time", q(p.local_time)], ["time_zone", q(p.time_zone)], ["type", q("alarm_setting")]])
+            ? obj([
+                ["alarm_type", q("fixed_time")],
+                ["local_time", q(p.local_time)],
+                ["time_zone", q(p.time_zone)],
+                ["type", q("alarm_setting")],
+                ...sid(p.schedule_id),
+              ])
             : obj([
                 ["alarm_type", q(p.alarm_type)],
                 ["meal_slot", q(p.meal_slot)],
                 ["offset_minutes", String(p.offset_minutes)],
                 ["time_zone", q(p.time_zone)],
                 ["type", q("alarm_setting")],
+                ...sid(p.schedule_id),
               ]);
         break;
       case "medication_result":
@@ -261,6 +304,7 @@ export function canonicalBody(e: SyncEvent): string {
           ["system_status", q(p.system_status)],
           ["type", q("medication_result")],
           ...(p.user_result !== undefined ? [["user_result", q(p.user_result)] as [string, string]] : []),
+          ...sid(p.schedule_id),
         ]);
         break;
     }

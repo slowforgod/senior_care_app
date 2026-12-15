@@ -27,33 +27,30 @@ class QaPipelineTest {
         "diabetes" to listOf("당뇨", "혈당", "당화혈색소", "인슐린"),
     )
 
-    private class Fixture(val pipeline: QaPipeline, val server: FakeRelayServer, val searches: MutableList<Pair<String, Collection<String>>>)
+    private class Fixture(val pipeline: QaPipeline, val server: FakeRelayServer, val searches: MutableList<String>)
 
     private fun fixture(
         script: Script = Script.Answer(ANSWER),
-        conditions: Collection<String> = listOf("hypertension", "unknown_code"),
         retrieveFails: Boolean = false,
         sentences: Int = 4,
         dispatcher: kotlinx.coroutines.CoroutineDispatcher,
     ): Fixture {
         val server = FakeRelayServer(script)
-        val searches = mutableListOf<Pair<String, Collection<String>>>()
+        val searches = mutableListOf<String>()
         val deidentifier = Deidentifier(rules.deidentify)
         val pipeline = QaPipeline(
             rules = rules,
             gate = TextRuleGate.create(rules, { null }, topics, setOf("hypertension")),
-            retriever = { q, c -> searches += q to c; if (retrieveFails) error("model failed") else LlmFixtures.chunks },
+            retriever = { q -> searches += q; if (retrieveFails) error("model failed") else LlmFixtures.chunks },
             prompts = PromptBuilder({ deidentifier.deidentify(it).text }),
             answerer = LlmAnswerer(LlmFixtures.relay(server), maxSentences = sentences),
-            userConditions = { conditions },
-            knownConditions = topics.keys,
             work = dispatcher,
         )
         return Fixture(pipeline, server, searches)
     }
 
     @Test
-    fun answerablePassesEveryStageAndKeepsConditionsOnDevice() = runTest {
+    fun answerablePassesEveryStage() = runTest {
         val f = fixture(dispatcher = StandardTestDispatcher(testScheduler))
         val history = listOf(HistoryTurn("김철수 씨가 혈압약 먹어요", listOf("질병관리청 자료를 보면, 약은 정해진 시간에 드세요.")))
         val events = f.pipeline.ask("혈압 목표는 얼마야? 010-1234-5678로 연락줘", history).toList()
@@ -65,8 +62,8 @@ class QaPipelineTest {
         assertIs<PipelineLine.General>(lines[1])
         assertEquals(PipelineEvent.Finished(AnswerOutcome.COMPLETED), events.last())
 
-        // S8 got the registered (known) conditions; they never reach the relay (T-LLM-1).
-        assertEquals(listOf("hypertension"), f.searches.single().second.toList())
+        // S8 searched once with the question alone (no user conditions since 현 2026-12-14); nothing extra reaches the relay.
+        assertEquals(1, f.searches.size)
         val body = f.server.requests.single().body
         assertFalse("hypertension" in body || "고혈압 사용자" in body)
         assertFalse("010-1234-5678" in body, "phone number de-identified")

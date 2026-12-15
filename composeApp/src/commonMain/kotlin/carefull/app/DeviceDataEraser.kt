@@ -1,5 +1,6 @@
 package carefull.app
 
+import carefull.checkin.CheckinStore
 import carefull.core.time.AppClock
 import carefull.data.CareRepository
 import carefull.domain.care.DeleteAllCommand
@@ -14,7 +15,7 @@ import kotlinx.coroutines.flow.first
 
 /**
  * Erases what one user kept on this device (withdrawal, MVP §6.9.1/§7.1): medication schedules, doses and alarms
- * (the same delete-all as the medication screen), Q&A history and its profile, registered conditions, every pending
+ * (the same delete-all as the medication screen), Q&A history and its profile, every pending
  * Carefull dose notification and those already delivered (still in Notification Center). Every step runs even when an earlier one fails; [erase] throws at the end if any
  * failed, so the caller can tell the user that something is left.
  *
@@ -31,6 +32,8 @@ class DeviceDataEraser(
     private val ids: IdGenerator,
     /** Cloud-sync state of the store (cloud-history): unsent events, pending server work, the account binding. */
     private val cloud: CloudLocalState? = null,
+    /** Check-in settings and answered days (device only); erased with withdrawal, not by the medication delete-all. */
+    private val checkin: CheckinStore? = null,
 ) {
     suspend fun erase() {
         if (cloud != null) {
@@ -57,8 +60,8 @@ class DeviceDataEraser(
         step("delivered_notifications") { notifier.removeDelivered() }
         step("qa_history") { qaHistory.deleteAllTurns(clock.now()) }
         step("qa_profile") { qaHistory.clearProfile() }
-        step("conditions") { qaHistory.setConditions(emptySet(), clock.now()) }
-        // the steps above queued server work (deletes, conditions) and tombstones that must never be sent: neither to the
+        step("checkin") { checkin?.clearAll() }
+        // the steps above queued server work (deletes) and tombstones that must never be sent: neither to the
         // next account nor to the erased one (its server records stay as they are; after withdrawal they are gone)
         if (cloud != null) {
             step("cloud") { cloud.forgetCloud() }

@@ -84,6 +84,16 @@ internal fun requireUuid(path: String, v: String) {
     if (!uuidShape.matches(v)) throw ContractException(path, "bad uuid")
 }
 
+/** Lowercase only (multi-schedule 2026-12-11, audit F11): one schedule must never have two spellings (keys, fingerprints). */
+private val scheduleIdShape = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+/** Largest display number of a schedule (wire integer bound; not reachable in practice). */
+const val MAX_SCHEDULE_NO = 999
+
+internal fun requireScheduleId(path: String, v: String?) {
+    if (v != null && !scheduleIdShape.matches(v)) throw ContractException(path, "bad schedule id")
+}
+
 internal fun requireLocalTime(path: String, v: String) {
     if (!localTimeShape.matches(v)) throw ContractException(path, "bad local time")
 }
@@ -111,16 +121,28 @@ internal fun requireZone(path: String, v: String) {
 /**
  * Foundation upsert payloads. disease_selection / delivery_event are known later types and are rejected here.
  * `medication_period` (2026-12-02) is an additive v1.0 type: the medication period the daily alarms run in.
+ * `schedule_id` (period, alarms, results) and `schedule_no` (period only) are additive optional v1.0 fields (2026-12-11,
+ * multi-schedule): absent = the original schedule ("일정 1"). They are encoded only when present, so the canonical body
+ * and fingerprint of an event without them are unchanged byte for byte.
  */
 sealed interface SyncPayload {
     /** Medication period: [startDate]..[endDate] (both local dates, inclusive); a null [endDate] means "no end date". */
-    data class MedicationPeriod(val startDate: String, val endDate: String?, val timeZone: String) : SyncPayload {
+    data class MedicationPeriod(
+        val startDate: String,
+        val endDate: String?,
+        val timeZone: String,
+        val scheduleId: String? = null,
+        val scheduleNo: Int? = null,
+    ) : SyncPayload {
         init {
             val start = requireLocalDate("payload.start_date", startDate)
             if (endDate != null && requireLocalDate("payload.end_date", endDate) < start) {
                 throw ContractException("payload.end_date", "end before start")
             }
             requireZone("payload.time_zone", timeZone)
+            requireScheduleId("payload.schedule_id", scheduleId)
+            if ((scheduleId == null) != (scheduleNo == null)) throw ContractException("payload.schedule_no", "schedule_id and schedule_no go together")
+            if (scheduleNo != null && scheduleNo !in 1..MAX_SCHEDULE_NO) throw ContractException("payload.schedule_no", "out of range")
         }
     }
 
@@ -136,18 +158,21 @@ sealed interface SyncPayload {
         val mealSlot: MealSlot,
         val offsetMinutes: Long,
         val timeZone: String,
+        val scheduleId: String? = null,
     ) : SyncPayload {
         init {
             if (alarmType == AlarmType.FixedTime) throw ContractException("payload.alarm_type", "relative alarm needs before/after")
             if (offsetMinutes < 1 || offsetMinutes > MAX_SAFE_INTEGER) throw ContractException("payload.offset_minutes", "out of range")
             requireZone("payload.time_zone", timeZone)
+            requireScheduleId("payload.schedule_id", scheduleId)
         }
     }
 
-    data class AlarmFixed(val localTime: String, val timeZone: String) : SyncPayload {
+    data class AlarmFixed(val localTime: String, val timeZone: String, val scheduleId: String? = null) : SyncPayload {
         init {
             requireLocalTime("payload.local_time", localTime)
             requireZone("payload.time_zone", timeZone)
+            requireScheduleId("payload.schedule_id", scheduleId)
         }
     }
 
@@ -155,11 +180,13 @@ sealed interface SyncPayload {
         val scheduledAt: WireTimestamp,
         val systemStatus: SystemStatus,
         val userResult: UserResult?,
+        val scheduleId: String? = null,
     ) : SyncPayload {
         init {
             if ((systemStatus == SystemStatus.Responded) != (userResult != null)) {
                 throw ContractException("payload.user_result", "user_result only with responded")
             }
+            requireScheduleId("payload.schedule_id", scheduleId)
         }
     }
 }
@@ -252,22 +279,31 @@ object SyncEventCodec {
             }
             "alarm_setting" -> decodeAlarm(f)
             "medication_period" -> {
-                requireExactKeys("payload", f.keys, setOf("type", "start_date", "time_zone"), setOf("type", "start_date", "end_date", "time_zone"))
+                requireExactKeys(
+                    "payload", f.keys, setOf("type", "start_date", "time_zone"),
+                    setOf("type", "start_date", "end_date", "time_zone", "schedule_id", "schedule_no"),
+                )
                 SyncPayload.MedicationPeriod(
                     string("payload.start_date", f, "start_date"),
                     if ("end_date" in f) string("payload.end_date", f, "end_date") else null,
                     string("payload.time_zone", f, "time_zone"),
+                    optScheduleId(f),
+                    if ("schedule_no" in f) {
+                        integer("payload.schedule_no", f, "schedule_no").takeIf { it in 1..MAX_SCHEDULE_NO.toLong() }?.toInt()
+                            ?: throw ContractException("payload.schedule_no", "out of range")
+                    } else null,
                 )
             }
             "medication_result" -> {
                 val status = SystemStatus.fromWire("payload.system_status", string("payload.system_status", f, "system_status"))
                 val required = mutableSetOf("type", "scheduled_at", "system_status")
                 if (status == SystemStatus.Responded) required += "user_result"
-                requireExactKeys("payload", f.keys, required, required)
+                requireExactKeys("payload", f.keys, required, required + "schedule_id")
                 SyncPayload.MedicationResult(
                     WireTimestamp.parse("payload.scheduled_at", string("payload.scheduled_at", f, "scheduled_at")),
                     status,
                     if (status == SystemStatus.Responded) UserResult.fromWire("payload.user_result", string("payload.user_result", f, "user_result")) else null,
+                    optScheduleId(f),
                 )
             }
             else -> throw ContractException("payload.type", "unknown or unsupported type")
@@ -278,19 +314,24 @@ object SyncEventCodec {
         val alarmType = AlarmType.fromWire("payload.alarm_type", string("payload.alarm_type", f, "alarm_type"))
         return if (alarmType == AlarmType.FixedTime) {
             val keys = setOf("type", "alarm_type", "local_time", "time_zone")
-            requireExactKeys("payload", f.keys, keys, keys)
-            SyncPayload.AlarmFixed(string("payload.local_time", f, "local_time"), string("payload.time_zone", f, "time_zone"))
+            requireExactKeys("payload", f.keys, keys, keys + "schedule_id")
+            SyncPayload.AlarmFixed(string("payload.local_time", f, "local_time"), string("payload.time_zone", f, "time_zone"), optScheduleId(f))
         } else {
             val keys = setOf("type", "alarm_type", "meal_slot", "offset_minutes", "time_zone")
-            requireExactKeys("payload", f.keys, keys, keys)
+            requireExactKeys("payload", f.keys, keys, keys + "schedule_id")
             SyncPayload.AlarmRelative(
                 alarmType,
                 MealSlot.fromWire("payload.meal_slot", string("payload.meal_slot", f, "meal_slot")),
                 integer("payload.offset_minutes", f, "offset_minutes"),
                 string("payload.time_zone", f, "time_zone"),
+                optScheduleId(f),
             )
         }
     }
+
+    /** Optional `schedule_id`: absent = the original schedule; present must be a string (shape checked by the payload). */
+    private fun optScheduleId(f: Map<String, JsonValue>): String? =
+        if ("schedule_id" in f) string("payload.schedule_id", f, "schedule_id") else null
 
     private fun payloadJson(p: SyncPayload): JsonValue {
         val m = LinkedHashMap<String, JsonValue>()
@@ -300,6 +341,8 @@ object SyncEventCodec {
                 m["start_date"] = JsonValue.JString(p.startDate)
                 p.endDate?.let { m["end_date"] = JsonValue.JString(it) }
                 m["time_zone"] = JsonValue.JString(p.timeZone)
+                p.scheduleId?.let { m["schedule_id"] = JsonValue.JString(it) }
+                p.scheduleNo?.let { m["schedule_no"] = JsonValue.JNumber(it.toString()) }
             }
             is SyncPayload.MealTime -> {
                 m["type"] = JsonValue.JString("meal_time")
@@ -313,18 +356,21 @@ object SyncEventCodec {
                 m["meal_slot"] = JsonValue.JString(p.mealSlot.wire)
                 m["offset_minutes"] = JsonValue.JNumber(p.offsetMinutes.toString())
                 m["time_zone"] = JsonValue.JString(p.timeZone)
+                p.scheduleId?.let { m["schedule_id"] = JsonValue.JString(it) }
             }
             is SyncPayload.AlarmFixed -> {
                 m["type"] = JsonValue.JString("alarm_setting")
                 m["alarm_type"] = JsonValue.JString(AlarmType.FixedTime.wire)
                 m["local_time"] = JsonValue.JString(p.localTime)
                 m["time_zone"] = JsonValue.JString(p.timeZone)
+                p.scheduleId?.let { m["schedule_id"] = JsonValue.JString(it) }
             }
             is SyncPayload.MedicationResult -> {
                 m["type"] = JsonValue.JString("medication_result")
                 m["scheduled_at"] = JsonValue.JString(p.scheduledAt.raw)
                 m["system_status"] = JsonValue.JString(p.systemStatus.wire)
                 p.userResult?.let { m["user_result"] = JsonValue.JString(it.wire) }
+                p.scheduleId?.let { m["schedule_id"] = JsonValue.JString(it) }
             }
         }
         return JsonValue.JObject(m)
@@ -367,6 +413,8 @@ object SyncEventCanonical {
         is SyncPayload.MedicationPeriod -> obj(
             *(p.endDate?.let { arrayOf("end_date" to quote(it)) } ?: emptyArray()),
             "start_date" to quote(p.startDate), "time_zone" to quote(p.timeZone), "type" to quote("medication_period"),
+            *schedule(p.scheduleId),
+            *(p.scheduleNo?.let { arrayOf("schedule_no" to it.toString()) } ?: emptyArray()),
         )
         is SyncPayload.MealTime -> obj(
             "local_time" to quote(p.localTime), "meal_slot" to quote(p.mealSlot.wire),
@@ -375,17 +423,23 @@ object SyncEventCanonical {
         is SyncPayload.AlarmRelative -> obj(
             "alarm_type" to quote(p.alarmType.wire), "meal_slot" to quote(p.mealSlot.wire),
             "offset_minutes" to p.offsetMinutes.toString(), "time_zone" to quote(p.timeZone), "type" to quote("alarm_setting"),
+            *schedule(p.scheduleId),
         )
         is SyncPayload.AlarmFixed -> obj(
             "alarm_type" to quote("fixed_time"), "local_time" to quote(p.localTime),
             "time_zone" to quote(p.timeZone), "type" to quote("alarm_setting"),
+            *schedule(p.scheduleId),
         )
         is SyncPayload.MedicationResult -> obj(
             "scheduled_at" to quote(epoch(p.scheduledAt.instant)), "system_status" to quote(p.systemStatus.wire),
             "type" to quote("medication_result"),
             *(p.userResult?.let { arrayOf("user_result" to quote(it.wire)) } ?: emptyArray()),
+            *schedule(p.scheduleId),
         )
     }
+
+    /** Present only when the record belongs to a schedule other than the original one (keeps old bodies byte-identical). */
+    private fun schedule(id: String?): Array<Pair<String, String>> = id?.let { arrayOf("schedule_id" to quote(it)) } ?: emptyArray()
 
     private fun obj(vararg pairs: Pair<String, String>): String =
         pairs.sortedBy { it.first }.joinToString(",", "{", "}") { quote(it.first) + ":" + it.second }

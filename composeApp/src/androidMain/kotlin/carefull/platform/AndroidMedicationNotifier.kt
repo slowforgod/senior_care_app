@@ -183,7 +183,9 @@ internal object NotificationScheduler {
 internal object NotificationDelivery {
     const val NOTIFICATION_ID = 1
     const val CHANNEL_DOSE = "carefull_dose"
-    const val CHANNEL_CHECKIN = "carefull_checkin"
+    /** v2: high importance (pops up on screen). A channel's importance cannot change once made, hence the new id. */
+    const val CHANNEL_CHECKIN = "carefull_checkin_v2"
+    private const val CHANNEL_CHECKIN_OLD = "carefull_checkin"
     const val EXTRA_ALARM_KEY = "carefull.alarm_key"
     const val EXTRA_REQUEST_ID = "carefull.request_id"
     const val EXTRA_FIRED_AT = "carefull.fired_at"
@@ -194,7 +196,8 @@ internal object NotificationDelivery {
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL_DOSE, "복약 알림", NotificationManager.IMPORTANCE_HIGH))
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_CHECKIN, "하루 확인", NotificationManager.IMPORTANCE_DEFAULT))
+        manager.deleteNotificationChannel(CHANNEL_CHECKIN_OLD)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL_CHECKIN, "하루 확인", NotificationManager.IMPORTANCE_HIGH))
     }
 
     fun show(context: Context, p: PlannedNotification) {
@@ -215,7 +218,7 @@ internal object NotificationDelivery {
             .setContentTitle(p.title)
             .setContentText(p.body)
             .setCategory(if (isCheckin) NotificationCompat.CATEGORY_MESSAGE else NotificationCompat.CATEGORY_REMINDER)
-            .setPriority(if (isCheckin) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(open)

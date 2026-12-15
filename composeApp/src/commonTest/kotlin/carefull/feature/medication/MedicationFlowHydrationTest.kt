@@ -61,6 +61,7 @@ class MedicationFlowHydrationTest {
             onMealChanged(MealSlot.Dinner, "18:30")
         }
         val relaunched = vm(store)
+        relaunched.editFirstSchedule()
         val s = relaunched.state.value
         assertEquals(mapOf(MealSlot.Breakfast to "08:00", MealSlot.Lunch to "12:30", MealSlot.Dinner to "18:30"), s.mealInputs)
         assertEquals(AlarmMode.After, s.alarmMode)
@@ -75,7 +76,7 @@ class MedicationFlowHydrationTest {
             onAlarmModeChanged(AlarmMode.Before)
             onOffsetChanged("45")
         }
-        val s = vm(store).state.value
+        val s = vm(store).also { it.editFirstSchedule() }.state.value
         assertEquals(mapOf(MealSlot.Breakfast to "07:05"), s.mealInputs)
         assertEquals(AlarmMode.Before, s.alarmMode)
         assertEquals("45", s.offsetText)
@@ -87,7 +88,7 @@ class MedicationFlowHydrationTest {
             onAlarmModeChanged(AlarmMode.Fixed)
             onFixedTimeChanged("21:00")
         }
-        val s = vm(store).state.value
+        val s = vm(store).also { it.editFirstSchedule() }.state.value
         assertEquals(AlarmMode.Fixed, s.alarmMode)
         assertEquals("21:00", s.fixedTimeText)
         assertEquals(emptyMap(), s.mealInputs)
@@ -117,6 +118,7 @@ class MedicationFlowHydrationTest {
         override fun observeSnapshot(): Flow<CareSnapshot> = flow { gate.await(); emitAll(inner.observeSnapshot()) }
         override suspend fun saveSchedule(command: SaveScheduleCommand): MutationResult { writes++; return inner.saveSchedule(command) }
         override suspend fun recordResult(command: RecordResultCommand): MutationResult { writes++; return inner.recordResult(command) }
+        override suspend fun deleteSchedule(command: carefull.domain.care.DeleteScheduleCommand): MutationResult { writes++; return inner.deleteSchedule(command) }
         override suspend fun deleteAll(command: DeleteAllCommand): MutationResult { writes++; return inner.deleteAll(command) }
     }
 
@@ -149,6 +151,7 @@ class MedicationFlowHydrationTest {
 
         repository.release()
         advanceUntilIdle()
+        relaunched.editFirstSchedule() // opening the schedule shows what was saved
         val s = relaunched.state.value
         assertTrue(s.hydrated)
         assertEquals(mapOf(MealSlot.Breakfast to "08:00", MealSlot.Lunch to "12:30"), s.mealInputs) // persisted draft is shown first

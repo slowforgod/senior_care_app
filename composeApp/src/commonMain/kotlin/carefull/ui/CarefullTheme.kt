@@ -30,6 +30,7 @@ object CarefullColors {
     val DangerContainer = Color(0xFFFDECEC)
     val OnDangerContainer = Color(0xFF5C0010)
     val Success = Color(0xFF1B5E20)
+    val SuccessContainer = Color(0xFFE3F2E4) // Success on it 7.0
 }
 
 /** Sizes from 지침 6. */

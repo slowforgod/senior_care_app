@@ -25,7 +25,7 @@ import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 /** The server's current state for restore (GET /v1/sync/records). */
-data class CloudRecords(val records: List<SyncEvent>, val tombstones: Map<String, Long>, val conditions: Set<String>)
+data class CloudRecords(val records: List<SyncEvent>, val tombstones: Map<String, Long>)
 
 /**
  * The relay's health-data routes (relay/src/data.ts). [carefull.auth.CloudApi] in production, fakes in tests.
@@ -38,7 +38,6 @@ interface CloudBackend {
     /** One status per event, in order (`applied`, `duplicate`, `conflict`, `rejected_*`, `invalid`). */
     suspend fun sendEvents(token: String, events: List<SyncEvent>): List<String>
     suspend fun records(token: String): CloudRecords
-    suspend fun putConditions(token: String, codes: Set<String>)
     suspend fun conversations(token: String): List<JsonValue.JObject>
     suspend fun deleteConversation(token: String, turnId: String)
 
@@ -48,7 +47,7 @@ interface CloudBackend {
 
 /**
  * Sends this device's records to the relay and restores them on a new device (cloud-history design §4-§6, AC-S01…S06,
- * AC-H04, AC-C01, AC-O01). Everything is driven by [request]: app start, return to the foreground, a local change.
+ * AC-H04, AC-O01). Everything is driven by [request]: app start, return to the foreground, a local change.
  * One run at a time; a request during a run makes it run once more. Network, server and rate-limit failures retry
  * with backoff (1 s, 5 s, 30 s, 5 min, then every 30 min at most, with jitter) for as long as the scope lives; a
  * request during the wait (the app came back to the foreground, a new local change) ends the wait at once.
@@ -62,15 +61,15 @@ interface CloudBackend {
  * restored from an older build) is bound to the signed-in account. A store bound to another account sends nothing
  * (the login screen does not let a second account in without erasing the first one's records).
  *
- * Restore: binding marks the restore as pending. While it is, no care record or condition of this store is sent (the
- * queued Q&A deletes are, first, so a deleted turn is not brought back): the server's records, conditions and
- * last-7-days conversations are read and merged in first (an empty store takes them as they are; a
+ * Restore: binding marks the restore as pending. While it is, no care record of this store is sent (the queued Q&A
+ * deletes are, first, so a deleted turn is not brought back): the server's records and last-7-days conversations are
+ * read and merged in first (an empty store takes them as they are; a
  * store written before the first sync merges them, CareEngine.mergeSnapshot), and only then is the restore marked
  * done. A failure or a crash part-way leaves it pending and the next run merges again (records it already has are
  * kept, so a repeat changes nothing).
  *
- * A request the relay refuses as it is (400/413, [AuthFailure.REJECTED]) is not retried: that delete, the conditions
- * push or the event is set aside and counted (`parked=`), and the rest goes on, so it never holds back dose results.
+ * A request the relay refuses as it is (400/413, [AuthFailure.REJECTED]) is not retried: that delete or the event is
+ * set aside and counted (`parked=`), and the rest goes on, so it never holds back dose results.
  *
  * [log] gets fixed codes and counts only, never ids or content.
  */
@@ -166,7 +165,7 @@ class CloudSync(
                 local.restoreDone()
                 refused.forEach { local.clearTurnDelete(it) }
             }
-            parked += sendConditions(bearer) + sendOutbox(bearer)
+            parked += sendOutbox(bearer)
             if (parked > 0) log("CLOUD_SYNC parked=$parked")
             Outcome.Done
         } catch (e: CancellationException) {
@@ -219,9 +218,6 @@ class CloudSync(
         if (blocked()) return
         val restored = events.restoreSnapshot(server.records, server.tombstones)
             ?: events.mergeSnapshot(server.records, server.tombstones, now())
-        if (local.conditionsMarker() == null && history.conditions().isEmpty() && server.conditions.isNotEmpty()) {
-            local.restoreConditions(server.conditions, now())
-        }
         // Turns the device already has are not saved again (the deletes it queued were sent before this read).
         val known = history.turns(now()).map { it.id.lowercase() }.toSet()
         val refusedIds = refused.filter { CloudLocalState.deleteAllCutoff(it) == null }.map { it.lowercase() }.toSet()
@@ -273,13 +269,6 @@ class CloudSync(
             if (sent || !keepRefused) local.clearTurnDelete(item)
         }
         return parked
-    }
-
-    private suspend fun sendConditions(bearer: String): Int {
-        val marker = local.conditionsMarker() ?: return 0
-        val sent = accepted { backend.putConditions(bearer, history.conditions()) }
-        local.clearConditionsMarker(marker)
-        return if (sent) 0 else 1
     }
 
     private suspend fun sendOutbox(bearer: String): Int {

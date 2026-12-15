@@ -22,7 +22,6 @@ import carefull.qa.platform.SpeechToText
 import carefull.qa.platform.TextToSpeech
 import carefull.qa.rules.QaRules
 import carefull.qa.speech.CloudTextToSpeech
-import carefull.qa.ui.RegisteredConditions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import java.util.UUID
@@ -38,7 +37,6 @@ object AndroidQaPlatform {
         val app = context.applicationContext
         val rules = QaRules.bundled()
         val network = networkMonitor(app) // watching starts now, before the first question
-        val conditions = RegisteredConditions()
         val client = relay?.let { RelayClient(it, KtorRelayTransport(relayHttpClient()), { UUID.randomUUID().toString() }) }
         val pipeline = CompletableDeferred(RelayQaPipeline(rules, client))
         Log.i("CarefullQa", "QA_PIPELINE ready relay=${relay != null}")
@@ -52,7 +50,6 @@ object AndroidQaPlatform {
             capture = AndroidAudioCapture(app),
             stt = { stt },
             tts = answerVoice(app, relay),
-            conditions = conditions,
             checkinReply = client?.let(::CheckinReplyClient),
         )
     }

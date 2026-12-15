@@ -6,14 +6,28 @@
 //  - the session token is returned once; only its sha256 is stored
 //  - log lines are LogEntry only (status, latency, outcome, Kakao HTTP status): no tokens, ids or nickname
 //  - withdrawal deletes every row in USER_DATA_TABLES, then the users row, then unlinks the Kakao account
+//  - an account has one role for life (member | family, family-sharing design §4.2): a login with the other role is
+//    409 role_conflict and changes nothing
 
 import type { Deps, Env, LogEntry } from "./worker.ts";
 import { sha256Hex } from "./worker.ts";
+import { linkRemovalStatements } from "./family.ts";
 
 export const KAKAO_API = "https://kapi.kakao.com";
 export const SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 export const REQUIRED_CONSENTS = ["account", "health_data_server_storage", "external_ai_overseas_transfer"] as const;
-const KNOWN_CONSENTS: ReadonlySet<string> = new Set(REQUIRED_CONSENTS);
+/** A family account (family-sharing design §4.2, §5.4) agrees to this one item only. */
+export const FAMILY_REQUIRED_CONSENTS = ["family_account"] as const;
+const KNOWN_CONSENTS: Record<Role, ReadonlySet<string>> = {
+  member: new Set(REQUIRED_CONSENTS),
+  family: new Set(FAMILY_REQUIRED_CONSENTS),
+};
+export type Role = "member" | "family";
+/**
+ * Consent texts a family account may sign up with. The prefix keeps them apart from ACCEPTED_CONSENT_VERSIONS (and its
+ * env override), so a family version never passes a member check and the other way round.
+ */
+export const FAMILY_CONSENT_VERSIONS: readonly string[] = ["family-2026-12-11-draft"];
 const KAKAO_TIMEOUT_MS = 10_000;
 const MAX_LOGIN_BODY_BYTES = 4 * 1024;
 /**
@@ -66,9 +80,17 @@ export const USER_DATA_TABLES: ReadonlyArray<{ table: string; column: string }> 
   { table: "care_record_history", column: "user_id" },
   { table: "care_event_receipts", column: "user_id" },
   { table: "care_tombstones", column: "user_id" },
-  { table: "user_conditions", column: "user_id" },
   // check-in (migrations/0003_checkin_summaries.sql)
   { table: "checkin_summaries", column: "user_id" },
+  // family sharing (migrations/0004_family_sharing.sql): family_links holds the member and the family, so it is listed
+  // with both columns. Withdrawal of a family account also runs the "last family gone" clean-up (deleteUserData).
+  { table: "family_code_attempts", column: "family_id" },
+  { table: "push_tokens", column: "user_id" },
+  { table: "family_alerts", column: "user_id" },
+  { table: "family_links", column: "user_id" },
+  { table: "family_links", column: "family_id" },
+  { table: "family_invites", column: "user_id" },
+  { table: "family_shares", column: "user_id" },
 ];
 
 export type AuthErrorCode =
@@ -77,15 +99,20 @@ export type AuthErrorCode =
   | "consent_required"
   | "consent_version_outdated"
   | "rate_limited"
-  | "upstream_error";
+  | "upstream_error"
+  | "role_conflict";
 
 export interface LoginRequest {
   kakaoAccessToken: string;
   consentVersion: string;
   items: string[];
+  role: Role;
 }
 
-/** `{kakao_access_token, consents:{version, items[]}}` and nothing else. Unknown consent items are rejected. */
+/**
+ * `{kakao_access_token, consents:{version, items[]}, role?}` and nothing else. `role` is "member" (default, older
+ * apps send none) or "family". Consent items unknown for that role are rejected.
+ */
 export function parseLoginRequest(raw: string): LoginRequest | null {
   if (new TextEncoder().encode(raw).length > MAX_LOGIN_BODY_BYTES) return null;
   let body: unknown;
@@ -94,7 +121,10 @@ export function parseLoginRequest(raw: string): LoginRequest | null {
   } catch {
     return null;
   }
-  if (!isPlainObject(body) || !sameKeys(body, ["kakao_access_token", "consents"])) return null;
+  if (!isPlainObject(body)) return null;
+  if (!sameKeys(body, ["kakao_access_token", "consents"]) && !sameKeys(body, ["kakao_access_token", "consents", "role"])) return null;
+  const role = Object.hasOwn(body, "role") ? body.role : "member";
+  if (role !== "member" && role !== "family") return null;
   const token = body.kakao_access_token;
   if (typeof token !== "string" || !/^[A-Za-z0-9._~+\/=-]{8,1024}$/.test(token)) return null;
   const consents = body.consents;
@@ -102,12 +132,19 @@ export function parseLoginRequest(raw: string): LoginRequest | null {
   const { version, items } = consents;
   if (typeof version !== "string" || !/^[A-Za-z0-9._-]{1,32}$/.test(version)) return null;
   if (!Array.isArray(items) || items.length > 16) return null;
-  for (const item of items) if (typeof item !== "string" || !KNOWN_CONSENTS.has(item)) return null;
-  return { kakaoAccessToken: token, consentVersion: version, items: [...new Set(items as string[])] };
+  for (const item of items) if (typeof item !== "string" || !KNOWN_CONSENTS[role].has(item)) return null;
+  return { kakaoAccessToken: token, consentVersion: version, items: [...new Set(items as string[])], role };
 }
 
-export function missingConsents(items: readonly string[]): string[] {
-  return REQUIRED_CONSENTS.filter((r) => !items.includes(r));
+export function missingConsents(items: readonly string[], role: Role = "member"): string[] {
+  const required: readonly string[] = role === "family" ? FAMILY_REQUIRED_CONSENTS : REQUIRED_CONSENTS;
+  return required.filter((r) => !items.includes(r));
+}
+
+/** The family account agreed to a family consent text the server still accepts. */
+export async function familyConsentAccepted(db: D1Database, userId: string): Promise<boolean> {
+  const row = await db.prepare("SELECT consent_version FROM users WHERE id = ?").bind(userId).first<{ consent_version: string | null }>();
+  return row !== null && row.consent_version !== null && FAMILY_CONSENT_VERSIONS.includes(row.consent_version);
 }
 
 /** Random 32-byte session token, base64url without padding (43 chars). */
@@ -150,47 +187,54 @@ export async function handleAuthRoute(request: Request, env: Env, deps: Deps, pa
       if (!Number.isFinite(declared) || declared > MAX_LOGIN_BODY_BYTES) return fail(400, "bad_request");
       const login = parseLoginRequest(await request.text());
       if (login === null) return fail(400, "bad_request");
-      if (missingConsents(login.items).length > 0) return fail(403, "consent_required");
-      if (!acceptedConsentVersions(env).includes(login.consentVersion)) return fail(409, "consent_version_outdated");
+      if (missingConsents(login.items, login.role).length > 0) return fail(403, "consent_required");
+      const versions = login.role === "family" ? FAMILY_CONSENT_VERSIONS : acceptedConsentVersions(env);
+      if (!versions.includes(login.consentVersion)) return fail(409, "consent_version_outdated");
 
       const kakao = await verifyKakao(login.kakaoAccessToken, env.KAKAO_APP_ID, deps, (s) => (kakaoStatus = s));
       if (kakao === "unauthorized") return fail(401, "unauthorized");
       if (kakao === "unavailable") return fail(502, "upstream_error");
 
       // One D1 batch (one transaction): the user upsert, the per-item consents and the session either all land or
-      // none do. Later statements find the user by kakao_id, so the id (new or existing) never leaves SQL.
+      // none do. Later statements find the user by kakao_id, so the id (new or existing) never leaves SQL. Every
+      // statement is guarded by the role, so a login with the account's other role writes nothing (role_conflict).
       const now = deps.now();
       const token = newSessionToken();
       const expiresAt = now + SESSION_TTL_MS;
-      const userIdSql = "(SELECT id FROM users WHERE kakao_id = ?)";
+      const userIdSql = "(SELECT id FROM users WHERE kakao_id = ? AND role = ?)";
       await db.batch([
         db
           .prepare(
-            `INSERT INTO users (id, kakao_id, nickname, created_at, consent_version, consented_at) VALUES (?, ?, ?, ?, ?, ?)
+            `INSERT INTO users (id, kakao_id, nickname, created_at, consent_version, consented_at, role) VALUES (?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(kakao_id) DO UPDATE SET nickname = excluded.nickname,
-               consent_version = excluded.consent_version, consented_at = excluded.consented_at`,
+               consent_version = excluded.consent_version, consented_at = excluded.consented_at
+             WHERE users.role = excluded.role`,
           )
-          .bind(crypto.randomUUID(), kakao.kakaoId, kakao.nickname, now, login.consentVersion, now),
+          .bind(crypto.randomUUID(), kakao.kakaoId, kakao.nickname, now, login.consentVersion, now, login.role),
         ...login.items.map((item) =>
           db
             .prepare(
-              `INSERT OR IGNORE INTO consents (user_id, item, version, agreed_at) SELECT id, ?, ?, ? FROM users WHERE kakao_id = ?`,
+              `INSERT OR IGNORE INTO consents (user_id, item, version, agreed_at) SELECT id, ?, ?, ? FROM users WHERE kakao_id = ? AND role = ?`,
             )
-            .bind(item, login.consentVersion, now, kakao.kakaoId),
+            .bind(item, login.consentVersion, now, kakao.kakaoId, login.role),
         ),
-        db.prepare(`DELETE FROM sessions WHERE user_id = ${userIdSql} AND expires_at <= ?`).bind(kakao.kakaoId, now),
+        db.prepare(`DELETE FROM sessions WHERE user_id = ${userIdSql} AND expires_at <= ?`).bind(kakao.kakaoId, login.role, now),
         db
-          .prepare(`INSERT INTO sessions (token_sha256, user_id, created_at, expires_at) SELECT ?, id, ?, ? FROM users WHERE kakao_id = ?`)
-          .bind(await sha256Hex(token), now, expiresAt, kakao.kakaoId),
+          .prepare(
+            `INSERT INTO sessions (token_sha256, user_id, created_at, expires_at) SELECT ?, id, ?, ? FROM users WHERE kakao_id = ? AND role = ?`,
+          )
+          .bind(await sha256Hex(token), now, expiresAt, kakao.kakaoId, login.role),
       ]);
       // account_ref lets the app check, before it stores the session, that the device's records belong to this account
       // (cloud-history review F2).
-      const user = await db.prepare("SELECT id FROM users WHERE kakao_id = ?").bind(kakao.kakaoId).first<{ id: string }>();
+      const user = await db.prepare("SELECT id, role FROM users WHERE kakao_id = ?").bind(kakao.kakaoId).first<{ id: string; role: string }>();
       if (user === null) return fail(503, "upstream_error");
+      if (user.role !== login.role) return fail(409, "role_conflict");
       return respond(200, "done", {
         session_token: token,
         expires_at: expiresAt,
         user: { nickname: kakao.nickname },
+        role: login.role,
         account_ref: await accountRef(user.id),
       });
     }
@@ -210,13 +254,18 @@ export async function handleAuthRoute(request: Request, env: Env, deps: Deps, pa
         .prepare("SELECT item, version, agreed_at FROM consents WHERE user_id = ? ORDER BY agreed_at, item")
         .bind(session.userId)
         .all<{ item: string; version: string; agreed_at: number }>();
-      return respond(200, "done", { nickname: user.nickname, consents: results, account_ref: await accountRef(session.userId) });
+      return respond(200, "done", {
+        nickname: user.nickname,
+        role: session.role,
+        consents: results,
+        account_ref: await accountRef(session.userId),
+      });
     }
 
     // DELETE /v1/me: withdrawal
     const user = await db.prepare("SELECT kakao_id FROM users WHERE id = ?").bind(session.userId).first<{ kakao_id: string }>();
     if (user === null) return fail(401, "unauthorized");
-    await deleteUserData(db, session.userId);
+    await deleteUserData(db, session.userId, deps.now());
     const unlinked = await unlinkKakao(user.kakao_id, env.KAKAO_ADMIN_KEY, deps, (s) => (kakaoStatus = s));
     return respond(200, "done", { deleted: true, kakao_unlinked: unlinked });
   } catch {
@@ -235,10 +284,21 @@ export function accountRef(userId: string): Promise<string> {
   return sha256Hex(`carefull:account-ref:v1:${userId}`);
 }
 
-/** Deletes the user's rows from every table in USER_DATA_TABLES, then the users row, in one batch. */
-export async function deleteUserData(db: D1Database, userId: string): Promise<void> {
+/**
+ * Deletes the user's rows from every table in USER_DATA_TABLES, then the users row, in one batch. For a family account
+ * the same batch runs the "last family gone" clean-up for every member it was linked to (design §5.2: a member whose
+ * last family leaves keeps no shared data); for a member, its families lose their push tokens when no link is left.
+ */
+export async function deleteUserData(db: D1Database, userId: string, now: number): Promise<void> {
+  const { results: links } = await db
+    .prepare("SELECT user_id, family_id FROM family_links WHERE user_id = ? OR family_id = ?")
+    .bind(userId, userId)
+    .all<{ user_id: string; family_id: string }>();
+  const members = [...new Set(links.filter((l) => l.family_id === userId).map((l) => l.user_id))];
+  const families = [...new Set(links.filter((l) => l.user_id === userId).map((l) => l.family_id))];
   await db.batch([
     ...USER_DATA_TABLES.map(({ table, column }) => db.prepare(`DELETE FROM ${table} WHERE ${column} = ?`).bind(userId)),
+    ...linkRemovalStatements(db, { members, families }, now),
     db.prepare("DELETE FROM users WHERE id = ?").bind(userId),
   ]);
 }
@@ -248,16 +308,21 @@ export async function findSession(
   request: Request,
   env: Env,
   now: number,
-): Promise<{ userId: string; tokenHash: string } | null> {
+): Promise<{ userId: string; tokenHash: string; role: Role } | null> {
   if (!env.DB) return null;
   const m = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(request.headers.get("authorization") ?? "");
   if (m === null) return null;
   const tokenHash = await sha256Hex(m[1]);
   const row = await env.DB
-    .prepare("SELECT user_id FROM sessions WHERE token_sha256 = ? AND expires_at > ?")
+    .prepare(
+      `SELECT s.user_id AS user_id, u.role AS role FROM sessions s JOIN users u ON u.id = s.user_id
+       WHERE s.token_sha256 = ? AND s.expires_at > ?`,
+    )
     .bind(tokenHash, now)
-    .first<{ user_id: string }>();
-  return row === null ? null : { userId: row.user_id, tokenHash };
+    .first<{ user_id: string; role: string }>();
+  // Only member and family are ever written; any other value passes no role check (fail closed).
+  if (row === null || (row.role !== "member" && row.role !== "family")) return null;
+  return { userId: row.user_id, tokenHash, role: row.role };
 }
 
 type KakaoUser = { kakaoId: string; nickname: string | null };

@@ -1,14 +1,19 @@
 package carefull.data
 
 import carefull.contract.SyncEvent
+import carefull.core.time.AppClock
 import carefull.domain.care.CareSnapshot
 import carefull.domain.care.DeleteAllCommand
+import carefull.domain.care.DeleteScheduleCommand
 import carefull.domain.care.MutationResult
 import carefull.domain.care.RecordAlarmResultCommand
 import carefull.domain.care.RecordResultCommand
 import carefull.domain.care.RefreshOccurrencesCommand
 import carefull.domain.care.SaveScheduleCommand
 import kotlinx.coroutines.flow.Flow
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
@@ -20,8 +25,18 @@ interface CareRepository {
     fun observeSnapshot(): Flow<CareSnapshot>
     suspend fun saveSchedule(command: SaveScheduleCommand): MutationResult
     suspend fun recordResult(command: RecordResultCommand): MutationResult
+
+    /** "이 일정 알람 지우기" (multi-schedule): one schedule's alarms and not yet rung doses; its answered doses stay. */
+    suspend fun deleteSchedule(command: DeleteScheduleCommand): MutationResult
     suspend fun deleteAll(command: DeleteAllCommand): MutationResult
 }
+
+/** The app zone's date now: decides which schedules are shown as ended ([carefull.domain.care.ScheduleView.ended]). */
+@OptIn(ExperimentalTime::class)
+fun todayIn(clock: AppClock, zone: TimeZone): () -> LocalDate = { clock.now().toLocalDateTime(zone).date }
+
+/** The app's zone (MedicationFlowViewModel / MedicationAlarmCoordinator default). */
+val APP_ZONE: TimeZone = TimeZone.of("Asia/Seoul")
 
 /**
  * Period-schedule maintenance on the same store (app start/foreground, notification actions). Separate from

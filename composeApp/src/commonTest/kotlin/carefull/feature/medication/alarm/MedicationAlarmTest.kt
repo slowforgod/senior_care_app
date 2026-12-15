@@ -4,7 +4,6 @@ import carefull.contract.AlarmType
 import carefull.contract.MealSlot
 import carefull.contract.SystemStatus
 import carefull.contract.UserResult
-import carefull.data.engine.CareEngine
 import carefull.data.memory.InMemoryCareStore
 import carefull.domain.alarm.AlarmSetting
 import carefull.domain.care.MedicationPeriod
@@ -48,7 +47,7 @@ class MedicationAlarmTest {
             listOf(LocalTime(8, 30), LocalTime(13, 0), LocalTime(19, 0)),
             plan.map { (it.trigger as NotificationTrigger.Daily).time }.sorted(),
         )
-        assertEquals(after30.map { "carefull.alarm." + CareEngine.alarmKey(it) }.toSet(), plan.map { it.id }.toSet())
+        assertEquals(setOf("alarm:fixed_time:08:30", "alarm:fixed_time:13:00", "alarm:fixed_time:19:00").map { "carefull.alarm.$it" }.toSet(), plan.map { it.id }.toSet())
         assertTrue(plan.all { it.body == "약 드실 시간이에요" && it.alarmKey != null })
     }
 
@@ -60,10 +59,10 @@ class MedicationAlarmTest {
         // today 13:00, 19:00 + 3 on the 3rd + 3 on the 4th; 08:30 today already passed
         assertEquals(8, doses.size)
         assertTrue(doses.all { (it.trigger as NotificationTrigger.Once).at.date <= end })
-        val ending = plan.single { it.id == NotificationPlanner.PERIOD_ENDING_ID }
+        val ending = plan.single { it.id.startsWith(NotificationPlanner.PERIOD_ENDING_ID) } // a schedule of its own: "<id>.<schedule_id>"
         assertEquals(LocalDateTime(2026, 12, 3, 19, 0), (ending.trigger as NotificationTrigger.Once).at)
         assertEquals("복약 기간이 내일 끝나요", ending.body)
-        assertEquals("alarm:after_meal:lunch", NotificationPlanner.alarmKeyOf(doses.first { it.id.contains("lunch") }.id))
+        assertEquals("alarm:fixed_time:13:00", NotificationPlanner.alarmKeyOf(doses.first { it.id.contains("13:00") }.id))
     }
 
     @Test
@@ -127,22 +126,22 @@ class MedicationAlarmTest {
         val store = stored(MedicationPeriod(today, null))
         val notifier = FakeNotifier(NotificationPermission.Granted)
         val coordinator = MedicationAlarmCoordinator(store, store, notifier, FixedAppClock(at(today, 13, 3)), { id() }, zone)
-        coordinator.onNotificationAction("alarm:after_meal:lunch", at(today, 13, 0), UserResult.Taken)
+        coordinator.onNotificationAction("alarm:fixed_time:13:00", at(today, 13, 0), UserResult.Taken)
         val lunch = store.observeSnapshot().first().occurrences.first()
         assertEquals(SystemStatus.Responded, lunch.systemStatus)
         assertEquals(UserResult.Taken, lunch.userResult)
         assertEquals(3, base(notifier.plan).size)
         // the answered lunch dose has no follow-ups left; the evening dose keeps its own
-        assertTrue(notifier.plan.none { isFollowUp(it) && it.alarmKey == "alarm:after_meal:lunch" && (it.trigger as NotificationTrigger.Once).at.date == today })
-        assertTrue(notifier.plan.any { isFollowUp(it) && it.alarmKey == "alarm:after_meal:dinner" })
-        assertEquals(listOf(AnsweredDose("alarm:after_meal:lunch", at(today, 13, 0))), notifier.removed)
+        assertTrue(notifier.plan.none { isFollowUp(it) && it.alarmKey == "alarm:fixed_time:13:00" && (it.trigger as NotificationTrigger.Once).at.date == today })
+        assertTrue(notifier.plan.any { isFollowUp(it) && it.alarmKey == "alarm:fixed_time:19:00" })
+        assertEquals(listOf(AnsweredDose("alarm:fixed_time:13:00", at(today, 13, 0))), notifier.removed)
     }
 
     @Test
     fun anUnansweredDoseIsRemindedEveryTenMinutesFiveTimes() = runTest {
         val snap = stored(MedicationPeriod(today, null)).observeSnapshot().first()
         val plan = NotificationPlanner.plan(snap, at(today, 10), zone)
-        val lunch = plan.filter { isFollowUp(it) && it.alarmKey == "alarm:after_meal:lunch" && (it.trigger as NotificationTrigger.Once).at.date == today }
+        val lunch = plan.filter { isFollowUp(it) && it.alarmKey == "alarm:fixed_time:13:00" && (it.trigger as NotificationTrigger.Once).at.date == today }
             .map { (it.trigger as NotificationTrigger.Once).at }.sorted()
         assertEquals(5, lunch.size)
         assertEquals(listOf(10, 20, 30, 40, 50), lunch.map { it.minute })
@@ -165,7 +164,7 @@ class MedicationAlarmTest {
         val snap = stored(MedicationPeriod(today, null)).observeSnapshot().first()
         val plan = NotificationPlanner.plan(snap, at(today, 8, 40), zone)
         assertTrue(
-            plan.none { isFollowUp(it) && it.alarmKey == "alarm:after_meal:breakfast" && (it.trigger as NotificationTrigger.Once).at.date == today },
+            plan.none { isFollowUp(it) && it.alarmKey == "alarm:fixed_time:08:30" && (it.trigger as NotificationTrigger.Once).at.date == today },
             "no reminder may ring for a dose the screen cannot show",
         )
     }

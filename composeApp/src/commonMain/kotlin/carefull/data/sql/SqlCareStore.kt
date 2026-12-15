@@ -14,6 +14,7 @@ import carefull.data.engine.CareState
 import carefull.data.engine.Transition
 import carefull.domain.care.CareSnapshot
 import carefull.domain.care.DeleteAllCommand
+import carefull.domain.care.DeleteScheduleCommand
 import carefull.domain.care.PersistenceException
 import carefull.domain.care.RecordAlarmResultCommand
 import carefull.domain.care.RecordResultCommand
@@ -71,27 +72,28 @@ class SqlCareStore internal constructor(
     private val session: SqlSession,
     initial: CareState,
     private val hooks: SqlStoreHooks = SqlStoreHooks.None,
+    /** The app zone's date: only decides which schedules the snapshot shows as ended. */
+    private val today: () -> LocalDate,
 ) : CareRepository, SyncEventStore, QaHistoryStore, CareMaintenance, CloudLocalState, CheckinStore {
     private val mutex = Mutex()
     private var state: CareState = initial
     private var blocked: StorageUnavailableException? = null
     private var closed = false
-    private val snapshot = MutableStateFlow(CareEngine.snapshot(initial))
+    private val snapshot = MutableStateFlow(CareEngine.snapshot(initial, today()))
 
     override fun observeSnapshot(): Flow<CareSnapshot> = snapshot
     override suspend fun saveSchedule(command: SaveScheduleCommand) = transact("save_schedule") { CareEngine.saveSchedule(it, command) }
     override suspend fun recordResult(command: RecordResultCommand) = transact("record_result") { CareEngine.recordResult(it, command) }
+    override suspend fun deleteSchedule(command: DeleteScheduleCommand) = transact("delete_schedule") { CareEngine.deleteSchedule(it, command) }
+    // "모든 기록 지우기" on the medication screen erases medication records only (schedules, doses, alarms). Health Q&A
+    // conversations, conditions and the check-in settings stay; withdrawal erases them in DeviceDataEraser.
     override suspend fun deleteAll(command: DeleteAllCommand) =
-        transact("delete_all", extra = { s ->
-            // "Delete all data" also removes every Q&A conversation and the profile, atomically (spec §10.8). The server
-            // copies follow: every conversation up to now is deleted there and the (now empty) conditions are sent.
-            SqlQaCodec.WIPE_ALL.forEach { sql -> s.execute(sql) }
-            SqlCheckinCodec.WIPE.forEach { sql -> s.execute(sql) } // check-in settings and answered/skipped days (device only)
-            SqlCloudCodec.queueDeleteAllTurns(s, command.occurredAt.toEpochMilliseconds())
-            SqlCloudCodec.markConditionsDirty(s)
-        }) { CareEngine.deleteAll(it, command) }
+        transact("delete_all") { CareEngine.deleteAll(it, command) }
+    override suspend fun clearAll() = qaWrite("checkin_clear") { s -> SqlCheckinCodec.WIPE.forEach { sql -> s.execute(sql) } }
+    // App start / foreground: the date may have changed even when nothing is written (design §4.3, audit F14).
     override suspend fun refreshOccurrences(command: RefreshOccurrencesCommand) =
         transact("refresh_occurrences") { CareEngine.refreshOccurrences(it, command) }
+            .also { mutex.withLock { snapshot.value = CareEngine.snapshot(state, today()) } }
     override suspend fun recordAlarmResult(command: RecordAlarmResultCommand) =
         transact("record_alarm_result") { CareEngine.recordAlarmResult(it, command) }
     override suspend fun applyRemote(event: SyncEvent): ApplySyncResult = transact("apply_remote") { CareEngine.applyRemote(it, event) }
@@ -113,14 +115,10 @@ class SqlCareStore internal constructor(
 
     override suspend fun pendingTurnDeletes(): List<String> = qaRead { SqlCloudCodec.items(it, SqlCloudCodec.TURN_DELETE) }
     override suspend fun clearTurnDelete(item: String) = qaWrite("cloud_clear") { SqlCloudCodec.clear(it, SqlCloudCodec.TURN_DELETE, item) }
-    override suspend fun conditionsMarker(): String? = qaRead { SqlCloudCodec.items(it, SqlCloudCodec.CONDITIONS).firstOrNull() }
-    override suspend fun clearConditionsMarker(marker: String) = qaWrite("cloud_clear") { SqlCloudCodec.clear(it, SqlCloudCodec.CONDITIONS, marker) }
     override suspend fun owner(): String? = qaRead { SqlCloudCodec.items(it, SqlCloudCodec.OWNER).firstOrNull() }
     override suspend fun bindOwner(ref: String) = qaWrite("cloud_bind") { SqlCloudCodec.bindOwner(it, ref) }
     override suspend fun restorePending(): Boolean = qaRead { SqlCloudCodec.items(it, SqlCloudCodec.RESTORE).isNotEmpty() }
     override suspend fun restoreDone() = qaWrite("cloud_restore_done") { it.execute("DELETE FROM cloud_state WHERE kind = ?", listOf(SqlCloudCodec.RESTORE)); Unit }
-    override suspend fun restoreConditions(codes: Set<String>, now: Instant) =
-        qaWrite("cloud_restore_conditions") { SqlQaCodec.setConditions(it, codes, now.toEpochMilliseconds()) }
 
     override suspend fun forgetCloud() = dropOutboxWith("cloud_forget") { it.execute(SqlCloudCodec.FORGET) }
     override suspend fun beginErase() = dropOutboxWith("cloud_begin_erase") { SqlCloudCodec.beginErase(it) }
@@ -156,12 +154,6 @@ class SqlCareStore internal constructor(
     override suspend fun profile(): QaProfile = qaRead { SqlQaCodec.profile(it) }
     override suspend fun deleteTopic(topic: String) = qaWrite("qa_delete_topic") { it.execute("DELETE FROM qa_topic WHERE topic = ?", listOf(topic)); Unit }
     override suspend fun deleteCitedChunk(chunkId: String) = qaWrite("qa_delete_chunk") { it.execute("DELETE FROM qa_chunk WHERE chunk_id = ?", listOf(chunkId)); Unit }
-    override suspend fun conditions(): Set<String> = qaRead { SqlQaCodec.conditions(it) }
-    override suspend fun setConditions(codes: Set<String>, now: Instant) =
-        qaWrite("qa_set_conditions") {
-            SqlQaCodec.setConditions(it, codes, now.toEpochMilliseconds())
-            SqlCloudCodec.markConditionsDirty(it)
-        }
     override suspend fun clearProfile() = qaWrite("qa_clear_profile") { s -> listOf("DELETE FROM qa_topic", "DELETE FROM qa_chunk").forEach { s.execute(it) } }
 
     // ---- check-in (schema v6, device only) ------------------------------------------------------------------------
@@ -253,7 +245,7 @@ class SqlCareStore internal constructor(
         } catch (e: Exception) {
             throw PersistenceException("plan", e)
         }
-        val nextSnapshot = CareEngine.snapshot(transition.state)
+        val nextSnapshot = CareEngine.snapshot(transition.state, today())
         hooks.onCommand(kind)
         commit(plan, extra)
         state = transition.state

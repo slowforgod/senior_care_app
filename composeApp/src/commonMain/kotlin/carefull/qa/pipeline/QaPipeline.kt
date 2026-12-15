@@ -23,7 +23,7 @@ import kotlinx.coroutines.withContext
 
 /** S8 port: [carefull.qa.rag.Retriever.search] in the app, a fake in tests. Blocking; may throw. */
 fun interface ChunkRetriever {
-    fun search(question: String, userConditions: Collection<String>): List<RetrievedChunk>
+    fun search(question: String): List<RetrievedChunk>
 }
 
 /** A fixed notice as shown and stored: qa-rules [code] and its current [text]. */
@@ -92,8 +92,7 @@ class PipelineNotices(private val rules: QaRules) {
  * failure before it ends without a network call (fail-closed). S1–S3 (recording, STT, confirmation) happen before
  * [ask]; S13–S14 (display, TTS, storage) consume its events.
  *
- * [userConditions] are the user's registered condition codes. They only narrow retrieval on the device and are
- * never passed to [PromptBuilder] (T-LLM-1). [work] runs the blocking classifier and Core ML calls.
+ * No user conditions take part ("내 질환" removed, 현 2026-12-14). [work] runs the blocking classifier and Core ML calls.
  */
 class QaPipeline(
     private val rules: QaRules,
@@ -102,8 +101,6 @@ class QaPipeline(
     private val prompts: PromptBuilder,
     /** Null when no relay is configured: answerable questions end in `unavailable` after the on-device steps. */
     private val answerer: LlmAnswerer?,
-    private val userConditions: () -> Collection<String>,
-    private val knownConditions: Set<String>,
     private val work: CoroutineDispatcher = Dispatchers.Default,
 ) : QuestionPipeline {
     private val notices = PipelineNotices(rules)
@@ -125,8 +122,7 @@ class QaPipeline(
 
         emit(PipelineEvent.Retrieving)
         val chunks = try {
-            val conditions = userConditions().filter { it in knownConditions }
-            withContext(work) { retriever.search(proceed.question.text, conditions) }
+            withContext(work) { retriever.search(proceed.question.text) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

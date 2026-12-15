@@ -5,12 +5,15 @@
 //                                       by the clock offset
 //   DELETE /v1/conversations/{turn_id}  one of the caller's turns (404 when it is not theirs)
 //   POST   /v1/sync/events              a batch of sync-event v1.0 (≤ 50 events, ≤ 64 KiB) → per-event status
-//   GET    /v1/sync/records             current records, tombstone fences and conditions (restore after login)
-//   GET    /v1/me/conditions            the registered condition codes
-//   PUT    /v1/me/conditions            replace them (≤ 10 codes)
+//   GET    /v1/sync/records             current records and tombstone fences (restore after login)
+//   PUT    /v1/me/conditions            accepted and ignored (204): "내 질환" was removed (현 2026-12-14) and nothing is
+//                                       stored; kept only so older installed builds, which still send it, do not retry
+//                                       it forever ahead of their dose results
 //
 // Privacy rules (reviewers check this file):
 //  - a live session is required; the legacy install token has no user and is refused (401)
+//  - member accounts only: a family account's session is 403 wrong_role (family-sharing design §4.2, AC-03)
+//  - deleting conversations also deletes the matching family alerts (design §5.2, AC-10)
 //  - every query is scoped by the session's user id
 //  - health data is read or written only for an account whose consent version the server still accepts
 //    (acceptedConsentVersions, as at login): otherwise 409 consent_version_outdated (review F11). Deletes stay allowed,
@@ -18,17 +21,13 @@
 //  - without HEALTH_DATA_KEY every route fails closed (503): nothing is written or read in plaintext
 //  - the log line is LogEntry with the route, status, latency and counts only: no bodies, user/turn/record/event ids
 
-import { healthKey, aad, blobParam, open, seal, type HealthKey } from "./crypto.ts";
+import { healthKey } from "./crypto.ts";
 import { deleteAllCheckinSummaries, deleteAllTurns, deleteTurn, listTurns } from "./history.ts";
 import { applyEvent, parseSyncBody, snapshot, SYNC_LIMITS, type SyncStatus } from "./sync.ts";
 import { consentAccepted, findSession } from "./auth.ts";
+import { deleteFamilyRecordsForTurn, deleteFamilyRecordsUpTo } from "./family.ts";
 import { sha256Hex, type Deps, type Env, type LogEntry } from "./worker.ts";
 
-export const CONDITIONS_PURPOSE = "user_conditions";
-export const CONDITION_LIMITS = { maxCodes: 10, maxBodyBytes: 1024 } as const;
-/** Condition codes are topic ids such as "hypertension"; the shape is checked, not a list (a bundle change must not
- *  make a stored set unreadable). */
-const CONDITION_CODE = /^[a-z_]{1,40}$/; // as the app's SqlQaCodec, so a restored set always loads
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 const RETRY_AFTER_SECONDS = 60;
 const EPOCH_MS = /^(0|[1-9][0-9]{0,15})$/;
@@ -40,7 +39,8 @@ type DataErrorCode =
   | "upstream_error"
   | "not_found"
   | "payload_too_large"
-  | "consent_version_outdated";
+  | "consent_version_outdated"
+  | "wrong_role";
 
 /** The route a path belongs to, or null when it is not a data route. */
 export function dataRoute(pathname: string): { route: string; turnId?: string } | null {
@@ -57,7 +57,7 @@ const METHODS: Record<string, string> = {
   conversation: "DELETE",
   sync_events: "POST",
   sync_records: "GET",
-  conditions: "GET,PUT",
+  conditions: "PUT",
 };
 
 export async function handleDataRoute(request: Request, env: Env, deps: Deps, target: { route: string; turnId?: string }): Promise<Response> {
@@ -99,6 +99,7 @@ export async function handleDataRoute(request: Request, env: Env, deps: Deps, ta
   try {
     const session = await findSession(request, env, deps.now());
     if (session === null) return fail(401, "unauthorized");
+    if (session.role !== "member") return fail(403, "wrong_role");
     const userId = session.userId;
     const { success } = await env.DATA_RATE_LIMITER.limit({ key: await sha256Hex(userId) });
     if (!success) return fail(429, "rate_limited");
@@ -112,6 +113,8 @@ export async function handleDataRoute(request: Request, env: Env, deps: Deps, ta
           counts.deleted = await deleteAllTurns(db, userId, cutoff);
           // docs/checkin-plan.md Q4: "delete all" also takes the check-in summaries, up to the same cutoff
           counts.checkin_deleted = await deleteAllCheckinSummaries(db, userId, cutoff);
+          // family sharing: alerts detected up to the cutoff (late arrivals included)
+          counts.family_deleted = await deleteFamilyRecordsUpTo(db, userId, cutoff);
           return ok(204, null);
         }
         const { turns, unreadable } = await listTurns(db, key, userId, deps.now());
@@ -122,7 +125,10 @@ export async function handleDataRoute(request: Request, env: Env, deps: Deps, ta
       case "conversation": {
         const deleted = await deleteTurn(db, userId, target.turnId!);
         counts.deleted = deleted ? 1 : 0;
-        return deleted ? ok(204, null) : fail(404, "not_found");
+        // Runs even without a turn (older than 7 days, or a device-detected emergency that never had one; review F5).
+        const familyDeleted = await deleteFamilyRecordsForTurn(db, userId, target.turnId!);
+        counts.family_deleted = familyDeleted;
+        return deleted || familyDeleted > 0 ? ok(204, null) : fail(404, "not_found");
       }
       case "sync_events": {
         const body = await readJsonBody(request, SYNC_LIMITS.maxBodyBytes);
@@ -141,55 +147,21 @@ export async function handleDataRoute(request: Request, env: Env, deps: Deps, ta
       }
       case "sync_records": {
         const snap = await snapshot(db, key, userId);
-        const conditions = await readConditions(db, key, userId);
         counts.records = snap.records.length;
         counts.tombstones = snap.tombstones.length;
-        const unreadable = snap.unreadable + (conditions === null ? 1 : 0);
-        if (unreadable > 0) counts.unreadable = unreadable;
-        return ok(200, { records: snap.records, tombstones: snap.tombstones, conditions: conditions ?? [] });
+        if (snap.unreadable > 0) counts.unreadable = snap.unreadable;
+        // `conditions` stays, always empty: older installed builds read it as a required array (현 2026-12-14)
+        return ok(200, { records: snap.records, tombstones: snap.tombstones, conditions: [] });
       }
-      case "conditions": {
-        if (request.method === "GET") {
-          const codes = await readConditions(db, key, userId);
-          if (codes === null) counts.unreadable = 1;
-          return ok(200, { codes: codes ?? [] });
-        }
-        const body = await readJsonBody(request, CONDITION_LIMITS.maxBodyBytes);
-        if (body === "too_large") return fail(413, "payload_too_large");
-        const codes = body === null ? null : parseConditions(body);
-        if (codes === null) return fail(400, "bad_request");
-        const enc = await seal(key, aad(CONDITIONS_PURPOSE, userId, "codes"), JSON.stringify({ codes }));
-        await db
-          .prepare(
-            `INSERT INTO user_conditions (user_id, updated_at, key_version, enc) VALUES (?, ?, ?, ?)
-             ON CONFLICT(user_id) DO UPDATE SET updated_at = excluded.updated_at, key_version = excluded.key_version, enc = excluded.enc`,
-          )
-          .bind(userId, deps.now(), key.version, blobParam(enc))
-          .run();
-        counts.codes = codes.length;
-        return ok(200, { codes });
-      }
+      case "conditions":
+        // older installed builds only: the body is not read and nothing is stored (현 2026-12-14)
+        return ok(204, null);
     }
     return fail(404, "not_found");
   } catch {
     // D1, decryption or a concurrent write: nothing from the error is logged or returned. Events applied before the
     // failure have receipts, so the app's resend of the whole batch is answered `duplicate` for them.
     return fail(503, "upstream_error");
-  }
-}
-
-/** The stored codes ([] when none), or null when the stored row does not decrypt (counted by the caller). */
-async function readConditions(db: D1Database, key: HealthKey, userId: string): Promise<string[] | null> {
-  const row = await db
-    .prepare("SELECT key_version, enc FROM user_conditions WHERE user_id = ?")
-    .bind(userId)
-    .first<{ key_version: number; enc: unknown }>();
-  if (row === null) return [];
-  try {
-    const parsed = JSON.parse(await open(key, row.key_version, aad(CONDITIONS_PURPOSE, userId, "codes"), row.enc)) as { codes: string[] };
-    return parsed.codes;
-  } catch {
-    return null;
   }
 }
 
@@ -206,24 +178,6 @@ export function deleteCutoff(params: URLSearchParams, serverNow: number): number
   if (keys.length !== 2 || before === null || sentAt === null || !EPOCH_MS.test(before) || !EPOCH_MS.test(sentAt)) return null;
   if (Number(before) > Number(sentAt)) return null;
   return Number(before) + (serverNow - Number(sentAt));
-}
-
-/** `{"codes":[…]}`: ≤ 10 distinct codes of the topic-id shape, and nothing else. */
-export function parseConditions(raw: string): string[] | null {
-  let body: unknown;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
-  const keys = Object.keys(body);
-  if (keys.length !== 1 || keys[0] !== "codes") return null;
-  const codes = (body as { codes: unknown }).codes;
-  if (!Array.isArray(codes) || codes.length > CONDITION_LIMITS.maxCodes) return null;
-  if (!codes.every((c) => typeof c === "string" && CONDITION_CODE.test(c))) return null;
-  if (new Set(codes).size !== codes.length) return null;
-  return [...(codes as string[])].sort();
 }
 
 /**

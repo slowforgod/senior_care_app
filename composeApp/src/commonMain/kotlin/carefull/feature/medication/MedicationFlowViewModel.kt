@@ -11,12 +11,17 @@ import carefull.domain.alarm.AlarmSetting
 import carefull.domain.alarm.DEFAULT_ALARM_OFFSET_MINUTES
 import carefull.domain.alarm.DomainValidationException
 import carefull.domain.care.CareSnapshot
+import carefull.data.engine.derivedUuid
 import carefull.domain.care.DeleteAllCommand
+import carefull.domain.care.DeleteScheduleCommand
+import carefull.domain.care.MAX_RUNNING_SCHEDULES
+import carefull.domain.care.ScheduleId
 import carefull.domain.care.MutationResult
 import carefull.domain.care.PersistenceException
 import carefull.domain.care.RecordResultCommand
 import carefull.domain.care.RejectionReason
 import carefull.domain.care.SaveScheduleCommand
+import carefull.domain.care.ScheduleView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,6 +70,12 @@ enum class UiMessage {
 
     /** The pressed result is already the recorded one: nothing is written again (the message names it). */
     AlreadyTaken, AlreadySkipped, AlreadyUnsure,
+
+    /** Five schedules are running already (D7): the engine refused a sixth. */
+    ScheduleLimit,
+
+    /** "이 일정 알람 지우기" done / not done (the records already kept stay). */
+    ScheduleDeleted, ScheduleDeleteFailed,
 }
 
 /** Most doses a day the editor offers (현 2026-12-07: 먼저 하루 복용 횟수를 고른다). */
@@ -96,6 +107,10 @@ data class MedicationUiState(
     /** "알림받을 시간" as typed, one entry per dose; null until touched (see [doseCount]). */
     val timeInputs: List<String>? = null,
     val snapshot: CareSnapshot = CareSnapshot.Empty,
+    /** The schedule the editor draft changes; null = a new schedule (design §6). */
+    val editing: ScheduleId? = null,
+    /** The schedule whose "이 일정 알람 지우기" waits for its confirmation. */
+    val deletingSchedule: ScheduleId? = null,
     val selectedOccurrenceId: String? = null,
     val isSaving: Boolean = false,
     val confirmingDelete: Boolean = false,
@@ -131,6 +146,7 @@ class MedicationFlowViewModel(
     private var pendingSave: SaveScheduleCommand? = null
     private var pendingResult: RecordResultCommand? = null
     private var pendingDelete: DeleteAllCommand? = null
+    private var pendingScheduleDelete: DeleteScheduleCommand? = null
 
     // The first committed snapshot fills the editor once (a relaunched app must show what was saved) and only then
     // enables the editor, results and delete; later snapshots only update the projection, never the user's draft.
@@ -173,11 +189,11 @@ class MedicationFlowViewModel(
 
     /** Doses a day as the screen shows it: the user's choice, else the saved alarm times, else 1. */
     fun doseCountOf(s: MedicationUiState = mutableState.value): Int =
-        (s.doseCount ?: savedTimes(s.snapshot).size).coerceIn(1, MAX_DOSES_PER_DAY)
+        (s.doseCount ?: savedTimes(s).size).coerceIn(1, MAX_DOSES_PER_DAY)
 
     /** "알림받을 시간" as the screen shows them: typed ones, else the saved alarm times, else one empty entry. */
     fun timesOf(s: MedicationUiState = mutableState.value): List<String> =
-        s.timeInputs ?: savedTimes(s.snapshot).ifEmpty { listOf("") }
+        s.timeInputs ?: savedTimes(s).ifEmpty { listOf("") }
 
     /** Choosing the number of doses first; times beyond it are dropped. */
     fun onDoseCountChanged(count: Int) = editDraft { s ->
@@ -197,13 +213,8 @@ class MedicationFlowViewModel(
         if (times.size >= count) s else s.copy(doseCount = count, timeInputs = times + "")
     }
 
-    /** The saved alarms as sorted distinct `HH:mm` times (a meal-relative alarm is shown by the time it rings). */
-    private fun savedTimes(snap: CareSnapshot): List<String> {
-        val meals = snap.meals.associate { it.slot to it.localTime }
-        return snap.alarms.mapNotNull { a ->
-            try { NotificationPlanner.timeOfDay(a.setting, meals) } catch (e: DomainValidationException) { null }
-        }.map(::formatTime).distinct().sorted()
-    }
+    /** The edited schedule's alarms as sorted distinct `HH:mm` times (a meal-relative alarm is shown by the time it rings). */
+    private fun savedTimes(s: MedicationUiState): List<String> = editedSchedule(s)?.let { scheduleAlarmTimes(s.snapshot, it) }.orEmpty()
 
     fun onMealChanged(slot: MealSlot, text: String) = editDraft { it.copy(mealInputs = it.mealInputs + (slot to text)) }
     fun onAlarmModeChanged(mode: AlarmMode) = editDraft { it.copy(alarmMode = mode, alarmReviewNeeded = false) }
@@ -216,16 +227,53 @@ class MedicationFlowViewModel(
         mutableState.update { change(it).copy(success = null, error = null) }
     }
 
-    /** Saved meals as `HH:mm` and the saved alarms as the single mode/offset (or fixed time) the editor can express. */
-    private fun hydrate(state: MedicationUiState, snap: CareSnapshot): MedicationUiState {
-        val period = snap.period
+    /** First snapshot: today as the start and the saved meal times (the draft of a new schedule starts from [startNewSchedule]). */
+    private fun hydrate(state: MedicationUiState, snap: CareSnapshot): MedicationUiState =
+        state.copy(periodStart = state.today, mealInputs = snap.meals.associate { it.slot to formatTime(it.localTime) })
+
+    /**
+     * The draft of a new schedule (design §6 "새 복약 일정 추가"): today, no end, one dose with an empty time. False when five
+     * schedules are running already (the screen shows no add button then; the message is for any other caller).
+     */
+    fun startNewSchedule(): Boolean {
+        val current = mutableState.value
+        if (!current.isWritable()) return false
+        if (runningScheduleCount(current.snapshot) >= MAX_RUNNING_SCHEDULES) {
+            mutableState.update { it.copy(success = null, error = UiMessage.ScheduleLimit) }
+            return false
+        }
+        pendingSave = null
+        mutableState.update {
+            it.copy(
+                editing = null, periodStart = it.today ?: clock.now().toLocalDateTime(zone).date, periodDaysText = "", noEndDate = true,
+                mealInputs = emptyMap(), alarmMode = AlarmMode.After, offsetText = DEFAULT_ALARM_OFFSET_MINUTES.toString(), fixedTimeText = "",
+                doseCount = 1, timeInputs = listOf(""), alarmReviewNeeded = false, success = null, error = null,
+            )
+        }
+        return true
+    }
+
+    /** The draft of "고치기": what schedule [id] saved (period, alarm times); false when it is not in the list any more. */
+    fun startEditing(id: ScheduleId): Boolean {
+        val current = mutableState.value
+        if (!current.isWritable()) return false
+        val schedule = current.snapshot.schedules.firstOrNull { it.id == id } ?: return false
+        pendingSave = null
+        mutableState.update { draftOf(it.copy(editing = id, doseCount = null, timeInputs = null, alarmReviewNeeded = false, success = null, error = null), schedule) }
+        return true
+    }
+
+    /** Saved meals as `HH:mm` and the schedule's alarms as the single mode/offset (or fixed time) the editor can express. */
+    private fun draftOf(state: MedicationUiState, schedule: ScheduleView): MedicationUiState {
+        val snap = state.snapshot
+        val period = schedule.period
         val withPeriod = if (period == null) state.copy(periodStart = state.today) else state.copy(
             periodStart = period.startDate,
             noEndDate = period.endDate == null,
             periodDaysText = period.endDate?.let { (period.startDate.daysUntil(it) + 1).toString() } ?: "",
         )
         val withMeals = withPeriod.copy(mealInputs = snap.meals.associate { it.slot to formatTime(it.localTime) })
-        val settings = snap.alarms.map { it.setting }
+        val settings = schedule.alarms.map { it.setting }
         val relative = settings.filterIsInstance<AlarmSetting.Relative>()
         val fixed = settings.filterIsInstance<AlarmSetting.Fixed>()
         return when {
@@ -242,8 +290,16 @@ class MedicationFlowViewModel(
         }
     }
 
-    private fun usesTimes(s: MedicationUiState) = s.doseCount != null || s.timeInputs != null ||
-        (s.snapshot.alarms.size > 1 && s.snapshot.alarms.all { it.setting is AlarmSetting.Fixed })
+    /** Schedules whose end date is not before today (D7 counts these). */
+    fun runningScheduleCount(snap: CareSnapshot): Int = snap.schedules.count { !it.ended }
+
+    private fun usesTimes(s: MedicationUiState): Boolean {
+        val alarms = editedSchedule(s)?.alarms.orEmpty()
+        return s.doseCount != null || s.timeInputs != null || (alarms.size > 1 && alarms.all { it.setting is AlarmSetting.Fixed })
+    }
+
+    /** The schedule the editor draft changes, or null for a new one. */
+    private fun editedSchedule(s: MedicationUiState): ScheduleView? = s.editing?.let { id -> s.snapshot.schedules.firstOrNull { it.id == id } }
 
     private fun MedicationUiState.isWritable() = hydrated && !storageUnavailable
 
@@ -267,7 +323,15 @@ class MedicationFlowViewModel(
         }
         pendingSave = command
         run(
-            onResult = { r -> handle(r, UiMessage.SaveSucceeded, UiMessage.SaveFailed) { pendingSave = null; syncAlarmsAfterSave() } },
+            onResult = { r ->
+                handle(r, UiMessage.SaveSucceeded, UiMessage.SaveFailed, rejectedMessage = { if (it.code == "schedule_limit") UiMessage.ScheduleLimit else null }) {
+                    pendingSave = null
+                    // a new schedule has its id now: a further save of the same draft changes it instead of adding another
+                    val saved = command.scheduleId ?: ScheduleId.Id(derivedUuid(command.operationId, "schedule"))
+                    mutableState.update { it.copy(editing = saved) }
+                    syncAlarmsAfterSave()
+                }
+            },
             onFailure = UiMessage.SaveFailed,
         ) { repository.saveSchedule(command) }
     }
@@ -297,6 +361,40 @@ class MedicationFlowViewModel(
         ) { repository.recordResult(command) }
     }
 
+    /** "이 일정 알람 지우기": asks first (the dialog text is the screen's). Nothing is written yet. */
+    fun requestDeleteSchedule(id: ScheduleId) {
+        val current = mutableState.value
+        if (!current.isWritable() || current.snapshot.schedules.none { it.id == id }) return
+        mutableState.update { it.copy(deletingSchedule = id, success = null, error = null) }
+    }
+
+    fun cancelDeleteSchedule() = mutableState.update { it.copy(deletingSchedule = null) }
+
+    /**
+     * Deletes the schedule's alarms (its answered or past doses stay as records, D2). The requests are rebuilt and the
+     * already delivered notifications of the slots only this schedule had are removed.
+     */
+    fun confirmDeleteSchedule() {
+        val current = mutableState.value
+        val id = current.deletingSchedule ?: return
+        if (current.isSaving || !current.isWritable()) return
+        val slots = NotificationPlanner.exclusiveSlotKeys(current.snapshot, id, clock.now(), zone)
+        val command = pendingScheduleDelete?.takeIf { it.scheduleId == id && it.expectedGeneration == current.snapshot.generation }
+            ?: DeleteScheduleCommand(ids.newId(), current.snapshot.generation, clock.now(), id)
+        pendingScheduleDelete = command
+        run(
+            onResult = { r ->
+                mutableState.update { it.copy(deletingSchedule = null) }
+                handle(r, UiMessage.ScheduleDeleted, UiMessage.ScheduleDeleteFailed) {
+                    pendingScheduleDelete = null
+                    mutableState.update { if (it.editing == id) it.copy(editing = null) else it }
+                    syncAlarmsAfterScheduleDelete(slots)
+                }
+            },
+            onFailure = UiMessage.ScheduleDeleteFailed,
+        ) { repository.deleteSchedule(command) }
+    }
+
     fun requestDeleteAll() {
         if (!mutableState.value.isWritable()) return
         mutableState.update { it.copy(confirmingDelete = true) }
@@ -319,6 +417,7 @@ class MedicationFlowViewModel(
                         it.copy(
                             mealInputs = emptyMap(), alarmMode = AlarmMode.After, offsetText = DEFAULT_ALARM_OFFSET_MINUTES.toString(),
                             fixedTimeText = "", doseCount = null, timeInputs = null, alarmReviewNeeded = false, selectedOccurrenceId = null, confirmingDelete = false,
+                            editing = null, deletingSchedule = null,
                             periodStart = clock.now().toLocalDateTime(zone).date, periodDaysText = "", noEndDate = true,
                         )
                     }
@@ -329,6 +428,20 @@ class MedicationFlowViewModel(
     }
 
     // ---- internals --------------------------------------------------------------------------------------------
+
+    private fun syncAlarmsAfterScheduleDelete(slotKeys: Set<String>) {
+        val coordinator = alarms ?: return
+        scope.launch {
+            val permission = try {
+                coordinator.afterScheduleDeleted(slotKeys)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@launch
+            }
+            mutableState.update { it.copy(notificationsDenied = permission == NotificationPermission.Denied) }
+        }
+    }
 
     private fun syncAlarmsAfterSave() {
         val coordinator = alarms ?: return
@@ -370,14 +483,21 @@ class MedicationFlowViewModel(
                 pendingSave = null
                 pendingResult = null
                 pendingDelete = null
-                mutableState.update { it.copy(storageUnavailable = true, success = null, error = UiMessage.StorageUnavailable, confirmingDelete = false) }
+                pendingScheduleDelete = null
+                mutableState.update { it.copy(storageUnavailable = true, success = null, error = UiMessage.StorageUnavailable, confirmingDelete = false, deletingSchedule = null) }
             } finally {
                 mutableState.update { it.copy(isSaving = false) }
             }
         }
     }
 
-    private fun handle(result: MutationResult, ok: UiMessage, failed: UiMessage, onSuccess: () -> Unit) {
+    private fun handle(
+        result: MutationResult,
+        ok: UiMessage,
+        failed: UiMessage,
+        rejectedMessage: (MutationResult.Rejected) -> UiMessage? = { null },
+        onSuccess: () -> Unit,
+    ) {
         when (result) {
             is MutationResult.Success -> {
                 onSuccess()
@@ -388,8 +508,9 @@ class MedicationFlowViewModel(
                 pendingSave = null
                 pendingResult = null
                 pendingDelete = null
+                pendingScheduleDelete = null
                 mutableState.update {
-                    it.copy(success = null, error = if (result.reason == RejectionReason.GenerationMismatch) UiMessage.Stale else failed)
+                    it.copy(success = null, error = rejectedMessage(result) ?: if (result.reason == RejectionReason.GenerationMismatch) UiMessage.Stale else failed)
                 }
             }
         }
@@ -438,14 +559,25 @@ class MedicationFlowViewModel(
             start.plus(days - 1, DateTimeUnit.DAY)
         }
         return Built.Ok(
-            SaveScheduleCommand(ids.newId(), s.snapshot.generation, now, today, zone, meals, alarms, MedicationPeriod(start, end)),
+            SaveScheduleCommand(
+                ids.newId(), s.snapshot.generation, now, today, zone, meals, alarms, MedicationPeriod(start, end), s.editing,
+            ),
         )
     }
+}
 
-    private fun parseTime(text: String): LocalTime? {
-        val m = Regex("^([0-9]{1,2}):([0-9]{2})$").matchEntire(text.trim()) ?: return null
-        val h = m.groupValues[1].toInt()
-        val min = m.groupValues[2].toInt()
-        return if (h in 0..23 && min in 0..59) LocalTime(h, min) else null
-    }
+/** `H:mm` / `HH:mm` (what the time fields hold) as a time; null when it is not one. */
+internal fun parseTime(text: String): LocalTime? {
+    val m = Regex("^([0-9]{1,2}):([0-9]{2})$").matchEntire(text.trim()) ?: return null
+    val h = m.groupValues[1].toInt()
+    val min = m.groupValues[2].toInt()
+    return if (h in 0..23 && min in 0..59) LocalTime(h, min) else null
+}
+
+/** The schedule's alarms as sorted distinct `HH:mm` times (a meal-relative alarm is shown by the time it rings). */
+fun scheduleAlarmTimes(snap: CareSnapshot, schedule: ScheduleView): List<String> {
+    val meals = snap.meals.associate { it.slot to it.localTime }
+    return schedule.alarms.mapNotNull { a ->
+        try { NotificationPlanner.timeOfDay(a.setting, meals) } catch (e: DomainValidationException) { null }
+    }.map { it.hour.toString().padStart(2, '0') + ":" + it.minute.toString().padStart(2, '0') }.distinct().sorted()
 }

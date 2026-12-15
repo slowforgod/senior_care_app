@@ -136,7 +136,7 @@ MVP §6.9.1-4…9: text rules, de-identification, RAG and output checks run on t
 in worker.ts (all routes), which Kakao sessions replace later.
 
 Request (JSON, no other key): `{"request_id": uuid, "question": "<1-1000 chars>", "history"?: [{"question", "answer":
-[sentences]}] (≤4, last 2 used), "conditions"?: [topic codes] (narrow retrieval only, never sent upstream),
+[sentences]}] (≤4, last 2 used), "conditions"?: [≤10 strings] (older builds only: shape-checked and ignored; "내 질환" removed 2026-12-14),
 "symptom_follow_up"?: bool}`.
 
 Response: the `/v1/chat` SSE framing; every `delta` is one complete, already checked NDJSON line + `\n`, then
@@ -221,3 +221,21 @@ without the table they fail (withdrawal and delete-all return errors, the cron p
 3. Only then `npx wrangler deploy` this Worker.
 4. Then ship the app build that sends `/v1/checkin/reply` and the consent version `2026-12-08-draft`.
 Rollback: redeploy the previous Worker; the extra table is harmless to it.
+
+### "내 질환" removal (현 2026-12-14; nothing here is done by the branch)
+The Worker no longer reads or writes `user_conditions`: `GET /v1/sync/records` always answers `"conditions": []` and
+`PUT /v1/me/conditions` answers 204 without reading the body (older installed builds still send it and read the field;
+`GET /v1/me/conditions` is gone). `migrations/0005_drop_user_conditions.sql` drops the table (0004 belongs to the pending
+family-sharing branch; wrangler applies every unapplied file by name, so the migrations can be applied in either order).
+The code merge is not test-clean on its own: after merging the family-sharing branch (`claude/loving-hopper-38528b`),
+`test/family.test.ts` (AC-03, "a family session is 403 wrong_role on every member route") fails until you
+- drop `["GET", "/v1/me/conditions"]` from `memberRoutes` (the route is gone, so it answers 405, not 403);
+- drop `"user_conditions"` from the "nothing was written" table list (0005 drops the table);
+- keep `["PUT", "/v1/me/conditions", ...]`: the role check runs first, so a family session still gets 403 `wrong_role`.
+With those edits the merged relay passes (`npm test` 207 pass / 0 fail / 8 skipped, `tsc --noEmit` clean; checked
+on a throwaway merge tree, 2026-12-14). The previous Worker reads
+the table on restore and deletes from it on withdrawal, so:
+1. On 현's go, `npx wrangler deploy` this Worker first.
+2. Then `npx wrangler d1 migrations apply carefull --remote` (drops `user_conditions`).
+Rollback after step 2: the previous Worker fails restore and withdrawal without the table; redeploy this Worker or
+recreate the empty table (`0002_cloud_history.sql` definition).

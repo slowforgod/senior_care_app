@@ -1,5 +1,6 @@
 // cloud-history (harness/02-architecture/carefull-cloud-history-2026-12-06/design.md): encryption, conversation routes,
-// the daily purge, sync-event apply rules over the contract fixtures, restore, conditions, withdrawal, limits and logs.
+// the daily purge, sync-event apply rules over the contract fixtures, restore, the ignored conditions route, withdrawal,
+// limits and logs.
 // FakeD1 applies the real migrations (0001 + 0002).
 
 import { test } from "node:test";
@@ -8,7 +9,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createDecipheriv, createHash, createHmac, hkdfSync } from "node:crypto";
 import { aad, ENCRYPTION_INFO, FINGERPRINT_INFO, healthKey, open, seal } from "../src/crypto.ts";
 import { purgeExpiredTurns, runDailyPurge, storeCheckinSummary, storeTurn, TURN_RETENTION_MS } from "../src/history.ts";
-import { canonicalBody, parseSyncBody, validateEvent } from "../src/sync.ts";
+import { canonicalBody, encodeEvent, parseSyncBody, validateEvent } from "../src/sync.ts";
 import { deleteCutoff } from "../src/data.ts";
 import { parseStrict } from "../src/strict-json.ts";
 import { ACCEPTED_CONSENT_VERSIONS, USER_DATA_TABLES, deleteUserData } from "../src/auth.ts";
@@ -167,7 +168,7 @@ test("conversations: a queued delete-all removes only turns up to the device's d
   let r = await s.call("DELETE", `/v1/conversations?before=${before}&sent_at=${sentAt}`);
   assert.equal(r.status, 204);
   assert.deepEqual((await s.call("GET", "/v1/conversations")).body.turns.map((t: { turn_id: string }) => t.turn_id), [TURN_B]);
-  assert.deepEqual(s.logs.at(-2)!.counts, { deleted: 1, checkin_deleted: 0 });
+  assert.deepEqual(s.logs.at(-2)!.counts, { deleted: 1, checkin_deleted: 0, family_deleted: 0 });
   for (const q of ["?before=1", "?before=x&sent_at=1", "?before=5&sent_at=4", "?before=1&sent_at=2&x=1", "?all=1", "?before=-1&sent_at=2"]) {
     r = await s.call("DELETE", `/v1/conversations${q}`);
     assert.equal(r.status, 400, q);
@@ -189,7 +190,7 @@ test("purge: the daily job deletes turns at or past 7 days in pages and logs onl
 
   const logs: LogEntry[] = [];
   await runDailyPurge({ DB: d1 }, () => NOW + 2, (e) => logs.push(e));
-  assert.deepEqual(logs, [{ status: 200, latency_ms: 0, outcome: "done", credits: null, upstream_status: null, route: "cron:purge", counts: { deleted: 1, checkin_deleted: 0 } }]);
+  assert.deepEqual(logs, [{ status: 200, latency_ms: 0, outcome: "done", credits: null, upstream_status: null, route: "cron:purge", counts: { deleted: 1, checkin_deleted: 0, family_alerts_deleted: 0, family_invites_deleted: 0, family_code_counters_deleted: 0 } }]);
   db.failing = true;
   await runDailyPurge({ DB: d1 }, () => NOW, (e) => logs.push(e));
   assert.equal(logs.at(-1)!.outcome, "upstream_error");
@@ -202,9 +203,9 @@ const fixtureFiles = (kind: "valid" | "invalid") => readdirSync(new URL(`${kind}
 const fixture = (kind: "valid" | "invalid", f: string) => readFileSync(new URL(`${kind}/${f}`, FIXTURES), "utf8");
 
 test("sync contract: every valid fixture validates, every invalid one is rejected (as the app's codec)", () => {
-  assert.equal(fixtureFiles("valid").length, 16);
+  assert.equal(fixtureFiles("valid").length, 22);
   for (const f of fixtureFiles("valid")) assert.notEqual(validateEvent(parseStrict(fixture("valid", f))), null, f);
-  assert.equal(fixtureFiles("invalid").length, 50);
+  assert.equal(fixtureFiles("invalid").length, 61);
   for (const f of fixtureFiles("invalid")) {
     const text = fixture("invalid", f);
     let tree;
@@ -241,6 +242,74 @@ function event(n: number, record: number, revision: number, payload: Record<stri
 const TAKEN = { type: "medication_result", scheduled_at: "2026-12-06T08:30:00+09:00", system_status: "responded", user_result: "taken" };
 const SKIPPED = { ...TAKEN, user_result: "skipped" };
 const MEAL = { type: "meal_time", meal_slot: "breakfast", local_time: "08:00", time_zone: "Asia/Seoul" };
+
+// multi-schedule (2026-12-11): schedule_id / schedule_no are optional additive v1.0 fields (design §3, C2–C4)
+test("sync contract: schedule fields — canonical vectors equal the app's SyncEventCanonical (C2)", () => {
+  // the same strings ContractFixtureTest pins (computed independently with Python json sort_keys)
+  const goldens: Record<string, string> = {
+    "17-medication-period-schedule.json":
+      '{"occurred_at":"1791360000.000000000","operation":"upsert","payload":{"end_date":"2026-12-15","schedule_id":"5c1d0a2e-7b3f-4c9a-8e21-0f6d4b8a9c10",' +
+      '"schedule_no":2,"start_date":"2026-12-11","time_zone":"Asia/Seoul","type":"medication_period"},"record_id":"22222222-2222-4222-8222-222222222222","revision":1,"schema_version":"1.0"}',
+    "18-alarm-fixed-schedule.json":
+      '{"occurred_at":"1791360000.000000000","operation":"upsert","payload":{"alarm_type":"fixed_time","local_time":"08:00","schedule_id":"5c1d0a2e-7b3f-4c9a-8e21-0f6d4b8a9c10",' +
+      '"time_zone":"Asia/Seoul","type":"alarm_setting"},"record_id":"22222222-2222-4222-8222-222222222222","revision":1,"schema_version":"1.0"}',
+    "19-medication-responded-schedule.json":
+      '{"occurred_at":"1791360000.000000000","operation":"upsert","payload":{"schedule_id":"5c1d0a2e-7b3f-4c9a-8e21-0f6d4b8a9c10","scheduled_at":"1797030000.000000000",' +
+      '"system_status":"responded","type":"medication_result","user_result":"taken"},"record_id":"22222222-2222-4222-8222-222222222222","revision":2,"schema_version":"1.0"}',
+  };
+  for (const [f, body] of Object.entries(goldens)) assert.equal(canonicalBody(validateEvent(parseStrict(fixture("valid", f)))!), body, f);
+});
+
+test("sync contract: events without schedule fields keep their canonical body byte for byte (C3)", () => {
+  // pinned before multi-schedule (same strings as ContractFixtureTest.canonicalBodyAndFingerprintMatchIndependentGoldens)
+  const before: Record<string, string> = {
+    "01-meal-time-breakfast.json":
+      '{"occurred_at":"1791360000.000000000","operation":"upsert","payload":{"local_time":"08:00","meal_slot":"breakfast","time_zone":"Asia/Seoul","type":"meal_time"},' +
+      '"record_id":"22222222-2222-4222-8222-222222222222","revision":1,"schema_version":"1.0"}',
+    "07-medication-responded-taken.json":
+      '{"occurred_at":"1791360000.000000000","operation":"upsert","payload":{"scheduled_at":"1791325800.000000000","system_status":"responded","type":"medication_result",' +
+      '"user_result":"taken"},"record_id":"22222222-2222-4222-8222-222222222222","revision":2,"schema_version":"1.0"}',
+    "12-delete-tombstone.json":
+      '{"occurred_at":"1791360000.000000000","operation":"delete_tombstone","payload":null,"record_id":"22222222-2222-4222-8222-222222222222","revision":3,"schema_version":"1.0"}',
+  };
+  for (const [f, body] of Object.entries(before)) assert.equal(canonicalBody(validateEvent(parseStrict(fixture("valid", f)))!), body, f);
+  // the same period without its schedule fields is exactly the old period body
+  const withSchedule = validateEvent(parseStrict(fixture("valid", "17-medication-period-schedule.json")))!;
+  const { schedule_id: _id, schedule_no: _no, ...plain } = withSchedule.payload as Record<string, unknown>;
+  const old = validateEvent(parseStrict(JSON.stringify({ ...JSON.parse(fixture("valid", "17-medication-period-schedule.json")), payload: plain })))!;
+  assert.ok(canonicalBody(old).includes('"payload":{"end_date":"2026-12-15","start_date":"2026-12-11","time_zone":"Asia/Seoul","type":"medication_period"}'));
+  assert.ok(!encodeEvent(old).includes("schedule"));
+});
+
+test("sync contract: encodeEvent(validateEvent(x)) keeps every field of every valid fixture, schedule_id included (C4)", () => {
+  for (const f of fixtureFiles("valid")) {
+    const original = JSON.parse(fixture("valid", f));
+    const stored = JSON.parse(encodeEvent(validateEvent(parseStrict(fixture("valid", f)))!));
+    assert.deepEqual(stored, original, f);
+  }
+});
+
+test("sync apply: schedule fields survive encryption and come back unchanged on restore (C4, design F2)", async () => {
+  const s = await setup();
+  const SID = "5c1d0a2e-7b3f-4c9a-8e21-0f6d4b8a9c10";
+  const period = { type: "medication_period", start_date: "2026-12-11", time_zone: "Asia/Seoul", schedule_id: SID, schedule_no: 2 };
+  const alarm = { type: "alarm_setting", alarm_type: "fixed_time", local_time: "08:00", time_zone: "Asia/Seoul", schedule_id: SID };
+  const dose = { ...TAKEN, schedule_id: SID };
+  const legacyAlarm = { type: "alarm_setting", alarm_type: "fixed_time", local_time: "08:00", time_zone: "Asia/Seoul" };
+  const sent = [event(1, 1, 1, period), event(2, 2, 1, alarm), event(3, 3, 1, dose), event(4, 4, 1, legacyAlarm)];
+  const r = await s.call("POST", "/v1/sync/events", { events: sent });
+  assert.deepEqual(r.body.results.map((x: { status: string }) => x.status), ["applied", "applied", "applied", "applied"]);
+  for (const row of s.db.raw.prepare("SELECT enc FROM care_records").all() as { enc: Uint8Array }[]) {
+    assert.ok(!Buffer.from(row.enc).includes(Buffer.from(SID)), "the schedule id is inside the encrypted body only");
+  }
+  const restored = await s.call("GET", "/v1/sync/records");
+  assert.deepEqual(restored.body.records, sent, "same records, schedule fields included; the legacy alarm still has none");
+  // an invalid schedule field is refused per event, nothing stored
+  const bad = await s.call("POST", "/v1/sync/events", {
+    events: [event(5, 5, 1, { ...alarm, schedule_id: SID.toUpperCase() }), event(6, 6, 1, { ...period, schedule_no: undefined }), event(7, 7, 1, { ...MEAL, schedule_id: SID })],
+  });
+  assert.deepEqual(bad.body.results.map((x: { status: string }) => x.status), ["invalid", "invalid", "invalid"]);
+});
 
 test("sync apply: statuses follow CareEngine.applyRemote (duplicate, conflict, stale, gap, kind change, tombstone fence)", async () => {
   const s = await setup();
@@ -285,7 +354,7 @@ test("sync apply: statuses follow CareEngine.applyRemote (duplicate, conflict, s
   assert.deepEqual(other.body.results, [{ event_id: EV(1), status: "applied" }]);
 });
 
-test("sync apply: content is encrypted per record revision; restore returns current records, fences and conditions", async () => {
+test("sync apply: content is encrypted per record revision; restore returns current records and fences (conditions always [])", async () => {
   const s = await setup();
   await s.call("POST", "/v1/sync/events", { events: [event(1, 1, 1, TAKEN), event(2, 1, 2, SKIPPED), event(3, 2, 1, MEAL), event(4, 3, 1, MEAL), event(5, 3, 2, null)] });
   for (const table of ["care_records", "care_record_history"]) {
@@ -294,12 +363,13 @@ test("sync apply: content is encrypted per record revision; restore returns curr
       for (const plain of ["taken", "skipped", "breakfast", "08:00", "scheduled_at", EV(1)]) assert.ok(!raw.includes(Buffer.from(plain)), `${table} ${plain}`);
     }
   }
+  // an older build's conditions push is accepted and dropped; restore still carries the empty field it reads
   await s.call("PUT", "/v1/me/conditions", { codes: ["hypertension"] });
   const r = await s.call("GET", "/v1/sync/records");
   assert.equal(r.status, 200);
   assert.deepEqual(r.body.records, [event(2, 1, 2, SKIPPED), event(3, 2, 1, MEAL)], "current revisions only, as the app encodes them");
   assert.deepEqual(r.body.tombstones, [{ record_id: REC(3), last_revision: 2 }]);
-  assert.deepEqual(r.body.conditions, ["hypertension"]);
+  assert.deepEqual(r.body.conditions, []);
   const other = await s.call("GET", "/v1/sync/records", undefined, OTHER_TOKEN);
   assert.deepEqual(other.body, { records: [], tombstones: [], conditions: [] });
 
@@ -358,7 +428,6 @@ test("key version: rows under another version are skipped and counted; lists and
   const k = await key();
   await storeTurn(s.db.asD1(), k, SESSION_USER_ID, TURN_A, NOW - DAY, "answered", { question: "q", lines: [] });
   await s.call("POST", "/v1/sync/events", { events: [event(1, 1, 1, TAKEN), event(2, 2, 1, MEAL)] });
-  await s.call("PUT", "/v1/me/conditions", { codes: ["hypertension"] });
   // one damaged turn next to a good one
   await storeTurn(s.db.asD1(), k, SESSION_USER_ID, TURN_B, NOW, "answered", { question: "좋은 질문", lines: [] });
   s.db.raw.exec(`UPDATE conversation_turns SET enc = x'01000000000000000000000000000000000000000000000000000000' WHERE turn_id = '${TURN_A}'`);
@@ -372,10 +441,7 @@ test("key version: rows under another version are skipped and counted; lists and
   r = await s.call("GET", "/v1/sync/records");
   assert.equal(r.status, 200);
   assert.deepEqual(r.body, { records: [], tombstones: [], conditions: [] });
-  assert.deepEqual(s.logs.at(-1)!.counts, { records: 0, tombstones: 0, unreadable: 3 });
-  r = await s.call("GET", "/v1/me/conditions");
-  assert.deepEqual([r.status, r.body], [200, { codes: [] }]);
-  assert.deepEqual(s.logs.at(-1)!.counts, { unreadable: 1 });
+  assert.deepEqual(s.logs.at(-1)!.counts, { records: 0, tombstones: 0, unreadable: 2 });
   assert.equal((await s.call("GET", "/v1/conversations")).body.turns.length, 0);
 });
 
@@ -479,22 +545,18 @@ test("sync request: body shape, size and count limits; invalid events are answer
   assert.ok(pulled <= 8, `read ${pulled} chunks`);
 });
 
-// ---- conditions (AC-C01) -----------------------------------------------------------------------------------------
+// ---- conditions: removed (현 2026-12-14) ---------------------------------------------------------------------------
 
-test("conditions: PUT replaces the encrypted set, GET returns it; shape and count are checked", async () => {
+test("conditions: the table is gone; PUT from an older build is answered 204 and stores nothing; GET is not a route", async () => {
   const s = await setup();
-  assert.deepEqual((await s.call("GET", "/v1/me/conditions")).body, { codes: [] });
-  let r = await s.call("PUT", "/v1/me/conditions", { codes: ["hypertension", "diabetes"] });
-  assert.deepEqual(r.body, { codes: ["diabetes", "hypertension"] });
-  const raw = Buffer.from((s.db.raw.prepare("SELECT enc FROM user_conditions").get() as { enc: Uint8Array }).enc);
-  assert.ok(!raw.includes(Buffer.from("hypertension")));
-  r = await s.call("PUT", "/v1/me/conditions", { codes: [] });
-  assert.deepEqual((await s.call("GET", "/v1/me/conditions")).body, { codes: [] });
-  for (const bad of [{ codes: ["고혈압"] }, { codes: ["a", "a"] }, { codes: "hypertension" }, { codes: [], x: 1 }, { codes: Array.from({ length: 11 }, (_, i) => `c${i}`) }]) {
-    assert.equal((await s.call("PUT", "/v1/me/conditions", bad)).status, 400, JSON.stringify(bad));
+  const tables = (s.db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name);
+  assert.ok(!tables.includes("user_conditions"), "migrations/0005 drops user_conditions");
+  for (const body of [{ codes: ["hypertension", "diabetes"] }, { codes: [] }, { codes: ["고혈압"] }, { codes: "x", x: 1 }, JSON.stringify({ codes: ["a".repeat(2000)] })]) {
+    const r = await s.call("PUT", "/v1/me/conditions", body);
+    assert.equal(r.status, 204, JSON.stringify(body).slice(0, 40));
+    assert.equal(r.body, null, "no body");
   }
-  assert.equal((await s.call("PUT", "/v1/me/conditions", JSON.stringify({ codes: ["a".repeat(2000)] }))).status, 413);
-  assert.deepEqual((await s.call("GET", "/v1/me/conditions", undefined, OTHER_TOKEN)).body, { codes: [] });
+  assert.equal((await s.call("GET", "/v1/me/conditions")).status, 405);
   // /v1/me itself is still the auth route
   assert.equal((await s.call("GET", "/v1/me")).status, 200);
 });
@@ -507,7 +569,6 @@ const ROUTES: [string, string, unknown?][] = [
   ["DELETE", `/v1/conversations/${TURN_A}`],
   ["POST", "/v1/sync/events", { events: [event(1, 1, 1, TAKEN)] }],
   ["GET", "/v1/sync/records"],
-  ["GET", "/v1/me/conditions"],
   ["PUT", "/v1/me/conditions", { codes: ["hypertension"] }],
 ];
 
@@ -520,7 +581,7 @@ test("data routes: install token and no token are 401; no key, no limiter or no 
     for (const env of [{ HEALTH_DATA_KEY: undefined }, { HEALTH_DATA_KEY_VERSION: "x" }, { DATA_RATE_LIMITER: undefined }, { DB: undefined }]) {
       const n = await setup({ env });
       assert.equal((await n.call(method, path, body)).status, 503, `${method} ${path} ${JSON.stringify(env)}`);
-      assert.equal(n.db.count("care_records") + n.db.count("user_conditions"), 0);
+      assert.equal(n.db.count("care_records"), 0);
     }
     const limited = await setup({ allow: false });
     const r = await limited.call(method, path, body);
@@ -566,7 +627,6 @@ test("consent: data routes read or write health data only at an accepted consent
     for (const [method, path, body] of [
       ["GET", "/v1/conversations"],
       ["GET", "/v1/sync/records"],
-      ["GET", "/v1/me/conditions"],
       ["PUT", "/v1/me/conditions", { codes: ["hypertension"] }],
       ["POST", "/v1/sync/events", { events: [] }],
     ] as [string, string, unknown?][]) {
@@ -575,41 +635,67 @@ test("consent: data routes read or write health data only at an accepted consent
       assert.equal(r.body.error.code, "consent_version_outdated");
     }
   }
-  assert.equal((s.db.raw.prepare("SELECT COUNT(*) AS n FROM user_conditions").get() as { n: number }).n, 0, "nothing written");
   // deletes still work for an outdated consent
   assert.equal((await s.call("DELETE", `/v1/conversations/${TURN_A}`)).status, 204);
   assert.equal((await s.call("DELETE", "/v1/conversations")).status, 204);
   // the server's list decides (ACCEPTED_CONSENT_VERSIONS overrides the default)
   s.db.raw.prepare("UPDATE users SET consent_version = ? WHERE id = ?").run("2025-01-01-old", SESSION_USER_ID);
   s.env.ACCEPTED_CONSENT_VERSIONS = "2025-01-01-old";
-  assert.equal((await s.call("GET", "/v1/me/conditions")).status, 200);
+  assert.equal((await s.call("GET", "/v1/sync/records")).status, 200);
   // the other user (current version) is unaffected by the caller's state
   s.env.ACCEPTED_CONSENT_VERSIONS = undefined;
-  assert.equal((await s.call("GET", "/v1/me/conditions", undefined, OTHER_TOKEN)).status, 200);
+  assert.equal((await s.call("GET", "/v1/sync/records", undefined, OTHER_TOKEN)).status, 200);
 });
 
-test("withdrawal: every table with a user column is in USER_DATA_TABLES and DELETE /v1/me empties it for that user only", async () => {
+test("withdrawal: every (table, column) referencing users is in USER_DATA_TABLES and DELETE /v1/me empties it for that user only", async () => {
   const s = await setup();
   const k = await key();
-  // schema check: any table holding user_id must be listed
+  // schema check (family-sharing design §4.1, review P3): every foreign key to users(id) must be listed with its column,
+  // so a table with two user columns (family_links: member and family) is listed twice
   const tables = (s.db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name);
-  const withUser = tables.filter((t) => (s.db.raw.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).some((c) => c.name === "user_id"));
-  assert.deepEqual(withUser.sort(), USER_DATA_TABLES.map((t) => t.table).sort());
+  const refs = tables.flatMap((t) =>
+    (s.db.raw.prepare(`PRAGMA foreign_key_list(${t})`).all() as { table: string; from: string; to: string }[])
+      .filter((fk) => fk.table === "users")
+      .map((fk) => {
+        assert.equal(fk.to, "id", `${t}.${fk.from} references users(id)`);
+        return `${t}.${fk.from}`;
+      }),
+  );
+  assert.deepEqual(refs.sort(), USER_DATA_TABLES.map((t) => `${t.table}.${t.column}`).sort());
+  // and no table holds a user_id column without a foreign key (it would escape the check above)
+  for (const t of tables) {
+    const hasUserId = (s.db.raw.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).some((c) => c.name === "user_id");
+    if (hasUserId) assert.ok(refs.includes(`${t}.user_id`), `${t}.user_id has a foreign key`);
+  }
+  // a third account receives from both users (family_links has two user columns), with family rows for each user
+  const FAMILY = "f0f0f0f0-0000-4000-8000-000000000001";
+  s.db.raw.prepare("INSERT INTO users (id, kakao_id, nickname, created_at, role) VALUES (?, '4000000001', '딸', 0, 'family')").run(FAMILY);
 
   for (const [token, userId] of [[SESSION_TOKEN, SESSION_USER_ID], [OTHER_TOKEN, OTHER_USER]] as const) {
     await storeTurn(s.db.asD1(), k, userId, TURN_A, NOW, "answered", { question: "q", lines: [] });
     await s.call("POST", "/v1/sync/events", { events: [event(1, 1, 1, TAKEN), event(2, 1, 2, SKIPPED), event(3, 2, 1, null)] }, token);
-    await s.call("PUT", "/v1/me/conditions", { codes: ["hypertension"] }, token);
     s.db.raw.prepare("INSERT INTO consents (user_id, item, version, agreed_at) VALUES (?, 'account', 'v', 0)").run(userId);
     await storeCheckinSummary(s.db.asD1(), k, userId, { localDate: "2027-01-15", slot: "morning", turnId: TURN_A, createdAt: NOW, state: "good" }, { summary: "s", symptoms: [] });
+    const raw = (sql: string, ...p: (string | number | Uint8Array)[]) => s.db.raw.prepare(sql).run(...p);
+    raw("INSERT INTO family_shares (user_id, started_at, consent_version) VALUES (?, 0, '2026-12-11-draft')", userId);
+    raw("INSERT INTO family_invites (code_mac, user_id, created_at, expires_at) VALUES (?, ?, 0, 1)", `mac-${userId}`, userId);
+    raw("INSERT INTO family_links (link_id, user_id, family_id, linked_at) VALUES (?, ?, ?, 0)", `link-a-${userId}`, userId, FAMILY);
+    // the same table with the user in its second user column (as if the user also received from the family account)
+    raw("INSERT INTO family_links (link_id, user_id, family_id, linked_at) VALUES (?, ?, ?, 0)", `link-b-${userId}`, FAMILY, userId);
+    raw("INSERT INTO family_alerts (user_id, alert_id, kind, source, detected_at, received_at, push, local_date) VALUES (?, ?, 'body', 'ask', 0, 0, 'sent', '2027-01-15')", userId, TURN_A);
+    raw("INSERT INTO push_tokens (user_id, token, apns_env, updated_at) VALUES (?, ?, 'sandbox', 0)", userId, `tok-${userId}`);
+    raw("INSERT INTO family_code_attempts (family_id, day, failures) VALUES (?, '2027-01-15', 1)", userId);
   }
-  for (const { table } of USER_DATA_TABLES) assert.ok(s.db.count(table) >= 2, `${table} has rows for both users`);
+  const n = (table: string, column: string, u: string) =>
+    Number((s.db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${column} = ?`).get(u) as { n: number }).n);
+  for (const { table, column } of USER_DATA_TABLES) {
+    for (const u of [SESSION_USER_ID, OTHER_USER]) assert.ok(n(table, column, u) >= 1, `${table}.${column} has rows for both users`);
+  }
   const r = await s.call("DELETE", "/v1/me");
   assert.equal(r.status, 200);
-  for (const { table } of USER_DATA_TABLES) {
-    const n = (u: string) => Number((s.db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`).get(u) as { n: number }).n);
-    assert.equal(n(SESSION_USER_ID), 0, `${table} emptied for the user`);
-    assert.ok(n(OTHER_USER) >= 1, `${table} untouched for another user`);
+  for (const { table, column } of USER_DATA_TABLES) {
+    assert.equal(n(table, column, SESSION_USER_ID), 0, `${table}.${column} emptied for the user`);
+    assert.ok(n(table, column, OTHER_USER) >= 1, `${table}.${column} untouched for another user`);
   }
   // a turn write that lands after the withdrawal (an /v1/ask still in flight) is refused by the foreign key, so no
   // orphan row can outlive the account; FakeD1 runs with foreign keys on, as D1 does
@@ -621,7 +707,7 @@ test("withdrawal: every table with a user column is in USER_DATA_TABLES and DELE
   const db = await sessionDb();
   await storeTurn(db.asD1(), k, SESSION_USER_ID, TURN_A, NOW, "answered", { question: "q", lines: [] });
   db.failBatchAfter = USER_DATA_TABLES.length;
-  await assert.rejects(deleteUserData(db.asD1(), SESSION_USER_ID));
+  await assert.rejects(deleteUserData(db.asD1(), SESSION_USER_ID, NOW));
   assert.equal(db.count("conversation_turns"), 1);
   assert.equal(db.count("users"), 1);
 });

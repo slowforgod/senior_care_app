@@ -1,7 +1,8 @@
 package carefull.data.engine
 
-import carefull.contract.AlarmType
 import carefull.contract.ContractException
+import carefull.contract.MAX_SCHEDULE_NO
+import carefull.contract.MealSlot
 import carefull.contract.Operation
 import carefull.contract.SyncEvent
 import carefull.contract.SyncEventCanonical
@@ -18,6 +19,8 @@ import carefull.domain.care.CareCommand
 import carefull.domain.care.CareSnapshot
 import carefull.domain.care.DEVELOPER_FIXTURE_ACTOR
 import carefull.domain.care.DeleteAllCommand
+import carefull.domain.care.DeleteScheduleCommand
+import carefull.domain.care.MAX_RUNNING_SCHEDULES
 import carefull.domain.care.MealEntry
 import carefull.domain.care.MutationReceipt
 import carefull.domain.care.MutationResult
@@ -28,6 +31,9 @@ import carefull.domain.care.SaveScheduleCommand
 import carefull.domain.care.MedicationPeriod
 import carefull.domain.care.RecordAlarmResultCommand
 import carefull.domain.care.RefreshOccurrencesCommand
+import carefull.domain.care.ScheduleId
+import carefull.domain.care.ScheduleView
+import carefull.domain.care.wire
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -62,25 +68,59 @@ object CareEngine {
 
     fun saveSchedule(state: CareState, cmd: SaveScheduleCommand): Transition<MutationResult> {
         precheck(state, cmd)?.let { return it }
+        val period = cmd.period
+        // Which schedule this save writes (sid null = the original schedule) and, for a schedule of its own, its number.
+        val sid: String?
+        var no: Int? = null
+        if (period == null) {
+            if (cmd.scheduleId != null && cmd.scheduleId != ScheduleId.Legacy) return reject(state, RejectionReason.ValidationFailed, "schedule_needs_period")
+            sid = null
+        } else {
+            val stored = storedSchedules(state)
+            when (val target = cmd.scheduleId) {
+                null -> {
+                    sid = derivedUuid(cmd.operationId, "schedule")
+                    // Numbers of deleted schedules are unknown (erased on the server) and may come back (§3.2, Q1).
+                    val next = (stored.values.mapNotNull { it.no }.maxOrNull() ?: 0) + 1
+                    if (next > MAX_SCHEDULE_NO) return reject(state, RejectionReason.ValidationFailed, "schedule_no_exhausted")
+                    no = next
+                }
+                ScheduleId.Legacy -> sid = null
+                is ScheduleId.Id -> {
+                    val existing = stored[target.uuid]
+                    if (existing?.period == null) return reject(state, RejectionReason.RecordNotFound, "schedule_not_found")
+                    sid = target.uuid
+                    no = existing.no
+                }
+            }
+            // D7: at most five running schedules; ended ones do not count. A new schedule, or an ended one made
+            // running again, is refused when five others are running (the UI check is only a hint).
+            val runningOthers = stored.values.count { it.sid != sid && it.period != null && isRunning(it.period, cmd.scheduleDate) }
+            val wasRunning = stored[sid]?.period?.let { isRunning(it, cmd.scheduleDate) } ?: false
+            val limited = cmd.scheduleId == null || (!wasRunning && isRunning(period, cmd.scheduleDate))
+            if (limited && runningOthers >= MAX_RUNNING_SCHEDULES) return reject(state, RejectionReason.ValidationFailed, "schedule_limit")
+        }
         val desired = try {
-            planSchedule(cmd)
+            planSchedule(cmd, sid, no)
         } catch (e: DomainValidationException) {
             return reject(state, RejectionReason.ValidationFailed, e.code)
         }
         var s = state
         val changed = mutableListOf<String>()
         var eventIndex = 0
-        if (cmd.period != null) {
-            // Period path: settings that are no longer part of the schedule, and their future not-yet-answered
-            // occurrences, are removed (tombstoned). Answered or past occurrences are history and stay.
+        if (period != null) {
+            // Period path: this schedule's settings that are no longer part of it, and its future not-yet-answered
+            // occurrences, are removed (tombstoned). Answered or past occurrences are history and stay. Other
+            // schedules and the (person-level) meal times are never removed by a save.
             val desiredKeys = desired.map { it.key }.toSet()
             for (r in state.records.values.sortedBy { it.recordId }) {
                 val key = r.logicalKey ?: continue
                 if (key in desiredKeys) continue
                 val p = r.payload
+                if (p is SyncPayload.MealTime || scheduleIdOf(p) != sid) continue
                 val remove = when (p) {
                     is SyncPayload.MedicationResult -> isRecalculable(p, cmd.occurredAt)
-                    else -> key == PERIOD_KEY || key.startsWith("meal:") || key.startsWith("alarm:")
+                    else -> true
                 }
                 if (!remove) continue
                 if (r.revision >= MAX_REVISION) return reject(state, RejectionReason.ValidationFailed, REVISION_EXHAUSTED)
@@ -106,7 +146,7 @@ object CareEngine {
                 if (current is SyncPayload.MedicationResult && !isRecalculable(current, cmd.occurredAt)) {
                     continue // answered or already past: history is kept, never recalculated
                 }
-                if (current is SyncPayload.MedicationResult && cmd.period == null && current.systemStatus != SystemStatus.Scheduled) continue
+                if (current is SyncPayload.MedicationResult && period == null && current.systemStatus != SystemStatus.Scheduled) continue
                 recordId = existing.recordId
                 revision = existing.revision + 1
             }
@@ -134,10 +174,33 @@ object CareEngine {
         val event = SyncEvent(
             derivedUuid(cmd.operationId, "event:0"), existing.recordId, existing.revision + 1, Operation.Upsert,
             WireTimestamp.parse("occurred_at", cmd.occurredAt.toString()),
-            SyncPayload.MedicationResult(current.scheduledAt, SystemStatus.Responded, cmd.result),
+            current.copy(systemStatus = SystemStatus.Responded, userResult = cmd.result), // schedule_id is carried over
         )
         val next = state.withUpsert(event, existing.logicalKey, existing.meta, outbox = true)
         return finish(state, next, cmd, listOf(existing.recordId))
+    }
+
+    /**
+     * "이 일정 알람 지우기" (design §4.4, D2): tombstones the schedule's period and alarm records and its occurrences that
+     * have not rung and were not answered ([isRecalculable]); answered or past occurrences stay as history. Meal times
+     * are not touched. A schedule with no period or alarm record left is [RejectionReason.RecordNotFound].
+     */
+    fun deleteSchedule(state: CareState, cmd: DeleteScheduleCommand): Transition<MutationResult> {
+        precheck(state, cmd)?.let { return it }
+        val sid = cmd.scheduleId.wire
+        val targets = state.records.values.sortedBy { it.recordId }.filter { r ->
+            val p = r.payload
+            p !is SyncPayload.MealTime && scheduleIdOf(p) == sid && (p !is SyncPayload.MedicationResult || isRecalculable(p, cmd.occurredAt))
+        }
+        if (targets.none { it.payload !is SyncPayload.MedicationResult }) return reject(state, RejectionReason.RecordNotFound, "schedule_not_found")
+        // All or nothing: never delete only the records whose revision still fits on the wire.
+        if (targets.any { it.revision >= MAX_REVISION }) return reject(state, RejectionReason.ValidationFailed, REVISION_EXHAUSTED)
+        val at = WireTimestamp.parse("occurred_at", cmd.occurredAt.toString())
+        var s = state
+        for ((i, r) in targets.withIndex()) {
+            s = s.withTombstone(SyncEvent(derivedUuid(cmd.operationId, "event:$i"), r.recordId, r.revision + 1, Operation.DeleteTombstone, at, null))
+        }
+        return finish(state, s, cmd, targets.map { it.recordId })
     }
 
     fun deleteAll(state: CareState, cmd: DeleteAllCommand): Transition<MutationResult> {
@@ -180,26 +243,28 @@ object CareEngine {
         val zone = cmd.zone
         val now = cmd.occurredAt
         val today = now.toLocalDateTime(zone).date
-        val schedule = scheduleOf(state)
+        val meals = mealsOf(state)
         val at = WireTimestamp.parse("occurred_at", now.toString())
         var s = state
         val changed = mutableListOf<String>()
         var eventIndex = 0
-        if (schedule != null) {
+        // Every schedule with a period, one after the other (the single-schedule rule repeated per schedule).
+        for (schedule in storedSchedules(state).values) {
+            val period = schedule.period ?: continue
             for ((key, alarm) in schedule.alarms) {
                 val planned = try {
-                    listOf(today, today.plus(1, DateTimeUnit.DAY)).flatMap { AlarmCalculator.occurrencesOn(alarm, schedule.meals, it, zone) }
+                    listOf(today, today.plus(1, DateTimeUnit.DAY)).flatMap { AlarmCalculator.occurrencesOn(alarm, meals, it, zone) }
                 } catch (e: DomainValidationException) {
                     continue
                 }
                 for ((mealDate, occurrence) in planned) {
-                    if (mealDate !in schedule.period || occurrence.scheduledAt <= now) continue
+                    if (mealDate !in period || occurrence.scheduledAt <= now) continue
                     val occKey = "occ:$key:$mealDate"
                     if (s.records.values.any { it.logicalKey == occKey }) continue
                     val recordId = derivedUuid(cmd.operationId, "record:$occKey")
                     if (recordId in s.fences) continue
                     val payload = SyncPayload.MedicationResult(
-                        WireTimestamp.parse("scheduled_at", occurrence.scheduledAt.toString()), SystemStatus.Scheduled, null,
+                        WireTimestamp.parse("scheduled_at", occurrence.scheduledAt.toString()), SystemStatus.Scheduled, null, schedule.sid,
                     )
                     val event = SyncEvent(derivedUuid(cmd.operationId, "event:${eventIndex++}"), recordId, 1, Operation.Upsert, at, payload)
                     s = s.withUpsert(event, occKey, OccurrenceMeta(key, mealDate, zone.id), outbox = true)
@@ -220,7 +285,7 @@ object CareEngine {
             }
             val event = SyncEvent(
                 derivedUuid(cmd.operationId, "event:${eventIndex++}"), r.recordId, r.revision + 1, Operation.Upsert, at,
-                SyncPayload.MedicationResult(p.scheduledAt, next, null),
+                p.copy(systemStatus = next, userResult = null), // schedule_id is carried over
             )
             s = s.withUpsert(event, r.logicalKey, r.meta, outbox = true)
             changed += r.recordId
@@ -229,76 +294,175 @@ object CareEngine {
     }
 
     /**
-     * A `약 먹음 / 약 안 먹음` notification action: records [RecordAlarmResultCommand.result] on the occurrence of that alarm
-     * scheduled closest to the fire time. If the app never materialized it (app not opened that day), it is created
-     * first. No generation fence: the user answered that specific alarm, whatever the screen showed.
+     * A `약 먹음 / 약 안 먹음` notification action for a time slot (design §5.3). The targets are, per schedule alarm of
+     * that slot, the occurrence scheduled closest to the fire time (within [MATCH_WINDOW]): a stored one (also of a
+     * schedule deleted after the notification was shown), or for a running schedule that never materialized it (app not
+     * opened that day) a new one. Only targets not answered yet get the result (Q2: an answer given in the app for one
+     * schedule is never overwritten by the shared button); each is its own event, all in one transition. No generation
+     * fence: the user answered that specific notification, whatever the screen showed.
      */
     fun recordAlarmResult(state: CareState, cmd: RecordAlarmResultCommand): Transition<MutationResult> {
-        val schedule = scheduleOf(state)
-        val alarm = schedule?.alarms?.get(cmd.alarmKey)
-            ?: state.records.values.firstOrNull { it.logicalKey == cmd.alarmKey }?.let { alarmSettingOf(it.payload) }
-            ?: return reject(state, RejectionReason.RecordNotFound, "alarm_not_found")
-        val at = WireTimestamp.parse("occurred_at", cmd.occurredAt.toString())
-        val existing = state.records.values
-            .filter { it.meta?.alarmKey == cmd.alarmKey && it.payload is SyncPayload.MedicationResult }
-            .map { it to ((it.payload as SyncPayload.MedicationResult).scheduledAt.instant - cmd.firedAt).absoluteValue }
-            .filter { it.second <= MATCH_WINDOW }
-            .minByOrNull { it.second }?.first
-        if (existing != null) {
-            val current = existing.payload as SyncPayload.MedicationResult
-            if (current.systemStatus == SystemStatus.Responded && current.userResult == cmd.result) {
-                return Transition(state, MutationResult.Success(MutationReceipt(cmd.operationId, state.generation, emptyList())))
+        val meals = mealsOf(state)
+        val slotTime = fixedSlotTime(cmd.slotKey)
+        fun inSlot(a: AlarmSetting) = alarmKey(a) == cmd.slotKey || (slotTime != null && timeOfDayOrNull(a, meals) == slotTime)
+        val nearbyStored = state.records.values
+            .filter { r ->
+                val p = r.payload as? SyncPayload.MedicationResult ?: return@filter false
+                val m = r.meta ?: return@filter false
+                val slotMatch = unprefixedAlarmKey(m.alarmKey) == cmd.slotKey ||
+                    (slotTime != null && p.scheduledAt.instant.toLocalDateTime(TimeZone.of(m.zoneId)).time == slotTime)
+                slotMatch && (p.scheduledAt.instant - cmd.firedAt).absoluteValue <= MATCH_WINDOW
             }
-            if (existing.revision >= MAX_REVISION) return reject(state, RejectionReason.ValidationFailed, REVISION_EXHAUSTED)
-            val event = SyncEvent(
-                derivedUuid(cmd.operationId, "event:0"), existing.recordId, existing.revision + 1, Operation.Upsert, at,
-                SyncPayload.MedicationResult(current.scheduledAt, SystemStatus.Responded, cmd.result),
-            )
-            return maintenanceResult(state, state.withUpsert(event, existing.logicalKey, existing.meta, outbox = true), cmd.operationId, listOf(existing.recordId))
-        }
-        val meals = schedule?.meals ?: emptyMap()
+            .groupBy { it.meta!!.alarmKey }
+            .mapValues { (_, rs) -> rs.minBy { ((it.payload as SyncPayload.MedicationResult).scheduledAt.instant - cmd.firedAt).absoluteValue } }
+        var anyAlarm = nearbyStored.isNotEmpty()
         val fireDate = cmd.firedAt.toLocalDateTime(cmd.zone).date
-        val candidate = try {
-            listOf(fireDate.plus(-1, DateTimeUnit.DAY), fireDate, fireDate.plus(1, DateTimeUnit.DAY))
-                .flatMap { AlarmCalculator.occurrencesOn(alarm, meals, it, cmd.zone) }
-                .filter { schedule == null || it.first in schedule.period }
-                .map { it to (it.second.scheduledAt - cmd.firedAt).absoluteValue }
-                .filter { it.second <= MATCH_WINDOW }
-                .minByOrNull { it.second }?.first
-        } catch (e: DomainValidationException) {
-            null
-        } ?: return reject(state, RejectionReason.RecordNotFound, "occurrence_not_found")
-        val (mealDate, occurrence) = candidate
-        val occKey = "occ:${cmd.alarmKey}:$mealDate"
-        val recordId = derivedUuid(cmd.operationId, "record:$occKey")
-        if (recordId in state.fences) return reject(state, RejectionReason.RecordTerminated, "record_terminated")
-        val event = SyncEvent(
-            derivedUuid(cmd.operationId, "event:0"), recordId, 1, Operation.Upsert, at,
-            SyncPayload.MedicationResult(WireTimestamp.parse("scheduled_at", occurrence.scheduledAt.toString()), SystemStatus.Responded, cmd.result),
-        )
-        val next = state.withUpsert(event, occKey, OccurrenceMeta(cmd.alarmKey, mealDate, cmd.zone.id), outbox = true)
-        return maintenanceResult(state, next, cmd.operationId, listOf(recordId))
+        class NewDose(val sid: String?, val alarmKey: String, val mealDate: LocalDate, val scheduledAt: Instant)
+        val toCreate = mutableListOf<NewDose>()
+        for (schedule in storedSchedules(state).values) {
+            // an orphan schedule id (alarms without their period after a merge) never rings, so it gets no new dose
+            if (schedule.sid != null && schedule.period == null) continue
+            for ((key, alarm) in schedule.alarms) {
+                if (!inSlot(alarm)) continue
+                anyAlarm = true
+                if (key in nearbyStored) continue
+                // a schedule saved or edited after the notification fired was never notified about it: no new dose (R2)
+                if (!existedAt(state, schedule.sid, key, cmd.firedAt, ::inSlot)) continue
+                val candidate = try {
+                    listOf(fireDate.plus(-1, DateTimeUnit.DAY), fireDate, fireDate.plus(1, DateTimeUnit.DAY))
+                        .flatMap { AlarmCalculator.occurrencesOn(alarm, meals, it, cmd.zone) }
+                        .filter { schedule.period == null || it.first in schedule.period }
+                        .map { it to (it.second.scheduledAt - cmd.firedAt).absoluteValue }
+                        .filter { it.second <= MATCH_WINDOW }
+                        .minByOrNull { it.second }?.first
+                } catch (e: DomainValidationException) {
+                    null
+                } ?: continue
+                val occKey = "occ:$key:${candidate.first}"
+                if (state.records.values.any { it.logicalKey == occKey }) continue
+                toCreate += NewDose(schedule.sid, key, candidate.first, candidate.second.scheduledAt)
+            }
+        }
+        if (!anyAlarm) return reject(state, RejectionReason.RecordNotFound, "alarm_not_found")
+        if (nearbyStored.isEmpty() && toCreate.isEmpty()) return reject(state, RejectionReason.RecordNotFound, "occurrence_not_found")
+        val unanswered = nearbyStored.values.filter { (it.payload as SyncPayload.MedicationResult).systemStatus != SystemStatus.Responded }
+            .sortedBy { it.recordId }
+        if (unanswered.isEmpty() && toCreate.isEmpty()) {
+            // every dose of the slot already has an answer: nothing is overwritten
+            return Transition(state, MutationResult.Success(MutationReceipt(cmd.operationId, state.generation, emptyList())))
+        }
+        if (unanswered.any { it.revision >= MAX_REVISION }) return reject(state, RejectionReason.ValidationFailed, REVISION_EXHAUSTED)
+        val at = WireTimestamp.parse("occurred_at", cmd.occurredAt.toString())
+        var s = state
+        val changed = mutableListOf<String>()
+        var eventIndex = 0
+        for (r in unanswered) {
+            val current = r.payload as SyncPayload.MedicationResult
+            val event = SyncEvent(
+                derivedUuid(cmd.operationId, "event:${eventIndex++}"), r.recordId, r.revision + 1, Operation.Upsert, at,
+                current.copy(systemStatus = SystemStatus.Responded, userResult = cmd.result), // schedule_id is carried over
+            )
+            s = s.withUpsert(event, r.logicalKey, r.meta, outbox = true)
+            changed += r.recordId
+        }
+        var fenced = false
+        for (d in toCreate) {
+            val occKey = "occ:${d.alarmKey}:${d.mealDate}"
+            val recordId = derivedUuid(cmd.operationId, "record:$occKey")
+            if (recordId in s.fences) {
+                fenced = true
+                continue
+            }
+            val event = SyncEvent(
+                derivedUuid(cmd.operationId, "event:${eventIndex++}"), recordId, 1, Operation.Upsert, at,
+                SyncPayload.MedicationResult(WireTimestamp.parse("scheduled_at", d.scheduledAt.toString()), SystemStatus.Responded, cmd.result, d.sid),
+            )
+            s = s.withUpsert(event, occKey, OccurrenceMeta(d.alarmKey, d.mealDate, cmd.zone.id), outbox = true)
+            changed += recordId
+        }
+        if (changed.isEmpty() && fenced) return reject(state, RejectionReason.RecordTerminated, "record_terminated")
+        return maintenanceResult(state, s, cmd.operationId, changed)
     }
 
-    private class Schedule(val period: MedicationPeriod, val meals: Map<carefull.contract.MealSlot, LocalTime>, val alarms: Map<String, AlarmSetting>)
+    /**
+     * One stored schedule: [sid] null = the original schedule. [period] null = no period record (the original schedule's
+     * single-day contract, or an orphan schedule id after a merge). [no] is the display number (1 for the original
+     * schedule, null for an orphan). [alarms] by logical key.
+     */
+    private class StoredSchedule(
+        val sid: String?,
+        val period: MedicationPeriod?,
+        val no: Int?,
+        val alarms: Map<String, AlarmSetting>,
+    )
 
-    /** The stored period schedule, or null when no period was saved (single-day schedules are never extended). */
-    private fun scheduleOf(state: CareState): Schedule? {
-        var period: MedicationPeriod? = null
-        val meals = mutableMapOf<carefull.contract.MealSlot, LocalTime>()
-        val alarms = linkedMapOf<String, AlarmSetting>()
+    /** Every schedule that has a period or an alarm record, the original schedule first, then by id. */
+    private fun storedSchedules(state: CareState): Map<String?, StoredSchedule> {
+        val periods = HashMap<String?, SyncPayload.MedicationPeriod>()
+        val alarms = HashMap<String?, MutableMap<String, AlarmSetting>>()
         for (r in state.records.values.sortedBy { it.logicalKey ?: "" }) {
             when (val p = r.payload) {
-                is SyncPayload.MedicationPeriod -> period = MedicationPeriod(LocalDate.parse(p.startDate), p.endDate?.let(LocalDate::parse))
-                is SyncPayload.MealTime -> meals[p.mealSlot] = LocalTime.parse(p.localTime)
+                is SyncPayload.MedicationPeriod -> periods[p.scheduleId] = p
                 is SyncPayload.AlarmRelative, is SyncPayload.AlarmFixed -> {
                     val setting = alarmSettingOf(p) ?: continue
-                    alarms[r.logicalKey ?: alarmKey(setting)] = setting
+                    val sid = scheduleIdOf(p)
+                    alarms.getOrPut(sid) { linkedMapOf() }[r.logicalKey ?: (schedulePrefix(sid) + alarmKey(setting))] = setting
                 }
-                is SyncPayload.MedicationResult -> Unit
+                else -> Unit
             }
         }
-        return period?.let { Schedule(it, meals, alarms) }
+        val ids = (periods.keys + alarms.keys).sortedBy { it ?: "" }
+        val out = LinkedHashMap<String?, StoredSchedule>()
+        for (sid in ids) {
+            val p = periods[sid]
+            out[sid] = StoredSchedule(
+                sid,
+                p?.let { MedicationPeriod(LocalDate.parse(it.startDate), it.endDate?.let(LocalDate::parse)) },
+                if (sid == null) 1 else p?.scheduleNo,
+                alarms[sid].orEmpty(),
+            )
+        }
+        return out
+    }
+
+    /**
+     * The schedule and its alarm already existed at [at], judged from the record history (a later edit of the schedule
+     * does not undo it): the alarm record [alarmLogicalKey] has a version written at or before [at] whose payload was
+     * in this slot ([inSlot]), and the period record of [sid], if there is one, has a version at or before [at].
+     */
+    private fun existedAt(state: CareState, sid: String?, alarmLogicalKey: String, at: Instant, inSlot: (AlarmSetting) -> Boolean): Boolean {
+        fun versionAt(recordId: String) = state.history.filter { it.recordId == recordId && it.at <= at }.maxByOrNull { it.revision }
+        val alarmRecords = state.records.values.filter { it.logicalKey == alarmLogicalKey }
+        val alarmThen = alarmRecords.any { r -> versionAt(r.recordId)?.payload?.let(::alarmSettingOf)?.let(inSlot) == true }
+        if (!alarmThen) return false
+        val periodRecords = state.records.values.filter { val p = it.payload; p is SyncPayload.MedicationPeriod && p.scheduleId == sid }
+        return periodRecords.all { versionAt(it.recordId) != null }
+    }
+
+    private fun mealsOf(state: CareState): Map<MealSlot, LocalTime> =
+        state.records.values.mapNotNull { it.payload as? SyncPayload.MealTime }.associate { it.mealSlot to LocalTime.parse(it.localTime) }
+
+    /** Running on [date]: no end date, or the end date is not before it (D7). */
+    private fun isRunning(period: MedicationPeriod, date: LocalDate) = period.endDate == null || period.endDate >= date
+
+    /** `HH:mm` of a fixed-time slot key (`alarm:fixed_time:HH:mm`), or null for another key. */
+    private fun fixedSlotTime(slotKey: String): LocalTime? {
+        val m = Regex("^alarm:fixed_time:([01][0-9]|2[0-3]):([0-5][0-9])$").matchEntire(slotKey) ?: return null
+        return LocalTime(m.groupValues[1].toInt(), m.groupValues[2].toInt())
+    }
+
+    /** The alarm key without its schedule prefix (`s:<id>:alarm:…` → `alarm:…`). */
+    private fun unprefixedAlarmKey(key: String): String =
+        if (key.startsWith("s:")) key.substringAfter(':').substringAfter(':') else key
+
+    /** Local time of day an alarm rings (meal ± offset wraps around midnight); null when its meal time is missing. */
+    private fun timeOfDayOrNull(alarm: AlarmSetting, meals: Map<MealSlot, LocalTime>): LocalTime? = when (alarm) {
+        is AlarmSetting.Fixed -> alarm.localTime
+        is AlarmSetting.Relative -> meals[alarm.mealSlot]?.let { meal ->
+            val sign = if (alarm.alarmType == carefull.contract.AlarmType.BeforeMeal) -1 else 1
+            val minutes = ((meal.hour * 60 + meal.minute + sign * alarm.offsetMinutes) % 1440 + 1440) % 1440
+            LocalTime(minutes / 60, minutes % 60)
+        }
     }
 
     private fun alarmSettingOf(p: SyncPayload): AlarmSetting? = try {
@@ -342,6 +506,10 @@ object CareEngine {
         val current = state.records[event.recordId]
         if (current != null && payload != null && kindOf(payload) != kindOf(current.payload)) {
             return no(ApplySyncResult.ContractError("record_type_change"))
+        }
+        // A record never moves to another schedule (design §3.1, audit F3).
+        if (current != null && payload != null && scheduleIdOf(payload) != scheduleIdOf(current.payload)) {
+            return no(ApplySyncResult.ContractError("record_schedule_change"))
         }
         val n = current?.revision ?: 0
         if (event.revision <= n) return no(ApplySyncResult.RejectedStaleRevision)
@@ -485,13 +653,16 @@ object CareEngine {
     /** The logical key (and occurrence link) of a restored record, as [saveSchedule] and [refreshOccurrences] make them. */
     private fun restoredKey(p: SyncPayload, link: (SyncPayload.MedicationResult) -> Pair<String, OccurrenceMeta>?): Pair<String?, OccurrenceMeta?> =
         when (p) {
-            is SyncPayload.MedicationPeriod -> PERIOD_KEY to null
+            is SyncPayload.MedicationPeriod -> schedulePrefix(p.scheduleId) + PERIOD_KEY to null
             is SyncPayload.MealTime -> "meal:${p.mealSlot.wire}" to null
-            is SyncPayload.AlarmRelative, is SyncPayload.AlarmFixed -> (alarmSettingOf(p)?.let(::alarmKey)) to null
+            is SyncPayload.AlarmRelative, is SyncPayload.AlarmFixed -> (alarmSettingOf(p)?.let { schedulePrefix(scheduleIdOf(p)) + alarmKey(it) }) to null
             is SyncPayload.MedicationResult -> link(p)?.let { it.first to it.second } ?: (null to null)
         }
 
-    /** Links a dose result to the alarm (among [schedule]'s) that puts an occurrence at exactly its scheduled time. */
+    /**
+     * Links a dose result to the alarm (among [schedule]'s, of the result's own schedule only, so two schedules at the
+     * same time never take each other's results) that puts an occurrence at exactly its scheduled time.
+     */
     private fun occurrenceLinker(schedule: Collection<SyncPayload>): (SyncPayload.MedicationResult) -> Pair<String, OccurrenceMeta>? {
         val meals = schedule.mapNotNull { it as? SyncPayload.MealTime }.associate { it.mealSlot to LocalTime.parse(it.localTime) }
         val alarms = schedule.mapNotNull { p ->
@@ -501,10 +672,12 @@ object CareEngine {
                 is SyncPayload.AlarmFixed -> p.timeZone
                 else -> return@mapNotNull null
             }
-            Triple(alarmKey(setting), setting, TimeZone.of(zone))
+            Triple(schedulePrefix(scheduleIdOf(p)) + alarmKey(setting), setting, TimeZone.of(zone)) to scheduleIdOf(p)
         }
         return link@{ p ->
-            for ((key, setting, zone) in alarms) {
+            for ((alarm, sid) in alarms) {
+                if (sid != p.scheduleId) continue
+                val (key, setting, zone) = alarm
                 val day = p.scheduledAt.instant.toLocalDateTime(zone).date
                 val found = try {
                     AlarmCalculator.occurrencesOn(setting, meals, day, zone).firstOrNull { it.second.scheduledAt == p.scheduledAt.instant }
@@ -519,47 +692,62 @@ object CareEngine {
 
     // ---- projection -----------------------------------------------------------------------------------------
 
-    fun snapshot(state: CareState): CareSnapshot {
+    /**
+     * The screen/planner projection. [today] (the app zone's date, from the adapter's clock) decides
+     * [ScheduleView.ended]; adapters recompute it at app start/foreground even when the state did not change.
+     */
+    fun snapshot(state: CareState, today: LocalDate): CareSnapshot {
         val byKey = state.records.values.filter { it.logicalKey != null }.associateBy { it.logicalKey }
         val meals = mutableListOf<MealEntry>()
-        val alarms = mutableListOf<AlarmEntry>()
         val occurrences = mutableListOf<OccurrenceEntry>()
-        var period: MedicationPeriod? = null
+        val periods = HashMap<String?, SyncPayload.MedicationPeriod>()
+        val alarms = HashMap<String?, MutableList<AlarmEntry>>()
         for (r in state.records.values.sortedBy { it.recordId }) {
             when (val p = r.payload) {
-                is SyncPayload.MedicationPeriod -> period = MedicationPeriod(LocalDate.parse(p.startDate), p.endDate?.let(LocalDate::parse))
+                is SyncPayload.MedicationPeriod -> periods[p.scheduleId] = p
                 is SyncPayload.MealTime -> meals += MealEntry(r.recordId, p.mealSlot, LocalTime.parse(p.localTime), TimeZone.of(p.timeZone), r.revision)
-                is SyncPayload.AlarmRelative -> alarms += AlarmEntry(
+                is SyncPayload.AlarmRelative -> alarms.getOrPut(p.scheduleId) { mutableListOf() } += AlarmEntry(
                     r.recordId, AlarmSetting.Relative(p.alarmType, p.mealSlot, p.offsetMinutes.toInt()), TimeZone.of(p.timeZone), r.revision,
                 )
-                is SyncPayload.AlarmFixed -> alarms += AlarmEntry(r.recordId, AlarmSetting.Fixed(LocalTime.parse(p.localTime)), TimeZone.of(p.timeZone), r.revision)
+                is SyncPayload.AlarmFixed -> alarms.getOrPut(p.scheduleId) { mutableListOf() } +=
+                    AlarmEntry(r.recordId, AlarmSetting.Fixed(LocalTime.parse(p.localTime)), TimeZone.of(p.timeZone), r.revision)
                 is SyncPayload.MedicationResult -> occurrences += OccurrenceEntry(
                     r.recordId, p.scheduledAt.instant, TimeZone.of(r.meta?.zoneId ?: "UTC"), p.systemStatus, p.userResult, r.revision,
-                    r.meta?.let { byKey[it.alarmKey]?.recordId }, r.meta?.mealDate,
+                    r.meta?.let { byKey[it.alarmKey]?.recordId }, r.meta?.mealDate, ScheduleId.of(p.scheduleId),
                 )
             }
         }
-        return CareSnapshot(
-            state.generation,
-            meals.sortedBy { it.slot.ordinal },
-            alarms,
-            occurrences.sortedBy { it.scheduledAt },
-            period,
-        )
+        // A schedule of its own is listed only with its period record (no period = orphan alarms, never planned); the
+        // original schedule also without one (single-day contract).
+        val ids = periods.keys + (if (null in alarms) setOf(null) else emptySet())
+        val schedules = ids.map { sid ->
+            val p = periods[sid]
+            val period = p?.let { MedicationPeriod(LocalDate.parse(it.startDate), it.endDate?.let(LocalDate::parse)) }
+            ScheduleView(
+                ScheduleId.of(sid), if (sid == null) 1 else p!!.scheduleNo!!, period, alarms[sid].orEmpty(),
+                ended = period?.endDate?.let { it < today } ?: false,
+            )
+        }.sortedWith(compareBy<ScheduleView>({ it.no }, { it.id.wire ?: "" }))
+        return CareSnapshot(state.generation, meals.sortedBy { it.slot.ordinal }, occurrences.sortedBy { it.scheduledAt }, schedules)
     }
 
     // ---- internals ------------------------------------------------------------------------------------------
 
     private class Desired(val key: String, val payload: SyncPayload, val meta: OccurrenceMeta?)
 
-    private fun planSchedule(cmd: SaveScheduleCommand): List<Desired> {
+    /**
+     * The records a save wants for schedule [sid] (null = the original schedule; [no] its number, with [sid] only).
+     * Meal times in the command are person-level records (`meal:<slot>`): written when given, never removed by a save.
+     */
+    private fun planSchedule(cmd: SaveScheduleCommand, sid: String?, no: Int?): List<Desired> {
         val zone = cmd.zone
         val out = mutableListOf<Desired>()
         val period = cmd.period
+        val prefix = schedulePrefix(sid)
         if (period != null) {
             out += Desired(
-                PERIOD_KEY,
-                SyncPayload.MedicationPeriod(period.startDate.toString(), period.endDate?.toString(), zone.id),
+                prefix + PERIOD_KEY,
+                SyncPayload.MedicationPeriod(period.startDate.toString(), period.endDate?.toString(), zone.id, sid, if (sid == null) null else no),
                 null,
             )
         }
@@ -570,10 +758,10 @@ object CareEngine {
             out += Desired("meal:${slot.wire}", SyncPayload.MealTime(slot, formatTime(time), zone.id), null)
         }
         for (alarm in cmd.alarms) {
-            val key = alarmKey(alarm)
+            val key = prefix + alarmKey(alarm)
             val payload = when (alarm) {
-                is AlarmSetting.Relative -> SyncPayload.AlarmRelative(alarm.alarmType, alarm.mealSlot, alarm.offsetMinutes.toLong(), zone.id)
-                is AlarmSetting.Fixed -> SyncPayload.AlarmFixed(formatTime(alarm.localTime), zone.id)
+                is AlarmSetting.Relative -> SyncPayload.AlarmRelative(alarm.alarmType, alarm.mealSlot, alarm.offsetMinutes.toLong(), zone.id, sid)
+                is AlarmSetting.Fixed -> SyncPayload.AlarmFixed(formatTime(alarm.localTime), zone.id, sid)
             }
             out += Desired(key, payload, null)
             val planned = days.flatMap { AlarmCalculator.occurrencesOn(alarm, cmd.meals, it, zone) }
@@ -581,7 +769,7 @@ object CareEngine {
             for ((mealDate, occurrence) in planned) {
                 out += Desired(
                     "occ:$key:$mealDate",
-                    SyncPayload.MedicationResult(WireTimestamp.parse("scheduled_at", occurrence.scheduledAt.toString()), SystemStatus.Scheduled, null),
+                    SyncPayload.MedicationResult(WireTimestamp.parse("scheduled_at", occurrence.scheduledAt.toString()), SystemStatus.Scheduled, null, sid),
                     OccurrenceMeta(key, mealDate, zone.id),
                 )
             }
@@ -589,7 +777,10 @@ object CareEngine {
         return out
     }
 
-    /** Stable logical key of an alarm setting; also the iOS notification identifier suffix. */
+    /**
+     * Stable key of an alarm setting in the original schedule (`alarm:…`); also the notification slot key / request id
+     * suffix. A schedule of its own prefixes it in its logical keys only (see [schedulePrefix]).
+     */
     fun alarmKey(alarm: AlarmSetting) = when (alarm) {
         is AlarmSetting.Relative -> "alarm:${alarm.alarmType.wire}:${alarm.mealSlot.wire}"
         is AlarmSetting.Fixed -> "alarm:fixed_time:${formatTime(alarm.localTime)}"
@@ -647,6 +838,8 @@ object CareEngine {
 
     private fun CareState.withUpsert(event: SyncEvent, logicalKey: String?, meta: OccurrenceMeta?, outbox: Boolean): CareState {
         val payload = event.payload!!
+        // Local invariant (audit F3): a record keeps its schedule for life; every result-update path copies it over.
+        records[event.recordId]?.let { check(scheduleIdOf(it.payload) == scheduleIdOf(payload)) { "record_schedule_change" } }
         return copy(
             generation = generation + 1,
             records = records + (event.recordId to RecordCurrent(event.recordId, event.revision, payload, logicalKey, meta, event.occurredAt.instant)),

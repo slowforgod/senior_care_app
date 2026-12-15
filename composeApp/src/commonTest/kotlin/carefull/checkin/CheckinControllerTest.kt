@@ -159,7 +159,7 @@ class CheckinControllerTest {
         assertTrue(store.markDay(day8, CheckinSlot.NIGHT, CheckinDayState.Answered))
         assertTrue(store.markDay(LocalDate(2026, 12, 9), CheckinSlot.MORNING, CheckinDayState.Answered))
         store.saveSettings(CheckinSettings.defaults(true))
-        store.wipeAll()
+        store.clearAll()
         assertEquals(CheckinSettings.defaults(false), store.settings(), "delete all data leaves the check-ins off, not unset")
         assertEquals(CheckinDayState.None, store.dayState(day8, CheckinSlot.NIGHT))
     }
@@ -213,7 +213,7 @@ class CheckinControllerTest {
         val f = fixture(at(8, 6))
         f.controller.loadNow()
         assertEquals(CheckinSettings.defaults(true), f.store.settings())
-        f.store.wipeAll()
+        f.store.clearAll()
         val again = fixture(at(8, 9), store = f.store)
         again.controller.loadNow()
         assertEquals(CheckinSettings.defaults(false), again.store.settings())

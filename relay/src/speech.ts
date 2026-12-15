@@ -85,7 +85,7 @@ export async function handleSpeech(request: Request, env: Env, deps: Deps): Prom
     finish(503, "misconfigured");
     return jsonError(503, "upstream_error");
   }
-  let auth: AuthResult | null;
+  let auth: AuthResult | "wrong_role" | null;
   try {
     auth = await authenticate(request, env, deps.now());
   } catch {
@@ -95,6 +95,10 @@ export async function handleSpeech(request: Request, env: Env, deps: Deps): Prom
   if (auth === null) {
     finish(401, "unauthorized");
     return jsonError(401, "unauthorized");
+  }
+  if (auth === "wrong_role") {
+    finish(403, "wrong_role");
+    return jsonError(403, "wrong_role");
   }
   const { success } = await env.TTS_RATE_LIMITER.limit({ key: auth.rateKey });
   if (!success) {

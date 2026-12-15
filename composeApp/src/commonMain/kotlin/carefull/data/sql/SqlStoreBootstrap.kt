@@ -1,6 +1,10 @@
 package carefull.data.sql
 
+import carefull.core.time.SystemAppClock
+import carefull.data.APP_ZONE
 import carefull.data.engine.CareState
+import carefull.data.todayIn
+import kotlinx.datetime.LocalDate
 import carefull.platform.PersistenceFailure
 
 class OpenedSqlStore internal constructor(val store: SqlCareStore, val cipherVersion: String)
@@ -25,7 +29,12 @@ internal object SqlStoreBootstrap {
         Pragma("secure_delete", "ON", "1"),
     )
 
-    fun open(session: SqlSession, existingDatabase: Boolean, hooks: SqlStoreHooks): OpenedSqlStore {
+    fun open(
+        session: SqlSession,
+        existingDatabase: Boolean,
+        hooks: SqlStoreHooks,
+        today: () -> LocalDate = todayIn(SystemAppClock(), APP_ZONE),
+    ): OpenedSqlStore {
         val cipherVersion = try {
             session.query("PRAGMA cipher_version") { c -> if (c.next() && c.kind("cipher_version") == SqlValueKind.Text) c.text("cipher_version") else "" }
         } catch (e: Exception) {
@@ -45,16 +54,40 @@ internal object SqlStoreBootstrap {
             if (SqlStateCodec.userVersion(session) == 3L) SqlStateCodec.migrateV3ToV4(session, hooks.beforeCommit)
             if (SqlStateCodec.userVersion(session) == 4L) SqlStateCodec.migrateV4ToV5(session, hooks.beforeCommit)
             if (SqlStateCodec.userVersion(session) == 5L) SqlStateCodec.migrateV5ToV6(session, hooks.beforeCommit)
+            if (SqlStateCodec.userVersion(session) == 6L) SqlStateCodec.migrateV6ToV7(session, hooks.beforeCommit)
             SqlStateCodec.verifyExistingSchema(session)
             state = SqlStateCodec.load(session)
             applySecurityPragmas(session)
+            retireConditions(session, hooks.beforeCommit)
         } else {
             if (objects != 0L) throw SqlStoreException(PersistenceFailure.UnsupportedSchema, "fresh_not_empty")
             applySecurityPragmas(session)
             SqlStateCodec.createSchema(session, hooks.beforeCommit)
             state = CareState.Empty
         }
-        return OpenedSqlStore(SqlCareStore(session, state, hooks), cipherVersion)
+        return OpenedSqlStore(SqlCareStore(session, state, hooks, today), cipherVersion)
+    }
+
+    /**
+     * "내 질환" was removed (현 2026-12-14): a store written by an older build loses its registered conditions here, once,
+     * after secure_delete is on (so the freed pages are overwritten). Nothing is written when there is nothing to remove.
+     * A failure leaves the store usable (nothing reads those rows) and the next open tries again.
+     */
+    fun retireConditions(session: SqlSession, beforeCommit: () -> Unit = {}) {
+        try {
+            if (SqlQaCodec.retiredConditionRows(session) == 0L) return
+            session.begin()
+            try {
+                SqlQaCodec.RETIRE_CONDITIONS.forEach { session.execute(it) }
+                beforeCommit()
+                session.commit()
+            } catch (e: Throwable) {
+                runCatching { session.rollback() }
+                throw e
+            }
+        } catch (_: Exception) {
+            // retried at the next open
+        }
     }
 
     /** Sets each PRAGMA and reads it back; a missing or different result fails the open. */

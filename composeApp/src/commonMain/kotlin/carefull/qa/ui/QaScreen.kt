@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import carefull.feature.medication.MinTouchTarget
 import carefull.ui.CarefullColors
 import carefull.ui.CarefullSizes
+import carefull.ui.DangerButton
 import carefull.ui.PrimaryButton
 import carefull.ui.SecondaryButton
 
@@ -71,6 +72,14 @@ fun qaMessageText(m: QaMessage): String = when (m) {
     QaMessage.HistorySaveFailed -> "기록 저장 실패: 이 답은 기록에 남지 않았어요."
 }
 
+/** "대화 기록 모두 지우기" (현 2026-12-14). */
+const val DELETE_ALL_CONFIRM_TEXT = "건강 질문 대화 기록을 모두 지울까요? 지운 기록은 되돌릴 수 없어요."
+
+fun deleteAllResultText(r: DeleteAllResult): String = when (r) {
+    DeleteAllResult.Deleted -> "대화 기록을 모두 지웠어요."
+    DeleteAllResult.Failed -> "지우지 못했어요. 다시 눌러 주세요."
+}
+
 fun qaPhaseText(p: QaPhase): String? = when (p) {
     QaPhase.Recording -> "다 말씀하시면 아래 '말하기 끝'을 누르세요."
     QaPhase.Transcribing -> "말씀을 글자로 바꾸고 있어요…"
@@ -87,8 +96,6 @@ fun qaPhaseText(p: QaPhase): String? = when (p) {
 @Composable
 fun QaScreen(
     vm: QaViewModel,
-    onOpenHistory: () -> Unit,
-    onOpenConditions: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val s by vm.state.collectAsState()
@@ -123,12 +130,8 @@ fun QaScreen(
             verticalArrangement = Arrangement.spacedBy(if (tight) 4.dp else if (compact) 8.dp else 12.dp),
         ) {
             Text("건강 질문", fontSize = CarefullSizes.Title, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-            // The two sub-screens, same width side by side (지침 1). Folded away while typing on a short screen so the
-            // answer keeps its room; they come back when the keyboard goes.
-            if (!(compact && typing)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
-                HeaderButton("내 질환", "qa_conditions", Modifier.weight(1f), onOpenConditions)
-                HeaderButton("지난 대화", "qa_history", Modifier.weight(1f), onOpenHistory)
-            }
+            // Folded away while typing on a short screen so the answer keeps its room; it comes back with the keyboard gone.
+            if (!(compact && typing)) DeleteAllControls(s, vm)
             ChatList(s, Modifier.weight(1f).fillMaxWidth(), listState)
 
             when (s.phase) {
@@ -234,12 +237,39 @@ private fun AssistantBubble(time: String?, modifier: Modifier = Modifier, conten
     }
 }
 
+/**
+ * "대화 기록 모두 지우기" (현 2026-12-14): shown when there is a conversation (or a result to show), asks once more
+ * before erasing (지침 9), and is disabled while a question is being recorded, asked, answered or read aloud.
+ */
+@Composable
+private fun DeleteAllControls(s: QaUiState, vm: QaViewModel) {
+    val hasConversation = s.thread.isNotEmpty() || (s.question != null && s.finished)
+    if (s.confirmingDeleteAll) {
+        Column(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(DELETE_ALL_CONFIRM_TEXT, fontSize = BodySize, color = CarefullColors.OnDangerContainer, modifier = Modifier.testTag("qa_delete_all_text"))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap)) {
+                DangerButton("지우기", vm::confirmDeleteAll, Modifier.weight(1f).testTag("qa_delete_all_confirm"), enabled = s.canDeleteAll, filled = true)
+                SecondaryButton("취소", vm::cancelDeleteAll, Modifier.weight(1f).testTag("qa_delete_all_cancel"))
+            }
+        }
+    } else if (hasConversation) {
+        DangerButton("대화 기록 모두 지우기", vm::askDeleteAll, Modifier.fillMaxWidth().testTag("qa_delete_all"), enabled = s.canDeleteAll)
+    }
+    s.deleteAllResult?.let { r ->
+        Text(
+            deleteAllResultText(r),
+            fontSize = BodySize, fontWeight = FontWeight.Bold,
+            color = if (r == DeleteAllResult.Deleted) CarefullColors.Success else CarefullColors.Danger,
+            modifier = Modifier.testTag("qa_delete_all_message"),
+        )
+    }
+}
+
 /** Below this height (small phone, or keyboard shown) the screen uses the compact layout. */
 private val CompactHeight = 640.dp
-
-@Composable
-private fun HeaderButton(label: String, tag: String, modifier: Modifier, onClick: () -> Unit) =
-    SecondaryButton(label, onClick, modifier.testTag(tag))
 
 @Composable
 fun AnswerLineView(line: ShownLine, modifier: Modifier = Modifier, textColor: Color = Color.Unspecified, labelColor: Color = CarefullColors.Ink2) {

@@ -5,7 +5,6 @@ import carefull.qa.platform.AudioCapture
 import carefull.qa.platform.PcmBuffer
 import carefull.qa.rules.QaRules
 import carefull.qa.speech.FakeTextToSpeech
-import carefull.qa.ui.RegisteredConditions
 import kotlinx.coroutines.CompletableDeferred
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,10 +19,9 @@ class QaPlatformForgetUserTest {
     }
 
     @Test
-    fun forgetUserDropsConditionCodesAndStopsSpeechAndRecording() {
+    fun forgetUserStopsSpeechAndRecording() {
         val tts = FakeTextToSpeech()
         val capture = StopCountingCapture()
-        val conditions = RegisteredConditions().apply { codes = setOf("hypertension") }
         val platform = QaPlatform(
             rules = QaRules.bundled(),
             pipeline = CompletableDeferred<QuestionPipeline>(),
@@ -32,13 +30,11 @@ class QaPlatformForgetUserTest {
             capture = capture,
             stt = { error("unused") },
             tts = tts,
-            conditions = conditions,
         )
         tts.speak("이전 사용자의 답을 읽는 중")
 
         platform.forgetUser()
 
-        assertTrue(conditions.codes.isEmpty(), "the next user's questions carry no previous condition")
         assertEquals(1, tts.stops)
         assertTrue(tts.spoken.isEmpty())
         assertEquals(1, capture.stops)

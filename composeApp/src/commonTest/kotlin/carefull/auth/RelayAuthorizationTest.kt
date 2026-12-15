@@ -106,7 +106,7 @@ class RelayAuthorizationTest {
         val store = InMemorySessionStore(StoredSession("live", expiresAtMs = 9_000, nickname = null))
         val config = RelayConfig("https://relay.test", "", onConsentOutdated = { reported += it }) { store.liveToken(1_000) }
         val outdated = RelayTransport { flow { throw RelayHttpStatusException(409, """{"error":{"code":"consent_version_outdated"}}""") } }
-        val ask = AskRequest("혈압약은 언제 먹어요?", emptyList(), emptyList(), false)
+        val ask = AskRequest("혈압약은 언제 먹어요?", emptyList(), false)
         val e = assertFailsWith<LlmException> { RelayClient(config, outdated, { "id" }).ask(ask).toList() }
         assertEquals(LlmFailureReason.CONSENT_OUTDATED, e.reason)
         assertEquals(listOf("live"), reported)
@@ -167,7 +167,7 @@ class RelayAuthorizationTest {
         val ask = RelayClient(config, RelayTransport { r ->
             flow { seen += r.url to r.headers["Authorization"]; throw RelayHttpStatusException(401, null) }
         }, { "3f2b8a4e-6c1d-4e2f-9a7b-1c2d3e4f5a6b" })
-        val e = assertFailsWith<LlmException> { ask.ask(AskRequest("혈압약 먹어도 돼요?", emptyList(), emptyList(), false)).toList() }
+        val e = assertFailsWith<LlmException> { ask.ask(AskRequest("혈압약 먹어도 돼요?", emptyList(), false)).toList() }
         assertEquals(LlmFailureReason.UNAUTHORIZED, e.reason)
         assertEquals("https://relay.test/v1/ask" to "Bearer ask-session", seen.single())
         assertNull(store.load(), "an /v1/ask 401 clears the session it was sent with")

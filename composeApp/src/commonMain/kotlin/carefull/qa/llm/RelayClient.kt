@@ -32,7 +32,6 @@ fun interface RelayTransport {
 data class AskRequest(
     val question: String,
     val history: List<HistoryTurn>,
-    val conditions: List<String>,
     val symptomFollowUp: Boolean,
     /** The app's turn id (UUID); with a session the relay stores the answered turn under it (first write wins). */
     val turnId: String? = null,
@@ -262,8 +261,8 @@ class RelayClient(
 
     companion object {
         /**
-         * `{"request_id","turn_id"?,"question","history","conditions","symptom_follow_up"}` and nothing else (the relay
-         * rejects extra keys). [AskRequest.conditions] is always empty from the app (2026-12-08): the relay no longer uses registered conditions.
+         * `{"request_id","turn_id"?,"question","history","symptom_follow_up"}` and nothing else (the relay rejects extra
+         * keys). No `conditions` since "내 질환" was removed (현 2026-12-14); the relay treats a missing key as none.
          */
         fun askBody(requestId: String, request: AskRequest): String = StrictJson.write(
             JsonValue.JObject(
@@ -281,7 +280,6 @@ class RelayClient(
                             )
                         },
                     ),
-                    "conditions" to JsonValue.JArray(request.conditions.map(JsonValue::JString)),
                     "symptom_follow_up" to JsonValue.JBool(request.symptomFollowUp),
                 ),
             ),

@@ -56,10 +56,10 @@ class RelayQaPipelineTest {
         assertEquals(PipelineLine.General("이건 AI의 일반적인 설명이에요.", preface = true), shown[1])
         assertEquals(PipelineEvent.Finished(AnswerOutcome.COMPLETED), events.last())
 
-        // One request: the confirmed text as is, history, and an empty conditions list (registered conditions never leave the device).
+        // One request: the confirmed text as is and history; no `conditions` key ("내 질환" removed, 현 2026-12-14).
         val body = FakeAskServer.body(f.server.requests.single()).members
         assertEquals(JsonValue.JString("혈압 목표는 얼마야?"), body["question"])
-        assertEquals(JsonValue.JArray(emptyList()), body["conditions"])
+        assertEquals(null, body["conditions"])
         assertEquals(JsonValue.JBool(false), body["symptom_follow_up"])
         val turn = ((body["history"] as JsonValue.JArray).items.single() as JsonValue.JObject).members
         assertEquals(JsonValue.JString("혈압약 언제 먹어요?"), turn["question"])
@@ -75,7 +75,7 @@ class RelayQaPipelineTest {
         f.pipeline.ask("혈압 목표는 얼마야?", emptyList(), false, id).toList()
         val body = FakeAskServer.body(f.server.requests.single()).members
         assertEquals(JsonValue.JString(id), body["turn_id"])
-        assertEquals(listOf("request_id", "turn_id", "question", "history", "conditions", "symptom_follow_up"), body.keys.toList())
+        assertEquals(listOf("request_id", "turn_id", "question", "history", "symptom_follow_up"), body.keys.toList())
     }
 
     @Test

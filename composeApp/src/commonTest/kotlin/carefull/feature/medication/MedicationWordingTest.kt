@@ -42,10 +42,13 @@ class MedicationWordingTest {
 
     @Test
     fun statusUsesPlainWords() {
-        assertEquals("예정", statusLabel(occurrence(SystemStatus.Scheduled)))
-        assertEquals("아직 기록 안 함", statusLabel(occurrence(SystemStatus.NoResponse)))
-        assertEquals("약 먹음", statusLabel(occurrence(SystemStatus.Responded, UserResult.Taken)))
-        assertEquals("기억이 안남", statusLabel(occurrence(SystemStatus.Responded, UserResult.Unsure)))
+        // 현 2026-12-12: 복용함 or 미복용, with the reason in words (not by colour alone) when there is one.
+        assertEquals("미복용", doseStatusText(occurrence(SystemStatus.Scheduled)))
+        assertEquals("미복용 · 시간이 지났어요", doseStatusText(occurrence(SystemStatus.NoResponse)))
+        assertEquals("미복용 · 알림 실패", doseStatusText(occurrence(SystemStatus.NotificationFailed)))
+        assertEquals("복용함", doseStatusText(occurrence(SystemStatus.Responded, UserResult.Taken)))
+        assertEquals("미복용", doseStatusText(occurrence(SystemStatus.Responded, UserResult.Skipped)))
+        assertEquals("미복용", doseStatusText(occurrence(SystemStatus.Responded, UserResult.Unsure)))
         UiMessage.entries.forEach { assertFalse(messageText(it).contains("응답함") || messageText(it).contains("미응답")) }
     }
 

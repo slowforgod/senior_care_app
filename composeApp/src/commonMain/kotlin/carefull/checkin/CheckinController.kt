@@ -3,6 +3,9 @@ package carefull.checkin
 import carefull.core.time.AppClock
 import carefull.feature.medication.alarm.MedicationAlarmCoordinator
 import carefull.feature.medication.alarm.NotificationPermission
+import carefull.qa.ui.QaVoiceException
+import carefull.qa.ui.QaVoiceInput
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -18,7 +21,10 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlin.time.ExperimentalTime
 
-enum class CheckinMessage { TimeOrder, SaveFailed, Busy, TooLong }
+enum class CheckinMessage { TimeOrder, SaveFailed, Busy, TooLong, Offline, MicDenied, SayAgain, VoiceUnavailable }
+
+/** 말로 답하기: Recording until the second tap (or 30 s), Transcribing while the relay turns it into text. */
+enum class CheckinVoicePhase { Idle, Recording, Transcribing }
 
 data class CheckinUiState(
     val settings: CheckinSettings = CheckinSettings.defaults(false),
@@ -28,6 +34,9 @@ data class CheckinUiState(
     val popup: DueCheckin? = null,
     val draft: String = "",
     val message: CheckinMessage? = null,
+    val voice: CheckinVoicePhase = CheckinVoicePhase.Idle,
+    /** False when the microphone is denied or there is no voice input: only typing is offered. */
+    val voiceAvailable: Boolean = false,
 )
 
 /**
@@ -44,8 +53,12 @@ class CheckinController(
     private val alarms: MedicationAlarmCoordinator?,
     private val answer: (DueCheckin, prompt: String, reply: String) -> Boolean = { _, _, _ -> false },
     private val zone: TimeZone = CheckinWindow.SEOUL,
+    /** Speaks the answer instead of typing it; null where voice is not wired (the field is then the only way). */
+    private val voice: QaVoiceInput? = null,
+    private val isOnline: () -> Boolean = { true },
 ) {
-    private val mutable = MutableStateFlow(CheckinUiState())
+    private val mutable = MutableStateFlow(CheckinUiState(voiceAvailable = voice != null))
+    private var voiceJob: Job? = null
     val state: StateFlow<CheckinUiState> = mutable.asStateFlow()
 
     /** Slots whose reply was handed over and is not finished: a return to the foreground must not ask again meanwhile. */
@@ -137,6 +150,7 @@ class CheckinController(
      * next login) and the check-in notifications are removed.
      */
     suspend fun onSignedOut() {
+        cancelVoice()
         mutable.update { it.copy(popup = null, draft = "", message = null) }
         retained = null
         CheckinSignals.consumeOpenCheckin()
@@ -150,12 +164,14 @@ class CheckinController(
 
     /** 나중에: closed for now; the next foreground inside the window asks again. */
     fun later() {
+        cancelVoice()
         mutable.update { it.copy(popup = null, draft = "", message = null) }
     }
 
     /** 오늘은 건너뛰기: this slot is done for that day. */
     fun skip() {
         val due = mutable.value.popup ?: return
+        cancelVoice()
         mutable.update { it.copy(popup = null, draft = "", message = null) }
         scope.launch {
             try {
@@ -173,7 +189,7 @@ class CheckinController(
         val s = mutable.value
         val due = s.popup ?: return
         val text = s.draft.trim()
-        if (text.isEmpty()) return
+        if (text.isEmpty() || s.voice != CheckinVoicePhase.Idle) return
         val key = due.localDate to due.slot
         inFlight += key
         if (answer(due, due.slot.prompt, text)) {
@@ -184,6 +200,70 @@ class CheckinController(
             inFlight -= key
             mutable.update { it.copy(message = CheckinMessage.Busy) }
         }
+    }
+
+    // ---- voice ------------------------------------------------------------------------------------------------
+
+    /**
+     * 말로 답하기 button: starts recording, or ends it on the second tap. The recognised text is put into the answer
+     * field (after what is already there) and is NOT sent: the person reads it and presses 보내기, so a misheard word
+     * can be fixed. Audio goes only to the relay for recognition and is wiped on every path (as in the Q&A).
+     */
+    fun onMicTapped() {
+        val v = voice ?: return
+        when (mutable.value.voice) {
+            CheckinVoicePhase.Recording -> v.stopRecording()
+            CheckinVoicePhase.Transcribing -> Unit
+            CheckinVoicePhase.Idle -> startVoice(v)
+        }
+    }
+
+    private fun startVoice(v: QaVoiceInput) {
+        if (mutable.value.popup == null) return
+        if (!isOnline()) {
+            mutable.update { it.copy(message = CheckinMessage.Offline) }
+            return
+        }
+        mutable.update { it.copy(voice = CheckinVoicePhase.Recording, message = null) }
+        voiceJob = scope.launch {
+            var audio: carefull.qa.ui.RecordedAudio? = null
+            var failure: CheckinMessage? = null
+            var text: String? = null
+            try {
+                if (!v.requestPermission()) {
+                    mutable.update { it.copy(voiceAvailable = false, message = CheckinMessage.MicDenied) }
+                    return@launch
+                }
+                audio = v.record()
+                mutable.update { it.copy(voice = CheckinVoicePhase.Transcribing) }
+                text = v.transcribe(audio).trim().ifEmpty { null }
+                if (text == null) failure = CheckinMessage.SayAgain
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failure = if (e is QaVoiceException && e.serviceUnavailable) CheckinMessage.VoiceUnavailable else CheckinMessage.SayAgain
+            } finally {
+                audio?.wipe()
+                mutable.update { it.copy(voice = CheckinVoicePhase.Idle) }
+            }
+            val spoken = text
+            val problem = failure
+            mutable.update { s ->
+                if (s.popup == null) s
+                else if (spoken != null) {
+                    val joined = if (s.draft.isBlank()) spoken else s.draft.trimEnd() + " " + spoken
+                    if (joined.length <= MAX_REPLY_CHARS) s.copy(draft = joined, message = null) else s.copy(message = CheckinMessage.TooLong)
+                } else s.copy(message = problem)
+            }
+        }
+    }
+
+    private fun cancelVoice() {
+        val job = voiceJob ?: return
+        voiceJob = null
+        voice?.stopRecording()
+        job.cancel()
+        mutable.update { it.copy(voice = CheckinVoicePhase.Idle) }
     }
 
     // ---- settings ---------------------------------------------------------------------------------------------
