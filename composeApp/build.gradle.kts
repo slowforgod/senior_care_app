@@ -162,6 +162,25 @@ android {
         // registered, never the bare "kakao" (same rule as the iOS KAKAO_URL_SCHEME).
         manifestPlaceholders["kakaoScheme"] = if (kakaoKey.isEmpty()) "carefull-kakao-unset" else "kakao$kakaoKey"
     }
+    // Release signing: keystore.properties lives outside the repo (CAREFULL_KEYSTORE_PROPERTIES, default
+    // ~/carefull-release/keystore.properties). Without it the release build stays unsigned.
+    val keystoreProps = Properties().apply {
+        val f = File(System.getenv("CAREFULL_KEYSTORE_PROPERTIES") ?: "${System.getProperty("user.home")}/carefull-release/keystore.properties")
+        if (f.exists()) f.reader().use { load(it) }
+    }
+    signingConfigs {
+        if (keystoreProps.getProperty("storeFile") != null) {
+            create("release") {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") { signingConfigs.findByName("release")?.let { signingConfig = it } }
+    }
     buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
