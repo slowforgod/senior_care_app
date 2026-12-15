@@ -56,8 +56,14 @@ class QaFeature(
 ) {
     val notices = RulesNoticeTexts(platform.rules)
 
+    /** The same recording + relay speech recognition the Q&A uses; the check-in question dictates through it too. */
+    val voice = PipelineVoiceInput(platform.capture, platform.stt)
+
+    /** Whether the relay can be reached (voice needs it). */
+    val online: () -> Boolean = platform.online
+
     val qa = QaViewModel(
-        voice = PipelineVoiceInput(platform.capture, platform.stt),
+        voice = voice,
         engine = PipelineAnswerEngine(platform.rules, platform.pipeline, platform.bundleSha, platform.online),
         readouts = AnswerReadoutFactory(platform.tts),
         history = history,
