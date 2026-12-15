@@ -12,6 +12,8 @@
 //
 // Privacy rules (reviewers check this file):
 //  - a live session is required; the legacy install token has no user and is refused (401)
+//  - member accounts only: a family account's session is 403 wrong_role (family-sharing design §4.2, AC-03)
+//  - deleting conversations also deletes the matching family alerts (design §5.2, AC-10)
 //  - every query is scoped by the session's user id
 //  - health data is read or written only for an account whose consent version the server still accepts
 //    (acceptedConsentVersions, as at login): otherwise 409 consent_version_outdated (review F11). Deletes stay allowed,
@@ -23,6 +25,7 @@ import { healthKey } from "./crypto.ts";
 import { deleteAllCheckinSummaries, deleteAllTurns, deleteTurn, listTurns } from "./history.ts";
 import { applyEvent, parseSyncBody, snapshot, SYNC_LIMITS, type SyncStatus } from "./sync.ts";
 import { consentAccepted, findSession } from "./auth.ts";
+import { deleteFamilyRecordsForTurn, deleteFamilyRecordsUpTo } from "./family.ts";
 import { sha256Hex, type Deps, type Env, type LogEntry } from "./worker.ts";
 
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -36,7 +39,8 @@ type DataErrorCode =
   | "upstream_error"
   | "not_found"
   | "payload_too_large"
-  | "consent_version_outdated";
+  | "consent_version_outdated"
+  | "wrong_role";
 
 /** The route a path belongs to, or null when it is not a data route. */
 export function dataRoute(pathname: string): { route: string; turnId?: string } | null {
@@ -95,6 +99,7 @@ export async function handleDataRoute(request: Request, env: Env, deps: Deps, ta
   try {
     const session = await findSession(request, env, deps.now());
     if (session === null) return fail(401, "unauthorized");
+    if (session.role !== "member") return fail(403, "wrong_role");
     const userId = session.userId;
     const { success } = await env.DATA_RATE_LIMITER.limit({ key: await sha256Hex(userId) });
     if (!success) return fail(429, "rate_limited");
@@ -108,6 +113,8 @@ export async function handleDataRoute(request: Request, env: Env, deps: Deps, ta
           counts.deleted = await deleteAllTurns(db, userId, cutoff);
           // docs/checkin-plan.md Q4: "delete all" also takes the check-in summaries, up to the same cutoff
           counts.checkin_deleted = await deleteAllCheckinSummaries(db, userId, cutoff);
+          // family sharing: alerts detected up to the cutoff (late arrivals included)
+          counts.family_deleted = await deleteFamilyRecordsUpTo(db, userId, cutoff);
           return ok(204, null);
         }
         const { turns, unreadable } = await listTurns(db, key, userId, deps.now());
@@ -118,7 +125,10 @@ export async function handleDataRoute(request: Request, env: Env, deps: Deps, ta
       case "conversation": {
         const deleted = await deleteTurn(db, userId, target.turnId!);
         counts.deleted = deleted ? 1 : 0;
-        return deleted ? ok(204, null) : fail(404, "not_found");
+        // Runs even without a turn (older than 7 days, or a device-detected emergency that never had one; review F5).
+        const familyDeleted = await deleteFamilyRecordsForTurn(db, userId, target.turnId!);
+        counts.family_deleted = familyDeleted;
+        return deleted || familyDeleted > 0 ? ok(204, null) : fail(404, "not_found");
       }
       case "sync_events": {
         const body = await readJsonBody(request, SYNC_LIMITS.maxBodyBytes);

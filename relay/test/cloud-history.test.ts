@@ -168,7 +168,7 @@ test("conversations: a queued delete-all removes only turns up to the device's d
   let r = await s.call("DELETE", `/v1/conversations?before=${before}&sent_at=${sentAt}`);
   assert.equal(r.status, 204);
   assert.deepEqual((await s.call("GET", "/v1/conversations")).body.turns.map((t: { turn_id: string }) => t.turn_id), [TURN_B]);
-  assert.deepEqual(s.logs.at(-2)!.counts, { deleted: 1, checkin_deleted: 0 });
+  assert.deepEqual(s.logs.at(-2)!.counts, { deleted: 1, checkin_deleted: 0, family_deleted: 0 });
   for (const q of ["?before=1", "?before=x&sent_at=1", "?before=5&sent_at=4", "?before=1&sent_at=2&x=1", "?all=1", "?before=-1&sent_at=2"]) {
     r = await s.call("DELETE", `/v1/conversations${q}`);
     assert.equal(r.status, 400, q);
@@ -190,7 +190,7 @@ test("purge: the daily job deletes turns at or past 7 days in pages and logs onl
 
   const logs: LogEntry[] = [];
   await runDailyPurge({ DB: d1 }, () => NOW + 2, (e) => logs.push(e));
-  assert.deepEqual(logs, [{ status: 200, latency_ms: 0, outcome: "done", credits: null, upstream_status: null, route: "cron:purge", counts: { deleted: 1, checkin_deleted: 0 } }]);
+  assert.deepEqual(logs, [{ status: 200, latency_ms: 0, outcome: "done", credits: null, upstream_status: null, route: "cron:purge", counts: { deleted: 1, checkin_deleted: 0, family_alerts_deleted: 0, family_invites_deleted: 0, family_code_counters_deleted: 0 } }]);
   db.failing = true;
   await runDailyPurge({ DB: d1 }, () => NOW, (e) => logs.push(e));
   assert.equal(logs.at(-1)!.outcome, "upstream_error");
@@ -647,27 +647,55 @@ test("consent: data routes read or write health data only at an accepted consent
   assert.equal((await s.call("GET", "/v1/sync/records", undefined, OTHER_TOKEN)).status, 200);
 });
 
-test("withdrawal: every table with a user column is in USER_DATA_TABLES and DELETE /v1/me empties it for that user only", async () => {
+test("withdrawal: every (table, column) referencing users is in USER_DATA_TABLES and DELETE /v1/me empties it for that user only", async () => {
   const s = await setup();
   const k = await key();
-  // schema check: any table holding user_id must be listed
+  // schema check (family-sharing design §4.1, review P3): every foreign key to users(id) must be listed with its column,
+  // so a table with two user columns (family_links: member and family) is listed twice
   const tables = (s.db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name);
-  const withUser = tables.filter((t) => (s.db.raw.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).some((c) => c.name === "user_id"));
-  assert.deepEqual(withUser.sort(), USER_DATA_TABLES.map((t) => t.table).sort());
+  const refs = tables.flatMap((t) =>
+    (s.db.raw.prepare(`PRAGMA foreign_key_list(${t})`).all() as { table: string; from: string; to: string }[])
+      .filter((fk) => fk.table === "users")
+      .map((fk) => {
+        assert.equal(fk.to, "id", `${t}.${fk.from} references users(id)`);
+        return `${t}.${fk.from}`;
+      }),
+  );
+  assert.deepEqual(refs.sort(), USER_DATA_TABLES.map((t) => `${t.table}.${t.column}`).sort());
+  // and no table holds a user_id column without a foreign key (it would escape the check above)
+  for (const t of tables) {
+    const hasUserId = (s.db.raw.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).some((c) => c.name === "user_id");
+    if (hasUserId) assert.ok(refs.includes(`${t}.user_id`), `${t}.user_id has a foreign key`);
+  }
+  // a third account receives from both users (family_links has two user columns), with family rows for each user
+  const FAMILY = "f0f0f0f0-0000-4000-8000-000000000001";
+  s.db.raw.prepare("INSERT INTO users (id, kakao_id, nickname, created_at, role) VALUES (?, '4000000001', '딸', 0, 'family')").run(FAMILY);
 
   for (const [token, userId] of [[SESSION_TOKEN, SESSION_USER_ID], [OTHER_TOKEN, OTHER_USER]] as const) {
     await storeTurn(s.db.asD1(), k, userId, TURN_A, NOW, "answered", { question: "q", lines: [] });
     await s.call("POST", "/v1/sync/events", { events: [event(1, 1, 1, TAKEN), event(2, 1, 2, SKIPPED), event(3, 2, 1, null)] }, token);
     s.db.raw.prepare("INSERT INTO consents (user_id, item, version, agreed_at) VALUES (?, 'account', 'v', 0)").run(userId);
     await storeCheckinSummary(s.db.asD1(), k, userId, { localDate: "2027-01-15", slot: "morning", turnId: TURN_A, createdAt: NOW, state: "good" }, { summary: "s", symptoms: [] });
+    const raw = (sql: string, ...p: (string | number | Uint8Array)[]) => s.db.raw.prepare(sql).run(...p);
+    raw("INSERT INTO family_shares (user_id, started_at, consent_version) VALUES (?, 0, '2026-12-11-draft')", userId);
+    raw("INSERT INTO family_invites (code_mac, user_id, created_at, expires_at) VALUES (?, ?, 0, 1)", `mac-${userId}`, userId);
+    raw("INSERT INTO family_links (link_id, user_id, family_id, linked_at) VALUES (?, ?, ?, 0)", `link-a-${userId}`, userId, FAMILY);
+    // the same table with the user in its second user column (as if the user also received from the family account)
+    raw("INSERT INTO family_links (link_id, user_id, family_id, linked_at) VALUES (?, ?, ?, 0)", `link-b-${userId}`, FAMILY, userId);
+    raw("INSERT INTO family_alerts (user_id, alert_id, kind, source, detected_at, received_at, push, local_date) VALUES (?, ?, 'body', 'ask', 0, 0, 'sent', '2027-01-15')", userId, TURN_A);
+    raw("INSERT INTO push_tokens (user_id, token, apns_env, updated_at) VALUES (?, ?, 'sandbox', 0)", userId, `tok-${userId}`);
+    raw("INSERT INTO family_code_attempts (family_id, day, failures) VALUES (?, '2027-01-15', 1)", userId);
   }
-  for (const { table } of USER_DATA_TABLES) assert.ok(s.db.count(table) >= 2, `${table} has rows for both users`);
+  const n = (table: string, column: string, u: string) =>
+    Number((s.db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${column} = ?`).get(u) as { n: number }).n);
+  for (const { table, column } of USER_DATA_TABLES) {
+    for (const u of [SESSION_USER_ID, OTHER_USER]) assert.ok(n(table, column, u) >= 1, `${table}.${column} has rows for both users`);
+  }
   const r = await s.call("DELETE", "/v1/me");
   assert.equal(r.status, 200);
-  for (const { table } of USER_DATA_TABLES) {
-    const n = (u: string) => Number((s.db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`).get(u) as { n: number }).n);
-    assert.equal(n(SESSION_USER_ID), 0, `${table} emptied for the user`);
-    assert.ok(n(OTHER_USER) >= 1, `${table} untouched for another user`);
+  for (const { table, column } of USER_DATA_TABLES) {
+    assert.equal(n(table, column, SESSION_USER_ID), 0, `${table}.${column} emptied for the user`);
+    assert.ok(n(table, column, OTHER_USER) >= 1, `${table}.${column} untouched for another user`);
   }
   // a turn write that lands after the withdrawal (an /v1/ask still in flight) is refused by the foreign key, so no
   // orphan row can outlive the account; FakeD1 runs with foreign keys on, as D1 does
@@ -679,7 +707,7 @@ test("withdrawal: every table with a user column is in USER_DATA_TABLES and DELE
   const db = await sessionDb();
   await storeTurn(db.asD1(), k, SESSION_USER_ID, TURN_A, NOW, "answered", { question: "q", lines: [] });
   db.failBatchAfter = USER_DATA_TABLES.length;
-  await assert.rejects(deleteUserData(db.asD1(), SESSION_USER_ID));
+  await assert.rejects(deleteUserData(db.asD1(), SESSION_USER_ID, NOW));
   assert.equal(db.count("conversation_turns"), 1);
   assert.equal(db.count("users"), 1);
 });

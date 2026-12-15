@@ -15,6 +15,7 @@ import type { RagBundle } from "./rag/bundle.ts";
 import { handleTranscribe } from "./transcribe.ts";
 import { findSession, handleAuthRoute } from "./auth.ts";
 import { dataRoute, handleDataRoute } from "./data.ts";
+import { familyRoute, handleFamilyRoute, type FamilyPush } from "./family.ts";
 
 export interface Env {
   UPSTREAM_API_KEY?: string;
@@ -81,7 +82,13 @@ export interface LogEntry {
     | "not_found"
     | "method_not_allowed"
     | "misconfigured"
-    | "payload_too_large";
+    | "payload_too_large"
+    | "wrong_role"
+    | "role_conflict"
+    | "sharing_off"
+    | "family_full"
+    | "code_invalid"
+    | "link_gone";
   credits: number | null;
   /** Upstream HTTP status, or null when no upstream call was made or it failed before a response. */
   upstream_status: number | null;
@@ -106,6 +113,8 @@ export interface LogEntry {
     reply?: "model" | "fallback";
     summary_write?: "stored" | "duplicate" | "failed" | "no_key" | "none";
   };
+  /** /v1/ask and /v1/checkin/reply when the server itself stopped on emergency words: the alert result code. */
+  family_alert?: string;
 }
 
 export interface Deps {
@@ -116,6 +125,10 @@ export interface Deps {
   upstreamTimeoutMs: number;
   /** Server RAG bundle for /v1/ask; null when it is not built into this deployment (then /v1/ask answers 503). */
   rag?: () => RagBundle | null;
+  /** Family push sender (src/family.ts FamilyPush). Missing: alerts are recorded, nothing is sent (no_config). */
+  push?: FamilyPush;
+  /** Keeps work running after the response (Workers ExecutionContext.waitUntil). Missing: such work is awaited in the request. */
+  waitUntil?: (work: Promise<unknown>) => void;
 }
 
 export const DEFAULT_UPSTREAM_TIMEOUT_MS = 30_000;
@@ -134,6 +147,8 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   if (url.pathname === "/v1/transcribe") return handleTranscribe(request, env, deps);
   const data = dataRoute(url.pathname);
   if (data !== null) return handleDataRoute(request, env, deps, data);
+  const family = familyRoute(url.pathname);
+  if (family !== null) return handleFamilyRoute(request, env, deps, family);
   if (url.pathname === "/v1/auth/kakao" || url.pathname === "/v1/auth/logout" || url.pathname === "/v1/me") {
     return handleAuthRoute(request, env, deps, url.pathname);
   }
@@ -152,7 +167,7 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
     return jsonError(503, "upstream_error");
   }
 
-  let auth: AuthResult | null;
+  let auth: AuthResult | "wrong_role" | null;
   try {
     auth = await authenticate(request, env, deps.now());
   } catch {
@@ -162,6 +177,10 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   if (auth === null) {
     finish(401, "unauthorized");
     return jsonError(401, "unauthorized");
+  }
+  if (auth === "wrong_role") {
+    finish(403, "wrong_role");
+    return jsonError(403, "wrong_role");
   }
 
   const { success } = await env.RATE_LIMITER.limit({ key: auth.rateKey });
@@ -277,7 +296,7 @@ function upstreamConfig(env: Env): UpstreamConfig | null {
   };
 }
 
-export function jsonError(status: number, code: ErrorCode): Response {
+export function jsonError(status: number, code: ErrorCode | "wrong_role"): Response {
   return new Response(JSON.stringify({ error: { code } }), {
     status,
     headers: { "content-type": "application/json", "cache-control": "no-store" },
@@ -289,6 +308,8 @@ export interface AuthResult {
   userId: string | null;
   /** Per-user rate-limit key: sha256(userId), or sha256(install token) for the legacy path. */
   rateKey: string;
+  /** Always "member": a family session is answered "wrong_role" by authenticate() (family-sharing design §4.2). */
+  role: "member";
 }
 
 /** Whether any accepted way to authenticate is configured (else routes fail closed with 503). */
@@ -299,15 +320,20 @@ export function authConfigured(env: Env): boolean {
 /**
  * The one authentication check for app routes (/v1/chat, /v1/speech, /v1/ask, /v1/checkin/reply, /v1/transcribe).
  * A live session token in D1 wins; the shared install token is accepted only when ALLOW_INSTALL_TOKEN is "1".
- * Returns null when the request is not authenticated. Throws only when D1 itself fails.
+ * These routes are member-only: a family account's session is "wrong_role" (403, AC-03) — the one role check for
+ * them, so a new app route that calls this cannot forget it. Returns null when the request is not authenticated.
+ * Throws only when D1 itself fails.
  */
-export async function authenticate(request: Request, env: Env, now: number = Date.now()): Promise<AuthResult | null> {
+export async function authenticate(request: Request, env: Env, now: number = Date.now()): Promise<AuthResult | "wrong_role" | null> {
   const session = await findSession(request, env, now);
-  if (session !== null) return { userId: session.userId, rateKey: await sha256Hex(session.userId) };
+  if (session !== null) {
+    if (session.role !== "member") return "wrong_role";
+    return { userId: session.userId, rateKey: await sha256Hex(session.userId), role: "member" };
+  }
   if (env.ALLOW_INSTALL_TOKEN !== "1" || !env.APP_TOKEN_SHA256) return null;
   const tokenHash = await bearerTokenHash(request.headers.get("authorization"));
   if (tokenHash === null || !tokenAccepted(tokenHash, env.APP_TOKEN_SHA256)) return null;
-  return { userId: null, rateKey: tokenHash };
+  return { userId: null, rateKey: tokenHash, role: "member" };
 }
 
 export async function sha256Hex(text: string): Promise<string> {

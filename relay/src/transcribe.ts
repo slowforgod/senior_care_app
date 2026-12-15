@@ -103,7 +103,7 @@ export async function handleTranscribe(request: Request, env: Env, deps: Deps): 
     finish(503, "misconfigured");
     return jsonError(503, "upstream_error");
   }
-  let auth: AuthResult | null;
+  let auth: AuthResult | "wrong_role" | null;
   try {
     auth = await authenticate(request, env, deps.now());
   } catch {
@@ -113,6 +113,10 @@ export async function handleTranscribe(request: Request, env: Env, deps: Deps): 
   if (auth === null) {
     finish(401, "unauthorized");
     return jsonError(401, "unauthorized");
+  }
+  if (auth === "wrong_role") {
+    finish(403, "wrong_role");
+    return jsonError(403, "wrong_role");
   }
   const { success } = await env.STT_RATE_LIMITER.limit({ key: auth.rateKey });
   if (!success) {
