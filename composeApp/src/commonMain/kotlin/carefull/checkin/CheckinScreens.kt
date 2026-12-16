@@ -133,14 +133,6 @@ internal fun shift(t: LocalTime, minutes: Int): LocalTime {
     return LocalTime(total / 60, total % 60)
 }
 
-@Composable
-private fun Stepper(unit: String, modifier: Modifier, less: () -> Unit, more: () -> Unit, tag: String) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CarefullSizes.Gap), verticalAlignment = Alignment.CenterVertically) {
-        SecondaryButton("$unit 줄이기", less, Modifier.weight(1f).testTag("${tag}_less"), fontSize = 20.sp)
-        SecondaryButton("$unit 늘리기", more, Modifier.weight(1f).testTag("${tag}_more"), fontSize = 20.sp)
-    }
-}
-
 /**
  * The in-app question (docs/checkin-plan.md §2): the prompt, a text field and three buttons: 보내기 (the one main
  * action), 나중에 (asks again at the next foreground inside the window) and 오늘은 건너뛰기 (this slot is done today).

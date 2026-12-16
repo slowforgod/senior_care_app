@@ -69,7 +69,7 @@ final class CheckinFlowUITests: XCTestCase {
         XCTAssertTrue(open.waitForExistence(timeout: 20), "account_checkin missing")
         for _ in 0..<8 where !open.isHittable { app.swipeUp() }
         open.tap()
-        XCTAssertTrue(element(app, "checkin_morning_time").waitForExistence(timeout: 10), "check-in settings did not open")
+        XCTAssertTrue(element(app, "checkin_morning_time_hour").waitForExistence(timeout: 10), "check-in settings did not open")
     }
 
     /// The popup must be absent when the clock is outside both windows: the morning window runs from 08:00 to the night
@@ -87,31 +87,31 @@ final class CheckinFlowUITests: XCTestCase {
         app.launch()
         openSettings(app)
         shot(app, "ci-settings-01-default")
-        XCTAssertTrue(text(app, containing: "08:00").exists || element(app, "checkin_morning_time").label.contains("8시"), "morning default 08:00")
-        XCTAssertTrue(element(app, "checkin_night_time").label.contains("21시"), "night default 21:00 \(element(app, "checkin_night_time").label)")
+        XCTAssertTrue(element(app, "checkin_morning_time_hour").label.contains("8시"), "morning default 08시 \(element(app, "checkin_morning_time_hour").label)")
+        XCTAssertTrue(element(app, "checkin_night_time_hour").label.contains("21시"), "night default 21시 \(element(app, "checkin_night_time_hour").label)")
         for id in ["checkin_morning_on", "checkin_morning_off", "checkin_night_on", "checkin_night_off",
-                   "checkin_morning_hour_less", "checkin_morning_hour_more", "checkin_morning_minute_less", "checkin_morning_minute_more"] {
+                   "checkin_morning_time_hour", "checkin_morning_time_minute", "checkin_night_time_hour", "checkin_night_time_minute"] {
             let e = element(app, id)
             XCTAssertTrue(e.exists, "\(id) missing")
             target(e, id)
         }
-        // time steppers: +1 hour, +5 minutes
-        element(app, "checkin_morning_hour_more").tap()
-        element(app, "checkin_morning_minute_more").tap()
-        XCTAssertTrue(NSPredicate(format: "label CONTAINS '9시 5분'").evaluate(with: element(app, "checkin_morning_time")) ||
-                      element(app, "checkin_morning_time").waitForExistence(timeout: 2), "time did not move")
-        sleep(1)
-        print("MORNING_AFTER_STEPS \(element(app, "checkin_morning_time").label)")
-        XCTAssertTrue(element(app, "checkin_morning_time").label.contains("9시 5분"), element(app, "checkin_morning_time").label)
-        shot(app, "ci-settings-02-after-steps")
+        // select boxes (like the medication alarm time): pick 09시, then 05분
+        element(app, "checkin_morning_time_hour").tap()
+        element(app, "checkin_morning_time_hour_09").tap()
+        element(app, "checkin_morning_time_minute").tap()
+        element(app, "checkin_morning_time_minute_05").tap()
+        XCTAssertTrue(element(app, "checkin_morning_time_hour").label.contains("9시"), element(app, "checkin_morning_time_hour").label)
+        XCTAssertTrue(element(app, "checkin_morning_time_minute").label.contains("5분"), element(app, "checkin_morning_time_minute").label)
+        shot(app, "ci-settings-02-after-select")
         // validation: night earlier than morning (09:05) is refused with the message, value unchanged
-        let less = element(app, "checkin_night_hour_less")
-        for _ in 0..<6 where !less.isHittable { app.swipeUp() }
-        for _ in 0..<14 { less.tap() }
-        sleep(1)
+        let nightHour = element(app, "checkin_night_time_hour")
+        for _ in 0..<6 where !nightHour.isHittable { app.swipeUp() }
+        nightHour.tap()
+        element(app, "checkin_night_time_hour_08").tap()
         let msg = element(app, "checkin_message")
         XCTAssertTrue(msg.waitForExistence(timeout: 5), "no validation message")
         print("VALIDATION_MESSAGE \(msg.label)")
+        XCTAssertTrue(nightHour.label.contains("21시"), "night time changed despite refusal: \(nightHour.label)")
         shot(app, "ci-settings-03-validation")
         // off toggle
         for _ in 0..<6 where !element(app, "checkin_morning_off").isHittable { app.swipeDown() }
